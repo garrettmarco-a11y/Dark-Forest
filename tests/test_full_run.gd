@@ -208,28 +208,55 @@ func test_t35_full_run_without_a_scene() -> String:
 	return ""
 
 
+## Seed 42 is the one the spec names, but its game can end on turn 1, where there is
+## next to nothing to compare. So seeds 1 to 10 are compared too, and the runs together
+## must reach later turns and the choice after a missed strike.
 func test_t33_same_seed_gives_the_same_run() -> String:
-	var rng := _rng(42)
-	var read_rng := _rng(42)
+	var last_turn := 0
+	var failure_choices := 0
+	for seed_value in [42] + range(1, 11):
+		var run := _compare_runs(seed_value)
+		if run["problem"] != "":
+			return "seed %d: %s" % [seed_value, run["problem"]]
+		last_turn = maxi(last_turn, run["last_turn"])
+		failure_choices += run["failure_choices"]
+	if last_turn < 10:
+		return "no run compared got past turn %d" % last_turn
+	if failure_choices == 0:
+		return "no run compared had a choice after a missed strike"
+	return ""
+
+
+## Plays two games with the same seed side by side, one of them read several times
+## before each action, and compares them after every action. Returns the first problem
+## or "", the last turn, and how many choices after a missed strike were made.
+func _compare_runs(seed_value: int) -> Dictionary:
+	var result := {"problem": "", "last_turn": 0, "failure_choices": 0}
+	var rng := _rng(seed_value)
+	var read_rng := _rng(seed_value)
 	var state := _new_game(rng)
 	var read_state := _new_game(read_rng)
 	var actions := 0
 	while true:
+		result["last_turn"] = state.turn
 		if state.snapshot() != read_state.snapshot():
-			return "the states differ after %d actions" % actions
-		if rng.state != read_rng.state:
-			return "the generators differ after %d actions" % actions
-		if state.game_over:
-			return ""
+			result["problem"] = "the states differ after %d actions" % actions
+		elif rng.state != read_rng.state:
+			result["problem"] = "the generators differ after %d actions" % actions
+		elif state.turn > BALANCE_TURN_LIMIT:
+			result["problem"] = "not over by turn %d" % BALANCE_TURN_LIMIT
+		if result["problem"] != "" or state.game_over:
+			break
+		if state.failure_choice_pending:
+			result["failure_choices"] += 1
 		_read_everything(read_state)
 		var accepted := _play_policy(state, rng)
 		var read_accepted := _play_policy(read_state, read_rng)
 		actions += 1
 		if not accepted or not read_accepted:
-			return "action %d was refused" % actions
-		if state.turn > BALANCE_TURN_LIMIT:
-			return "not over by turn %d" % BALANCE_TURN_LIMIT
-	return "unreachable"
+			result["problem"] = "action %d was refused" % actions
+			break
+	return result
 
 
 func test_t33_seeds_give_different_runs() -> String:
