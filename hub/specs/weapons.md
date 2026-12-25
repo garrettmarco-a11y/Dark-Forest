@@ -12,7 +12,7 @@ Owned by other specs, and only referred to here:
 - `signals.md`: the signal's fields, what is a civilization, a threat, powerful.
 - `archive.md`: the archive, and taking no action.
 - `reconnaissance.md`: what a Stealth Probe or Quantum Spy does on success or failure.
-- `research_and_upgrades.md`: upgrade data and buying.
+- `research_and_upgrades.md`: upgrade data, prices, queueing research, and when an upgrade becomes owned.
 - `hunters.md`: the result of hitting a Hunter.
 - `anomalies.md`: ghost signal, spy probe, tomb world.
 - `internal_security.md`: internal stability, decoys, the emergency teleport.
@@ -47,7 +47,9 @@ other weapon action until it is made:
 - "Chance p" is one call, true when `rng.randf() < p`.
 - Make exactly the rolls the rules list, in that order, and no others. A roll marked "only if" is not made otherwise. Tests rely on this (see "How to test").
 - Rules return plain values and plain text, never markup. Code compares ids, never display names.
-- Resources, upgrade points and detection are floating-point. Universe stability, internal stability and the number of threats are integers.
+- Resources are the only currency (`hub/decisions.md`, "One resource").
+- An upgrade the player has is **owned** (state field `owned_upgrades`). One that is in progress or waiting in the research queue is not owned and changes nothing in this spec.
+- Resources and detection are floating-point. Universe stability, internal stability and the number of threats are integers.
 - "Truncate" means drop the fraction: `int(x)`.
 - "The signal" is always the signal on the scope at that moment.
 - `internal_security.md` owns internal stability and `turn_and_endings.md` owns universe stability, which starts at 100. This spec only lowers them.
@@ -76,7 +78,7 @@ message below is always the name in messages.
 (Source: `Technology.weapon_cost_reduction`, `weapon_effectiveness_bonus`,
 `weapon_detection_multiplier`, `dimensional_stability_multiplier`.)
 
-For each weapon, four values are worked out from the upgrades bought **for that
+For each weapon, four values are worked out from the upgrades owned **for that
 weapon**:
 
 | Value | How | With no upgrade |
@@ -196,7 +198,7 @@ The same for all four weapons, worked out before the hit roll, in this order:
 2. Otherwise chance 0.3: the increase is 10 if true, 0 if not.
 3. Only if the weapon is the Stealth Probe and the increase is still 0: chance 0.4: the increase is 8 if true.
 4. Multiply by the weapon's detection multiplier (R3).
-5. If Improved Cloaking has been bought, multiply by 0.9.
+5. If Improved Cloaking is owned, multiply by 0.9.
 6. Truncate to an integer, once, at the end.
 
 **This increase is applied only when the action succeeds.** If it fails the
@@ -308,26 +310,29 @@ The rolls of one strike, complete:
 | 1 | `randi_range(5, 15)` | Dimensional Collapse |
 | 2 | `randf()` against 0.3 | the signal is not powerful |
 | 3 | `randi_range(1, 100)` | always |
-| 4 | salvage resources, `randi_range` (R9) | a hit on a civilization that is not a Hunter |
-| 5 | salvage upgrade points, `randi_range` (R9) | as 4 |
+| 4 | salvage, `randi_range` (R9) | a hit on a civilization that is not a Hunter |
+
+So a hit on a civilization makes exactly one salvage roll. This differs from
+`reference/`, which makes two (`hub/decisions.md`, "One resource").
 
 ### R9. A strike that hits
 
-(Source: `DarkForestGame.use_weapon`, `_grant_strike_civ_bonuses`.)
+(Source: `DarkForestGame.use_weapon`, `_grant_strike_civ_bonuses`. The salvage is
+changed by `hub/decisions.md`, "One resource".)
 
 Take the first case that applies:
 
 1. **A Hunter:** the result is in `hunters.md`, even if the Hunter is a civilization. No salvage, no confirmed strike, no change in threats.
 2. **A civilization, hostile or harmless:**
    1. The confirmed-strike count rises by 1.
-   2. Salvage: roll resources, then upgrade points, and add both.
+   2. Salvage: one roll, a uniform integer in the range of the strike. Add it to resources. Nothing else is rolled or paid for a kill.
 
-      | Strike | Resources | Upgrade points |
-      |---|---|---|
-      | Relativistic Strike | 28 to 50 | 6 to 11 |
-      | Dimensional Collapse | 45 to 75 | 12 to 20 |
+      | Strike | Resources |
+      |---|---|
+      | Relativistic Strike | 28 to 50 |
+      | Dimensional Collapse | 45 to 75 |
 
-      Message: `Salvage from confirmed civilization: +{resources} resources, +{up} UP.`
+      Message: `Salvage from confirmed civilization: +{resources} resources.`
    3. If it is a threat (**hostile**): threats remaining falls by 1. Message: `Strike confirmed technosignature. {weapon} neutralized a hostile civilization.`
    4. If it is not (**harmless**): threats remaining does not change. Message: `Strike confirmed technosignature, but post-action review suggests limited strategic value.` Then internal stability falls by 5, held at 0 at least, with the message `Internal stability fell — possible false positive.`
 3. **Anything else (a natural source):** nothing is gained or lost beyond what was paid. Message: `Action completed. No technosignature confirmed — likely natural source.`
@@ -359,7 +364,9 @@ The turn does not advance, the signal stays on the scope, and the ending check i
 `_can_decipher`.)
 
 - While it is pending every weapon and Do Nothing is refused without a message.
-- Research, buying upgrades and internal security stay available. The emergency collapse uses resources and upgrades as they are when it is chosen, not as they were at the miss.
+- Queueing research and internal security stay available, and both spend resources as usual.
+- The cost and effectiveness of the emergency collapse are worked out when it is chosen, not at the miss, from the resources and the owned upgrades of that moment.
+- **Research queued now does not help with this choice.** An upgrade becomes owned only in the research step of a new turn (`turn_and_endings.md` R4, step 7), and making the choice comes before the next turn. The one exception is a turn started by the emergency teleport, which leaves the choice pending (edge cases 11 and 16).
 - Making a choice when none is pending, or after the game is over, does nothing.
 - An ending clears a pending choice.
 
@@ -442,8 +449,12 @@ a line break in a description.
 |---|---|
 | Stealth Probe | Immediate reconnaissance. Raises detection risk but reveals more detail over time. |
 | Quantum Spy | Deploy entangled particles for intelligence and tech suppression. / Ineffective against hive-mind targets. |
-| Relativistic Strike | Cost-efficient kill vehicle. Successful strikes on confirmed civilizations yield bonus resources and upgrade points. |
-| Dimensional Collapse | Ultimate erasure — high cost and universe stability damage. / Successful strikes on confirmed civilizations yield large resource and UP bonuses. |
+| Relativistic Strike | Cost-efficient kill vehicle. Successful strikes on confirmed civilizations yield bonus resources. |
+| Dimensional Collapse | Ultimate erasure — high cost and universe stability damage. / Successful strikes on confirmed civilizations yield large resource bonuses. |
+
+The descriptions of the two strikes differ from `reference/`: they promise
+resources only, since a kill pays nothing else (`hub/decisions.md`, "One
+resource").
 
 - `Cost: {cost, 1 decimal} resources`, followed by ` ({reduction as a whole %}% logistics discount)` if the reduction is above 0.
 - `Effectiveness: {effectiveness}%`, followed by ` (includes +{bonus}% from upgrades)` if the bonus is not 0. The full bonus is named even when the 100 limit cut some of it.
@@ -497,12 +508,12 @@ Punctuation in all messages is exact: "—" is an em dash (U+2014), "·" a middl
 ### Worked runs
 
 **A. A hit.** Hostile civilization, powerful, no traits, distance 50.
-Precision and Improved Cloaking bought. Resources 850, upgrade points 30,
-detection 10, threats 10. Relativistic Strike, hit roll 72, salvage rolls 28 and 6.
+Precision and Improved Cloaking owned. Resources 850, detection 10, threats 10.
+Relativistic Strike, hit roll 72, salvage roll 28.
 
 - Cost 80: resources 770. Detection increase 30 × 0.85 × 0.9 = 22.95, so 22; no roll.
 - Effectiveness 60 + 12 = 72. The roll of 72 hits.
-- Confirmed strikes 1, resources 798, upgrade points 36, threats 9, detection 32. The next turn starts.
+- Confirmed strikes 1, resources 770 + 28 = 798, threats 9, detection 32. The next turn starts.
 
 **B. Two misses.** Hostile civilization, powerful and technologically advanced,
 distance 100, no upgrades. Resources 850, detection 20, threats 10, universe
@@ -523,9 +534,7 @@ All belong in `scripts/sim/balance.gd`. These keep the prototype's names:
 |---|---|---|
 | `MAX_DETECTION_LEVEL` | 100 | `GameConstants` |
 | `RELATIVISTIC_CIV_RESOURCE_BONUS` | 28 to 50 | `GameConstants` |
-| `RELATIVISTIC_CIV_UP_BONUS` | 6 to 11 | `GameConstants` |
 | `DIMENSIONAL_CIV_RESOURCE_BONUS` | 45 to 75 | `GameConstants` |
-| `DIMENSIONAL_CIV_UP_BONUS` | 12 to 20 | `GameConstants` |
 | `DESPERATION_COLLAPSE_BONUS` | 35 | `GameConstants` |
 | `FAILURE_WAIT_DETECTION_BONUS` | 12 | `GameConstants` |
 
@@ -579,19 +588,20 @@ The upgrade values in R3 are data owned by `research_and_upgrades.md`.
 7. **The last threat is destroyed.** Threats reach 0 at once; the win comes at the check that ends the next turn's start.
 8. **A second miss with one threat left** makes it two.
 9. **Emergency collapse after a missed Dimensional Collapse** is allowed. Both are paid for, both damage the universe, and each makes its own damage roll.
-10. **The emergency collapse is unaffordable.** Trying it any number of times only repeats the message. Resources can be raised or the cost cut while the choice is pending (a retrieval team, buying Logistics), after which it works. Wait It Out is always available, so the player is never stuck.
-11. **An upgrade bought while the choice is pending** counts for the emergency collapse: its cost, its effectiveness, its stability damage and its detection.
+10. **The emergency collapse is unaffordable.** Trying it any number of times only repeats the message. A retrieval team (`internal_security.md`) can raise resources while the choice is pending, after which it works. Queueing Logistics does not cut the cost in time (R11). Wait It Out is always available, so the player is never stuck.
+11. **An upgrade that becomes owned while the choice is pending** counts for the emergency collapse: its cost, its effectiveness, its stability damage and its detection. In play this happens in one way only: the emergency teleport starts a turn, and the research step of that turn finishes a project. The choice then applies to the new signal (edge case 16).
 12. **Missing a natural source.** The choice is still offered. The first miss adds no detection, waiting adds 12 and no threat, and a second miss, which needs a powerful and advanced source, adds 25 and no threat.
 13. **Powerful natural sources** cost 30 detection when hit.
 14. **Internal stability below 5** falls to 0 for a harmless hit.
 15. **A Hunter missed** follows R10 to R12 like any threat. Its Hunter turns go on counting only as turns start (`hunters.md`).
 16. **The emergency teleport used while a missed Hunter's choice is pending.** The teleport starts a new turn and nothing clears the choice, so it stays pending and applies to the new signal: its cost, its effectiveness and the Wait It Out rolls come from that signal. If the new signal is an anomaly, the emergency collapse is unaffordable (R7) and waiting adds 12 detection and no threat. (Source: `emergency_teleport`, `next_turn`, `_update_ui`.)
 17. **A repeat signature.** Cataloguing it again changes nothing. "An uncatalogued technosignature gains strategic momentum." is shown even though the strike has just catalogued it: the roll does not look at the archive.
+18. **Queueing research while the choice is pending can make the emergency collapse unaffordable.** The price is taken at once and is not refunded. At distance 50 the collapse costs 400: with 450 resources it can be paid for, but after queueing Precision for the Relativistic Strike (80) only 370 are left and it is refused, with the choice still pending. Nothing warns the player. Wait It Out is still available.
 
 ## How to test
 
 Requirements this puts on the build: signals, resources, detection, stability,
-threats and purchased upgrades can be set directly; cost, effectiveness and the
+threats and the owned upgrades can be set directly; cost, effectiveness and the
 detection increase can each be called alone; a strike and a choice can be resolved
 without a scene and without the next turn starting (R13).
 
@@ -617,7 +627,7 @@ threat; "natural" neither.
 | Test | Rule | How the outcome is fixed | Expect |
 |---|---|---|---|
 | T1 | R2 | None needed | Labels and message names as in the tables |
-| T2 | R3 | Set purchased upgrades: none, then each upgrade in turn | Sums and products of R3; an upgrade of one weapon leaves the other three unchanged |
+| T2 | R3 | Set the owned upgrades: none, then each upgrade in turn; then one in progress and one in the queue, none owned | Sums and products of R3; an upgrade of one weapon leaves the other three unchanged; the last case gives the values of "With no upgrade" |
 | T3 | R3, R4 | Pass upgrade data (test data, not the game's) with reductions 0.3 and 0.4 on one weapon | Reduction 0.55, not 0.7 |
 | T4 | R4 | Set distance and Logistics; no rolls | All 24 costs in the table, ±0.001 |
 | T5 | R4 | Distance 50; set powerful, each trait, and `is_hunter` in turn | Cost unchanged |
@@ -632,28 +642,28 @@ threat; "natural" neither.
 | T14 | R7 | Set in turn: game over; choice pending; resources just below the cost (cost − 0.01) | Refused with no message, no message, message 3. All state and `rng.state` unchanged. |
 | T15 | R7 | Quantum Spy, hive mind, resources 0; then 850 | Message 3; then message 4. Nothing else changes, archive included. |
 | T16 | R7 | Set resources to the value the cost function returns | Accepted; resources 0 before any salvage (use a natural source) |
-| T17 | R7 | An anomaly on the scope, resources 1,000,000, every upgrade bought, each weapon | Refused with message 3; nothing changes |
+| T17 | R7 | An anomaly on the scope, resources 1,000,000, every upgrade owned, each weapon | Refused with message 3; nothing changes |
 | T18 | R8 | Dimensional Collapse; seeds for damage rolls 5, 10 and 15, at each of the three upgrade levels | Damage 5, 10, 15; 4, 8, 12; 2, 5, 8, and the message names it |
 | T19 | R8 | Pass upgrade data (test data) with stability multiplier 0.1; seed for damage roll 5 | Damage 1 |
 | T20 | R8 | Dimensional Collapse on a powerful signal, distance 50; seed for damage 10, hit roll 71 | A miss, yet resources down 400 and universe stability down 10 |
 | T21 | R8 | Relativistic Strike on a powerful signal: seeds for hit rolls 60 and 61 | Hit; miss |
 | T22 | R8 | As T21, uncatalogued signature | Catalogued in both |
 | T23 | R8 | Relativistic Strike | Universe stability unchanged; no stability message |
-| T24 | R8 | For a hit and a miss of each strike, replay the calls of the R8 table on a second generator with the same seed | Both generators end with the same `rng.state` |
-| T25 | R9 | Worked run A; seed: hit roll 72, salvage 28 and 6 | Every value in the run |
+| T24 | R8 | For each strike: a hit on a hostile civilization, a hit on a natural source, and a miss. Replay the calls of the R8 table on a second generator with the same seed | Both generators end with the same `rng.state`. The hit on the civilization has exactly one salvage roll, the others none. |
+| T25 | R9 | Worked run A; seed: hit roll 72, salvage 28 | Every value in the run |
 | T26 | R9 | Harmless, internal stability 80, seed for a hit; again at 3 | 75, then 0. Threats unchanged; confirmed strikes up 1; salvage given; the two messages, after the salvage message |
 | T27 | R9 | Natural, seed for a hit with `randf() < 0.3` | Only the cost, detection +10, the catalogue and one message change |
-| T28 | R9 | 20,000 strikes of each kind on a hostile, fragile civilization (100%, so every one hits), from one fixed seed, resources reset each time | Every salvage value within its range, both ends of each range seen |
+| T28 | R9 | 20,000 strikes of each kind on a hostile, fragile civilization (100%, so every one hits), from one fixed seed, resources reset each time | Salvage always within 28 to 50 for a Relativistic Strike and 45 to 75 for a Dimensional Collapse, both ends of each range seen |
 | T29 | R9 | A Hunter that is a civilization, seed for a hit | No salvage, no confirmed strike, threats unchanged; detection up 30. The rest is in `hunters.md`. |
 | T30 | R6, R10 | Hostile and powerful, detection 10; seed: hit roll above 60 | Detection 30, not 40 or 60. Both messages in order; choice pending; signal unchanged; next step `CHOICE_PENDING` |
 | T31 | R6, R10 | Harmless, then natural; seed: `randf() < 0.3`, hit roll above 90 | Detection unchanged; choice pending |
-| T32 | R10 | Hostile, Precision, Silent and Improved Cloaking bought, powerful; seed for a miss | Detection +20 exactly |
+| T32 | R10 | Hostile, Precision, Silent and Improved Cloaking owned, powerful; seed for a miss | Detection +20 exactly |
 | T33 | R11 | Choice pending: try each weapon and Do Nothing | Nothing changes; no message; no roll |
 | T34 | R11 | No choice pending; then game over with one pending: try both choices | Nothing changes |
 | T35 | R11 | Choice pending, resources 0: emergency collapse twice; then set resources 850 and choose it again with a seed for a hit | Message twice, still pending, nothing else changed, no roll; then carried out |
 | T36 | R11 | Choice pending; set signals plain, powerful, advanced, powerful and advanced; last one with Void, then both upgrades | Emergency effectiveness 100, 100, 100, 85, 97, 100 |
-| T37 | R11 | Choice pending on a hostile, powerful, advanced signal at distance 50; seed: damage 10, hit roll 85, any salvage | Hit: resources −400 and salvage in 45 to 75 and 12 to 20, stability −10, threats −1, detection +30, choice no longer pending |
-| T38 | R11 | Choice pending with resources 450, distance 100; buy Logistics for Dimensional Collapse, then set resources to 500 | Cost 600 and refused; then 492 and accepted |
+| T37 | R11 | Choice pending on a hostile, powerful, advanced signal at distance 50; seed: damage 10, hit roll 85, any salvage | Hit: resources −400 and salvage in 45 to 75, stability −10, threats −1, detection +30, choice no longer pending |
+| T38 | R11 | Choice pending on a powerful, advanced signal at distance 100, resources 500, no upgrades: choose the emergency collapse. Then put Logistics and Void for Dimensional Collapse directly into the owned set and choose it again, any seed | Cost 600, effectiveness 85%, refused, still pending; then 492 and 97%, accepted |
 | T39 | R11 | Wait It Out, hostile. Seeds: first `randf() < 0.55`; first `>= 0.55` and second `< 0.35`; first `>= 0.55` and second `>= 0.35` | Threats +1 with the "threat matrix" message and one roll; +1 with the "strategic momentum" message; +0. Detection +12 each time. |
 | T40 | R11 | Wait It Out, harmless: seeds `randf() < 0.35`, then `>= 0.35`. Natural: any seed. Hunter that is not a civilization: `randf() >= 0.55` | +1, +0; +0 with no roll; +0 with one roll. Detection +12 each time. |
 | T41 | R11 | Statistical, Wait It Out: hostile, harmless | Threat added in 0.7075, 0.35 |
@@ -670,10 +680,15 @@ threat; "natural" neither.
 | T52 | R14 | Missed Relativistic Strike on a powerful, advanced signal at distance 100 | The emergency text with `Relativistic strike`, `600.0` and `85%`; the waiting text; the title, and the Hunter title for a Hunter |
 | T53 | R1 | Collect the messages of every test above | Word for word as given; none contains `<` or `[` |
 | T54 | Edge case 16 | Choice pending on a Hunter; put a harmless signal on the scope as the teleport does; Wait It Out | One roll, against 0.35: the new signal is the one judged |
-| T55 | Numbers | None needed | A test reads each constant and compares it with the tables |
+| T55 | Numbers | None needed | A test reads each constant and compares it with the tables. The two salvage ranges are the only salvage constants. |
 | T56 | R14 | None needed | The four descriptions, word for word, with their line breaks |
 | T57 | R14 | Relativistic Strike, distance 50: resources 80, then 79.99, then 80 with the game over. Quantum Spy, hive mind, resources 850. Choice pending, distance 100: resources 600, then 599.99. | Available, not, not. Available, at 0%. Emergency button available, then not; Wait It Out available both times. |
 | T58 | R9 | A new game, after one with confirmed strikes | Confirmed strikes 0 |
+| T59 | R9 | One upgrade owned, one in progress with progress 1, one in the queue. A hit on a hostile civilization with each strike, seed for a hit, without the next turn starting | **A kill changes no currency other than resources.** They change by −cost and + the amount in the salvage line: 28 to 50 for a Relativistic Strike, 45 to 75 for a Dimensional Collapse. The line is `Salvage from confirmed civilization: +{resources} resources.` The owned set, the item in progress, its progress and the queue are unchanged. |
+| T60 | R11, edge case 10 | Choice pending on a natural signal at distance 50, resources 380: emergency collapse. Then a retrieval team, seed: `randf() < 0.6`, `randi_range(20, 80)` = 80. Then the emergency collapse again, any seed (it is at 100%) | Refused, still pending; resources 380 − 50 + 80 = 410; then accepted, resources 10 |
+| T61 | R11, edge case 18 | Choice pending on a natural signal at distance 50, resources 450: queue Precision for the Relativistic Strike, then emergency collapse; then Wait It Out | Queued, resources 370; refused with the insufficient-resources message, still pending, resources still 370, `rng.state` unchanged; then accepted |
+| T62 | R11 | Choice pending on a powerful, advanced signal at distance 50, resources 1,000, no upgrades: read the emergency cost and effectiveness, queue Void for Dimensional Collapse, read them again | 400 and 85% both times; resources 800; Void is in progress, not owned |
+| T63 | Edge cases 11, 16 | Choice pending on a Hunter, Emergency Teleport owned, Logistics for Dimensional Collapse in progress with progress 2, detection 10, internal stability 80, resources 850. Use the teleport. Try seeds 1, 2, 3 and so on, each from the same state, until the new signal is ordinary; fail after 5,000. Then the emergency collapse. | After the teleport: Logistics owned, choice still pending, resources 850 − 250 + 7 = 607, emergency cost 200 × (1 + distance / 50) × 0.82 with the new signal's distance (±0.001). Then accepted at that cost. |
 
 R15 is appearance only and is checked by looking at the interface.
 
@@ -681,10 +696,12 @@ R15 is appearance only and is checked by looking at the interface.
 
 1. **The Stealth Probe and Quantum Spy are not strikes.** In the prototype they go through the same steps as a strike: a success counts as a kill, and a failure offers the emergency choice. `hub/decisions.md` ("Reconnaissance and the intel readout") replaces that; see `reconnaissance.md`. Their cost, effectiveness and detection (R3 to R7) are the prototype's.
 2. **No one-second pause** after a hit (`hub/decisions.md`, "No timers in the rules").
-3. **Plain values and plain text instead of HTML**, with the prototype's words (`hub/decisions.md`, "Rules never return markup").
+3. **Plain values and plain text instead of HTML**, with the prototype's words except where item 7 says otherwise (`hub/decisions.md`, "Rules never return markup").
 4. **Ids instead of display texts.** The prototype identifies a choice by its button text (`hub/decisions.md`, "Display names and internal ids are distinct").
 5. **Anomalies are refused outright.** In the prototype they are protected only by the price of 99999 and the hidden buttons, so with enough resources and an effectiveness upgrade the rule would let one be struck. Ordinary play cannot get there (`hub/decisions.md`, "Anomalies cannot be targeted").
 6. **Random sequences need not match Python's** (`hub/decisions.md`, "Randomness is injected").
+7. **Resources are the only salvage** (R8, R9, R14). This replaces the part the prototype's research economy had in a kill: a hit on a civilization makes one salvage roll instead of two, and the salvage line and the descriptions of the two strikes name resources only. The resource ranges are the prototype's. (`hub/decisions.md`, "One resource".)
+8. **An upgrade cannot become owned while a choice is pending**, except in a turn started by the emergency teleport (R11, edge case 11). In the prototype's research economy the player could get one at that moment and use it for the emergency collapse. (The same decision.)
 
 ## Open questions
 
@@ -697,3 +714,5 @@ Each has a default, which is what this spec says and what gets built.
 5. **Should the second Wait It Out roll apply only to uncatalogued civilizations, as its message says?** Default: no, as in the prototype. The strike has always just catalogued the signature, so that condition would mean the roll never happened.
 6. **"The signal remains on scope — unresolved." is untrue** for anything but a Hunter, since the next signal replaces it. Default: keep the words.
 7. **Should costs be rounded to what the screen shows?** Default: no, as in the prototype (edge case 2).
+8. **Should the player be warned when queueing research would make the emergency collapse unaffordable?** Default: no; the research is simply paid for (edge case 18).
+9. **Are the new words of the two strike descriptions right?** The decision gives none. Default: the prototype's sentences with only the removed bonus taken out (R14).
