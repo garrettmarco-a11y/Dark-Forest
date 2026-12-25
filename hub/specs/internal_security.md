@@ -322,13 +322,30 @@ the teleport:
 4. Both options act on the new target, by the rules in `weapons.md`. The cost and effectiveness of the collapse, and the chances and results of either option, are those of the new signal, not of the Hunter that is gone.
 5. Making the choice clears it and the game goes on normally.
 
-If the new turn brings an **anomaly**, the pending choice comes first:
+The new turn can put three special things in front of the player. Which target
+the choice is about depends only on what is on the scope, never on whether an
+anomaly is active.
+
+**An anomaly, and no Hunter arriving on the same turn.** The anomaly is on the
+scope, so the choice is about it:
 
 - The player is offered the two failed-strike options and not the anomaly's own choices. The anomaly's choices are refused while the other is pending. (`_update_ui` shows the failure buttons in preference to the event buttons.)
-- "Emergency Dimensional Collapse" cannot be paid for: an anomaly's cost is 99999 (`SpecialEvent.get_weapon_cost`). It is refused with `Insufficient resources for emergency dimensional collapse.` and the choice stays pending. Refuse it for any anomaly, whatever the player's resources.
+- "Emergency Dimensional Collapse" cannot be paid for: an anomaly's cost is 99999 (`SpecialEvent.get_weapon_cost`). It is refused with `Insufficient resources for emergency dimensional collapse.` and the choice stays pending. Refuse it whenever the target on the scope is an anomaly, whatever the player's resources.
 - "Wait It Out" has its usual effect on detection, adds no threat, since an anomaly is neither a threat nor a civilization, and starts the next turn. The anomaly is then gone without having been answered.
 
-If the new turn brings a **new Hunter**, the choice is about that Hunter.
+**A new Hunter, and no anomaly.** The choice is about that Hunter, by the rules
+in `weapons.md` for a strike on a Hunter.
+
+**An anomaly and a new Hunter on the same turn.** `next_turn` first makes the
+anomaly active and puts it on the scope; the arrival check in
+`_process_turn_events` then replaces it on the scope with the Hunter, and the
+anomaly stays active behind it. This needs detection of at least
+`HUNTER_SPAWN_THRESHOLD` (`hunters.md`). The choice is about the Hunter:
+
+- The player is offered the two failed-strike options. The anomaly's own choices are refused, as above.
+- "Emergency Dimensional Collapse" costs what it costs against the Hunter. It is accepted if the player can pay that, and is carried out against the Hunter. If not, it is refused with the line above and stays pending. The active anomaly does not prevent it.
+- "Wait It Out" treats the Hunter as the threat it is: detection rises as usual, and a threat can be added, with the first roll at the 0.55 chance for a threat (`handle_failure_choice`; `weapons.md`).
+- Either option, once accepted, brings the next turn, and that removes the anomaly. **The anomaly always goes unanswered.** After "Wait It Out" the Hunter is on the scope again, with one turn less on its countdown.
 
 If the new turn ends the game, nothing is pending any more
 (`_show_game_over_overlay`).
@@ -446,10 +463,10 @@ The log lines, all of them:
 6. **Penalty and Hunter arrival.** The arrival check comes before the penalty in the same turn. Detection that the penalty lifts to the arrival threshold can bring a Hunter from the next turn on, not in this one.
 7. **The penalty can end the game.** Detection at 99 with a penalty of 1 becomes 100, and the ending check of the same turn finds it. At 99.5 with a penalty of 0.05 it is 99.55 and the game goes on.
 8. **On the turn the game ends** the stability step has still run in full, including the decay.
-9. **A Hunter that arrived with an anomaly.** Both are present: the Hunter is on the scope and the anomaly's choice is waiting. The teleport is allowed. The next turn removes the anomaly unanswered, as every new turn does (`next_turn`).
+9. **A Hunter that arrived with an anomaly.** Both are present: the Hunter is on the scope and the anomaly's choice is waiting. The teleport is allowed. The next turn removes the anomaly unanswered, as every new turn does (`next_turn`). If the pair arrives through a teleport made while a failed-strike choice was pending, that choice is also waiting; it comes first and is about the Hunter (R13).
 10. **Teleport at stability below 20.** Allowed; stability becomes 0.
 11. **Teleport with detection already 100** (possible after reconnaissance, `reconnaissance.md` R7). Allowed; the check at the end of the new turn then ends the game.
-12. **Teleport and a new Hunter in the same turn.** Possible, and the teleport is then spent. The new Hunter has its full countdown.
+12. **Teleport and a new Hunter in the same turn.** Possible, and the teleport is then spent. The new Hunter has its full countdown. A failed-strike choice still pending is then about the new Hunter, also when an anomaly arrived with it (R13).
 13. **Retrieval while a choice is pending.** The resources can make the emergency collapse affordable. The choice's cost is compared with resources when the choice is made, not when the strike failed.
 14. **An upgrade that is researched but not bought** does not unlock its action.
 15. **Floating-point sums.** Repeated penalties add up with the usual tiny errors. Compare with `is_equal_approx` in tests, and with plain `>=` in the rules.
@@ -542,12 +559,16 @@ active.
 | T31 | R7 | None needed. HUNTER state, secret police off, game over; all five actions | All refused; log, all fields, resources, turn and `rng.state` unchanged |
 | T32 | R7 | None needed. Ask whether each action would be refused in the states of T13, T15, T19, T22, T23, T26 and T31 | The reason of the first check that fails; no line and no change |
 | T33 | R13 | HUNTER state, stability 100, a failed-strike choice pending; try seeds until the new signal is ordinary and not a civilization | Turn 7; stability 80; detection 10; the choice still pending. A strike, a probe and taking no action are refused; scramblers are accepted. Then "Wait It Out" is accepted: turn 8, nothing pending, detection 22 (the 12 of `weapons.md`, and no penalty at 80). |
-| T34 | R13 | The same, trying seeds until the new turn brings an anomaly; resources set to 1,000,000 after the teleport | The anomaly's own choices are refused. The emergency collapse is refused with the insufficient-resources line and stays pending. "Wait It Out": threats remaining unchanged, turn 8. |
-| T35 | R13 | As T33, detection 60, trying seeds until a new Hunter is active | The choice is pending and the new Hunter is on the scope |
+| T34 | R13 | The same (detection 10, so no Hunter can arrive), trying seeds until the new turn brings an anomaly; resources set to 1,000,000 after the teleport | The anomaly's own choices are refused. The emergency collapse is refused with the insufficient-resources line and stays pending. "Wait It Out": threats remaining unchanged, turn 8. |
+| T35 | R13 | As T33, detection 60, trying seeds until a new Hunter is active and no anomaly is | The choice is pending and the new Hunter is on the scope |
 | T36 | R13 | As T33, stability 0, detection 99, any seed | The game is over, "Detected"; nothing pending |
 | T37 | R7, R12 | HUNTER state with an anomaly's choice also waiting, any seed | Teleport accepted; turn 7; the old anomaly's choice is gone |
 | T38 | R14 | None needed. Read the status values at the start, and after buying two scrambler levels, the police and three decoys | `Signal Scrambler Level: 0 / 3`, `Secret Police: Inactive`, `Retrieval Teams: 1`, `Decoys Available: 0`; then `2 / 3`, `Active`, `1`, `3` |
-| T39 | R1, Numbers | None needed. Collect all log lines from the tests above; read each constant | The texts equal the table exactly; no line contains `<` or `[`; the constants equal the tables |
+| T39 | R1, Numbers | None needed. Collect all log lines from all the other tests; read each constant | The texts equal the table exactly; no line contains `<` or `[`; the constants equal the tables |
+| T40 | R13 | As T33, detection 60, resources 5,000, trying seeds until an anomaly **and** a new Hunter are both active. This state is the start of T41 and T42. | Turn 7; resources 4,757; stability 80; detection 60; the choice pending; the new Hunter, not the anomaly, on the scope, with `HUNTER_DURATION_TURNS` turns left. The anomaly's own choices are refused and change nothing. |
+| T41 | R13 | From T40, the emergency collapse: with resources set to 10; then with resources 4,757, any seed | First: refused with the insufficient-resources line, still pending, turn 7, nothing spent. Second: accepted; turn 8; nothing pending; resources 4,757 − the collapse's cost against the Hunter + 7; universe stability lower; the old anomaly no longer active and never answered. |
+| T42 | R13 | From T40, "Wait It Out", `rng.seed` set just before it: randf 0.0–0.55; then in a fresh copy randf 0.55–1.0 followed by randf 0.35–1.0 | Threats remaining 1 higher; then unchanged. Both times: turn 8, detection 72, nothing pending, no anomaly active, the same Hunter on the scope with one turn less left. |
+| T43 | R7 | NOTHING for the retrieval team, otherwise none needed. HUNTER state, secret police off: scramblers, police, retrieval, decoy | All accepted; the Hunter still active and on the scope with 5 turns left; turn 6; `teleport_used` false |
 
 ## Differences from the prototype
 
@@ -561,8 +582,9 @@ active.
    - level 1: 5: 3.2 → 3.3; 25: 2.2 → 2.3; 41: 1.4 → 1.5; 45: 1.2 → 1.3; 65: 0.2 → 0.3
    - level 2: 15: 2.2 → 2.3; 35: 1.2 → 1.3; 55: 0.2 → 0.3
    - level 3: 5: 2.2 → 2.3; 25: 1.2 → 1.3; 45: 0.2 → 0.3
-7. **An anomaly refuses the emergency collapse whatever the resources** (R13). In the prototype the impossible cost of 99999 does this. The result is the same for any sum a player can reach.
+7. **With an anomaly on the scope, the emergency collapse is refused whatever the resources** (R13). This does not apply when a Hunter has taken the anomaly's place on the scope. In the prototype the impossible cost of 99999 does this. The result is the same for any sum a player can reach.
 8. **Random sequences need not match Python's** (`hub/decisions.md`, "Randomness is injected").
+9. **An anomaly's own choices are refused by rule while a failed-strike choice is pending** (R13). In the prototype `handle_event_choice` does not check this; only the buttons shown by `_update_ui` hold it. Same decision as item 1.
 
 Kept although it looks unintended, by `hub/decisions.md`, "Oddities kept for now":
 stability decays every turn until the secret police are bought and never by
@@ -572,7 +594,7 @@ itself afterwards.
 
 Each has a default, which is what this spec says and what gets built.
 
-1. **Should the teleport cancel a failed-strike choice that is pending against the Hunter?** Default: no, as in the prototype. The turn advances and the choice is still pending on the new signal, which the player has not struck (R13). It looks unintended: the player must spend a collapse on, or take 12 detection from, a signal unrelated to the failure, and an anomaly that arrives then cannot be answered. The alternative is for the teleport to clear the choice.
+1. **Should the teleport cancel a failed-strike choice that is pending against the Hunter?** Default: no, as in the prototype. The turn advances and the choice is still pending on the new signal, which the player has not struck (R13). It looks unintended: the player must spend a collapse on, or take 12 detection from, a signal unrelated to the failure, and an anomaly that arrives then cannot be answered, whether or not a new Hunter arrives with it. The alternative is for the teleport to clear the choice.
 2. **Should the refusals the prototype holds only by hiding a button have a message?** This covers a missing upgrade, no active Hunter, and the game being over. Default: no message, since the prototype has no words for them and the button is not shown.
 3. **Should the penalty in the log be rounded exactly as Python does?** Default: no; use Godot's own formatting, which differs by 0.1 in the 17 cases above, in the text only.
 4. **Should the retrieval team count mean anything?** Default: no. It is shown as 1 and never changes, as in the prototype.
