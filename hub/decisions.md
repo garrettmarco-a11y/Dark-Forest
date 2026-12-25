@@ -29,9 +29,9 @@ Where the Godot build must differ from `reference/` in Stage 1.
 
 ## Reconnaissance and the intel readout
 
-Drafted from the owner's notes on a later version of the Python game that has
-been lost. This replaces the prototype's behaviour, in which a successful probe
-or spy counts as a kill.
+Decided by the owner on 2026-12-25, from his notes on a later version of the
+Python game that has been lost. This replaces the prototype's behaviour, in
+which a successful probe or spy counts as a kill.
 
 - **The Stealth Probe and the Quantum Spy gather intelligence and nothing else.** They never neutralize a target, never change the number of threats remaining, and grant no salvage.
 - **Using one does not end the turn.** The same signal stays on the scope and the player may then use the other, strike, or take no action. Each of the two may be used once on a signal.
