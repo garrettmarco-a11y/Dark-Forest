@@ -12,7 +12,7 @@ Owned by other specs, and only referred to here:
 - `archive.md`: the archive, and taking no action.
 - `weapons.md`: strikes and the failed-strike choice.
 - `reconnaissance.md`: the Stealth Probe and the Quantum Spy. (The spy probe here is an anomaly and has nothing to do with them.)
-- `research_and_upgrades.md`: the cost and effect of "Decode Ghost Signal".
+- `research_and_upgrades.md`: the price and effect of "Decode Ghost Signal".
 - `internal_security.md`: internal stability, scramblers, secret police, retrieval teams, decoys, the emergency teleport.
 - `hunters.md`: a Hunter arriving on an anomaly's turn.
 - `turn_and_endings.md`: the full order of a turn, the ending check and the list of endings.
@@ -194,11 +194,11 @@ While an anomaly is waiting for a choice:
 | Stealth Probe, Quantum Spy | No. Refused (`reconnaissance.md`) |
 | Do Nothing | No. Refused (`archive.md`); Ignore takes its place |
 | Frequency analyzer (Stage 2) | No |
-| Queueing research, buying upgrades | Yes (`research_and_upgrades.md`) |
+| Queueing research | Yes (`research_and_upgrades.md` R6) |
 | Scramblers, secret police, retrieval teams, decoys | Yes, on their usual terms (`internal_security.md`) |
 | Emergency teleport | On its usual terms, so only when a Hunter has arrived this turn (`internal_security.md`) |
 
-Research, upgrades and internal security, apart from the teleport, leave the
+Queueing research and using internal security, apart from the teleport, leave the
 anomaly waiting and do not advance the turn.
 
 The failed-strike choice cannot arise from an anomaly, because no strike can be
@@ -233,8 +233,9 @@ As in `weapons.md` R13, resolving a choice must be callable without the next tur
 starting, so that its effects can be tested alone. It reports what comes next:
 `NEXT_TURN`, `GAME_OVER`, or `PLAYER_ACTS` for a refusal. There are no timers.
 
-No choice catalogues a signature, changes the threats remaining or the confirmed
-strikes, or changes research points or upgrade points.
+No choice in itself catalogues a signature, or changes the threats remaining, the
+confirmed strikes, the research in progress, the research queue or the owned
+upgrades.
 
 ### R8. Ghost signal
 
@@ -247,7 +248,7 @@ strikes, or changes research points or upgrade points.
 3. Resources go up by the gain.
 4. Log `Probe reveals a destroyed system. Recovered {gain} resources from debris.`
 5. Log `The ghost signal's data is available under Special Projects in Research.`
-6. Reveal "Decode Ghost Signal" for the game in progress, with the operation in `research_and_upgrades.md` R13. If it is already revealed, researched or bought, this changes nothing; steps 2 to 5 are the same.
+6. Reveal "Decode Ghost Signal" for the game in progress, with the operation in `research_and_upgrades.md` R13. If it is already revealed, this changes nothing, whether the project is available, queued, in progress or owned; steps 2 to 5 are the same. Revealing it adds no threat: the project does that when it finishes (`research_and_upgrades.md` R13).
 7. The next turn starts.
 
 The reveal belongs to the game in progress. New Game hides the project again, and
@@ -406,7 +407,7 @@ weapon cost of an anomaly (`SpecialEvent.get_weapon_cost`) belongs to `weapons.m
 7. **A Hunter arrives on the anomaly's turn.** The Hunter goes on the scope, but the anomaly is still waiting: its choices are the ones offered, and they work exactly as in R8 to R10 and do nothing to the Hunter. The next turn then belongs to the Hunter, with no anomaly roll. What is displayed is for `hunters.md`. (Source: `_process_turn_events`, `_update_ui`.)
 8. **A failed-strike choice carried over.** If the player misses a Hunter and then uses the emergency teleport, the failed-strike choice stays pending on whatever comes next (`weapons.md`, edge case 16). If that is an anomaly, only the failed-strike choice is offered, and the anomaly's choices are refused (R7, check 3). Wait It Out then starts the next turn and the anomaly is lost. (Source: `_update_ui`, which shows the failure buttons in preference to the anomaly's.)
 9. **The emergency teleport while an anomaly waits.** It starts a new turn, so the anomaly is gone unanswered: no message and no effect.
-10. **A second ghost signal in one game.** Investigate pays again and logs both messages again, though the project may already be bought.
+10. **A second ghost signal in one game.** Investigate pays again and logs both messages again, though the project may already be queued, in progress or owned.
 11. **The same choice sent twice** (a double click). The second is refused, unless the next turn has already brought an anomaly that offers it; then it is a choice about that one. The interface should therefore rebuild its buttons each turn.
 12. **"Investigate" and "Ignore" belong to more than one anomaly.** What they do depends on the anomaly on the scope.
 13. **A crisis with no threats remaining** would be a victory, because the ending check looks at threats first (`turn_and_endings.md`). It cannot happen in play: the game would have ended at the last check.
@@ -414,10 +415,10 @@ weapon cost of an anomaly (`SpecialEvent.get_weapon_cost`) belongs to `weapons.m
 ## How to test
 
 Requirements this puts on the build: a test can put each type of anomaly on the
-scope directly, waiting, with no roll; set every value directly; start a turn with
-its own `rng`; resolve a choice without the next turn starting, and also with it;
-and read the log lines with their turn numbers. The choice of type (R3) can be
-called alone. No scene is needed.
+scope directly, waiting, with no roll; set every value directly, the owned
+upgrades included; start a turn with its own `rng`; resolve a choice without the
+next turn starting, and also with it; and read the log lines with their turn
+numbers. The choice of type (R3) can be called alone. No scene is needed.
 
 **Fixing the rolls.** Search for a seed; do not subclass `RandomNumberGenerator`.
 Set up the state, then set `rng.seed` just before the action, so that the action's
@@ -464,9 +465,9 @@ stamped with the ended turn's number. In-play tests keep detection at 0, interna
 stability at 80 or more and threats at 10 unless stated, so that no Hunter arrives
 and no other ending interferes.
 
-"Nothing else changes" covers resources, research points, upgrade points,
-detection, threats, both stabilities, confirmed strikes, the archive and what is
-revealed.
+"Nothing else changes" covers resources, detection, threats, both stabilities,
+confirmed strikes, the archive, the research in progress and its progress, the
+research queue, the owned upgrades and what is revealed.
 
 | Test | Rule | How the outcome is fixed | Expect |
 |---|---|---|---|
@@ -482,13 +483,13 @@ revealed.
 | T10 | R5 | Put each type on the scope; read the readout twice | The texts exactly; no roll |
 | T11 | R6 | Put each type on the scope | The choices, in order, with labels and descriptions as in the table |
 | T12 | R6 | Each type waiting, resources 1,000: try both strikes, both reconnaissance weapons and Do Nothing | All refused; the anomaly still waiting; no failed-strike choice pending; resources, detection, archive, threats and turn number unchanged; no roll |
-| T13 | R6 | Each type waiting, ample points and resources: queue a research, buy an unlocked upgrade, upgrade scramblers, establish secret police, deploy a retrieval team (any seed) | All accepted; the anomaly still waiting; turn number unchanged |
+| T13 | R6 | Each type waiting, ample resources: queue a research, upgrade scramblers, establish secret police, deploy a retrieval team (any seed) | All accepted; the anomaly still waiting; turn number unchanged |
 | T14 | R8 | Ghost, Investigate alone, resources 500; seeds for gains 100, 175 and 250 | Resources 600, 675, 750; the two messages in order with the gain; project revealed; next step `NEXT_TURN`; readout now the stage 1 text and no choices offered; nothing else changes |
 | T15 | R8 | Ghost, Investigate in play, any seed | Turn number up by 1; the readout is the new signal's |
 | T16 | R8 | Ghost, Ignore alone, then in play | One message; no roll; project still hidden; nothing else changes; `NEXT_TURN`. In play the turn number goes up by 1. |
-| T17 | R8 | Ghost, Investigate, with the project already revealed, then already bought | Gain and both messages as before; the project's state unchanged |
+| T17 | R8 | Ghost, Investigate alone, with the project already revealed; then in the queue, in progress, and owned, each set directly | Gain and both messages as before; the project's state unchanged |
 | T18 | R9 | Spy probe, Attack alone, detection 0, 84, 85 and 95 | 15, 99, 100, 100; one message; no roll; `NEXT_TURN` and the game not over each time; nothing else changes |
-| T19 | R9 | Attack alone from detection 0 with Improved Cloaking bought | Detection 15 |
+| T19 | R9 | Attack alone from detection 0 with Improved Cloaking owned (set directly) | Detection 15 |
 | T20 | R9, edge case 1 | Attack in play from detection 85, any seed | Turn number up by 1 and its income received; then the game is over with "Detected" |
 | T21 | R9 | Spy probe, Ignore in play, detection 0; `seed_for_roll(0.0, 0.1)` | Three messages in order: the ignoring line, "CRISIS!", "DISASTER! A powerful civilization..."; detection 100; game over, a defeat, title "Detected"; turn number unchanged; exactly one roll |
 | T22 | R9 | Spy probe, Ignore alone; `seed_for_roll(0.1, 1.0)`; then in play | Two messages in order; detection unchanged; one roll; nothing else changes; `NEXT_TURN`. In play the turn number goes up by 1. |
@@ -511,7 +512,7 @@ revealed.
 | T39 | R8, R11 | Reveal the project by Investigate, then New Game | Hidden, and cannot be queued |
 | T40 | R7 | Each of the eight choices alone, both outcomes where there is a roll, with an empty archive and then one holding three signatures | The archive as it was. No choice catalogues a signature. |
 | T41 | Edge case 7 | Anomaly waiting and a Hunter active with 10 turns left, set directly; each choice that cannot end the game | The same effects as without the Hunter; the Hunter is on the scope next turn |
-| T42 | R11, edge case 9 | Spy probe waiting, Hunter active, teleport bought, resources 250, `seed_for_roll(0.12, 1.0)`; use the teleport | A new turn with an ordinary signal; no anomaly waiting; none of the probe's messages |
+| T42 | R11, edge case 9 | Spy probe waiting, Hunter active, Emergency Teleport owned (set directly), resources 250, `seed_for_roll(0.12, 1.0)`; use the teleport | A new turn with an ordinary signal; no anomaly waiting; none of the probe's messages |
 | T43 | R1 | Collect the messages of every test above | Word for word as given; none contains `<` or `[` |
 | T44 | Numbers | None needed | A test reads each constant and compares it with the tables |
 

@@ -31,9 +31,9 @@ has a banner above it (`signals.md`). The Hunter stays on the scope every turn,
 and no other signal arrives until it is gone. The player can:
 
 - **strike it.** A hit destroys it, unless the player owns a decoy. Then the decoy is used up and the Hunter stays.
-- **use the emergency teleport**, if it has been bought and not used. The Hunter loses the trail.
+- **use the emergency teleport**, if the Emergency Teleport upgrade is owned and the teleport has not been used. The Hunter loses the trail.
 - **take no action**, which uses up a turn.
-- use research, upgrades and internal security, which use no turn, and reconnaissance, which uses no turn and achieves nothing.
+- queue research and use internal security, which use no turn, and use reconnaissance, which uses no turn and achieves nothing.
 
 The player has 10 turns, counting the one on which the Hunter arrives. After
 that the Hunter finds the post and the game is lost.
@@ -123,7 +123,7 @@ that turn. Then, until the turn ends:
 | Buttons | the anomaly's choices, with their own labels and descriptions |
 | The anomaly's own description | not shown |
 | Strikes, reconnaissance, Do Nothing | not offered; if tried, refused with no message, no roll and no change |
-| Research, upgrades, internal security, the teleport | available as usual |
+| Queueing research, internal security, the teleport | available as usual |
 
 The choices act on the anomaly exactly as without a Hunter (`anomalies.md`).
 None of them touches the Hunter. Then:
@@ -175,10 +175,12 @@ whose choice is still pending has not used one yet.
 
 It is the same object each turn: the same phase, origin, modulation, distance,
 traits, range error and confidence, and whether it is a civilization. So the
-costs and effectiveness of the weapons against it change only when the player
-buys upgrades. Only three things about it change from turn to turn: the
-countdown, the estimate (once, R3), and the archive status, once it is
-catalogued.
+costs and effectiveness of the weapons against it change only when an upgrade
+becomes owned. Turns pass while the Hunter is on the scope, so a project can
+finish then, in step 4 of R2, and its effect applies against this same Hunter
+from that moment (`research_and_upgrades.md` R8). Only three things about it
+change from turn to turn: the countdown, the estimate (once, R3), and the
+archive status, once it is catalogued.
 
 ### R7. Running out of time
 
@@ -383,7 +385,8 @@ a Hunter (`signals.md`).
 
 Requirements this puts on the build: a test can start a game with its own `rng`;
 put a Hunter with every field set directly on the scope, with any countdown; set
-detection, threats remaining, decoys, resources, internal stability and upgrades;
+detection, threats remaining, decoys, resources, internal stability and the owned
+upgrades;
 start a turn; resolve a strike without the next turn starting (`weapons.md`); and
 read all state and the log. The Hunter part of a turn, steps 5 and 6 of R2, can
 be called alone. No scene is needed.
@@ -394,7 +397,7 @@ be called alone. No scene is needed.
 - *By result*, for whole turns, where the number of draws varies: for seed 1, 2, 3 and so on, set up a fresh game, start the turn, and stop at the first seed that gives the wanted arrival (for example "a spy probe and a Hunter"). Then check everything else. Fail if none is found below 100,000.
 
 Unless stated, a test starts from: turn 12, detection 60, threats remaining 10,
-resources 5000, no decoys, no upgrades, universe stability 100, internal
+resources 5000, no decoys, no upgrades owned, universe stability 100, internal
 stability 100 with the secret police active (so detection does not rise and
 stability does not decay by themselves), no research, an empty archive.
 
@@ -425,24 +428,24 @@ or less, or 85 or less as an emergency collapse.
 | T17 | R7 | The set Hunter with 1 remaining, threats remaining set to 0; start a turn. Ordinary play cannot reach this; the state is set directly. | Failure message, detection 100, then the victory "Mission Complete" |
 | T18 | R7 | The set Hunter with countdown 0; steps 5 and 6 alone; seed: first `randf() < 0.2`, then `>= 0.2` | First: failure message, then the warning; a different Hunter with 10 remaining. Second: failure message only. Then the ending check gives "Detected" both times. |
 | T19 | R7 | The set Hunter with 1 remaining and 3 decoys; start a turn | "Detected"; still 3 decoys |
-| T20 | R6 | As T14; compare every field, and all four weapons' cost and effectiveness, on each turn | All the same on every turn |
-| T21 | R8 | The set Hunter, internal stability 80, no decoy; each strike with a seed for hit roll 1 | The destroyed message; no Hunter active; detection 90; resources down exactly 80 and 400; upgrade points, internal stability, threats remaining 10 and confirmed strikes 0 unchanged; next step `NEXT_TURN`. Then start the turn, by result with no second Hunter: a new signal. |
+| T20 | R6 | As T14; compare every field, and all four weapons' cost and effectiveness, on each turn | All the same on every turn. (A project that finishes meanwhile: `research_and_upgrades.md` T19.) |
+| T21 | R8 | The set Hunter, internal stability 80, no decoy; each strike with a seed for hit roll 1 | The destroyed message; no Hunter active; detection 90; resources down exactly 80 and 400; internal stability, threats remaining 10 and confirmed strikes 0 unchanged; next step `NEXT_TURN`. Then start the turn, by result with no second Hunter: a new signal. |
 | T22 | R8 | As T21 with a Hunter that is a civilization (habitable planet, complex) | The same: no salvage, no confirmed strike, threats unchanged |
 | T23 | R8 | **A decoy absorbs a Hunter.** The set Hunter with 1 decoy; each strike with a seed for hit roll 1; then start the turn | Decoys 0; the decoy message and not the destroyed one; the same Hunter active; detection 90; no salvage; threats and confirmed strikes unchanged; then turn 13 with 4 remaining |
 | T24 | R8 | The set Hunter, 2 decoys, detection 0 set directly so that three hits fit; three Relativistic Strikes, each with a seed for hit roll 1 | Decoys 1, then 0, then 0; the Hunter still active after two and destroyed by the third |
-| T25 | R8 | The set Hunter, no decoy; build one (Advanced Decoys bought), then hit | The decoy is used and the Hunter stays |
+| T25 | R8 | The set Hunter, no decoy, Advanced Decoys owned (set directly); build one, then hit | The decoy is used and the Hunter stays |
 | T26 | R9 | The set Hunter, 1 decoy; Relativistic Strike with a seed for hit roll 41 | Detection 80; choice pending; decoys 1; still 5 remaining, still turn 12; the pending title |
 | T27 | R9 | After T26, Wait It Out; seeds: first `randf() < 0.55`, then `>= 0.55`; then start the turn | Detection 92; threats 11, then 10, with one draw each; the same Hunter, 4 remaining, decoys 1 |
 | T28 | R9 | The set Hunter, detection 30 set directly so that the game goes on; a miss as in T26; emergency collapse with a seed for hit roll 85, without and with a decoy | Without: destroyed, detection 80. With: decoy used, Hunter stays, detection 80. Threats 10 both times. |
 | T29 | R9 | As T28, seed for hit roll 86; then start the turn | Detection 75, threats 11, decoys unchanged, the same Hunter with 4 remaining |
 | T30 | R10 | The set Hunter; take no action; seeds: first `randf() < 0.35`, then `>= 0.35` | The Hunter line is the last of turn 12 both times. Threats 11 with the "latent threat" line before it, then 10 without. Turn 13, 4 remaining. |
-| T31 | R11 | The set Hunter, 1 decoy, Emergency Teleport bought; use it; by result: no second Hunter | No Hunter active; decoys 1; turn 13 with a new signal or anomaly; archive empty; detection 60 (internal stability 80 gives no rise) |
-| T32 | R11 | As T10, spy probe, with the teleport bought and used | No Hunter from before active; the spy probe's choice no longer waiting; turn 14; detection 60 |
+| T31 | R11 | The set Hunter, 1 decoy, Emergency Teleport owned (set directly); use the teleport; by result: no second Hunter | No Hunter active; decoys 1; turn 13 with a new signal or anomaly; archive empty; detection 60 (internal stability 80 gives no rise) |
+| T32 | R11 | As T10, spy probe, with Emergency Teleport owned (set directly); use the teleport | No Hunter from before active; the spy probe's choice no longer waiting; turn 14; detection 60 |
 | T33 | R12 | The set Hunter, 1 decoy; each reconnaissance weapon | The same Hunter, 5 remaining, decoys 1, turn 12, `rng.state` unchanged |
 | T34 | R13 | The set Hunter; hit it on turn 12, and in a fresh game teleport; by result: a Hunter arrives on turn 13 | Such a seed exists for both; a different Hunter, 10 remaining |
 | T35 | R14 | The set Hunter with 10, then 1 remaining; then with a choice pending; then no Hunter with and without a choice pending | The five titles, word for word, "1 turns" included |
 | T36 | Edge case 1 | The set Hunter, no upgrades, detection 69, then 70; a hit; start the turn | 99 and not over; 100 and "Detected" |
-| T37 | Edge case 2 | The set Hunter, detection 55, every Relativistic Strike upgrade and Improved Cloaking bought. (a) Miss, emergency collapse hits, next turn. (b) Miss, emergency collapse misses. (c) Miss, Wait It Out, next turn, hit, next turn. Rolls fixed by draws. | "Detected" each time, with detection 100 |
+| T37 | Edge case 2 | The set Hunter, detection 55, every Relativistic Strike upgrade and Improved Cloaking owned (set directly). (a) Miss, emergency collapse hits, next turn. (b) Miss, emergency collapse misses. (c) Miss, Wait It Out, next turn, hit, next turn. Rolls fixed by draws. | "Detected" each time, with detection 100 |
 | T38 | Edge case 4 | Threats remaining set to 0; by result: a Hunter arrives. Start one turn. | The warning, then the victory "Mission Complete" |
 | T39 | Edge case 5 | The set Hunter with 1 remaining, no decoy, then 1 decoy; a hit with a seed for hit roll 1; start the turn | No decoy: not over. One decoy: failure message and "Detected". |
 | T40 | R1, Numbers | None needed: collect the messages of the tests above; read each constant | Word for word as given; no `<` or `[` in any; constants equal the tables |

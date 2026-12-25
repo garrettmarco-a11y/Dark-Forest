@@ -89,7 +89,7 @@ count as different.
 | Tries any of these and is refused | No |
 | Makes a failed-strike choice | Nothing new; the failed strike already did it (`handle_failure_choice`) |
 | Makes any choice about an anomaly | No (`handle_event_choice` never touches the archive) |
-| Researches, buys an upgrade, or uses internal security | No (none of those functions touches the archive) |
+| Queues research, or uses internal security | No (none of those functions touches the archive) |
 
 "Strike" is a Relativistic Strike or a Dimensional Collapse. The refusals are in
 `weapons.md` and `reconnaissance.md`: too few resources, no effectiveness against
@@ -330,9 +330,9 @@ at 0 so that no Hunter arrives, unless the test sets one.
 | T2 | R3, R10 | None needed: put signatures in the archive and set confirmed strikes to 3, then New Game | Archive empty, both counts 0 |
 | T3 | R4 | Success or failure of a Relativistic Strike fixed as in `weapons.md` | Signature in the archive after a success, and after a failure while the choice is pending |
 | T4 | R4 | Success or failure of each reconnaissance weapon fixed as in `reconnaissance.md` | Signature in the archive in all four cases; the same signal still on the scope |
-| T5 | R4 | None needed: set resources to 0 and try each weapon; then with ample resources, the Quantum Spy on a hive mind that has no upgrades bought | All refused; archive empty |
+| T5 | R4 | None needed: set resources to 0 and try each weapon; then with ample resources, the Quantum Spy on a hive mind, with no upgrades owned | All refused; archive empty |
 | T6 | R4 | Each choice of each anomaly in turn; the rolls in them do not matter, so any seed | Archive as it was before the choice |
-| T7 | R4 | Any seed: retrieval team, scrambler, decoy, secret police, queue a research, then the teleport | Archive empty throughout |
+| T7 | R4 | Any seed. Ample resources, a Hunter active, Advanced Decoys and Emergency Teleport owned (set directly): retrieval team, scrambler, decoy, secret police, queue a research, then the teleport | Archive empty throughout |
 | T8 | R5 | None needed: take no action when (a) the game is over, (b) a failed-strike choice is pending, (c) an anomaly is waiting, (d) there is no signal | Each time: log, threats, archive, turn number and `rng.state` unchanged |
 | T9 | R5, R6 | Resources set to 0, detection 5, internal stability 80, natural signal, any seed | Accepted; turn number up by 1; resources equal to one turn's income; detection still 5 |
 | T10 | R6, R7 | Natural, uncatalogued, then again catalogued; LOW | No threat added; only the step 1 line; catalogued |

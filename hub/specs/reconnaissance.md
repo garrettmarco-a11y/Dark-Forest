@@ -73,7 +73,7 @@ Reconnaissance never changes any of these, whatever the target and the result:
 - threats remaining
 - the count of confirmed strikes
 - internal stability and universe stability
-- upgrade points and research points
+- the research in progress and its progress, the research queue and the owned upgrades
 - decoys, the active Hunter and its countdown
 - the signal itself, or which signal is on the scope
 
@@ -151,7 +151,7 @@ The rolled increase applying only on success is the prototype's behaviour: in
 | Success | the rolled increase | the rolled increase |
 | Failure | 20 | 0 |
 
-With no upgrades bought, the rolled increase is (from `use_weapon`; `weapons.md`
+With no upgrades owned, the rolled increase is (from `use_weapon`; `weapons.md`
 is the authority):
 
 | | Powerful | Not powerful |
@@ -165,12 +165,11 @@ is the authority):
 
 After a use, successful or not, the same signal is on the scope and the turn
 number is the same. Nothing that belongs to a new turn happens: no income, no
-research or upgrade points, no research progress, no Hunter countdown, no
-Hunter arrival, no stability decay, no detection from low stability, no new
-technosignature estimate.
+research progress, no Hunter countdown, no Hunter arrival, no stability decay,
+no detection from low stability, no new technosignature estimate.
 
-The player may then use the other weapon, strike, take no action, research, buy
-upgrades or use internal security, each by its own spec's rules. What taking no
+The player may then use the other weapon, strike, take no action, queue
+research or use internal security, each by its own spec's rules. What taking no
 action costs after reconnaissance is in `archive.md` (R9).
 
 ### R7. Detection reaching 100
@@ -445,7 +444,7 @@ Both states go back to `UNUSED`, which also removes both blocks:
 - on New Game
 
 Nothing else clears them. They stay through the other weapon's use, a refused
-action, research and upgrade purchases, internal security, and a failed strike
+action, queueing research, internal security, and a failed strike
 while its choice is pending.
 
 Once the game is over no turn starts, so the last signal's intel stays until New
@@ -535,8 +534,8 @@ New wording, all of it:
 4. **Detection near the limit.** It stops at 100: a failure on a threat at 95 gives 100.
 5. **Detection at 100 and the last threat.** Since R7 makes no check, the player can still strike. The ending checks look at threats before detection (`_check_game_over`), so destroying the last threat then wins the game. This is what the prototype's order gives too.
 6. **A failure tells the player something after all.** Nothing is learned from the weapon, but the detection meter rises by 20 only if the target is a threat. This follows from the decision. In the same way a rise of 30 on success shows that the target is powerful. The rules do not log or return either as intel.
-7. **Upgrades bought between two uses on one signal** count for the second use.
-8. **Upgrade tooltips that promise "sharper intel", "improved survey intel" or "deep recon intel"** change nothing in the prototype beyond effectiveness and detection. The blocks are the same whatever has been bought.
+7. **Upgrades that change between two uses on one signal.** This cannot happen in play: research advances only when a turn starts, and a new turn resets both uses (R11). The rule is still that each use reads the upgrades owned at that moment, tested by setting the owned set directly (T5).
+8. **Upgrade tooltips that promise "sharper intel", "improved survey intel" or "deep recon intel"** change nothing in the prototype beyond effectiveness and detection. The blocks are the same whatever is owned.
 9. **A natural source with traits.** Traits are given to every signal, so a gas giant can be Aggressive. The spy shows the trait and "no hostile indicators". Both are true (`signals.md` R7).
 10. **The suggestion does not look at whether the spy would work.** It is shown even if the spy is unaffordable, or ineffective because the target is a hive mind.
 11. **After a failed strike** both weapons are refused until the choice is made, even if unused. Intel gained earlier stays in the readout.
@@ -549,9 +548,10 @@ New wording, all of it:
 
 Requirements this puts on the build: a test can start a game with its own `rng`;
 put a signal on the scope with every field set directly; set resources,
-detection, threats remaining and the pending failed-strike choice; buy an
-upgrade; set a Hunter active; and read all state, the log lines with their turn
-numbers, and the readout's values. No scene is needed.
+detection, threats remaining and the pending failed-strike choice; set the owned
+upgrades and the research in progress; set a Hunter active; and read all state,
+the log lines with their turn numbers, and the readout's values. No scene is
+needed.
 
 **Fixing the rolls.** Search for a seed, as in `archive.md`. The helper here also
 handles the hit roll. Each entry is `[kind, lowest, highest]`, both ends included:
@@ -588,20 +588,20 @@ the helper returns -1. The recipes, for a signal that is **not powerful**:
 
 For a powerful signal the only draw is the hit: 1–10 to succeed, 86–100 to fail.
 The hit ranges are right for any target without `FRAGILE` and with no upgrades
-bought.
+owned.
 
 "Hostile", "Harmless" and "Natural" are the examples in R10. Unless stated, a
 test starts from: turn 6, resources 850, detection 10, threats remaining 10,
-internal stability 80, no upgrades, an empty archive, both weapons `UNUSED`.
+internal stability 80, no upgrades owned, an empty archive, both weapons `UNUSED`.
 
 | Test | Rule | How the outcome is fixed | Expect |
 |---|---|---|---|
 | T1 | R2, R6 | Hostile; Stealth Probe with WIN-0; in a fresh game Quantum Spy with WIN-0 | Threats remaining still 10; the same signal object on the scope; turn still 6; confirmed strikes still 0. **This fails on the prototype's behaviour**, which removes a threat and brings a new signal. |
-| T2 | R2 | Harmless; each weapon with WIN-0 | Internal stability still 80 (the prototype takes 5); confirmed strikes 0; threats 10; upgrade points unchanged; resources lower by exactly the cost, so no salvage |
+| T2 | R2 | Harmless; each weapon with WIN-0 | Internal stability still 80 (the prototype takes 5); confirmed strikes 0; threats 10; resources lower by exactly the cost, so no salvage |
 | T3 | R2 | Hostile, Harmless and Natural, each weapon, WIN-10 and LOSE-10 | Everything listed in R2 as unchanged is equal before and after |
 | T4 | R3, R4 | Hostile; probe with WIN-0, then the probe again; the same with LOSE-10 | The second use is refused with the already-used line; resources, detection and `rng.state` unchanged by it |
-| T5 | R3, R6 | Hostile; probe then spy, each with WIN-0; in a fresh game spy then probe | All accepted; total cost 120 + 204 = 324; turn still 6 |
-| T6 | R6 | Hostile, a research in progress, resources 850, WIN-0 | Resources 730, so no income; research points, upgrade points, research progress and the technosignature estimate unchanged. Then a strike with its result fixed as in `weapons.md` is accepted. In a fresh game, taking no action after the probe is accepted and the turn becomes 7. |
+| T5 | R3, R6, edge case 7 | Hostile; probe then spy, each with WIN-0; in a fresh game spy then probe; in a third, probe, then put the Quantum Spy's Logistics in the owned set directly, then spy | All accepted; total cost 120 + 204 = 324; turn still 6. In the third game the spy costs 204 × (1 − 0.18) = 167.28 instead. |
+| T6 | R6 | Hostile, a research in progress, resources 850, WIN-0 | Resources 730, so no income; the research in progress, its progress, the research queue, the owned upgrades and the technosignature estimate unchanged. Then a strike with its result fixed as in `weapons.md` is accepted. In a fresh game, taking no action after the probe is accepted and the turn becomes 7. |
 | T7 | R4, R5 | Hostile; resources 120, then in a fresh game 119.9; probe with WIN-0 | 120: accepted, resources 0. 119.9: refused with "Not enough resources for Stealth probe."; state still `UNUSED`; archive empty; after setting resources to 850 the probe is accepted. |
 | T8 | R5 | Hostile; probe with a seed for randf 0–0.29 then hit exactly 60, then in a fresh game exactly 61; spy with exactly 80 and 81 | 60 and 80 succeed; 61 and 81 fail |
 | T9 | R5 | Natural, detection 10; probe with WIN-10, WIN-8, WIN-0; spy with WIN-10, WIN-0; both on a powerful Natural with hit 1–10 | Detection 20, 18, 10; 20, 10; 40, 40 |
@@ -611,7 +611,7 @@ internal stability 80, no upgrades, an empty archive, both weapons `UNUSED`.
 | T13 | R10 | Hostile; the nine combinations of states, reached with WIN-0 and LOSE-10; "both succeeded" in each order of use | What is shown matches the table of nine; the same result for both orders |
 | T14 | R9 | Hostile, Harmless, Natural; each weapon with WIN-0 | The lines in R9 in that order, stamped turn 6. The probe never logs traits or a threat profile. The spy on Harmless logs no traits line. No line contains `<` or `[`. |
 | T15 | R5 | LOSE-10, detection 10, each weapon: Hostile, then Harmless, then Natural | Hostile 30 (not 40: the rolled 10 is discarded); Harmless and Natural 10. State `FAILED`; no block; the failure line, identical for all three targets. |
-| T16 | R5 | Hostile; probe with LOSE-10 | No failed-strike choice pending; the spy, with WIN-0, is accepted at once; turn still 6. Fails on the prototype's behaviour. Also: buy the Stealth Probe upgrade "Cloaked", use a seed for randf 0–0.29 then hit 86–100: detection still rises by 20. |
+| T16 | R5 | Hostile; probe with LOSE-10 | No failed-strike choice pending; the spy, with WIN-0, is accepted at once; turn still 6. Fails on the prototype's behaviour. Also: with the Stealth Probe upgrade "Cloaked" owned (set directly), use a seed for randf 0–0.29 then hit 86–100: detection still rises by 20. |
 | T17 | R12 | Set a signal with `HIVE_MIND`; spy; then set resources to 0 and try the spy again; then with resources 850 the probe with WIN-0 | First: "Quantum spy device is ineffective against this target's traits.", nothing spent, archive empty, state `UNUSED`, `rng.state` unchanged. Second: the resources line. Third: accepted. |
 | T18 | R11 | Hostile; probe and spy with WIN-0, then take no action, with any seed | Both states `UNUSED`, no block on the new signal. Repeat with the turn ended by a strike, by "Wait It Out", and by the emergency teleport; and with New Game instead. |
 | T19 | R11 | Hostile; probe with WIN-0; then deploy a retrieval team, queue a research, try the probe again, and make a strike that fails (fixed as in `weapons.md`) | The probe block is still shown after each |
