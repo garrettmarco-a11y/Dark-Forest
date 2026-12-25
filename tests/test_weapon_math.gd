@@ -35,7 +35,7 @@ const ALL_UPGRADES := [
 ]
 
 ## Cost reduction, effectiveness bonus, detection and stability multiplier.
-const NONE_BOUGHT := [0.0, 0, 1.0, 1.0]
+const NONE_OWNED := [0.0, 0, 1.0, 1.0]
 
 ## The draws that give each base detection increase for a signal that is not powerful.
 const TEN := [{"randf": [0.0, 0.3]}]
@@ -60,15 +60,15 @@ func _signal(marks := [], distance := 50) -> SignalData:
 
 
 func _set_of(upgrades: Array) -> Dictionary:
-	var bought := {}
+	var owned := {}
 	for upgrade in upgrades:
-		bought[upgrade.duplicate()] = true
-	return bought
+		owned[upgrade.duplicate()] = true
+	return owned
 
 
 func _state(upgrades := []) -> GameState:
 	var state := GameStateScript.new()
-	state.bought_upgrades = _set_of(upgrades)
+	state.owned_upgrades = _set_of(upgrades)
 	return state
 
 
@@ -87,19 +87,19 @@ func _near(a: float, b: float, tolerance := 0.0001) -> bool:
 
 
 ## Compares the four combined values of every weapon. A weapon that is missing
-## from expected must be at "none bought".
-func _check_combined(bought: Dictionary, expected: Dictionary) -> String:
+## from expected must be at "none owned".
+func _check_combined(owned: Dictionary, expected: Dictionary) -> String:
 	for weapon in WEAPONS:
-		var want: Array = expected.get(weapon, NONE_BOUGHT)
+		var want: Array = expected.get(weapon, NONE_OWNED)
 		var got := [
-			WeaponMathScript.cost_reduction(weapon, bought),
-			WeaponMathScript.effectiveness_bonus(weapon, bought),
-			WeaponMathScript.detection_multiplier(weapon, bought),
-			WeaponMathScript.stability_multiplier(weapon, bought),
+			WeaponMathScript.cost_reduction(weapon, owned),
+			WeaponMathScript.effectiveness_bonus(weapon, owned),
+			WeaponMathScript.detection_multiplier(weapon, owned),
+			WeaponMathScript.stability_multiplier(weapon, owned),
 		]
 		for i in 4:
 			if not _near(got[i], want[i]):
-				return "%s with %s: got %s, expected %s" % [weapon, bought.keys(), got, want]
+				return "%s with %s: got %s, expected %s" % [weapon, owned.keys(), got, want]
 	return ""
 
 
@@ -189,18 +189,18 @@ func test_combinations_with_and_without_logistics() -> String:  # U T21, W T2
 	]
 	for row in rows:
 		var weapon: StringName = row[0]
-		var bought := _set_of(_keys(weapon, row[1]))
-		var failure := _check_combined(bought, {weapon: [0.0, row[2], row[3], row[4]]})
+		var owned := _set_of(_keys(weapon, row[1]))
+		var failure := _check_combined(owned, {weapon: [0.0, row[2], row[3], row[4]]})
 		if failure != "":
 			return failure
-		bought[[weapon, &"LOGISTICS"]] = true
-		failure = _check_combined(bought, {weapon: [0.18, row[2], row[3], row[4]]})
+		owned[[weapon, &"LOGISTICS"]] = true
+		failure = _check_combined(owned, {weapon: [0.18, row[2], row[3], row[4]]})
 		if failure != "":
 			return failure
 	return ""
 
 
-func test_every_upgrade_bought() -> String:  # U T22
+func test_every_upgrade_owned() -> String:  # U T22
 	return _check_combined(_set_of(ALL_UPGRADES), {
 		SPY: [0.18, 30, 0.72, 1.0],
 		PROBE: [0.18, 23, 0.375, 1.0],
@@ -217,12 +217,12 @@ func test_cost_reduction_is_capped() -> String:  # W T3, U T23
 	]
 	for case in cases:
 		var tree := []
-		var bought := {}
+		var owned := {}
 		for i in case[0].size():
 			var id := StringName("TEST_%d" % i)
 			tree.append({"group": STRIKE, "id": id, "cost_reduction": case[0][i]})
-			bought[[STRIKE, id]] = true
-		var got: float = WeaponMathScript.cost_reduction(STRIKE, bought, tree)
+			owned[[STRIKE, id]] = true
+		var got: float = WeaponMathScript.cost_reduction(STRIKE, owned, tree)
 		if not _near(got, case[1]):
 			return "reductions %s: got %s, expected %s" % [case[0], got, case[1]]
 	return ""
@@ -515,10 +515,10 @@ func test_state_is_unchanged() -> String:
 			state.current_signal = target
 			var before := state.snapshot()
 			for weapon in WEAPONS:
-				WeaponMathScript.cost_reduction(weapon, state.bought_upgrades)
-				WeaponMathScript.effectiveness_bonus(weapon, state.bought_upgrades)
-				WeaponMathScript.detection_multiplier(weapon, state.bought_upgrades)
-				WeaponMathScript.stability_multiplier(weapon, state.bought_upgrades)
+				WeaponMathScript.cost_reduction(weapon, state.owned_upgrades)
+				WeaponMathScript.effectiveness_bonus(weapon, state.owned_upgrades)
+				WeaponMathScript.detection_multiplier(weapon, state.owned_upgrades)
+				WeaponMathScript.stability_multiplier(weapon, state.owned_upgrades)
 				WeaponMathScript.cost(state, weapon, target)
 				WeaponMathScript.effectiveness(state, weapon, target)
 				WeaponMathScript.roll_detection_increase(state, weapon, target, rng)

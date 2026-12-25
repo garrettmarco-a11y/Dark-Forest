@@ -1,44 +1,39 @@
 class_name Research
 extends RefCounted
-## The rules for researching and buying upgrades
-## (hub/specs/research_and_upgrades.md, R5 to R9, R11 and R13).
+## The rules for researching upgrades
+## (hub/specs/research_and_upgrades.md, R5 to R8, R11 and R13).
 ## An upgrade is [group_id, upgrade_id] and "none" is []. Nothing here uses chance.
-## What a bought upgrade does to a weapon is not decided here.
+## What an owned upgrade does to a weapon is not decided here.
 
-# --- Why an action is refused; &"" means it is allowed (R6, R9) ---
+# --- Why queueing is refused; &"" means it is allowed (R6) ---
 
 const GAME_OVER := &"GAME_OVER"
 const UNKNOWN_UPGRADE := &"UNKNOWN_UPGRADE"
 const HIDDEN := &"HIDDEN"  # Also a state.
-const ALREADY_BOUGHT := &"ALREADY_BOUGHT"
-const ALREADY_RESEARCHED := &"ALREADY_RESEARCHED"
+const ALREADY_OWNED := &"ALREADY_OWNED"
 const ALREADY_QUEUED := &"ALREADY_QUEUED"
-const NOT_RESEARCHED := &"NOT_RESEARCHED"
-const PREREQUISITE_NOT_BOUGHT := &"PREREQUISITE_NOT_BOUGHT"
-const NOT_ENOUGH_RESEARCH_POINTS := &"NOT_ENOUGH_RESEARCH_POINTS"
-const NOT_ENOUGH_UPGRADE_POINTS := &"NOT_ENOUGH_UPGRADE_POINTS"
+const PREREQUISITE_NOT_OWNED := &"PREREQUISITE_NOT_OWNED"
+const NOT_ENOUGH_RESOURCES := &"NOT_ENOUGH_RESOURCES"
 
 # --- The other states of an upgrade (R11) ---
 
-const BOUGHT := &"BOUGHT"
-const READY_TO_BUY := &"READY_TO_BUY"
-const UNLOCKED_NEEDS_PREREQUISITE := &"UNLOCKED_NEEDS_PREREQUISITE"
-const IN_RESEARCH := &"IN_RESEARCH"
+const OWNED := &"OWNED"
+const IN_PROGRESS := &"IN_PROGRESS"
+const QUEUED := &"QUEUED"
 const NEEDS_PREREQUISITE := &"NEEDS_PREREQUISITE"
-const NOT_ENOUGH_RP := &"NOT_ENOUGH_RP"
+const CANNOT_AFFORD := &"CANNOT_AFFORD"
 const AVAILABLE := &"AVAILABLE"
 
-## Every group counts this as bought. It is not an upgrade.
+## Every group counts this as owned. It is not an upgrade.
 const BASIC := &"BASIC"
+const BASIC_NAME := "Basic"
 const GHOST_PROJECT := [&"UNIQUE_SIGNALS", &"DECODE_GHOST_SIGNAL"]
 
 # --- Log lines ---
 
 const QUEUED_MESSAGE := "Queued research: %s"
-const COMPLETE_MESSAGE := "Research complete: %s. Ready to purchase."
-const PURCHASED_MESSAGE := "Purchased upgrade: %s"
-const TOO_FEW_RP_MESSAGE := "Not enough research points!"
-const TOO_FEW_UP_MESSAGE := "Not enough Upgrade Points to purchase this."
+const TOO_FEW_RESOURCES_MESSAGE := "Not enough resources to research this."
+const COMPLETE_MESSAGE := "Research complete: %s."
 const NEMESIS_MESSAGE := "The signal is a plea from a dead world, revealing the location of their destroyer. A Nemesis has been marked."
 
 
@@ -50,8 +45,8 @@ static func upgrade_data(upgrade: Array) -> Dictionary:
 	return {}
 
 
-static func is_bought(state: GameState, upgrade: Array) -> bool:
-	if state.bought_upgrades.has(upgrade):
+static func is_owned(state: GameState, upgrade: Array) -> bool:
+	if state.owned_upgrades.has(upgrade):
 		return true
 	return upgrade.size() == 2 and [upgrade[1]] == [BASIC] \
 			and Balance.UPGRADE_GROUP_TITLES.has(upgrade[0])
@@ -66,73 +61,45 @@ static func is_hidden(state: GameState, upgrade: Array) -> bool:
 
 ## Why queue_research would refuse now, or &"".
 static func queue_refusal(state: GameState, upgrade: Array) -> StringName:
-	var refusal := _common_refusal(state, upgrade)
-	if refusal != &"":
-		return refusal
-	if state.unlocked_upgrades.has(upgrade):
-		return ALREADY_RESEARCHED
-	if _is_in_research(state, upgrade):
+	if state.game_over or state.turn < 1:
+		return GAME_OVER
+	if upgrade_data(upgrade).is_empty():
+		return UNKNOWN_UPGRADE
+	if is_hidden(state, upgrade):
+		return HIDDEN
+	if is_owned(state, upgrade):
+		return ALREADY_OWNED
+	if state.current_research == upgrade or state.research_queue.has(upgrade):
 		return ALREADY_QUEUED
-	if not _is_prerequisite_bought(state, upgrade):
-		return PREREQUISITE_NOT_BOUGHT
-	if state.research_points < upgrade_data(upgrade)["research_cost"]:
-		return NOT_ENOUGH_RESEARCH_POINTS
+	if not _is_prerequisite_owned(state, upgrade):
+		return PREREQUISITE_NOT_OWNED
+	if not _can_afford(state, upgrade):
+		return NOT_ENOUGH_RESOURCES
 	return &""
 
 
-## Pays for the research and puts it in the queue. It starts at once if nothing
-## else is in progress.
+## Pays the price and puts the upgrade in the queue. Its research starts at once if
+## nothing else is in progress. Nothing is ever refunded.
 static func queue_research(state: GameState, upgrade: Array) -> StringName:
 	var refusal := queue_refusal(state, upgrade)
 	if refusal != &"":
-		if refusal == NOT_ENOUGH_RESEARCH_POINTS:
-			state.add_log(TOO_FEW_RP_MESSAGE)
+		if refusal == NOT_ENOUGH_RESOURCES:
+			state.add_log(TOO_FEW_RESOURCES_MESSAGE)
 		return Ids.PLAYER_ACTS
 	var data := upgrade_data(upgrade)
 	# A copy, so that the caller's array stays the caller's.
 	state.research_queue.append(upgrade.duplicate())
-	state.research_points -= data["research_cost"]
+	state.resources -= data["price"]
 	if state.current_research.is_empty():
 		_start_next(state)
 	state.add_log(QUEUED_MESSAGE % data["name"])
 	return Ids.PLAYER_ACTS
 
 
-# --- Buying (R9) ---
-
-## Why buy_upgrade would refuse now, or &"".
-static func buy_refusal(state: GameState, upgrade: Array) -> StringName:
-	var refusal := _common_refusal(state, upgrade)
-	if refusal != &"":
-		return refusal
-	if not state.unlocked_upgrades.has(upgrade):
-		return NOT_RESEARCHED
-	if not _is_prerequisite_bought(state, upgrade):
-		return PREREQUISITE_NOT_BOUGHT
-	if state.upgrade_points < upgrade_data(upgrade)["upgrade_cost"]:
-		return NOT_ENOUGH_UPGRADE_POINTS
-	return &""
-
-
-static func buy_upgrade(state: GameState, upgrade: Array) -> StringName:
-	var refusal := buy_refusal(state, upgrade)
-	if refusal != &"":
-		if refusal == NOT_ENOUGH_UPGRADE_POINTS:
-			state.add_log(TOO_FEW_UP_MESSAGE)
-		return Ids.PLAYER_ACTS
-	var data := upgrade_data(upgrade)
-	state.upgrade_points -= data["upgrade_cost"]
-	state.bought_upgrades[upgrade.duplicate()] = true
-	state.add_log(PURCHASED_MESSAGE % data["name"])
-	if upgrade == GHOST_PROJECT:
-		state.add_log(NEMESIS_MESSAGE)
-		state.threats_remaining += Balance.GHOST_PROJECT_THREATS_ADDED
-	return Ids.PLAYER_ACTS
-
-
 # --- Once a turn, and once a game ---
 
-## The research step of a new turn (R7). The turn's income is not added here.
+## The research step of a new turn (R7). A project that finishes is owned from here
+## on. The turn's income is not added here.
 static func advance(state: GameState) -> void:
 	if state.current_research.is_empty():
 		return
@@ -140,9 +107,12 @@ static func advance(state: GameState) -> void:
 	if state.research_progress < Balance.RESEARCH_COMPLETION_TURNS:
 		return
 	var completed := state.current_research
-	state.unlocked_upgrades[completed] = true
+	state.owned_upgrades[completed] = true
 	_start_next(state)
 	state.add_log(COMPLETE_MESSAGE % upgrade_data(completed)["name"])
+	if completed == GHOST_PROJECT:
+		state.add_log(NEMESIS_MESSAGE)
+		state.threats_remaining += Balance.GHOST_PROJECT_THREATS_ADDED
 
 
 ## Shows "Decode Ghost Signal" for the rest of this game (R13).
@@ -152,25 +122,41 @@ static func reveal_ghost_project(state: GameState) -> void:
 
 # --- What the interface shows (R11) ---
 
-## One of the eight states, or &"" if there is no such upgrade.
+## One of the seven states, or &"" if there is no such upgrade.
 static func upgrade_state(state: GameState, upgrade: Array) -> StringName:
-	var data := upgrade_data(upgrade)
-	if data.is_empty():
+	if upgrade_data(upgrade).is_empty():
 		return &""
 	if is_hidden(state, upgrade):
 		return HIDDEN
-	if is_bought(state, upgrade):
-		return BOUGHT
-	var prerequisite_bought := _is_prerequisite_bought(state, upgrade)
-	if state.unlocked_upgrades.has(upgrade):
-		return READY_TO_BUY if prerequisite_bought else UNLOCKED_NEEDS_PREREQUISITE
-	if _is_in_research(state, upgrade):
-		return IN_RESEARCH
-	if not prerequisite_bought:
+	if is_owned(state, upgrade):
+		return OWNED
+	if state.current_research == upgrade:
+		return IN_PROGRESS
+	if state.research_queue.has(upgrade):
+		return QUEUED
+	if not _is_prerequisite_owned(state, upgrade):
 		return NEEDS_PREREQUISITE
-	if state.research_points < data["research_cost"]:
-		return NOT_ENOUGH_RP
+	if not _can_afford(state, upgrade):
+		return CANNOT_AFFORD
 	return AVAILABLE
+
+
+## The values shown beside the state: "name", "price", "prerequisite_name" and
+## "turns_left", which is 0 unless the state is IN_PROGRESS. Empty if there is no
+## such upgrade.
+static func upgrade_values(state: GameState, upgrade: Array) -> Dictionary:
+	var data := upgrade_data(upgrade)
+	if data.is_empty():
+		return {}
+	var prerequisite: StringName = data["prerequisite"]
+	return {
+		"name": data["name"],
+		"price": data["price"],
+		"prerequisite_name": BASIC_NAME if prerequisite == BASIC \
+				else upgrade_data([upgrade[0], prerequisite])["name"],
+		"turns_left": Balance.RESEARCH_COMPLETION_TURNS - state.research_progress \
+				if upgrade_state(state, upgrade) == IN_PROGRESS else 0,
+	}
 
 
 ## The upgrade in progress, or [].
@@ -195,26 +181,14 @@ static func research_queue(state: GameState) -> Array:
 
 # --- Shared parts ---
 
-## The checks that both actions begin with, in the same order.
-static func _common_refusal(state: GameState, upgrade: Array) -> StringName:
-	if state.game_over or state.turn < 1:
-		return GAME_OVER
-	if upgrade_data(upgrade).is_empty():
-		return UNKNOWN_UPGRADE
-	if is_hidden(state, upgrade):
-		return HIDDEN
-	if is_bought(state, upgrade):
-		return ALREADY_BOUGHT
-	return &""
-
-
-static func _is_in_research(state: GameState, upgrade: Array) -> bool:
-	return state.current_research == upgrade or state.research_queue.has(upgrade)
-
-
 ## Only for an upgrade that is in the tree.
-static func _is_prerequisite_bought(state: GameState, upgrade: Array) -> bool:
-	return is_bought(state, [upgrade[0], upgrade_data(upgrade)["prerequisite"]])
+static func _is_prerequisite_owned(state: GameState, upgrade: Array) -> bool:
+	return is_owned(state, [upgrade[0], upgrade_data(upgrade)["prerequisite"]])
+
+
+## Only for an upgrade that is in the tree. Exactly the price is enough.
+static func _can_afford(state: GameState, upgrade: Array) -> bool:
+	return state.resources >= upgrade_data(upgrade)["price"]
 
 
 ## Makes the first of the queue the item in progress, or none if nothing waits.

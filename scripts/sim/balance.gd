@@ -5,19 +5,15 @@ extends RefCounted
 ## rules that use them live in the other files of scripts/sim/.
 ## A pair is [low, high], the ends of a roll, both included.
 
-# --- The prototype's GameConstants, all 30, with its names ---
+# --- 25 of the prototype's 30 GameConstants, with its names ---
 
 const INITIAL_RESOURCES := 850.0
 const RESOURCES_PER_TURN := 7.0
 const INITIAL_THREATS := 10
 const MAX_DETECTION_LEVEL := 100
 const RESEARCH_COMPLETION_TURNS := 3
-const RESEARCH_POINTS_PER_TURN := 0.5
-const UPGRADE_POINTS_PER_TURN := 8.0
 const RELATIVISTIC_CIV_RESOURCE_BONUS := [28, 50]
-const RELATIVISTIC_CIV_UP_BONUS := [6, 11]
 const DIMENSIONAL_CIV_RESOURCE_BONUS := [45, 75]
-const DIMENSIONAL_CIV_UP_BONUS := [12, 20]
 const DESPERATION_COLLAPSE_BONUS := 35
 const FAILURE_WAIT_DETECTION_BONUS := 12
 const INITIAL_INTERNAL_STABILITY := 80
@@ -34,7 +30,6 @@ const INACTION_THREAT_CHANCE := 0.35
 const TOOLTIP_DURATION_MS := 12000
 const DECIPHER_ATTEMPTS_PER_SIGNAL := 2
 const DECIPHER_FAIL_DETECTION := 10
-const DECIPHER_SUCCESS_RP := 1.5
 const WINDOW_WIDTH := 1920
 const WINDOW_HEIGHT := 1080
 const MIN_WINDOW_WIDTH := 1280
@@ -122,8 +117,6 @@ const FAILURE_WAIT_CIV_CHANCE := 0.35
 
 # --- Research and upgrades (research_and_upgrades.md) ---
 
-const INITIAL_RESEARCH_POINTS := 5.0
-const INITIAL_UPGRADE_POINTS := 30.0
 const GHOST_PROJECT_THREATS_ADDED := 1
 
 # --- Internal security (internal_security.md) ---
@@ -192,103 +185,103 @@ const UPGRADE_GROUP_TITLES := {
 }
 
 ## The sixteen upgrades, in display order. An upgrade is named by its group and
-## id together. A prerequisite is an id in the same group; every group counts
-## &"BASIC" as bought. An effect that is missing here does nothing: 0 for
+## id together. The price is in resources. A prerequisite is an id in the same group; every group counts
+## &"BASIC" as owned. An effect that is missing here does nothing: 0 for
 ## cost_reduction and effectiveness_bonus, 1.0 for a multiplier, false for hidden.
 const UPGRADE_TREE := [
 	{
 		"category": &"WEAPONS", "group": &"QUANTUM_SPY", "id": &"LOGISTICS",
-		"name": "Logistics", "research_cost": 6, "upgrade_cost": 95,
+		"name": "Logistics", "price": 95,
 		"prerequisite": &"BASIC", "cost_reduction": 0.18,
 		"tooltip": "Streamlines entangled particle deployment. Reduces Quantum Spy resource cost by 18%.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"QUANTUM_SPY", "id": &"ADVANCED",
-		"name": "Advanced", "research_cost": 10, "upgrade_cost": 150,
+		"name": "Advanced", "price": 150,
 		"prerequisite": &"BASIC", "effectiveness_bonus": 10, "detection_multiplier": 0.9,
 		"tooltip": "Enhanced quantum arrays: +10% effectiveness, −10% detection on use, sharper intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"QUANTUM_SPY", "id": &"SINGULARITY",
-		"name": "Singularity", "research_cost": 25, "upgrade_cost": 400,
+		"name": "Singularity", "price": 400,
 		"prerequisite": &"ADVANCED", "effectiveness_bonus": 20, "detection_multiplier": 0.8,
 		"tooltip": "Singularity emitters: +20% effectiveness (stacks), −20% detection, elite suppression.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"LOGISTICS",
-		"name": "Logistics", "research_cost": 5, "upgrade_cost": 85,
+		"name": "Logistics", "price": 85,
 		"prerequisite": &"BASIC", "cost_reduction": 0.18,
 		"tooltip": "Pre-positioned probe caches. Reduces Stealth Probe resource cost by 18%.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"CLOAKED",
-		"name": "Cloaked", "research_cost": 8, "upgrade_cost": 100,
+		"name": "Cloaked", "price": 100,
 		"prerequisite": &"BASIC", "effectiveness_bonus": 8, "detection_multiplier": 0.75,
 		"tooltip": "Masked probes: +8% effectiveness, −25% detection, improved survey intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"PHANTOM",
-		"name": "Phantom", "research_cost": 20, "upgrade_cost": 300,
+		"name": "Phantom", "price": 300,
 		"prerequisite": &"CLOAKED", "effectiveness_bonus": 15, "detection_multiplier": 0.5,
 		"tooltip": "Phantom profile: +15% effectiveness (stacks), −50% detection, deep recon intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"RELATIVISTIC_STRIKE", "id": &"LOGISTICS",
-		"name": "Logistics", "research_cost": 4, "upgrade_cost": 70,
+		"name": "Logistics", "price": 70,
 		"prerequisite": &"BASIC", "cost_reduction": 0.18,
 		"tooltip": "Mass-driver prefetch lanes. Reduces Relativistic Strike resource cost by 18%.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"RELATIVISTIC_STRIKE", "id": &"PRECISION",
-		"name": "Precision", "research_cost": 5, "upgrade_cost": 80,
+		"name": "Precision", "price": 80,
 		"prerequisite": &"BASIC", "effectiveness_bonus": 12, "detection_multiplier": 0.85,
 		"tooltip": "Precision fire control: +12% strike effectiveness, −15% detection spike.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"RELATIVISTIC_STRIKE", "id": &"SILENT",
-		"name": "Silent", "research_cost": 15, "upgrade_cost": 200,
+		"name": "Silent", "price": 200,
 		"prerequisite": &"PRECISION", "effectiveness_bonus": 5, "detection_multiplier": 0.6,
 		"tooltip": "Silent launch: +5% effectiveness (stacks), −40% detection on strikes.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"DIMENSIONAL_COLLAPSE", "id": &"LOGISTICS",
-		"name": "Logistics", "research_cost": 8, "upgrade_cost": 120,
+		"name": "Logistics", "price": 120,
 		"prerequisite": &"BASIC", "cost_reduction": 0.18,
 		"tooltip": "Stabilized void projectors with reclaimed exotic matter. Reduces Dimensional Collapse cost by 18%.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"DIMENSIONAL_COLLAPSE", "id": &"VOID",
-		"name": "Void", "research_cost": 15, "upgrade_cost": 200,
+		"name": "Void", "price": 200,
 		"prerequisite": &"BASIC", "effectiveness_bonus": 12, "stability_multiplier": 0.85,
 		"tooltip": "Void tuning: +12% effectiveness, −15% universe stability damage.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"DIMENSIONAL_COLLAPSE", "id": &"OBLIVION",
-		"name": "Oblivion", "research_cost": 30, "upgrade_cost": 500,
+		"name": "Oblivion", "price": 500,
 		"prerequisite": &"VOID", "effectiveness_bonus": 18, "stability_multiplier": 0.7,
 		"tooltip": "Oblivion yield: +18% effectiveness (stacks), −30% stability damage.",
 	},
 	{
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"IMPROVED_CLOAKING",
-		"name": "Improved Cloaking", "research_cost": 12, "upgrade_cost": 200,
+		"name": "Improved Cloaking", "price": 200,
 		"prerequisite": &"BASIC",
 		"tooltip": "Reduces detection gained from offensive actions by 10%.",
 	},
 	{
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"ADVANCED_DECOYS",
-		"name": "Advanced Decoys", "research_cost": 18, "upgrade_cost": 250,
+		"name": "Advanced Decoys", "price": 250,
 		"prerequisite": &"IMPROVED_CLOAKING",
 		"tooltip": "Unlocks construction of high-energy decoys that can absorb Hunter strikes.",
 	},
 	{
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"EMERGENCY_TELEPORT",
-		"name": "Emergency Teleport", "research_cost": 35, "upgrade_cost": 600,
+		"name": "Emergency Teleport", "price": 600,
 		"prerequisite": &"ADVANCED_DECOYS",
 		"tooltip": "One-time emergency displacement — breaks Hunter lock at a loyalty cost.",
 	},
 	{
 		"category": &"SPECIAL", "group": &"UNIQUE_SIGNALS", "id": &"DECODE_GHOST_SIGNAL",
-		"name": "Decode Ghost Signal", "research_cost": 1, "upgrade_cost": 50,
+		"name": "Decode Ghost Signal", "price": 50,
 		"prerequisite": &"BASIC", "hidden": true,
 		"tooltip": "Decode the repeating echo from the destroyed system.",
 	},

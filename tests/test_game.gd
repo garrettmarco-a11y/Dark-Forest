@@ -17,7 +17,7 @@ const ENDINGS := [
 	&"FIRST_CONTACT", &"NEW_PATH",
 ]
 
-const INCOME := "Income: +7.0 res, +0.5 RP, +8.0 UP."
+const INCOME := "Income: +7.0 res."
 const NATURAL_HIT := "Action completed. No technosignature confirmed — likely natural source."
 const NO_INTEL := "Failure! %s returned no usable intelligence."
 const NATURAL_INTEL := "Intel sweep: No technosignature — likely natural source."
@@ -104,7 +104,7 @@ func _hunter_and_decoy(state: GameState) -> void:
 
 func _hunter_and_teleport(state: GameState) -> void:
 	_hunter(state)
-	state.bought_upgrades[TELEPORT_UPGRADE.duplicate()] = true
+	state.owned_upgrades[TELEPORT_UPGRADE.duplicate()] = true
 
 
 func _anomaly(state: GameState, type: StringName) -> void:
@@ -116,23 +116,16 @@ func _anomaly(state: GameState, type: StringName) -> void:
 	state.current_signal = anomaly
 
 
-func _researched(state: GameState) -> void:
-	state.unlocked_upgrades[LOGISTICS.duplicate()] = true
-	state.upgrade_points = 1000.0
-
-
-func _ghost_researched(state: GameState) -> void:
+func _ghost_revealed(state: GameState) -> void:
 	state.revealed_upgrades[GHOST_PROJECT.duplicate()] = true
-	state.unlocked_upgrades[GHOST_PROJECT.duplicate()] = true
-	state.upgrade_points = 1000.0
 
 
 func _no_police(state: GameState) -> void:
 	state.secret_police_active = false
 
 
-func _decoys_bought(state: GameState) -> void:
-	state.bought_upgrades[DECOYS_UPGRADE.duplicate()] = true
+func _decoys_owned(state: GameState) -> void:
+	state.owned_upgrades[DECOYS_UPGRADE.duplicate()] = true
 
 
 # --- The table of R5 ---
@@ -213,17 +206,17 @@ func _rows() -> Array:
 				"A NEW PATH... Your teams retrieve the data core."),
 		_row("queue research", _plain, "queue_research", [LOGISTICS], [], &"PLAYER_ACTS",
 				"Queued research: Logistics"),
-		_row("buy", _researched, "buy_upgrade", [LOGISTICS], [], &"PLAYER_ACTS",
-				"Purchased upgrade: Logistics"),
-		_row("buy the ghost project", _ghost_researched, "buy_upgrade", [GHOST_PROJECT], [],
-				&"PLAYER_ACTS", "Purchased upgrade: Decode Ghost Signal"),
+		_row("queue the ghost project", _ghost_revealed, "queue_research", [GHOST_PROJECT], [],
+				&"PLAYER_ACTS", "Queued research: Decode Ghost Signal"),
+		_row("queue research, too poor", _poor, "queue_research", [LOGISTICS], [], &"PLAYER_ACTS",
+				"Not enough resources to research this."),
 		_row("scramblers", _plain, "upgrade_scramblers", [], [], &"PLAYER_ACTS",
 				"Signal scramblers upgraded."),
 		_row("secret police", _no_police, "establish_secret_police", [], [], &"PLAYER_ACTS",
 				"Secret police established. Internal stability increased."),
 		_row("retrieval team", _plain, "deploy_retrieval_team", [], [{"randf": [0.6, 1.0]}],
 				&"PLAYER_ACTS", "Retrieval team found nothing of value."),
-		_row("decoy", _decoys_bought, "build_decoy", [], [], &"PLAYER_ACTS",
+		_row("decoy", _decoys_owned, "build_decoy", [], [], &"PLAYER_ACTS",
 				"Constructed one high-energy decoy."),
 		_row("teleport", _hunter_and_teleport, "emergency_teleport", [], [], &"NEXT_TURN",
 				"Emergency Teleport Activated! The Hunter has lost your trail, but the massive energy expenditure has destabilized your society."),
@@ -301,8 +294,6 @@ func test_new_game() -> String:
 		var state := game.state
 		_same(problems, label + "turn", state.turn, 1)
 		_same(problems, label + "resources", state.resources, 857.0)
-		_same(problems, label + "RP", state.research_points, 5.5)
-		_same(problems, label + "UP", state.upgrade_points, 38.0)
 		_same(problems, label + "detection", state.detection, 0.0)
 		_same(problems, label + "threats", state.threats_remaining, 10)
 		_same(problems, label + "universe stability", state.universe_stability, 100)
@@ -367,11 +358,11 @@ func test_full_detection_does_not_end_the_game_by_itself() -> String:
 		[_plain, "use_weapon", [&"STEALTH_PROBE"]],
 		[_plain, "use_weapon", [&"QUANTUM_SPY"]],
 		[_plain, "queue_research", [LOGISTICS]],
-		[_researched, "buy_upgrade", [LOGISTICS]],
+		[_ghost_revealed, "queue_research", [GHOST_PROJECT]],
 		[_plain, "upgrade_scramblers", []],
 		[_no_police, "establish_secret_police", []],
 		[_plain, "deploy_retrieval_team", []],
-		[_decoys_bought, "build_decoy", []],
+		[_decoys_owned, "build_decoy", []],
 	]
 	for action in actions:
 		for seed_value in range(1, 11):
@@ -412,12 +403,10 @@ func test_nothing_changes_after_an_ending() -> String:
 		Endings.finish(game.state, ending)
 		_make_rich(game.state)
 		for data in Balance.UPGRADE_TREE:
-			game.state.unlocked_upgrades[[data["group"], data["id"]]] = true
 			game.state.revealed_upgrades[[data["group"], data["id"]]] = true
 		for data in Balance.UPGRADE_TREE:
 			var upgrade := [data["group"], data["id"]]
-			for method in ["queue_research", "buy_upgrade"]:
-				_refused(problems, "%s, %s %s" % [ending, method, upgrade], game, method, [upgrade])
+			_refused(problems, "%s, queue %s" % [ending, upgrade], game, "queue_research", [upgrade])
 		var before := _snapshot(game.state, game.rng)
 		Turn.start(game.state, game.rng)
 		_same(problems, "%s, starting a turn" % ending, _snapshot(game.state, game.rng), before)
@@ -426,8 +415,6 @@ func test_nothing_changes_after_an_ending() -> String:
 
 func _make_rich(state: GameState) -> void:
 	state.resources = 10000.0
-	state.research_points = 10000.0
-	state.upgrade_points = 10000.0
 
 
 ## T28. Fails on the prototype, whose choices do not check for an ending.
@@ -487,8 +474,7 @@ func test_unknown_ids_are_refused() -> String:
 					"choose_anomaly", [id])
 	for upgrade in [[], [&"NO_SUCH_GROUP", &"LOGISTICS"], [&"QUANTUM_SPY", &"NO_SUCH_ID"],
 			[&"QUANTUM_SPY"]]:
-		for method in ["queue_research", "buy_upgrade"]:
-			_refused(problems, "%s %s" % [method, upgrade], _game(_researched, 1), method, [upgrade])
+		_refused(problems, "queue %s" % [upgrade], _game(_plain, 1), "queue_research", [upgrade])
 	return "; ".join(problems)
 
 
@@ -526,8 +512,6 @@ func _direct(state: GameState, rng: RandomNumberGenerator, method: String, args:
 			outcome = Anomalies.choose(state, args[0], rng)
 		"queue_research":
 			outcome = Research.queue_research(state, args[0])
-		"buy_upgrade":
-			outcome = Research.buy_upgrade(state, args[0])
 		"upgrade_scramblers":
 			outcome = InternalSecurity.upgrade_scramblers(state)
 		"establish_secret_police":
@@ -561,7 +545,7 @@ func test_same_as_calling_the_rules() -> String:
 		[_anomaly.bind(&"GHOST_SIGNAL"), "choose_anomaly", [&"INVESTIGATE"]],
 		[_anomaly.bind(&"SPY_PROBE"), "choose_anomaly", [&"ATTACK"]],
 		[_anomaly.bind(&"TOMB_WORLD"), "choose_anomaly", [&"DESTROY"]],
-		[_plain, "buy_upgrade", [LOGISTICS]],
+		[_plain, "queue_research", [GHOST_PROJECT]],  # Revealed by Investigate above.
 		[_hunter, "use_weapon", [&"RELATIVISTIC_STRIKE"]],
 		[_hunter, "take_no_action", []],
 		[_hunter_and_teleport, "emergency_teleport", []],
@@ -575,7 +559,7 @@ func test_same_as_calling_the_rules() -> String:
 	_same(problems, "New Game", _snapshot(game.state, game.rng), _snapshot(state, rng))
 	for each: GameState in [game.state, state]:
 		_make_rich(each)
-		_decoys_bought(each)
+		_decoys_owned(each)
 	for i in actions.size():
 		var action: Array = actions[i]
 		var label := "action %d, %s %s" % [i + 1, action[1], action[2]]

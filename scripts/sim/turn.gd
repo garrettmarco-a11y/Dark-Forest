@@ -51,11 +51,6 @@ static func _choose_signal(state: GameState, rng: RandomNumberGenerator) -> void
 ## Steps 5 and 6. The income comes every turn, its message only on some.
 static func _add_income(state: GameState) -> void:
 	state.resources += Balance.RESOURCES_PER_TURN
-	state.research_points += Balance.RESEARCH_POINTS_PER_TURN
-	state.upgrade_points += Balance.UPGRADE_POINTS_PER_TURN
 	if state.turn <= Balance.INCOME_MESSAGE_FIRST_TURNS \
 			or state.turn % Balance.INCOME_MESSAGE_INTERVAL == 0:
-		state.add_log("Income: +%.1f res, +%.1f RP, +%.1f UP." % [
-			Balance.RESOURCES_PER_TURN, Balance.RESEARCH_POINTS_PER_TURN,
-			Balance.UPGRADE_POINTS_PER_TURN,
-		])
+		state.add_log("Income: +%.1f res." % Balance.RESOURCES_PER_TURN)

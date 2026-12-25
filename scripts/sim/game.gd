@@ -50,10 +50,6 @@ func queue_research(upgrade: Array) -> StringName:
 	return _finish(Research.queue_research(state, upgrade))
 
 
-func buy_upgrade(upgrade: Array) -> StringName:
-	return _finish(Research.buy_upgrade(state, upgrade))
-
-
 # --- Internal security ---
 
 func upgrade_scramblers() -> StringName:

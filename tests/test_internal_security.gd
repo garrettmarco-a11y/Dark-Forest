@@ -60,8 +60,8 @@ func _signal() -> SignalData:
 
 func _with_upgrades() -> GameState:
 	var state := _state()
-	state.bought_upgrades[DECOYS_UPGRADE] = true
-	state.bought_upgrades[TELEPORT_UPGRADE] = true
+	state.owned_upgrades[DECOYS_UPGRADE] = true
+	state.owned_upgrades[TELEPORT_UPGRADE] = true
 	return state
 
 
@@ -492,10 +492,12 @@ func test_retrieval_shares() -> String:
 # T22, T32
 func test_decoy_needs_the_upgrade() -> String:
 	var state := _state()
-	var results := [_refuse(state, "decoy", &"NOT_BOUGHT")]
-	state.unlocked_upgrades[DECOYS_UPGRADE] = true
-	results.append(_refuse(state, "decoy", &"NOT_BOUGHT"))
-	state.bought_upgrades[DECOYS_UPGRADE] = true
+	var results := [_refuse(state, "decoy", &"NOT_OWNED")]
+	# A project does not count until it is finished.
+	_with(state, {"current_research": DECOYS_UPGRADE.duplicate(), "research_progress": 2})
+	results.append(_refuse(state, "decoy", &"NOT_OWNED"))
+	_with(state, {"current_research": [], "research_progress": 0})
+	state.owned_upgrades[DECOYS_UPGRADE] = true
 	results.append(_accept(state, "decoy", {"decoys": 1, "resources": 750.0}, [DECOY_BUILT]))
 	return _first_problem(results)
 
@@ -503,13 +505,13 @@ func test_decoy_needs_the_upgrade() -> String:
 # T23, T32
 func test_ten_decoys() -> String:
 	var state := _with(_state(), {"resources": 1000.0})
-	state.bought_upgrades[DECOYS_UPGRADE] = true
+	state.owned_upgrades[DECOYS_UPGRADE] = true
 	var results := []
 	for i in 10:
 		results.append(_accept(state, "decoy",
 				{"decoys": i + 1, "resources": 900.0 - 100.0 * i}, [DECOY_BUILT]))
 	results.append(_refuse(state, "decoy", &"NOT_ENOUGH_RESOURCES", DECOY_POOR))
-	results.append(_refuse(_with(_state(), {"resources": 0.0}), "decoy", &"NOT_BOUGHT"))
+	results.append(_refuse(_with(_state(), {"resources": 0.0}), "decoy", &"NOT_OWNED"))
 	return _first_problem(results)
 
 
@@ -537,11 +539,11 @@ func test_teleport_works_once() -> String:
 
 # T26, T32
 func test_teleport_refusals() -> String:
-	var not_bought := _hunter_state()
-	not_bought.bought_upgrades.erase(TELEPORT_UPGRADE)
-	not_bought.unlocked_upgrades[TELEPORT_UPGRADE] = true
+	var not_owned := _hunter_state()
+	not_owned.owned_upgrades.erase(TELEPORT_UPGRADE)
+	_with(not_owned, {"current_research": TELEPORT_UPGRADE.duplicate(), "research_progress": 2})
 	return _first_problem([
-		_refuse(not_bought, "teleport", &"NOT_BOUGHT"),
+		_refuse(not_owned, "teleport", &"NOT_OWNED"),
 		_refuse(_with_upgrades(), "teleport", &"NO_HUNTER"),
 		_refuse(_with(_hunter_state(), {"resources": 249.9}), "teleport", &"NOT_ENOUGH_RESOURCES", NO_TELEPORT),
 		_refuse(_with(_with_upgrades(), {"resources": 0.0}), "teleport", &"NO_HUNTER"),

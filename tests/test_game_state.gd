@@ -7,8 +7,6 @@ const GameStateScript := preload("res://scripts/sim/game_state.gd")
 const START := {
 	"turn": 0,
 	"resources": 850.0,
-	"upgrade_points": 30.0,
-	"research_points": 5.0,
 	"detection": 0.0,
 	"threats_remaining": 10,
 	"universe_stability": 100,
@@ -26,8 +24,7 @@ const START := {
 	"current_research": [],
 	"research_progress": 0,
 	"research_queue": [],
-	"unlocked_upgrades": {},
-	"bought_upgrades": {},
+	"owned_upgrades": {},
 	"revealed_upgrades": {},
 	"internal_stability": 80,
 	"scrambler_level": 0,
@@ -140,7 +137,7 @@ func test_snapshot_replaces_objects_by_their_data() -> String:
 
 func test_sets_find_their_keys_by_value() -> String:
 	var state = GameStateScript.new()
-	for field in ["archive", "unlocked_upgrades", "bought_upgrades", "revealed_upgrades"]:
+	for field in ["archive", "owned_upgrades", "revealed_upgrades"]:
 		var ids: Dictionary = state.get(field)
 		ids[[&"QUANTUM_SPY", &"LOGISTICS"]] = true
 		if not state.get(field).has([&"QUANTUM_SPY", &"LOGISTICS"]):
@@ -180,8 +177,6 @@ func test_raise_detection_stops_at_the_maximum() -> String:
 func _change_everything(state) -> void:
 	state.turn = 12
 	state.resources = 1.5
-	state.upgrade_points = 2.5
-	state.research_points = 3.5
 	state.detection = 44.5
 	state.threats_remaining = 3
 	state.universe_stability = 55
@@ -200,8 +195,7 @@ func _change_everything(state) -> void:
 	state.current_research = [&"QUANTUM_SPY", &"LOGISTICS"]
 	state.research_progress = 2
 	state.research_queue.append([&"STEALTH_PROBE", &"CLOAKED"])
-	state.unlocked_upgrades[[&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"]] = true
-	state.bought_upgrades[[&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"]] = true
+	state.owned_upgrades[[&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"]] = true
 	state.revealed_upgrades[[&"UNIQUE_SIGNALS", &"DECODE_GHOST_SIGNAL"]] = true
 	state.internal_stability = 17
 	state.scrambler_level = 2

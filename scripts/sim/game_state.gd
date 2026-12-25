@@ -7,8 +7,6 @@ extends RefCounted
 
 var turn: int
 var resources: float
-var upgrade_points: float
-var research_points: float
 var detection: float
 var threats_remaining: int
 var universe_stability: int
@@ -33,8 +31,7 @@ var current_research: Array
 var research_progress: int
 var research_queue: Array
 # Sets, keyed by upgrade.
-var unlocked_upgrades: Dictionary
-var bought_upgrades: Dictionary
+var owned_upgrades: Dictionary
 var revealed_upgrades: Dictionary
 
 var internal_stability: int
@@ -62,8 +59,6 @@ func _init() -> void:
 func reset() -> void:
 	turn = 0
 	resources = Balance.INITIAL_RESOURCES
-	upgrade_points = Balance.INITIAL_UPGRADE_POINTS
-	research_points = Balance.INITIAL_RESEARCH_POINTS
 	detection = Balance.INITIAL_DETECTION_LEVEL
 	threats_remaining = Balance.INITIAL_THREATS
 	universe_stability = Balance.INITIAL_UNIVERSE_STABILITY
@@ -85,8 +80,7 @@ func reset() -> void:
 	current_research = []
 	research_progress = 0
 	research_queue = []
-	unlocked_upgrades = {}
-	bought_upgrades = {}
+	owned_upgrades = {}
 	revealed_upgrades = {}
 
 	internal_stability = Balance.INITIAL_INTERNAL_STABILITY

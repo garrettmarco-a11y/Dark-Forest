@@ -13,7 +13,7 @@ const EMERGENCY_TELEPORT := [&"CORE_SYSTEMS", &"EMERGENCY_TELEPORT"]
 const GAME_OVER := &"GAME_OVER"
 const MAXIMUM_LEVEL := &"MAXIMUM_LEVEL"
 const ALREADY_ACTIVE := &"ALREADY_ACTIVE"
-const NOT_BOUGHT := &"NOT_BOUGHT"
+const NOT_OWNED := &"NOT_OWNED"
 const ALREADY_USED := &"ALREADY_USED"
 const NO_HUNTER := &"NO_HUNTER"
 const NOT_ENOUGH_RESOURCES := &"NOT_ENOUGH_RESOURCES"
@@ -150,8 +150,8 @@ static func deploy_retrieval_team(state: GameState, rng: RandomNumberGenerator) 
 static func decoy_refusal(state: GameState) -> StringName:
 	if _no_run(state):
 		return GAME_OVER
-	if not state.bought_upgrades.has(ADVANCED_DECOYS):
-		return NOT_BOUGHT
+	if not state.owned_upgrades.has(ADVANCED_DECOYS):
+		return NOT_OWNED
 	if state.resources < Balance.DECOY_COST:
 		return NOT_ENOUGH_RESOURCES
 	return &""
@@ -171,8 +171,8 @@ static func build_decoy(state: GameState) -> StringName:
 static func teleport_refusal(state: GameState) -> StringName:
 	if _no_run(state):
 		return GAME_OVER
-	if not state.bought_upgrades.has(EMERGENCY_TELEPORT):
-		return NOT_BOUGHT
+	if not state.owned_upgrades.has(EMERGENCY_TELEPORT):
+		return NOT_OWNED
 	if state.teleport_used:
 		return ALREADY_USED
 	if not state.hunter_active:

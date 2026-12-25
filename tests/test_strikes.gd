@@ -78,17 +78,13 @@ func _damage_roll(value: int) -> Dictionary:
 	return {"randi": [5, 15], "in": [value, value]}
 
 
-## The two salvage rolls of a weapon.
-func _salvage_rolls(weapon: StringName, resources: int, points: int) -> Array:
-	var ranges := [[28, 50], [6, 11]] if weapon == RELATIVISTIC else [[45, 75], [12, 20]]
-	return [
-		{"randi": ranges[0], "in": [resources, resources]},
-		{"randi": ranges[1], "in": [points, points]},
-	]
+## The one salvage roll of a weapon.
+func _salvage_roll(weapon: StringName, resources: int) -> Dictionary:
+	return {"randi": [28, 50] if weapon == RELATIVISTIC else [45, 75], "in": [resources, resources]}
 
 
-func _salvage(resources: int, points: int) -> String:
-	return "Salvage from confirmed civilization: +%d resources, +%d UP." % [resources, points]
+func _salvage(resources: int) -> String:
+	return "Salvage from confirmed civilization: +%d resources." % resources
 
 
 func _damaged(amount: int) -> String:
@@ -163,7 +159,7 @@ func _state(target: SignalData, fields := {}, upgrades := []) -> GameState:
 	for field in fields:
 		state.set(field, fields[field])
 	for upgrade in upgrades:
-		state.bought_upgrades[upgrade] = true
+		state.owned_upgrades[upgrade] = true
 	return state
 
 
@@ -342,10 +338,10 @@ func _first(results: Array) -> String:
 # W T25, T48
 func test_worked_run_a_a_hit() -> String:
 	var state := _state(_hostile(true), {"resources": 850.0}, [PRECISION, CLOAKING])
-	return _strike(state, RELATIVISTIC, [_hit_roll(72)] + _salvage_rolls(RELATIVISTIC, 28, 6),
+	return _strike(state, RELATIVISTIC, [_hit_roll(72), _salvage_roll(RELATIVISTIC, 28)],
 			&"NEXT_TURN",
-			{"resources": 798, "upgrade_points": 36, "threats_remaining": 9, "detection": 32, "confirmed_strikes": 1},
-			[_salvage(28, 6), NEUTRALIZED[RELATIVISTIC]])
+			{"resources": 798, "threats_remaining": 9, "detection": 32, "confirmed_strikes": 1},
+			[_salvage(28), NEUTRALIZED[RELATIVISTIC]])
 
 
 func _run_b_state() -> GameState:
@@ -462,7 +458,7 @@ func test_an_anomaly_cannot_be_struck() -> String:
 		var target := _anomaly()
 		var state := _state(target, {"resources": 1000000.0, "active_event": target})
 		for upgrade in Balance.UPGRADE_TREE:
-			state.bought_upgrades[[upgrade["group"], upgrade["id"]]] = true
+			state.owned_upgrades[[upgrade["group"], upgrade["id"]]] = true
 		results.append(_strike_refused(state, weapon, &"NOT_ENOUGH_RESOURCES", [NOT_ENOUGH[weapon]]))
 	return _first(results)
 
@@ -549,15 +545,15 @@ func test_rolls_of_a_hit_and_a_miss_of_each_strike() -> String:
 	var target := _hostile(false, [&"TECHNOLOGICALLY_ADVANCED"])
 	return _first([
 		_strike(_state(target), RELATIVISTIC,
-				[RAISES, _hit_roll(1, 70)] + _salvage_rolls(RELATIVISTIC, 50, 11), &"NEXT_TURN",
-				{"resources": 4970, "upgrade_points": 41, "detection": 20, "threats_remaining": 9, "confirmed_strikes": 1},
-				[_salvage(50, 11), NEUTRALIZED[RELATIVISTIC]]),
+				[RAISES, _hit_roll(1, 70), _salvage_roll(RELATIVISTIC, 50)], &"NEXT_TURN",
+				{"resources": 4970, "detection": 20, "threats_remaining": 9, "confirmed_strikes": 1},
+				[_salvage(50), NEUTRALIZED[RELATIVISTIC]]),
 		_miss(_state(target), RELATIVISTIC, [RAISES, _hit_roll(71, 100)],
 				{"resources": 4920, "detection": 30}),
 		_strike(_state(target), DIMENSIONAL,
-				[_damage_roll(7), QUIET, _hit_roll(1, 80)] + _salvage_rolls(DIMENSIONAL, 75, 20), &"NEXT_TURN",
-				{"resources": 4675, "upgrade_points": 50, "universe_stability": 93, "threats_remaining": 9, "confirmed_strikes": 1},
-				[_damaged(7), _salvage(75, 20), NEUTRALIZED[DIMENSIONAL]]),
+				[_damage_roll(7), QUIET, _hit_roll(1, 80), _salvage_roll(DIMENSIONAL, 75)], &"NEXT_TURN",
+				{"resources": 4675, "universe_stability": 93, "threats_remaining": 9, "confirmed_strikes": 1},
+				[_damaged(7), _salvage(75), NEUTRALIZED[DIMENSIONAL]]),
 		_miss(_state(target), DIMENSIONAL, [_damage_roll(7), QUIET, _hit_roll(81, 100)],
 				{"resources": 4600, "detection": 30, "universe_stability": 93}, [_damaged(7)]),
 	])
@@ -570,9 +566,9 @@ func test_hitting_a_harmless_civilization_costs_stability() -> String:
 	var results := []
 	for case in [[80, 75], [3, 0]]:
 		results.append(_strike(_state(_harmless(), {"internal_stability": case[0]}), RELATIVISTIC,
-				[QUIET, _hit_roll(1, 90)] + _salvage_rolls(RELATIVISTIC, 30, 8), &"NEXT_TURN",
-				{"resources": 4950, "upgrade_points": 38, "internal_stability": case[1], "confirmed_strikes": 1},
-				[_salvage(30, 8), LIMITED_VALUE, STABILITY_FELL]))
+				[QUIET, _hit_roll(1, 90), _salvage_roll(RELATIVISTIC, 30)], &"NEXT_TURN",
+				{"resources": 4950, "internal_stability": case[1], "confirmed_strikes": 1},
+				[_salvage(30), LIMITED_VALUE, STABILITY_FELL]))
 	return _first(results)
 
 
@@ -585,28 +581,43 @@ func test_hitting_a_natural_source_brings_nothing() -> String:
 # W T28
 func test_salvage_stays_in_its_ranges_and_reaches_both_ends() -> String:
 	var cases := [
-		[RELATIVISTIC, 920.0, [28, 50], [6, 11]],
-		[DIMENSIONAL, 600.0, [45, 75], [12, 20]],
+		[RELATIVISTIC, 920.0, [28, 50]],
+		[DIMENSIONAL, 600.0, [45, 75]],
 	]
 	for case in cases:
 		var state := _state(_hostile(false, [&"FRAGILE"]))
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 26
 		var resources := {}
-		var points := {}
 		for i in 20000:
 			state.resources = 1000.0
-			state.upgrade_points = 0.0
 			state.log_entries.clear()
 			if StrikesScript.strike(state, case[0], rng) != &"NEXT_TURN":
 				return "%s number %d did not hit" % [case[0], i]
 			resources[int(state.resources - case[1])] = true
-			points[int(state.upgrade_points)] = true
 		if [resources.keys().min(), resources.keys().max()] != case[2]:
 			return "%s brings %s resources" % [case[0], resources.keys()]
-		if [points.keys().min(), points.keys().max()] != case[3]:
-			return "%s brings %s upgrade points" % [case[0], points.keys()]
 	return ""
+
+
+# W T59. _strike finds any other field that changes: the owned set, the item in
+# progress, its progress and the queue among them.
+func test_a_kill_changes_no_currency_other_than_resources() -> String:
+	var results := []
+	for case in [[RELATIVISTIC, 28, 80], [RELATIVISTIC, 50, 80], [DIMENSIONAL, 45, 400], [DIMENSIONAL, 75, 400]]:
+		var state := _state(_hostile(), {
+			"current_research": VOID.duplicate(), "research_progress": 1,
+			"research_queue": [STRIKE_LOGISTICS.duplicate()],
+		}, [CLOAKING])
+		var draws := [QUIET, _hit_roll(1, 90), _salvage_roll(case[0], case[1])]
+		var changes := {"resources": 5000 - case[2] + case[1], "threats_remaining": 9, "confirmed_strikes": 1}
+		var lines := [_salvage(case[1]), NEUTRALIZED[case[0]]]
+		if case[0] == DIMENSIONAL:
+			draws.push_front(_damage_roll(5))
+			changes["universe_stability"] = 95
+			lines.push_front(_damaged(5))
+		results.append(_strike(state, case[0], draws, &"NEXT_TURN", changes, lines))
+	return _first(results)
 
 
 # W T49
@@ -636,9 +647,9 @@ func test_confirmed_strikes_after_a_miss_and_an_emergency_collapse() -> String:
 		_miss(state, RELATIVISTIC, [QUIET, _hit_roll(91, 100)], {"resources": 4920}),
 		_expect(state.confirmed_strikes == 0, "a miss was counted"),
 		_choose(state, EMERGENCY,
-				[_damage_roll(5), QUIET, ANY_HIT_ROLL] + _salvage_rolls(DIMENSIONAL, 45, 12), &"NEXT_TURN",
-				{"resources": 4565, "upgrade_points": 42, "universe_stability": 95, "internal_stability": 75, "confirmed_strikes": 1},
-				[AUTHORIZED, _damaged(5), _salvage(45, 12), LIMITED_VALUE, STABILITY_FELL]),
+				[_damage_roll(5), QUIET, ANY_HIT_ROLL, _salvage_roll(DIMENSIONAL, 45)], &"NEXT_TURN",
+				{"resources": 4565, "universe_stability": 95, "internal_stability": 75, "confirmed_strikes": 1},
+				[AUTHORIZED, _damaged(5), _salvage(45), LIMITED_VALUE, STABILITY_FELL]),
 	])
 
 
@@ -707,50 +718,49 @@ func test_an_unaffordable_emergency_collapse_can_be_tried_again() -> String:
 	]
 	state.resources = 850.0
 	results.append(_choose(state, EMERGENCY,
-			[_damage_roll(10), QUIET, ANY_HIT_ROLL] + _salvage_rolls(DIMENSIONAL, 45, 12), &"NEXT_TURN",
-			{"resources": 495, "upgrade_points": 42, "universe_stability": 90, "threats_remaining": 9, "confirmed_strikes": 1},
-			[AUTHORIZED, _damaged(10), _salvage(45, 12), NEUTRALIZED[DIMENSIONAL]]))
+			[_damage_roll(10), QUIET, ANY_HIT_ROLL, _salvage_roll(DIMENSIONAL, 45)], &"NEXT_TURN",
+			{"resources": 495, "universe_stability": 90, "threats_remaining": 9, "confirmed_strikes": 1},
+			[AUTHORIZED, _damaged(10), _salvage(45), NEUTRALIZED[DIMENSIONAL]]))
 	return _first(results)
 
 
 # W T37
 func test_an_emergency_collapse_hits_at_85() -> String:
 	var draws := [
-		_damage_roll(10), _hit_roll(85),
-		{"randi": [45, 75], "in": [45, 75]}, {"randi": [12, 20], "in": [12, 20]},
+		_damage_roll(10), _hit_roll(85), {"randi": [45, 75], "in": [45, 75]},
 	]
 	var rolled := _results_of(draws)
 	if rolled.is_empty():
 		return "no seed gives the draws"
 	return _choose(_pending(_hostile(true, [&"TECHNOLOGICALLY_ADVANCED"])), EMERGENCY, draws, &"NEXT_TURN",
-			{"resources": 4600 + rolled[2], "upgrade_points": 30 + rolled[3], "universe_stability": 90,
+			{"resources": 4600 + rolled[2], "universe_stability": 90,
 				"threats_remaining": 9, "detection": 40, "confirmed_strikes": 1},
-			[AUTHORIZED, _damaged(10), _salvage(rolled[2], rolled[3]), NEUTRALIZED[DIMENSIONAL]])
+			[AUTHORIZED, _damaged(10), _salvage(rolled[2]), NEUTRALIZED[DIMENSIONAL]])
 
 
 # W T38
-func test_logistics_bought_while_pending_lowers_the_price() -> String:
+func test_logistics_owned_while_pending_lowers_the_price() -> String:
 	var target := _natural()
 	target.distance = 100
 	var state := _pending(target, {"resources": 450.0})
 	var results := [
 		_choice_refused(state, EMERGENCY, &"NOT_ENOUGH_RESOURCES", &"CHOICE_PENDING", [INSUFFICIENT]),
 	]
-	state.bought_upgrades[COLLAPSE_LOGISTICS] = true
+	state.owned_upgrades[COLLAPSE_LOGISTICS] = true
 	state.resources = 500.0
 	results.append(_choose(state, EMERGENCY, [_damage_roll(5), QUIET, ANY_HIT_ROLL], &"NEXT_TURN",
 			{"resources": 8, "universe_stability": 95}, [AUTHORIZED, _damaged(5), NATURAL_SOURCE]))
 	return _first(results)
 
 
-# Edge cases 9 and 11: after a missed collapse, with Void bought since (97%)
+# Edge cases 9 and 11: after a missed collapse, with Void owned since (97%)
 func test_an_emergency_collapse_after_a_missed_collapse() -> String:
 	var results := []
 	for roll in [97, 98]:
 		var state := _state(_natural(true, [&"TECHNOLOGICALLY_ADVANCED"]))
 		results.append(_miss(state, DIMENSIONAL, [_damage_roll(10), _hit_roll(51, 100)],
 				{"resources": 4600, "universe_stability": 90}, [_damaged(10)]))
-		state.bought_upgrades[VOID] = true
+		state.owned_upgrades[VOID] = true
 		var hit: bool = roll == 97
 		results.append(_choose(state, EMERGENCY, [_damage_roll(15), _hit_roll(roll)], &"NEXT_TURN",
 				{"resources": 4200, "universe_stability": 78, "detection": 40 if hit else 35},
@@ -874,9 +884,9 @@ func test_destroying_the_last_threat_wins_even_at_detection_100() -> String:
 	return _first([
 		_miss(state, RELATIVISTIC, [_hit_roll(61, 100)], {"resources": 4920, "detection": 100}),
 		_choose(state, EMERGENCY,
-				[_damage_roll(10), ANY_HIT_ROLL] + _salvage_rolls(DIMENSIONAL, 45, 12), &"NEXT_TURN",
-				{"resources": 4565, "upgrade_points": 42, "universe_stability": 90, "threats_remaining": 0, "confirmed_strikes": 1},
-				[AUTHORIZED, _damaged(10), _salvage(45, 12), NEUTRALIZED[DIMENSIONAL]]),
+				[_damage_roll(10), ANY_HIT_ROLL, _salvage_roll(DIMENSIONAL, 45)], &"NEXT_TURN",
+				{"resources": 4565, "universe_stability": 90, "threats_remaining": 0, "confirmed_strikes": 1},
+				[AUTHORIZED, _damaged(10), _salvage(45), NEUTRALIZED[DIMENSIONAL]]),
 		_ends_as(state, &"MISSION_COMPLETE"),
 	])
 
@@ -1033,7 +1043,7 @@ func test_every_message_is_plain_and_word_for_word() -> String:
 		texts[numbers.sub(message, "N", true)] = true
 	var expected := [
 		NOT_ENOUGH[RELATIVISTIC], NOT_ENOUGH[DIMENSIONAL], "Universe stability decreased by N",
-		"Salvage from confirmed civilization: +N resources, +N UP.",
+		"Salvage from confirmed civilization: +N resources.",
 		NEUTRALIZED[RELATIVISTIC], NEUTRALIZED[DIMENSIONAL], LIMITED_VALUE, STABILITY_FELL,
 		NATURAL_SOURCE, FAILURE[RELATIVISTIC], FAILURE[DIMENSIONAL], DECISION, INSUFFICIENT,
 		AUTHORIZED, COLLAPSE_FAILED, HOLD_FIRE, MATRIX, MOMENTUM, DESTROYED, DECOY_LOST, DISASTER,

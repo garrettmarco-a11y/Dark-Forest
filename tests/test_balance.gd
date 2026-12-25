@@ -14,18 +14,13 @@ const EXPECTED_NUMBERS := {
 	"INITIAL_THREATS": 10,
 	"MAX_DETECTION_LEVEL": 100,
 	"RESEARCH_COMPLETION_TURNS": 3,
-	"RESEARCH_POINTS_PER_TURN": 0.5,
-	"UPGRADE_POINTS_PER_TURN": 8.0,
 	"RELATIVISTIC_CIV_RESOURCE_BONUS": [28, 50],
-	"RELATIVISTIC_CIV_UP_BONUS": [6, 11],
 	"DIMENSIONAL_CIV_RESOURCE_BONUS": [45, 75],
-	"DIMENSIONAL_CIV_UP_BONUS": [12, 20],
 	"TOOLTIP_DURATION_MS": 12000,
 	"DESPERATION_COLLAPSE_BONUS": 35,
 	"FAILURE_WAIT_DETECTION_BONUS": 12,
 	"DECIPHER_ATTEMPTS_PER_SIGNAL": 2,
 	"DECIPHER_FAIL_DETECTION": 10,
-	"DECIPHER_SUCCESS_RP": 1.5,
 	"INITIAL_INTERNAL_STABILITY": 80,
 	"HUNTER_SPAWN_THRESHOLD": 55,
 	"HUNTER_SPAWN_CHANCE": 0.2,
@@ -109,8 +104,6 @@ const EXPECTED_NUMBERS := {
 	"FAILURE_WAIT_THREAT_CHANCE": 0.55,
 	"FAILURE_WAIT_CIV_CHANCE": 0.35,
 	# research_and_upgrades.md
-	"INITIAL_RESEARCH_POINTS": 5.0,
-	"INITIAL_UPGRADE_POINTS": 30.0,
 	"GHOST_PROJECT_THREATS_ADDED": 1,
 	# internal_security.md
 	"MAX_INTERNAL_STABILITY": 100,
@@ -157,82 +150,82 @@ const EXPECTED_NUMBERS := {
 const EXPECTED_TREE := [
 	{
 		"category": &"WEAPONS", "group": &"QUANTUM_SPY", "id": &"LOGISTICS", "name": "Logistics",
-		"research_cost": 6, "upgrade_cost": 95, "prerequisite": &"BASIC", "cost_reduction": 0.18,
+		"price": 95, "prerequisite": &"BASIC", "cost_reduction": 0.18,
 		"tooltip": "Streamlines entangled particle deployment. Reduces Quantum Spy resource cost by 18%.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"QUANTUM_SPY", "id": &"ADVANCED", "name": "Advanced",
-		"research_cost": 10, "upgrade_cost": 150, "prerequisite": &"BASIC", "effectiveness_bonus": 10, "detection_multiplier": 0.9,
+		"price": 150, "prerequisite": &"BASIC", "effectiveness_bonus": 10, "detection_multiplier": 0.9,
 		"tooltip": "Enhanced quantum arrays: +10% effectiveness, −10% detection on use, sharper intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"QUANTUM_SPY", "id": &"SINGULARITY", "name": "Singularity",
-		"research_cost": 25, "upgrade_cost": 400, "prerequisite": &"ADVANCED", "effectiveness_bonus": 20, "detection_multiplier": 0.8,
+		"price": 400, "prerequisite": &"ADVANCED", "effectiveness_bonus": 20, "detection_multiplier": 0.8,
 		"tooltip": "Singularity emitters: +20% effectiveness (stacks), −20% detection, elite suppression.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"LOGISTICS", "name": "Logistics",
-		"research_cost": 5, "upgrade_cost": 85, "prerequisite": &"BASIC", "cost_reduction": 0.18,
+		"price": 85, "prerequisite": &"BASIC", "cost_reduction": 0.18,
 		"tooltip": "Pre-positioned probe caches. Reduces Stealth Probe resource cost by 18%.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"CLOAKED", "name": "Cloaked",
-		"research_cost": 8, "upgrade_cost": 100, "prerequisite": &"BASIC", "effectiveness_bonus": 8, "detection_multiplier": 0.75,
+		"price": 100, "prerequisite": &"BASIC", "effectiveness_bonus": 8, "detection_multiplier": 0.75,
 		"tooltip": "Masked probes: +8% effectiveness, −25% detection, improved survey intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"PHANTOM", "name": "Phantom",
-		"research_cost": 20, "upgrade_cost": 300, "prerequisite": &"CLOAKED", "effectiveness_bonus": 15, "detection_multiplier": 0.5,
+		"price": 300, "prerequisite": &"CLOAKED", "effectiveness_bonus": 15, "detection_multiplier": 0.5,
 		"tooltip": "Phantom profile: +15% effectiveness (stacks), −50% detection, deep recon intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"RELATIVISTIC_STRIKE", "id": &"LOGISTICS", "name": "Logistics",
-		"research_cost": 4, "upgrade_cost": 70, "prerequisite": &"BASIC", "cost_reduction": 0.18,
+		"price": 70, "prerequisite": &"BASIC", "cost_reduction": 0.18,
 		"tooltip": "Mass-driver prefetch lanes. Reduces Relativistic Strike resource cost by 18%.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"RELATIVISTIC_STRIKE", "id": &"PRECISION", "name": "Precision",
-		"research_cost": 5, "upgrade_cost": 80, "prerequisite": &"BASIC", "effectiveness_bonus": 12, "detection_multiplier": 0.85,
+		"price": 80, "prerequisite": &"BASIC", "effectiveness_bonus": 12, "detection_multiplier": 0.85,
 		"tooltip": "Precision fire control: +12% strike effectiveness, −15% detection spike.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"RELATIVISTIC_STRIKE", "id": &"SILENT", "name": "Silent",
-		"research_cost": 15, "upgrade_cost": 200, "prerequisite": &"PRECISION", "effectiveness_bonus": 5, "detection_multiplier": 0.6,
+		"price": 200, "prerequisite": &"PRECISION", "effectiveness_bonus": 5, "detection_multiplier": 0.6,
 		"tooltip": "Silent launch: +5% effectiveness (stacks), −40% detection on strikes.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"DIMENSIONAL_COLLAPSE", "id": &"LOGISTICS", "name": "Logistics",
-		"research_cost": 8, "upgrade_cost": 120, "prerequisite": &"BASIC", "cost_reduction": 0.18,
+		"price": 120, "prerequisite": &"BASIC", "cost_reduction": 0.18,
 		"tooltip": "Stabilized void projectors with reclaimed exotic matter. Reduces Dimensional Collapse cost by 18%.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"DIMENSIONAL_COLLAPSE", "id": &"VOID", "name": "Void",
-		"research_cost": 15, "upgrade_cost": 200, "prerequisite": &"BASIC", "effectiveness_bonus": 12, "stability_multiplier": 0.85,
+		"price": 200, "prerequisite": &"BASIC", "effectiveness_bonus": 12, "stability_multiplier": 0.85,
 		"tooltip": "Void tuning: +12% effectiveness, −15% universe stability damage.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"DIMENSIONAL_COLLAPSE", "id": &"OBLIVION", "name": "Oblivion",
-		"research_cost": 30, "upgrade_cost": 500, "prerequisite": &"VOID", "effectiveness_bonus": 18, "stability_multiplier": 0.7,
+		"price": 500, "prerequisite": &"VOID", "effectiveness_bonus": 18, "stability_multiplier": 0.7,
 		"tooltip": "Oblivion yield: +18% effectiveness (stacks), −30% stability damage.",
 	},
 	{
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"IMPROVED_CLOAKING", "name": "Improved Cloaking",
-		"research_cost": 12, "upgrade_cost": 200, "prerequisite": &"BASIC",
+		"price": 200, "prerequisite": &"BASIC",
 		"tooltip": "Reduces detection gained from offensive actions by 10%.",
 	},
 	{
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"ADVANCED_DECOYS", "name": "Advanced Decoys",
-		"research_cost": 18, "upgrade_cost": 250, "prerequisite": &"IMPROVED_CLOAKING",
+		"price": 250, "prerequisite": &"IMPROVED_CLOAKING",
 		"tooltip": "Unlocks construction of high-energy decoys that can absorb Hunter strikes.",
 	},
 	{
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"EMERGENCY_TELEPORT", "name": "Emergency Teleport",
-		"research_cost": 35, "upgrade_cost": 600, "prerequisite": &"ADVANCED_DECOYS",
+		"price": 600, "prerequisite": &"ADVANCED_DECOYS",
 		"tooltip": "One-time emergency displacement — breaks Hunter lock at a loyalty cost.",
 	},
 	{
 		"category": &"SPECIAL", "group": &"UNIQUE_SIGNALS", "id": &"DECODE_GHOST_SIGNAL", "name": "Decode Ghost Signal",
-		"research_cost": 1, "upgrade_cost": 50, "prerequisite": &"BASIC", "hidden": true,
+		"price": 50, "prerequisite": &"BASIC", "hidden": true,
 		"tooltip": "Decode the repeating echo from the destroyed system.",
 	},
 ]
@@ -298,8 +291,7 @@ func test_tree_structure_and_totals() -> String:
 	var earlier := {}
 	var groups := {}
 	var categories := {}
-	var research_total := 0
-	var upgrade_total := 0
+	var total := 0
 	for upgrade in tree:
 		var key := [upgrade["group"], upgrade["id"]]
 		if earlier.has(key):
@@ -310,14 +302,19 @@ func test_tree_structure_and_totals() -> String:
 		earlier[key] = true
 		groups[upgrade["group"]] = true
 		categories[upgrade["category"]] = true
-		research_total += upgrade["research_cost"]
-		upgrade_total += upgrade["upgrade_cost"]
+		var price: int = upgrade["price"]
+		if upgrade["id"] == &"DECODE_GHOST_SIGNAL":
+			if price != 50:
+				return "%s costs %d, expected 50" % [key, price]
+		elif price < 70 or price > 600:
+			return "%s costs %d, expected 70 to 600" % [key, price]
+		total += price
 	if groups.keys() != BalanceScript.UPGRADE_GROUP_TITLES.keys():
 		return "the groups of the tree and the group titles differ"
 	if categories.keys() != BalanceScript.UPGRADE_CATEGORY_NAMES.keys():
 		return "the categories of the tree and the category names differ"
-	if research_total != 217 or upgrade_total != 3400:
-		return "expected 217 RP and 3400 UP, got %d and %d" % [research_total, upgrade_total]
+	if total != 3400:
+		return "the prices add up to %d, expected 3400" % total
 	return ""
 
 

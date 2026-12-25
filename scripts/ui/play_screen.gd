@@ -30,8 +30,7 @@ func _ready() -> void:
 			func(choice: StringName): _act(game.choose_after_failure.bind(choice)),
 			func(choice: StringName): _act(game.choose_anomaly.bind(choice)))
 	_research_view.setup(self,
-			func(upgrade: Array): _act(game.queue_research.bind(upgrade)),
-			func(upgrade: Array): _act(game.buy_upgrade.bind(upgrade)))
+			func(upgrade: Array): _act(game.queue_research.bind(upgrade)))
 	_connect_press(scramblers, game.upgrade_scramblers)
 	_connect_press(secret_police, game.establish_secret_police)
 	_connect_press(retrieval_team, game.deploy_retrieval_team)

@@ -1,12 +1,12 @@
 extends RefCounted
 ## Tests of scripts/ui/research_view.gd against hub/specs/main_screen.md (R1, R9,
-## R12; T27 to T30, T38). Names, costs and texts are written out here on purpose.
+## R12; T27, T28, T30, T38). T29, T33 and T42 are in test_play_screen.gd, on the
+## connected screen. Names, prices and texts are written out here on purpose.
 
 const Helpers := preload("res://tests/helpers.gd")
 const SCENE := "res://scenes/main_screen.tscn"
 const SOURCE := "res://scripts/ui/research_view.gd"
 
-const SPY_ADVANCED := [&"QUANTUM_SPY", &"ADVANCED"]
 const PROBE_LOGISTICS := [&"STEALTH_PROBE", &"LOGISTICS"]
 const STRIKE_LOGISTICS := [&"RELATIVISTIC_STRIKE", &"LOGISTICS"]
 const PRECISION := [&"RELATIVISTIC_STRIKE", &"PRECISION"]
@@ -25,36 +25,47 @@ const GROUPS := {
 }
 
 
+## Every upgrade's first line, and the name of its prerequisite or "" for none.
+const FIRST_LINES := {
+	[&"QUANTUM_SPY", &"LOGISTICS"]: ["Logistics · 95 res", ""],
+	[&"QUANTUM_SPY", &"ADVANCED"]: ["Advanced · 150 res", ""],
+	[&"QUANTUM_SPY", &"SINGULARITY"]: ["Singularity · 400 res", "Advanced"],
+	[&"STEALTH_PROBE", &"LOGISTICS"]: ["Logistics · 85 res", ""],
+	[&"STEALTH_PROBE", &"CLOAKED"]: ["Cloaked · 100 res", ""],
+	[&"STEALTH_PROBE", &"PHANTOM"]: ["Phantom · 300 res", "Cloaked"],
+	[&"RELATIVISTIC_STRIKE", &"LOGISTICS"]: ["Logistics · 70 res", ""],
+	[&"RELATIVISTIC_STRIKE", &"PRECISION"]: ["Precision · 80 res", ""],
+	[&"RELATIVISTIC_STRIKE", &"SILENT"]: ["Silent · 200 res", "Precision"],
+	[&"DIMENSIONAL_COLLAPSE", &"LOGISTICS"]: ["Logistics · 120 res", ""],
+	[&"DIMENSIONAL_COLLAPSE", &"VOID"]: ["Void · 200 res", ""],
+	[&"DIMENSIONAL_COLLAPSE", &"OBLIVION"]: ["Oblivion · 500 res", "Void"],
+	[&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"]: ["Improved Cloaking · 200 res", ""],
+	[&"CORE_SYSTEMS", &"ADVANCED_DECOYS"]: ["Advanced Decoys · 250 res", "Improved Cloaking"],
+	[&"CORE_SYSTEMS", &"EMERGENCY_TELEPORT"]: ["Emergency Teleport · 600 res", "Advanced Decoys"],
+	[&"UNIQUE_SIGNALS", &"DECODE_GHOST_SIGNAL"]: ["Decode Ghost Signal · 50 res", ""],
+}
+
+
 ## The screen in a 1280x720 window, a view on it, and a state on turn 1. A press is
-## noted in `calls`, and then carried out and redrawn if `plays` is on.
+## noted in `calls`.
 class Fixture:
 	var window := Control.new()
 	var screen: MainScreen = load(SCENE).instantiate()
 	var state := GameState.new()
 	var view := ResearchView.new()
 	var calls: Array = []
-	var plays := false
 
 	func _init() -> void:
 		window.size = Vector2(1280, 720)
 		window.add_child(screen)
 		(Engine.get_main_loop() as SceneTree).root.add_child(window)
 		state.turn = 1
-		state.research_points = 5.5
-		view.setup(screen, _queue, _buy)
+		state.resources = 857.0
+		view.setup(screen, _queue)
 		view.redraw(state)
 
 	func _queue(upgrade: Array) -> void:
-		calls.append(["queue", upgrade])
-		if plays:
-			Research.queue_research(state, upgrade)
-			view.redraw(state)
-
-	func _buy(upgrade: Array) -> void:
-		calls.append(["buy", upgrade])
-		if plays:
-			Research.buy_upgrade(state, upgrade)
-			view.redraw(state)
+		calls.append(upgrade)
 
 	func button(upgrade: Array) -> Button:
 		return screen.upgrade_container(upgrade[0]).get_node("%s_%s" % upgrade)
@@ -91,9 +102,9 @@ class Fixture:
 			return "'%s' is %s" % [text, "disabled" if found.disabled else "enabled"]
 		return ""
 
-	func check_status(rp: String, current: String, queue: String) -> String:
-		var found := [screen.rp_label.text, screen.current_label.text, screen.queue_label.text]
-		var expected := ["Research Points (RP): " + rp, current, queue]
+	func check_status(current: String, queue: String) -> String:
+		var found := [screen.current_label.text, screen.queue_label.text]
+		var expected := [current, queue]
 		return "" if found == expected else "status row %s, expected %s" % [found, expected]
 
 
@@ -143,6 +154,29 @@ func test_buttons_order_names_and_titles() -> String:
 		return "")
 
 
+## Puts the upgrade in one of the visible states, on a state of the game that is
+## otherwise new. The number is the progress for IN_PROGRESS, or the resources.
+func _put(state: GameState, upgrade: Array, id: StringName, number := 0.0) -> void:
+	state.reset()
+	state.turn = 1
+	Research.reveal_ghost_project(state)
+	# Its prerequisite, unless that is what is missing.
+	var prerequisite := [upgrade[0], Research.upgrade_data(upgrade)["prerequisite"]]
+	if id != &"NEEDS_PREREQUISITE" and prerequisite[1] != &"BASIC":
+		state.owned_upgrades[prerequisite] = true
+	match id:
+		&"OWNED":
+			state.owned_upgrades[upgrade.duplicate()] = true
+		&"IN_PROGRESS":
+			state.current_research = upgrade.duplicate()
+			state.research_progress = int(number)
+		&"QUEUED":
+			state.current_research = (PRECISION if upgrade == STRIKE_LOGISTICS else STRIKE_LOGISTICS).duplicate()
+			state.research_queue = [upgrade.duplicate()]
+		&"CANNOT_AFFORD", &"AVAILABLE":
+			state.resources = number
+
+
 ## T27
 func test_new_run() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
@@ -152,93 +186,77 @@ func test_new_run() -> String:
 			return "Special Projects is visible"
 		if not f.screen.weapons.visible or not f.screen.defensive.visible:
 			return "Weapons or Defensive is hidden"
-		var expected := ["STEALTH_PROBE_LOGISTICS", "RELATIVISTIC_STRIKE_LOGISTICS",
-				"RELATIVISTIC_STRIKE_PRECISION"]
+		var expected := ["QUANTUM_SPY_LOGISTICS", "QUANTUM_SPY_ADVANCED", "STEALTH_PROBE_LOGISTICS",
+				"STEALTH_PROBE_CLOAKED", "RELATIVISTIC_STRIKE_LOGISTICS", "RELATIVISTIC_STRIKE_PRECISION",
+				"DIMENSIONAL_COLLAPSE_LOGISTICS", "DIMENSIONAL_COLLAPSE_VOID", "CORE_SYSTEMS_IMPROVED_CLOAKING"]
 		if f.enabled() != expected:
 			return "enabled: %s" % [f.enabled()]
-		return f.check_status("5.5", "Idle", "Queue: —"))
+		var problems := [f.check_status("Idle", "Queue: —")]
+		for upgrade in _all_upgrades():
+			if upgrade != GHOST:
+				var line: Array = FIRST_LINES[upgrade]
+				problems.append(f.check(upgrade, "%s\n%s" % [line[0],
+						"Available" if line[1] == "" else "Needs " + line[1]], line[1] == ""))
+		return _first_problem(problems))
 
 
-## T28
+## T28, for Silent
 func test_every_state() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
-		# HIDDEN, NEEDS_PREREQUISITE, NOT_ENOUGH_RP and AVAILABLE.
 		if f.button(GHOST).visible:
 			return "the hidden upgrade is visible"
-		var problem := _first_problem([
-			f.check(SILENT, "Silent · 15 RP", false),
-			f.check(SPY_ADVANCED, "Advanced · 10 RP", false),
-			f.check(PRECISION, "Precision · 5 RP", true),
-		])
-		if problem != "":
-			return problem
+		var labels := {}
+		for row in [
+			[&"OWNED", 0.0, "Owned"],
+			[&"IN_PROGRESS", 0.0, "In progress: 3 turns left"],
+			[&"IN_PROGRESS", 1.0, "In progress: 2 turns left"],
+			[&"IN_PROGRESS", 2.0, "In progress: 1 turn left"],
+			[&"QUEUED", 0.0, "Queued"],
+			[&"NEEDS_PREREQUISITE", 0.0, "Needs Precision"],
+			[&"CANNOT_AFFORD", 199.9, "Cannot afford"],
+			[&"AVAILABLE", 200.0, "Available"],
+		]:
+			_put(f.state, SILENT, row[0], row[1])
+			if Research.upgrade_state(f.state, SILENT) != row[0]:
+				return "the state is not %s" % row[0]
+			f.view.redraw(f.state)
+			var problem := f.check(SILENT, "Silent · 200 res\n" + row[2], row[0] == &"AVAILABLE")
+			if problem != "":
+				return problem
+			labels[f.button(SILENT).text] = true
+		return "" if labels.size() == 8 else "two states have the same label: %s" % [labels.keys()])
 
-		# With RP to spare, only the prerequisite is missing.
-		f.state.research_points = 100.0
+
+## T28, for each upgrade
+func test_every_state_of_every_upgrade() -> String:
+	return await _with_screen(func(f: Fixture) -> String:
+		for upgrade in _all_upgrades():
+			var line: Array = FIRST_LINES[upgrade]
+			var price: int = Research.upgrade_data(upgrade)["price"]
+			var rows := [
+				[&"OWNED", 0.0, "Owned"], [&"QUEUED", 0.0, "Queued"],
+				[&"IN_PROGRESS", 0.0, "In progress: 3 turns left"],
+				[&"IN_PROGRESS", 2.0, "In progress: 1 turn left"],
+				[&"CANNOT_AFFORD", price - 0.1, "Cannot afford"], [&"AVAILABLE", price, "Available"],
+			]
+			if line[1] != "":
+				rows.append([&"NEEDS_PREREQUISITE", 0.0, "Needs " + line[1]])
+			for row in rows:
+				_put(f.state, upgrade, row[0], row[1])
+				f.view.redraw(f.state)
+				var problem := f.check(upgrade, "%s\n%s" % [line[0], row[2]], row[0] == &"AVAILABLE")
+				if problem != "":
+					return "%s: %s" % [row[0], problem]
+		return "")
+
+
+func test_status_row() -> String:
+	return await _with_screen(func(f: Fixture) -> String:
 		f.state.current_research = PROBE_LOGISTICS.duplicate()
 		f.state.research_progress = 2
-		f.state.research_queue = [STRIKE_LOGISTICS.duplicate(), SPY_ADVANCED.duplicate()]
-		f.state.unlocked_upgrades = {PRECISION: true, SILENT: true}
-		f.state.upgrade_points = 80.0
+		f.state.research_queue = [STRIKE_LOGISTICS.duplicate(), PRECISION.duplicate()]
 		f.view.redraw(f.state)
-		problem = _first_problem([
-			f.check(PROBE_LOGISTICS, "Logistics …", false),
-			f.check(STRIKE_LOGISTICS, "Logistics …", false),
-			f.check(PRECISION, "Precision · 80 UP", true),
-			f.check(SILENT, "Silent (←Precision)", false),
-			f.check(TELEPORT, "Emergency Teleport · 35 RP", false),
-			f.check_status("100.0", "Researching: Logistics (2/3)", "Queue: Logistics, Advanced"),
-		])
-		if problem != "":
-			return problem
-
-		f.state.upgrade_points = 79.0
-		f.view.redraw(f.state)
-		problem = f.check(PRECISION, "Precision · 80 UP", false)
-		if problem != "":
-			return problem
-
-		f.state.bought_upgrades = {PRECISION: true}
-		f.view.redraw(f.state)
-		return _first_problem([
-			f.check(PRECISION, "✓ Precision", false),
-			f.check(SILENT, "Silent · 200 UP", false),
-		]))
-
-
-## T29
-func test_research_and_buy() -> String:
-	return await _with_screen(func(f: Fixture) -> String:
-		f.plays = true
-		f.state.research_points = 20.0
-		f.view.redraw(f.state)
-		var problem := _first_problem([
-			Helpers.press(f.button(PRECISION)),
-			Helpers.press(f.button(STRIKE_LOGISTICS)),
-			f.check_status("11.0", "Researching: Precision (0/3)", "Queue: Logistics"),
-		])
-		if problem != "":
-			return problem
-		for turn in 3:
-			Research.advance(f.state)
-		f.state.research_points = 12.5
-		f.state.upgrade_points = 80.0
-		f.view.redraw(f.state)
-		problem = _first_problem([
-			f.check(PRECISION, "Precision · 80 UP", true),
-			f.check_status("12.5", "Researching: Logistics (0/3)", "Queue: —"),
-			Helpers.press(f.button(PRECISION)),
-			f.check(PRECISION, "✓ Precision", false),
-			f.check(SILENT, "Silent · 15 RP", false),
-		])
-		if problem != "":
-			return problem
-		f.state.research_points = 15.0
-		f.view.redraw(f.state)
-		var expected := [["queue", PRECISION], ["queue", STRIKE_LOGISTICS], ["buy", PRECISION]]
-		if f.calls != expected:
-			return "calls: %s" % [f.calls]
-		return f.check(SILENT, "Silent · 15 RP", true))
+		return f.check_status("Researching: Logistics (2/3)", "Queue: Logistics, Precision"))
 
 
 ## T30
@@ -247,9 +265,9 @@ func test_ghost_project_and_new_game() -> String:
 		var fresh := f.panel()
 		Research.reveal_ghost_project(f.state)
 		f.state.current_research = PRECISION.duplicate()
-		f.state.bought_upgrades = {STRIKE_LOGISTICS: true}
+		f.state.owned_upgrades = {STRIKE_LOGISTICS: true}
 		f.view.redraw(f.state)
-		var problem := f.check(GHOST, "Decode Ghost Signal · 1 RP", true)
+		var problem := f.check(GHOST, "Decode Ghost Signal · 50 res\nAvailable", true)
 		if problem != "":
 			return problem
 		for label: Label in f.screen.special_projects.find_children("*", "Label", true, false):
@@ -260,7 +278,6 @@ func test_ghost_project_and_new_game() -> String:
 
 		f.state.reset()
 		f.state.turn = 1
-		f.state.research_points = 5.5
 		f.view.redraw(f.state)
 		if f.screen.special_projects.visible or f.button(GHOST).is_visible_in_tree():
 			return "Special Projects is still there"
@@ -270,18 +287,15 @@ func test_ghost_project_and_new_game() -> String:
 ## The view only hands the press on: the state and the panel stay as they were.
 func test_press_calls_once_and_changes_nothing() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
-		f.state.unlocked_upgrades = {PRECISION: true}
-		f.state.upgrade_points = 80.0
-		f.view.redraw(f.state)
 		var state_before := f.state.snapshot()
 		var panel_before := f.panel()
-		var problem := Helpers.press(f.button(PRECISION))
-		if problem != "" or f.calls != [["buy", PRECISION]]:
-			return "buying: %s, calls %s" % [problem, f.calls]
-		f.calls.clear()
-		problem = Helpers.press(f.button(PROBE_LOGISTICS))
-		if problem != "" or f.calls != [["queue", PROBE_LOGISTICS]]:
-			return "queueing: %s, calls %s" % [problem, f.calls]
+		for upgrade in [PRECISION, PROBE_LOGISTICS]:
+			f.calls.clear()
+			var problem := Helpers.press(f.button(upgrade))
+			if problem != "" or f.calls != [upgrade]:
+				return "%s: %s, calls %s" % [upgrade, problem, f.calls]
+			# What was handed over is the caller's own.
+			f.calls[0].clear()
 		if f.state.snapshot() != state_before or f.panel() != panel_before:
 			return "a press changed the state or the panel"
 		return "")
@@ -289,11 +303,12 @@ func test_press_calls_once_and_changes_nothing() -> String:
 
 func test_disabled_buttons_call_nothing() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
-		# Among them: too few UP to buy, too few RP, bought, in research, hidden.
-		f.state.unlocked_upgrades = {PRECISION: true}
-		f.state.upgrade_points = 79.0
-		f.state.bought_upgrades = {STRIKE_LOGISTICS: true}
+		# Every state but AVAILABLE: too dear, owned, in progress, waiting, without its
+		# prerequisite, hidden.
+		f.state.resources = 69.9
+		f.state.owned_upgrades = {STRIKE_LOGISTICS: true}
 		f.state.current_research = PROBE_LOGISTICS.duplicate()
+		f.state.research_queue = [PRECISION.duplicate()]
 		f.view.redraw(f.state)
 		if not f.enabled().is_empty():
 			return "enabled: %s" % [f.enabled()]
@@ -302,11 +317,13 @@ func test_disabled_buttons_call_nothing() -> String:
 		if not f.calls.is_empty():
 			return "calls: %s" % [f.calls]
 
-		# READY_TO_BUY and AVAILABLE, but the game is over.
-		f.state.upgrade_points = 1000.0
-		f.state.research_points = 100.0
+		# AVAILABLE, but the game is over.
+		f.state.resources = 10000.0
 		f.state.game_over = true
 		f.view.redraw(f.state)
+		var problem := f.check([&"DIMENSIONAL_COLLAPSE", &"VOID"], "Void · 200 res\nAvailable", false)
+		if problem != "":
+			return problem
 		for button: Button in f.buttons():
 			button.pressed.emit()
 		return "" if f.calls.is_empty() else "calls after the end: %s" % [f.calls])
@@ -316,12 +333,10 @@ func test_modes() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 1
-		f.state.unlocked_upgrades = {PRECISION: true}
-		f.state.upgrade_points = 80.0
 		Research.reveal_ghost_project(f.state)
 		f.view.redraw(f.state)
 		var ordinary := f.panel()
-		if f.enabled().size() != 4:
+		if f.enabled().size() != 10:
 			return "enabled: %s" % [f.enabled()]
 
 		f.state.failure_choice_pending = true
@@ -342,7 +357,7 @@ func test_modes() -> String:
 			var problem := Helpers.press(f.button(upgrade))
 			if problem != "":
 				return problem
-		if f.calls != [["buy", PRECISION], ["queue", GHOST]]:
+		if f.calls != [PRECISION, GHOST]:
 			return "calls: %s" % [f.calls]
 
 		f.state.game_over = true
@@ -356,35 +371,21 @@ func test_modes() -> String:
 		return "")
 
 
-## Each kind of label on every button at once, with the longest status row and the
-## two security buttons that can also be shown.
+## The longest status row and each kind of label on every button at once, with the two
+## security buttons that can also be shown. No state of a game gives all of them, so
+## the labels are put there by hand. T3 is in test_play_screen.gd.
 func test_fits_the_window() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
 		for path in ["%BuildDecoy", "%BuildDecoyDetail", "%EmergencyTeleport", "%EmergencyTeleportDetail"]:
 			f.screen.get_node(path).show()
-		var everything := {}
-		for upgrade in _all_upgrades():
-			everything[upgrade] = true
-		for kind in ["cost in RP", "in research", "prerequisite", "cost in UP", "bought"]:
-			f.state.reset()
-			f.state.turn = 1
-			f.state.research_points = 1000.0
-			Research.reveal_ghost_project(f.state)
-			f.state.current_research = TELEPORT.duplicate()
-			if kind == "in research":
-				f.state.research_queue = _all_upgrades()
-			elif kind != "cost in RP":
-				f.state.unlocked_upgrades = everything.duplicate()
-			f.view.redraw(f.state)
-			if kind == "bought":
-				f.state.bought_upgrades = everything.duplicate()
-				f.view.redraw(f.state)
-			elif kind == "cost in UP":
-				# No state has every prerequisite bought and no upgrade bought, so the
-				# labels are put there by hand.
-				for data in Balance.UPGRADE_TREE:
-					f.button([data["group"], data["id"]]).text = \
-							"%s · %d UP" % [data["name"], data["upgrade_cost"]]
+		Research.reveal_ghost_project(f.state)
+		f.state.current_research = TELEPORT.duplicate()
+		f.state.research_queue = _all_upgrades()
+		f.view.redraw(f.state)
+		for kind in ["Owned", "In progress: 3 turns left", "Queued", "Needs", "Cannot afford", "Available"]:
+			for upgrade in FIRST_LINES:
+				var line: Array = FIRST_LINES[upgrade]
+				f.button(upgrade).text = "%s\n%s" % [line[0], "Needs " + line[1] if kind == "Needs" else kind]
 			for frame in 2:
 				await f.window.get_tree().process_frame
 			if f.shown().size() != 16:
@@ -401,8 +402,7 @@ func test_redraw_repeats() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
 		f.state.current_research = PROBE_LOGISTICS.duplicate()
 		f.state.research_queue = [STRIKE_LOGISTICS.duplicate()]
-		f.state.unlocked_upgrades = {PRECISION: true}
-		f.state.upgrade_points = 80.0
+		f.state.owned_upgrades = {PRECISION: true}
 		Research.reveal_ghost_project(f.state)
 		f.view.redraw(f.state)
 		var state_before := f.state.snapshot()

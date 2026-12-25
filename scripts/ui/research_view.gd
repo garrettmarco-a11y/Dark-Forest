@@ -7,19 +7,14 @@ extends RefCounted
 
 var _screen: MainScreen
 var _on_queue: Callable
-var _on_buy: Callable
-
-## Both are keyed by upgrade, [group_id, upgrade_id].
-var _buttons := {}
-var _states := {}  ## As they were at the last redraw.
+var _buttons := {}  ## Keyed by upgrade, [group_id, upgrade_id].
 
 
-## Makes the buttons. Called once for a screen that is in the scene tree. Each
+## Makes the buttons. Called once for a screen that is in the scene tree. The
 ## callable takes the upgrade that was pressed.
-func setup(screen: MainScreen, on_queue: Callable, on_buy: Callable) -> void:
+func setup(screen: MainScreen, on_queue: Callable) -> void:
 	_screen = screen
 	_on_queue = on_queue
-	_on_buy = on_buy
 	for data: Dictionary in Balance.UPGRADE_TREE:
 		var upgrade := [data["group"], data["id"]]
 		var button := Button.new()
@@ -32,7 +27,6 @@ func setup(screen: MainScreen, on_queue: Callable, on_buy: Callable) -> void:
 
 ## Makes the panel match the state. May be repeated any number of times.
 func redraw(state: GameState) -> void:
-	_screen.rp_label.text = "Research Points (RP): %.1f" % state.research_points
 	_screen.current_label.text = _current_text(state)
 	_screen.queue_label.text = _queue_text(state)
 
@@ -46,9 +40,9 @@ func redraw(state: GameState) -> void:
 		var upgrade := [data["group"], data["id"]]
 		var upgrade_state := Research.upgrade_state(state, upgrade)
 		var button: Button = _buttons[upgrade]
-		_states[upgrade] = upgrade_state
-		button.text = _label(data, upgrade_state)
-		button.disabled = not _is_allowed(state, upgrade, upgrade_state)
+		button.text = _label(Research.upgrade_values(state, upgrade), upgrade_state)
+		# Not refused means AVAILABLE, and that the game is not over.
+		button.disabled = Research.queue_refusal(state, upgrade) != &""
 		button.visible = upgrade_state != Research.HIDDEN
 		if button.visible:
 			shown_categories[data["category"]] = true
@@ -61,35 +55,30 @@ func _press(upgrade: Array) -> void:
 	if _buttons[upgrade].disabled:
 		return
 	# A copy, so that the caller cannot change the button's own.
-	match _states.get(upgrade, &""):
-		Research.READY_TO_BUY:
-			_on_buy.call(upgrade.duplicate())
-		Research.AVAILABLE:
-			_on_queue.call(upgrade.duplicate())
+	_on_queue.call(upgrade.duplicate())
 
 
-static func _is_allowed(state: GameState, upgrade: Array, upgrade_state: StringName) -> bool:
+## The name and price, and under them the state.
+static func _label(values: Dictionary, upgrade_state: StringName) -> String:
+	if upgrade_state == Research.HIDDEN:
+		return ""
+	return "%s · %d res\n%s" % [values["name"], values["price"], _state_text(values, upgrade_state)]
+
+
+static func _state_text(values: Dictionary, upgrade_state: StringName) -> String:
 	match upgrade_state:
-		Research.READY_TO_BUY:
-			return Research.buy_refusal(state, upgrade) == &""
-		Research.AVAILABLE:
-			return Research.queue_refusal(state, upgrade) == &""
-	return false
-
-
-static func _label(data: Dictionary, upgrade_state: StringName) -> String:
-	match upgrade_state:
-		Research.HIDDEN:
-			return ""
-		Research.BOUGHT:
-			return "✓ %s" % data["name"]
-		Research.READY_TO_BUY:
-			return "%s · %d UP" % [data["name"], data["upgrade_cost"]]
-		Research.UNLOCKED_NEEDS_PREREQUISITE:
-			return "%s (←%s)" % [data["name"], _name_of([data["group"], data["prerequisite"]])]
-		Research.IN_RESEARCH:
-			return "%s …" % data["name"]
-	return "%s · %d RP" % [data["name"], data["research_cost"]]
+		Research.OWNED:
+			return "Owned"
+		Research.IN_PROGRESS:
+			var turns: int = values["turns_left"]
+			return "In progress: %d %s left" % [turns, "turn" if turns == 1 else "turns"]
+		Research.QUEUED:
+			return "Queued"
+		Research.NEEDS_PREREQUISITE:
+			return "Needs %s" % values["prerequisite_name"]
+		Research.CANNOT_AFFORD:
+			return "Cannot afford"
+	return "Available"
 
 
 static func _current_text(state: GameState) -> String:

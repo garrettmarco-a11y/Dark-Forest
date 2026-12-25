@@ -26,14 +26,10 @@ const STRIKE_REFUSAL_LINES := {
 	INEFFECTIVE: "%s is ineffective against this target's traits.",
 }
 
-## What a hit on a civilization brings, by weapon.
-const _SALVAGE_RESOURCES := {
+## The resources a hit on a civilization brings, by weapon.
+const _SALVAGE := {
 	Ids.RELATIVISTIC_STRIKE: Balance.RELATIVISTIC_CIV_RESOURCE_BONUS,
 	Ids.DIMENSIONAL_COLLAPSE: Balance.DIMENSIONAL_CIV_RESOURCE_BONUS,
-}
-const _SALVAGE_UPGRADE_POINTS := {
-	Ids.RELATIVISTIC_STRIKE: Balance.RELATIVISTIC_CIV_UP_BONUS,
-	Ids.DIMENSIONAL_COLLAPSE: Balance.DIMENSIONAL_CIV_UP_BONUS,
 }
 
 
@@ -181,13 +177,10 @@ static func _hit_hunter(state: GameState) -> void:
 static func _hit_civilization(state: GameState, weapon: StringName, target: SignalData,
 		rng: RandomNumberGenerator) -> void:
 	state.confirmed_strikes += 1
-	var resource_range: Array = _SALVAGE_RESOURCES[weapon]
-	var point_range: Array = _SALVAGE_UPGRADE_POINTS[weapon]
-	var resources := rng.randi_range(resource_range[0], resource_range[1])
-	var points := rng.randi_range(point_range[0], point_range[1])
+	var salvage: Array = _SALVAGE[weapon]
+	var resources := rng.randi_range(salvage[0], salvage[1])
 	state.resources += resources
-	state.upgrade_points += points
-	state.add_log("Salvage from confirmed civilization: +%d resources, +%d UP." % [resources, points])
+	state.add_log("Salvage from confirmed civilization: +%d resources." % resources)
 	if target.is_threat:
 		state.threats_remaining -= 1
 		state.add_log("Strike confirmed technosignature. %s neutralized a hostile civilization."

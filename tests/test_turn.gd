@@ -18,12 +18,12 @@ const DECOYS_UPGRADE := [&"CORE_SYSTEMS", &"ADVANCED_DECOYS"]
 const TELEPORT_UPGRADE := [&"CORE_SYSTEMS", &"EMERGENCY_TELEPORT"]
 const GHOST_PROJECT := [&"UNIQUE_SIGNALS", &"DECODE_GHOST_SIGNAL"]
 
-const INCOME := "Income: +7.0 res, +0.5 RP, +8.0 UP."
+const INCOME := "Income: +7.0 res."
 const ARRIVAL := "Anomalous signal detected: %s"
 const ANOMALY_NAMES := {
 	&"GHOST_SIGNAL": "Ghost Signal", &"SPY_PROBE": "Spy Probe", &"TOMB_WORLD": "Tomb World",
 }
-const RESEARCHED := "Research complete: Logistics. Ready to purchase."
+const RESEARCHED := "Research complete: Logistics."
 const WARNING := "WARNING! Your activity has attracted a HUNTER! It will track you for 10 turns."
 const FAILURE := "FAILURE! The Hunter tracked you down!"
 const PENALTY := "Low internal stability increased detection level by %s!"
@@ -77,7 +77,7 @@ func _teleport_state() -> GameState:
 	state.turn = 6
 	state.detection = 10.0
 	state.secret_police_active = true
-	state.bought_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
+	state.owned_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
 	_add_hunter(state, 5)
 	return state
 
@@ -242,14 +242,14 @@ func test_first_turn() -> String:
 		var state := GameStateScript.new()
 		_new_game(state, _rng(seed_value))
 		_fields(problems, "seed %d" % seed_value, state, {
-			"turn": 1, "resources": 857.0, "upgrade_points": 38.0, "research_points": 5.5,
+			"turn": 1, "resources": 857.0,
 			"detection": 0.0, "threats_remaining": 10, "universe_stability": 100,
 			"archive": {}, "confirmed_strikes": 0,
 			"failure_choice_pending": false, "failed_weapon": &"",
 			"recon_states": {&"STEALTH_PROBE": &"UNUSED", &"QUANTUM_SPY": &"UNUSED"},
 			"hunter_active": false, "hunter_signal": null, "hunter_turns_remaining": 0,
 			"current_research": [], "research_progress": 0, "research_queue": [],
-			"unlocked_upgrades": {}, "bought_upgrades": {}, "revealed_upgrades": {},
+			"owned_upgrades": {}, "revealed_upgrades": {},
 			"internal_stability": 80, "scrambler_level": 0, "secret_police_active": false,
 			"retrieval_teams": 1, "decoys": 0, "teleport_used": false,
 			"game_over": false, "ending": &"", "ending_title": "", "ending_body": "",
@@ -278,8 +278,6 @@ func _used_state() -> GameState:
 	var state := GameStateScript.new()
 	state.turn = 40
 	state.resources = 1.0
-	state.upgrade_points = 2.0
-	state.research_points = 3.0
 	state.detection = 70.0
 	state.threats_remaining = 4
 	state.universe_stability = 60
@@ -294,8 +292,7 @@ func _used_state() -> GameState:
 	state.current_research = LOGISTICS.duplicate()
 	state.research_progress = 2
 	state.research_queue = [PRECISION.duplicate()]
-	state.unlocked_upgrades = {DECOYS_UPGRADE: true}
-	state.bought_upgrades = {DECOYS_UPGRADE: true}
+	state.owned_upgrades = {DECOYS_UPGRADE: true}
 	state.revealed_upgrades = {GHOST_PROJECT: true}
 	state.internal_stability = 12
 	state.scrambler_level = 2
@@ -466,8 +463,7 @@ func test_income() -> String:
 		state.threats_remaining = 10
 		_start(state, rng)
 		_fields(problems, "turn %d" % turn, state, {
-			"turn": turn, "resources": 850.0 + 7 * turn, "research_points": 5.0 + 0.5 * turn,
-			"upgrade_points": 30.0 + 8 * turn,
+			"turn": turn, "resources": 850.0 + 7 * turn,
 		})
 		if _lines(state, turn).has(INCOME):
 			logged.append(turn)
@@ -739,7 +735,7 @@ func test_rolls_of_taking_no_action() -> String:
 
 # --- Endings (R6, R7) ---
 
-# T19. The state is set directly, as ordinary play cannot reach it: every purchase is
+# T19. The state is set directly, as ordinary play cannot reach it: every action is
 # refused when it cannot be afforded, so resources never fall below 0.
 func test_resources_exhausted() -> String:
 	var problems := []
@@ -913,7 +909,7 @@ func test_destroying_a_tomb_world_always_moves_the_game_on() -> String:
 		_same(problems, "lines of turn 12", _lines(state, 12),
 				[TOMB_DESTROYED, TOMB_DISASTER] if disaster else [TOMB_DESTROYED])
 		_fields(problems, "disaster %s" % disaster, state, {
-			"turn": 13, "resources": 857.0, "research_points": 5.5, "upgrade_points": 38.0,
+			"turn": 13, "resources": 857.0,
 			"internal_stability": 30 if disaster else 80, "game_over": false,
 		})
 		_same(problems, "a new signal is on the scope",
@@ -951,7 +947,7 @@ func test_teleport_while_a_probe_waits() -> String:
 	var problems := []
 	var state := _state()
 	state.resources = 250.0
-	state.bought_upgrades[TELEPORT_UPGRADE] = true
+	state.owned_upgrades[TELEPORT_UPGRADE] = true
 	_add_hunter(state, 10)
 	_add_anomaly(state, &"SPY_PROBE")
 	_same(problems, "outcome", _teleport(state, _rolls(0.12, 1.0)), &"NEXT_TURN")
@@ -1041,8 +1037,8 @@ func test_teleport_drops_the_old_anomaly() -> String:
 
 # --- research_and_upgrades.md ---
 
-# research_and_upgrades.md T5
-func test_points_arrive_on_every_kind_of_turn() -> String:
+# R4 step 5: income comes "on every turn without exception"
+func test_income_arrives_on_every_kind_of_turn() -> String:
 	var problems := []
 	var hunted := _state()
 	_add_hunter(hunted, 5)
@@ -1051,7 +1047,7 @@ func test_points_arrive_on_every_kind_of_turn() -> String:
 	_start(anomalous, _arrival_rng(&"SPY_PROBE"))
 	_same(problems, "an anomaly came", anomalous.active_event != null, true)
 	for state: GameState in [hunted, anomalous]:
-		_fields(problems, "points", state, {"research_points": 5.5, "upgrade_points": 38.0})
+		_fields(problems, "income", state, {"resources": 857.0})
 	return "; ".join(problems)
 
 
@@ -1059,26 +1055,26 @@ func test_points_arrive_on_every_kind_of_turn() -> String:
 func test_new_game_resets_research() -> String:
 	var problems := []
 	var state := _state()
-	state.research_points = 100.0
-	state.upgrade_points = 100.0
 	Research.queue_research(state, LOGISTICS)
 	Research.queue_research(state, PRECISION)
-	state.unlocked_upgrades[[&"STEALTH_PROBE", &"LOGISTICS"]] = true
-	Research.buy_upgrade(state, [&"STEALTH_PROBE", &"LOGISTICS"])
+	Research.queue_research(state, [&"QUANTUM_SPY", &"LOGISTICS"])
+	Research.advance(state)
+	state.owned_upgrades[[&"STEALTH_PROBE", &"LOGISTICS"]] = true
 	Research.reveal_ghost_project(state)
-	_same(problems, "bought before", state.bought_upgrades.size(), 1)
-	_same(problems, "queued before", state.research_queue.size(), 1)
+	_same(problems, "owned before", state.owned_upgrades.size(), 1)
+	_same(problems, "progress before", state.research_progress, 1)
+	_same(problems, "queued before", state.research_queue.size(), 2)
 	_new_game(state, _rng(1))
 	_fields(problems, "turn 1", state, {
-		"turn": 1, "research_points": 5.5, "upgrade_points": 38.0,
+		"turn": 1, "resources": 857.0,
 		"current_research": [], "research_progress": 0, "research_queue": [],
-		"unlocked_upgrades": {}, "bought_upgrades": {}, "revealed_upgrades": {},
+		"owned_upgrades": {}, "revealed_upgrades": {},
 	})
 	for weapon: StringName in [&"STEALTH_PROBE", &"QUANTUM_SPY", &"RELATIVISTIC_STRIKE", &"DIMENSIONAL_COLLAPSE"]:
-		var bought := state.bought_upgrades
+		var owned := state.owned_upgrades
 		_same(problems, "%s: combined values" % weapon, [
-			WeaponMath.cost_reduction(weapon, bought), WeaponMath.effectiveness_bonus(weapon, bought),
-			WeaponMath.detection_multiplier(weapon, bought), WeaponMath.stability_multiplier(weapon, bought),
+			WeaponMath.cost_reduction(weapon, owned), WeaponMath.effectiveness_bonus(weapon, owned),
+			WeaponMath.detection_multiplier(weapon, owned), WeaponMath.stability_multiplier(weapon, owned),
 		], [0.0, 0, 1.0, 1.0])
 	return "; ".join(problems)
 
@@ -1093,7 +1089,7 @@ func test_research_goes_on_while_a_hunter_is_active() -> String:
 	var rng := _rng(1)
 	for turn in [6, 7, 8]:
 		_start(state, rng)
-		_same(problems, "unlocked on turn %d" % turn, state.unlocked_upgrades.has(LOGISTICS), turn == 8)
+		_same(problems, "owned on turn %d" % turn, state.owned_upgrades.has(LOGISTICS), turn == 8)
 	_same(problems, "lines of turn 8", _lines(state, 8), [RESEARCHED])
 	return "; ".join(problems)
 

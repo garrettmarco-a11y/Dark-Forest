@@ -100,7 +100,7 @@ func _read_everything(state: GameState) -> void:
 		var id := [upgrade["group"], upgrade["id"]]
 		Research.upgrade_state(state, id)
 		Research.queue_refusal(state, id)
-		Research.buy_refusal(state, id)
+		Research.upgrade_values(state, id)
 	InternalSecurity.detection_penalty(state)
 	InternalSecurity.scrambler_refusal(state)
 	InternalSecurity.secret_police_refusal(state)

@@ -48,14 +48,6 @@ text = "Turn: 1"
 unique_name_in_owner = true
 text = "Resources: 857.0"
 
-[node name="ResearchPointsLabel" type="Label" parent="Layout/Header"]
-unique_name_in_owner = true
-text = "Research Points (RP): 5.5"
-
-[node name="UpgradePointsLabel" type="Label" parent="Layout/Header"]
-unique_name_in_owner = true
-text = "Upgrade Points: 38.0"
-
 [node name="ThreatsLabel" type="Label" parent="Layout/Header"]
 unique_name_in_owner = true
 text = "Latent threats: 10"
@@ -372,10 +364,6 @@ text = "Research & Development"
 [node name="ResearchStatus" type="HBoxContainer" parent="Layout/Bottom/ResearchPanel/Margin/Column"]
 unique_name_in_owner = true
 theme_override_constants/separation = 24
-
-[node name="RpLabel" type="Label" parent="Layout/Bottom/ResearchPanel/Margin/Column/ResearchStatus"]
-unique_name_in_owner = true
-text = "Research Points (RP): 5.5"
 
 [node name="CurrentLabel" type="Label" parent="Layout/Bottom/ResearchPanel/Margin/Column/ResearchStatus"]
 unique_name_in_owner = true

@@ -8,15 +8,12 @@ const MAIN_SCENE_SETTING := "application/run/main_scene"
 const SEED_LIMIT := 1000
 
 const PRECISION := [&"RELATIVISTIC_STRIKE", &"PRECISION"]
-const RELATIVISTIC_LOGISTICS := [&"RELATIVISTIC_STRIKE", &"LOGISTICS"]
 const ADVANCED_DECOYS := [&"CORE_SYSTEMS", &"ADVANCED_DECOYS"]
 const TELEPORT := [&"CORE_SYSTEMS", &"EMERGENCY_TELEPORT"]
 
 const TURN_1_TEXTS := {
 	"TurnLabel": "Turn: 1",
 	"ResourcesLabel": "Resources: 857.0",
-	"ResearchPointsLabel": "Research Points (RP): 5.5",
-	"UpgradePointsLabel": "Upgrade Points: 38.0",
 	"ThreatsLabel": "Latent threats: 10",
 	"ArchiveLabel": "Catalogued: 0 · Confirmed strikes: 0",
 	"DetectionMeter/ValueLabel": "0%",
@@ -195,11 +192,10 @@ func _put_failed_strike(state: GameState) -> void:
 	state.failed_weapon = &"RELATIVISTIC_STRIKE"
 
 
-func _buy_everything(state: GameState) -> void:
+func _own_everything(state: GameState) -> void:
 	for data in Balance.UPGRADE_TREE:
 		var upgrade := [data["group"], data["id"]]
-		state.unlocked_upgrades[upgrade] = true
-		state.bought_upgrades[upgrade] = true
+		state.owned_upgrades[upgrade] = true
 		state.revealed_upgrades[upgrade] = true
 
 
@@ -369,6 +365,75 @@ func test_smallest_window_size() -> String:
 		return "" if smallest == Vector2i(1280, 720) else "it is %s" % smallest)
 
 
+## Gives each upgrade button the widest of the labels it can have.
+func _widest_upgrade_labels(fixture: Fixture) -> void:
+	for data in Balance.UPGRADE_TREE:
+		var button: Button = fixture.find("%s_%s" % [data["group"], data["id"]])
+		var states := ["Owned", "In progress: 3 turns left", "Queued", "Cannot afford", "Available"]
+		if data["prerequisite"] != &"BASIC":
+			states.append("Needs %s" % Research.upgrade_data([data["group"], data["prerequisite"]])["name"])
+		var widest := ""
+		var width := 0.0
+		for state in states:
+			button.text = "%s · %d res\n%s" % [data["name"], data["price"], state]
+			if button.get_minimum_size().x > width:
+				width = button.get_minimum_size().x
+				widest = button.text
+		button.text = widest
+
+
+## "" if everything shown is on the screen and no two regions overlap.
+func _check_layout(fixture: Fixture) -> String:
+	var screen := fixture.screen
+	var least := screen.get_combined_minimum_size()
+	if least.x > 1280 or least.y > 720:
+		return "the screen needs %s" % least
+	if screen.size != fixture.window.size:
+		return "the screen is %s" % screen.size
+	# A hair wider, for rounding.
+	var whole := screen.get_global_rect().grow(0.01)
+	for node: Control in screen.find_children("*", "Control", true, false):
+		if node.is_visible_in_tree() and not whole.encloses(node.get_global_rect()):
+			return "%s is at %s, outside the screen" % [node.name, node.get_global_rect()]
+	var regions := ["Header", "Meters", "SignalPanel", "ActionsPanel", "LogPanel",
+			"SecurityPanel", "ResearchPanel"].map(fixture.find)
+	for i in regions.size():
+		for j in i:
+			if regions[i].get_global_rect().grow(-0.01).intersects(regions[j].get_global_rect()):
+				return "%s and %s overlap" % [regions[j].name, regions[i].name]
+	return ""
+
+
+func test_t3_everything_fits() -> String:
+	var problem := ""
+	for size in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		for mode in ["Hunter", "failed-strike choice", "game over"]:
+			var fixture := Fixture.new(_rng(1))
+			fixture.window.size = size
+			_put_hunter(fixture.state)
+			fixture.state.owned_upgrades[ADVANCED_DECOYS] = true
+			fixture.state.owned_upgrades[TELEPORT] = true
+			Research.reveal_ghost_project(fixture.state)
+			if mode == "failed-strike choice":
+				fixture.state.failure_choice_pending = true
+				fixture.state.failed_weapon = &"RELATIVISTIC_STRIKE"
+			elif mode == "game over":
+				Endings.finish(fixture.state, &"FIRST_CONTACT")
+			fixture.screen.redraw()
+			_widest_upgrade_labels(fixture)
+			for frame in 3:
+				await fixture.window.get_tree().process_frame
+			if _mode(fixture.state) != mode or fixture.shown_in("UpgradeTrees").size() != 16 \
+					or fixture.shown_in("SecurityActions").size() != 5:
+				problem = "not everything is shown"
+			else:
+				problem = _check_layout(fixture)
+			fixture.close()
+			if problem != "":
+				return "%s, %s: %s" % [size, mode, problem]
+	return ""
+
+
 # --- One press ---
 
 ## Presses the button once on a counting screen, and calls the action on a game without
@@ -473,7 +538,7 @@ func test_press_choices() -> String:
 				[{"randi": [100, 250], "in": [120, 120]}],
 				func(game: Game): game.choose_anomaly(&"INVESTIGATE"),
 				{"TurnLabel": "Turn: 2", "ResourcesLabel": "Resources: 977.0",
-					"UNIQUE_SIGNALS_DECODE_GHOST_SIGNAL": "Decode Ghost Signal · 1 RP"},
+					"UNIQUE_SIGNALS_DECODE_GHOST_SIGNAL": "Decode Ghost Signal · 50 res\nAvailable"},
 				"Turn 1: Probe reveals a destroyed system. Recovered 120 resources from debris."),
 		_check_press("Attack", func(game: Game): _put_anomaly(game.state, &"SPY_PROBE"), [],
 				func(game: Game): game.choose_anomaly(&"ATTACK"),
@@ -491,40 +556,41 @@ func test_press_research() -> String:
 	return _first_problem([
 		_check_press("RELATIVISTIC_STRIKE_PRECISION", func(_game: Game): pass, [],
 				func(game: Game): game.queue_research(PRECISION),
-				{"ResearchPointsLabel": "Research Points (RP): 0.5",
-					"RpLabel": "Research Points (RP): 0.5",
+				{"ResourcesLabel": "Resources: 777.0",
 					"CurrentLabel": "Researching: Precision (0/3)",
-					"RELATIVISTIC_STRIKE_PRECISION": "Precision …"},
+					"RELATIVISTIC_STRIKE_PRECISION": "Precision · 80 res\nIn progress: 3 turns left"},
 				"Turn 1: Queued research: Precision"),
-		_check_press("RELATIVISTIC_STRIKE_PRECISION",
+		# The turn on which it finishes makes it owned, and the strike 12 better.
+		_check_press("DoNothing",
 				func(game: Game):
-					_put_plain_signal(game.state)
-					game.state.unlocked_upgrades[PRECISION] = true
-					game.state.upgrade_points = 80.0,
-				[], func(game: Game): game.buy_upgrade(PRECISION),
-				{"UpgradePointsLabel": "Upgrade Points: 0.0",
-					"RELATIVISTIC_STRIKE_PRECISION": "✓ Precision",
-					"RelativisticStrikeDetail": "Cost: 80.0 resources\nEffectiveness: 100%"},
-				"Turn 1: Purchased upgrade: Precision"),
+					_put_hunter(game.state)
+					game.state.current_signal.is_powerful = true
+					game.state.current_research = PRECISION.duplicate()
+					game.state.research_progress = 2,
+				[], func(game: Game): game.take_no_action(),
+				{"TurnLabel": "Turn: 2", "CurrentLabel": "Idle",
+					"RELATIVISTIC_STRIKE_PRECISION": "Precision · 80 res\nOwned",
+					"RelativisticStrikeDetail": "Cost: 80.0 resources\nEffectiveness: 72%"},
+				"Turn 2: Research complete: Precision."),
 	])
 
 
 func test_press_security_and_new_game() -> String:
-	var unlocked := func(game: Game):
+	var owned := func(game: Game):
 		_put_hunter(game.state)
-		game.state.bought_upgrades[ADVANCED_DECOYS] = true
-		game.state.bought_upgrades[TELEPORT] = true
+		game.state.owned_upgrades[ADVANCED_DECOYS] = true
+		game.state.owned_upgrades[TELEPORT] = true
 	return _first_problem([
-		_check_press("Scramblers", unlocked, [], func(game: Game): game.upgrade_scramblers(),
+		_check_press("Scramblers", owned, [], func(game: Game): game.upgrade_scramblers(),
 				{"ResourcesLabel": "Resources: 775.0"}),
-		_check_press("SecretPolice", unlocked, [], func(game: Game): game.establish_secret_police(),
+		_check_press("SecretPolice", owned, [], func(game: Game): game.establish_secret_police(),
 				{"ResourcesLabel": "Resources: 700.0"}),
-		_check_press("RetrievalTeam", unlocked, [RETRIEVAL_FINDS, RETRIEVAL_33],
+		_check_press("RetrievalTeam", owned, [RETRIEVAL_FINDS, RETRIEVAL_33],
 				func(game: Game): game.deploy_retrieval_team(),
 				{"ResourcesLabel": "Resources: 833.0"}),
-		_check_press("BuildDecoy", unlocked, [], func(game: Game): game.build_decoy(),
+		_check_press("BuildDecoy", owned, [], func(game: Game): game.build_decoy(),
 				{"ResourcesLabel": "Resources: 750.0"}),
-		_check_press("EmergencyTeleport", unlocked, [], func(game: Game): game.emergency_teleport(),
+		_check_press("EmergencyTeleport", owned, [], func(game: Game): game.emergency_teleport(),
 				{"TurnLabel": "Turn: 2", "ResourcesLabel": "Resources: 607.0"}),
 		_check_press("NewGameButton",
 				func(game: Game):
@@ -537,36 +603,72 @@ func test_press_security_and_new_game() -> String:
 
 # --- What a press may and may not change ---
 
-## Edge case 13, for each of the three things that can be paid with.
+## Edge case 13: one payment is felt in every region.
 func test_press_disables_what_cannot_be_paid_for() -> String:
+	# Each run of presses, with the buttons that each press leaves.
+	var runs := [
+		[["SecretPolice", ["DoNothing"]]],
+		[["RELATIVISTIC_STRIKE_PRECISION", ["DoNothing", "RetrievalTeam", "RELATIVISTIC_STRIKE_LOGISTICS"]],
+			["RELATIVISTIC_STRIKE_LOGISTICS", ["DoNothing"]]],
+	]
+	for steps in runs:
+		var problem := _on_screen(_rng(1), func(fixture: Fixture) -> String:
+			var state := fixture.state
+			_put_plain_signal(state)
+			state.owned_upgrades[ADVANCED_DECOYS] = true
+			state.resources = 150.0
+			fixture.screen.redraw()
+			var affordable := ["DoNothing", "StealthProbe", "RelativisticStrike",
+				"Scramblers", "SecretPolice", "RetrievalTeam", "BuildDecoy",
+				"QUANTUM_SPY_LOGISTICS", "QUANTUM_SPY_ADVANCED", "STEALTH_PROBE_LOGISTICS",
+				"STEALTH_PROBE_CLOAKED", "RELATIVISTIC_STRIKE_LOGISTICS", "RELATIVISTIC_STRIKE_PRECISION",
+				"DIMENSIONAL_COLLAPSE_LOGISTICS"]
+			if fixture.enabled() != affordable:
+				return "before the presses %s can be pressed" % [fixture.enabled()]
+			for step in steps:
+				var found := fixture.press(step[0])
+				if found != "":
+					return found
+				if fixture.enabled() != step[1]:
+					return "after %s, %s can be pressed" % [step[0], fixture.enabled()]
+			return "")
+		if problem != "":
+			return problem
+	return ""
+
+
+## Edge cases 13 and 15.
+func test_t42_one_press_pays_once() -> String:
 	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
 		var state := fixture.state
 		_put_plain_signal(state)
-		state.bought_upgrades[ADVANCED_DECOYS] = true
 		state.resources = 150.0
-		state.research_points = 5.0
-		state.unlocked_upgrades[PRECISION] = true
-		state.unlocked_upgrades[RELATIVISTIC_LOGISTICS] = true
-		state.upgrade_points = 80.0
 		fixture.screen.redraw()
-		var remaining := ["DoNothing", "StealthProbe", "RelativisticStrike",
-			"Scramblers", "SecretPolice", "RetrievalTeam", "BuildDecoy",
-			"STEALTH_PROBE_LOGISTICS", "RELATIVISTIC_STRIKE_LOGISTICS", "RELATIVISTIC_STRIKE_PRECISION"]
-		if fixture.enabled() != remaining:
-			return "before the presses %s can be pressed" % [fixture.enabled()]
-		# Each press, and the buttons that it leaves.
-		var steps := [
-			["SecretPolice", ["DoNothing", "STEALTH_PROBE_LOGISTICS",
-				"RELATIVISTIC_STRIKE_LOGISTICS", "RELATIVISTIC_STRIKE_PRECISION"]],
-			["RELATIVISTIC_STRIKE_PRECISION", ["DoNothing", "STEALTH_PROBE_LOGISTICS"]],
-			["STEALTH_PROBE_LOGISTICS", ["DoNothing"]],
-		]
-		for step in steps:
-			var problem := fixture.press(step[0])
-			if problem != "":
-				return problem
-			if fixture.enabled() != step[1]:
-				return "after %s, %s can be pressed" % [step[0], fixture.enabled()]
+		var six := ["StealthProbe", "RelativisticStrike", "Scramblers", "SecretPolice",
+			"RetrievalTeam", "STEALTH_PROBE_LOGISTICS"]
+		for wanted in six:
+			if not fixture.can_press(wanted):
+				return "%s cannot be pressed at first" % wanted
+		var problem := fixture.press("RELATIVISTIC_STRIKE_PRECISION")
+		if problem == "":
+			problem = fixture.compare_texts({
+				"ResourcesLabel": "Resources: 70.0", "TurnLabel": "Turn: 1",
+				"STEALTH_PROBE_LOGISTICS": "Logistics · 85 res\nCannot afford",
+				"RELATIVISTIC_STRIKE_LOGISTICS": "Logistics · 70 res\nAvailable",
+			})
+		if problem != "":
+			return problem
+		if fixture.log_lines()[-1] != "Turn 1: Queued research: Precision":
+			return "the last line is '%s'" % fixture.log_lines()[-1]
+		if six.filter(fixture.can_press) != ["RetrievalTeam"]:
+			return "%s can be pressed afterwards" % [six.filter(fixture.can_press)]
+		var before := state.snapshot()
+		var texts := fixture.texts_without_log()
+		var log_lines := fixture.log_lines()
+		fixture.find("RELATIVISTIC_STRIKE_PRECISION").pressed.emit()
+		if state.snapshot() != before or fixture.texts_without_log() != texts \
+				or fixture.log_lines() != log_lines:
+			return "the second press changed something"
 		return "")
 
 
@@ -607,8 +709,8 @@ func test_disabled_buttons_do_nothing() -> String:
 		var state := fixture.state
 		_put_hunter(state)
 		state.resources = 0.0
-		state.bought_upgrades[ADVANCED_DECOYS] = true
-		state.bought_upgrades[TELEPORT] = true
+		state.owned_upgrades[ADVANCED_DECOYS] = true
+		state.owned_upgrades[TELEPORT] = true
 		fixture.screen.redraw()
 		var before := state.snapshot()
 		var generator_state := fixture.screen.generator.state
@@ -668,8 +770,8 @@ func test_t25_security_buttons() -> String:
 		var state := fixture.state
 		_put_hunter(state)
 		state.resources = 2000.0
-		state.bought_upgrades[ADVANCED_DECOYS] = true
-		state.bought_upgrades[TELEPORT] = true
+		state.owned_upgrades[ADVANCED_DECOYS] = true
+		state.owned_upgrades[TELEPORT] = true
 		fixture.screen.redraw()
 		# Button, texts, log line.
 		var steps := [
@@ -739,42 +841,77 @@ func test_t26_retrieval_team_while_a_choice_waits() -> String:
 func test_t29_research_over_turns() -> String:
 	return _on_screen(_rng(_ordinary_seed(4)), func(fixture: Fixture) -> String:
 		var state := fixture.state
-		state.research_points = 20.0
+		state.resources = 370.0
 		fixture.screen.redraw()
-		var problem := fixture.press_all(
-				["RELATIVISTIC_STRIKE_PRECISION", "RELATIVISTIC_STRIKE_LOGISTICS"])
-		if problem == "":
-			problem = fixture.compare_texts({
-				"CurrentLabel": "Researching: Precision (0/3)", "QueueLabel": "Queue: Logistics"})
-		if problem == "":
-			problem = fixture.press_all(["DoNothing", "DoNothing", "DoNothing"])
-		if problem == "":
-			problem = fixture.compare_texts({
-				"TurnLabel": "Turn: 4",
-				"CurrentLabel": "Researching: Logistics (0/3)",
-				"QueueLabel": "Queue: —",
-				"RELATIVISTIC_STRIKE_PRECISION": "Precision · 80 UP",
-			})
-		if problem != "":
-			return problem
+		# Each press and what the screen says after it.
+		var steps := [
+			["RELATIVISTIC_STRIKE_PRECISION", {"ResourcesLabel": "Resources: 290.0"}],
+			["RELATIVISTIC_STRIKE_LOGISTICS", {
+				"ResourcesLabel": "Resources: 220.0",
+				"CurrentLabel": "Researching: Precision (0/3)", "QueueLabel": "Queue: Logistics",
+				"RELATIVISTIC_STRIKE_PRECISION": "Precision · 80 res\nIn progress: 3 turns left",
+				"RELATIVISTIC_STRIKE_LOGISTICS": "Logistics · 70 res\nQueued",
+				"RELATIVISTIC_STRIKE_SILENT": "Silent · 200 res\nNeeds Precision"}],
+			["DoNothing", {
+				"CurrentLabel": "Researching: Precision (1/3)",
+				"RELATIVISTIC_STRIKE_PRECISION": "Precision · 80 res\nIn progress: 2 turns left"}],
+			["DoNothing", {
+				"CurrentLabel": "Researching: Precision (2/3)",
+				"RELATIVISTIC_STRIKE_PRECISION": "Precision · 80 res\nIn progress: 1 turn left"}],
+			["DoNothing", {
+				"TurnLabel": "Turn: 4", "ResourcesLabel": "Resources: 241.0",
+				"CurrentLabel": "Researching: Logistics (0/3)", "QueueLabel": "Queue: —",
+				"RELATIVISTIC_STRIKE_PRECISION": "Precision · 80 res\nOwned"}],
+		]
+		for i in steps.size():
+			var problem := fixture.press(steps[i][0])
+			if problem == "":
+				problem = fixture.compare_texts(steps[i][1])
+			if problem != "":
+				return "press %d: %s" % [i + 1, problem]
+			if i == 1:
+				for wanted in ["PRECISION", "LOGISTICS", "SILENT"]:
+					if fixture.can_press("RELATIVISTIC_STRIKE_" + wanted):
+						return "%s can be pressed after both are queued" % wanted
 
-		state.upgrade_points = 80.0
-		fixture.screen.redraw()
-		problem = fixture.press("RELATIVISTIC_STRIKE_PRECISION")
-		if problem == "":
-			problem = fixture.compare_texts({
-				"RELATIVISTIC_STRIKE_PRECISION": "✓ Precision",
-				"RELATIVISTIC_STRIKE_SILENT": "Silent · 15 RP",
-				"RpLabel": "Research Points (RP): 12.5",
-			})
+		for case in [[199.0, "Cannot afford"], [200.0, "Available"]]:
+			state.resources = case[0]
+			fixture.screen.redraw()
+			var problem := fixture.compare_texts(
+					{"RELATIVISTIC_STRIKE_SILENT": "Silent · 200 res\n" + case[1]})
+			if problem != "":
+				return problem
+			if fixture.can_press("RELATIVISTIC_STRIKE_SILENT") != (case[0] == 200.0):
+				return "with %s resources Silent is wrongly enabled or disabled" % case[0]
+		var problem := fixture.press("RELATIVISTIC_STRIKE_SILENT")
 		if problem != "":
 			return problem
-		if fixture.can_press("RELATIVISTIC_STRIKE_SILENT"):
-			return "Silent can be pressed with 12.5 RP"
-		state.research_points = 15.0
+		return fixture.compare_texts({"ResourcesLabel": "Resources: 0.0", "QueueLabel": "Queue: Silent",
+				"RELATIVISTIC_STRIKE_SILENT": "Silent · 200 res\nQueued"}))
+
+
+## The ghost signal is investigated by a press, and New Game follows an ending.
+func test_t30_ghost_project_and_new_game() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		var special := fixture.screen.special_projects
+		if special.is_visible_in_tree():
+			return "Special Projects is shown at first"
+		_put_anomaly(fixture.state, &"GHOST_SIGNAL")
 		fixture.screen.redraw()
-		return "" if fixture.can_press("RELATIVISTIC_STRIKE_SILENT") \
-				else "Silent cannot be pressed with 15 RP")
+		var problem := fixture.press("Investigate")
+		if problem == "":
+			problem = fixture.compare_texts(
+					{"UNIQUE_SIGNALS_DECODE_GHOST_SIGNAL": "Decode Ghost Signal · 50 res\nAvailable"})
+		if problem != "":
+			return problem
+		if not special.is_visible_in_tree() or not fixture.can_press("UNIQUE_SIGNALS_DECODE_GHOST_SIGNAL"):
+			return "the ghost project is not shown, or cannot be pressed"
+		problem = _end_by_press(fixture)
+		if problem == "":
+			problem = fixture.press("NewGameButton")
+		if problem != "":
+			return problem
+		return "Special Projects is still shown" if special.is_visible_in_tree() else "")
 
 
 # --- Game over ---
@@ -784,12 +921,9 @@ func test_only_new_game_after_an_ending() -> String:
 		# Everything could be paid for, and a Hunter keeps the teleport on the screen.
 		var state := fixture.state
 		_put_hunter(state)
-		state.bought_upgrades[ADVANCED_DECOYS] = true
-		state.bought_upgrades[TELEPORT] = true
-		state.unlocked_upgrades[PRECISION] = true
+		state.owned_upgrades[ADVANCED_DECOYS] = true
+		state.owned_upgrades[TELEPORT] = true
 		state.resources = 5000.0
-		state.research_points = 500.0
-		state.upgrade_points = 5000.0
 		state.detection = 100.0
 		fixture.screen.redraw()
 		var problem := fixture.press("DoNothing")
@@ -807,7 +941,7 @@ func test_only_new_game_after_an_ending() -> String:
 
 func test_t33_new_game_after_an_ending() -> String:
 	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
-		_buy_everything(fixture.state)
+		_own_everything(fixture.state)
 		var problem := _end_by_press(fixture)
 		if problem != "":
 			return problem
@@ -822,10 +956,13 @@ func test_t33_new_game_after_an_ending() -> String:
 			return problem
 		if fixture.screen.game_over.visible:
 			return "the message is still shown"
-		if fixture.log_lines() != PackedStringArray(["Turn 1: Income: +7.0 res, +0.5 RP, +8.0 UP."]):
+		if fixture.log_lines() != PackedStringArray(["Turn 1: Income: +7.0 res."]):
 			return "the log shows %s" % [fixture.log_lines()]
 		if fixture.shown_in("UpgradeTrees").size() != 15:
 			return "%d upgrades are shown" % fixture.shown_in("UpgradeTrees").size()
+		for wanted in fixture.shown_in("UpgradeTrees"):
+			if fixture.text(wanted).contains("Owned"):
+				return "%s says '%s'" % [wanted, fixture.text(wanted)]
 		if fixture.shown_in("SecurityActions") != ["Scramblers", "SecretPolice", "RetrievalTeam"]:
 			return "the security buttons are %s" % [fixture.shown_in("SecurityActions")]
 		var other := Game.new(_rng(first_seed))

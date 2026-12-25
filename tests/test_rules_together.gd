@@ -57,7 +57,7 @@ const FOUND_NOTHING := "Retrieval team found nothing of value."
 const NO_ACTION := "No action taken. Signal logged to archive."
 const ESCALATED := "Inaction has allowed a latent threat to escalate!"
 const CANNOT_IGNORE := "You cannot ignore a Hunter! It continues its approach."
-const SALVAGED := "Salvage from confirmed civilization: +28 resources, +6 UP."
+const SALVAGED := "Salvage from confirmed civilization: +28 resources."
 const NEUTRALIZED := "Strike confirmed technosignature. Relativistic strike neutralized a hostile civilization."
 const NATURAL_SOURCE := "Action completed. No technosignature confirmed — likely natural source."
 const MISSED := "Failure! Relativistic strike did not neutralize the signal."
@@ -155,7 +155,7 @@ func _with(state: GameState, fields: Dictionary, upgrades := []) -> GameState:
 	for field in fields:
 		state.set(field, fields[field])
 	for upgrade in upgrades:
-		state.bought_upgrades[upgrade] = true
+		state.owned_upgrades[upgrade] = true
 	return state
 
 
@@ -406,9 +406,9 @@ func _spy_hostile(problems: Array, state: GameState, detection_roll := QUIET) ->
 func _destroy_hostile(problems: Array, state: GameState) -> StringName:
 	return _resolve(problems, "strike", state, _strike(RELATIVISTIC), [
 		QUIET, {"randi": [1, 100], "in": [1, 90]},
-		{"randi": [28, 50], "in": [28, 28]}, {"randi": [6, 11], "in": [6, 6]},
+		{"randi": [28, 50], "in": [28, 28]},
 	], &"NEXT_TURN", {
-		"resources": state.resources - 80 + 28, "upgrade_points": state.upgrade_points + 6,
+		"resources": state.resources - 80 + 28,
 		"threats_remaining": state.threats_remaining - 1,
 		"confirmed_strikes": state.confirmed_strikes + 1, "archive": _catalogued(state),
 	}, [SALVAGED, NEUTRALIZED])
@@ -466,14 +466,14 @@ func test_strike_after_a_probe() -> String:
 		var target := state.current_signal
 		_probe_hostile(problems, state)
 		_fields(problems, "after the probe", state, {
-			"turn": 6, "resources": 730, "research_points": 5, "upgrade_points": 30,
+			"turn": 6, "resources": 730,
 			"research_progress": 1, "current_estimate": &"ELEVATED",
 		})
 		var outcome := _destroy_hostile(problems, state)
 		_same(problems, "turn after the strike", state.turn, 6)
 		_follow(state, outcome, _rng(seed_value))
 		_fields(problems, "next turn", state, {
-			"turn": 7, "resources": 685, "research_points": 5.5, "upgrade_points": 44,
+			"turn": 7, "resources": 685,
 			"research_progress": 2, "threats_remaining": 9, "detection": 10,
 			"recon_states": UNUSED, "game_over": false,
 		})
@@ -493,7 +493,7 @@ func test_no_action_after_a_probe() -> String:
 				[{"randf": case[0]}], &"NEXT_TURN", {"threats_remaining": case[1]}, case[2])
 		_follow(state, outcome, _rng(1))
 		_fields(problems, "next turn", state, {
-			"turn": 7, "resources": 737, "research_points": 5.5, "upgrade_points": 38,
+			"turn": 7, "resources": 737,
 			"threats_remaining": case[1], "detection": 10, "game_over": false,
 		})
 		_same(problems, "a new signal", state.current_signal != target, true)
@@ -586,7 +586,7 @@ func test_intel_stays_through_a_missed_strike() -> String:
 	_same(problems, "block after the refusal", Reconnaissance.probe_block(state), PROBE_INTEL)
 	_miss(problems, state, [QUIET, BAD_HIT])
 	_fields(problems, "after the miss", state, {
-		"turn": 6, "resources": 600, "detection": 30, "failure_choice_pending": true,
+		"turn": 6, "resources": 515, "detection": 30, "failure_choice_pending": true,
 	})
 	_same(problems, "block after the miss", Reconnaissance.probe_block(state), PROBE_INTEL)
 	return _report(problems)
@@ -711,7 +711,7 @@ func test_a_destroyed_hunter_is_replaced_by_a_new_signal() -> String:
 			var state: GameState = found["state"]
 			_fields(problems, "after %s" % weapon, state, {
 				"turn": 13, "resources": 4927 if weapon == RELATIVISTIC else 4607, "detection": 90,
-				"upgrade_points": 38, "internal_stability": 80, "threats_remaining": 10,
+				"internal_stability": 80, "threats_remaining": 10,
 				"confirmed_strikes": 0, "hunter_signal": null, "game_over": false,
 			})
 			_same(problems, "a new signal", state.current_signal != found["old"], true)
@@ -734,7 +734,7 @@ func test_a_decoy_absorbs_a_hunter_that_then_stays() -> String:
 		_follow(state, outcome, _rng(1))
 		_fields(problems, "the turn after %s" % weapon, state, {
 			"turn": 13, "decoys": 0, "detection": 90, "hunter_active": true, "hunter_turns_remaining": 4,
-			"threats_remaining": 10, "confirmed_strikes": 0, "upgrade_points": 38,
+			"threats_remaining": 10, "confirmed_strikes": 0,
 			"resources": 4927 if weapon == RELATIVISTIC else 4607, "game_over": false,
 		})
 		_same(problems, "the same Hunter", [state.current_signal, state.hunter_signal] == [hunter, hunter], true)
