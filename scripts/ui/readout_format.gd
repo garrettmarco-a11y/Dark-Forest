@@ -1,0 +1,103 @@
+class_name ReadoutFormat
+extends RefCounted
+## Turns the plain values of the rules into the text of the signal panel: the
+## BBCode of the readout and the panel's title (hub/specs/main_screen.md R4).
+## It decides nothing: colours follow the booleans it is given, never the texts.
+
+const BANNER_COLOR := "#FF4444"
+const CATALOGUED_COLOR := "#88AAFF"
+const UNCATALOGUED_COLOR := "#FFAA44"
+const TECHNOSIGNATURE_INDEX_COLOR := "#CCCCFF"
+const HEADING_COLOR := "#88ffcc"
+const CIVILIZATION_COLOR := "lime"
+const NATURAL_COLOR := "#888"
+const THREAT_COLOR := "red"
+const NO_THREAT_COLOR := "#8c8"
+
+const CHOICE_TITLE_COLOR := Color("#ff8844")
+const HUNTER_TITLE_COLOR := Color.RED
+
+
+## The readout of an ordinary signal or a Hunter. `readout` has the keys of
+## signals.md R12, the blocks those of reconnaissance.md R10. A block that is not
+## shown is empty.
+static func signal_bbcode(readout: Dictionary, probe_block: Dictionary, spy_block: Dictionary) -> String:
+	var lines := PackedStringArray()
+	if readout["hunter_banner"] != "":
+		lines.append(_bold_colored(readout["hunter_banner"], BANNER_COLOR))
+	lines.append(_line("Archive status", _colored(readout["archive_status"],
+			CATALOGUED_COLOR if readout["catalogued"] else UNCATALOGUED_COLOR)))
+	lines.append(_line("Radial readout", _escape(readout["radial_readout"])))
+	lines.append(_line("Origin class", "%s (confidence: %s)" % [
+			_escape(readout["origin_class"]), _escape(readout["origin_confidence"])]))
+	lines.append(_line("Modulation family", _escape(readout["modulation_family"])))
+	lines.append(_line("Range estimate", "%s–%s ly (nominal %s ly)" % [
+			_escape(readout["range_low"]), _escape(readout["range_high"]),
+			_escape(readout["range_nominal"])]))
+	lines.append(_line("Technosignature index (automated)",
+			_colored(readout["technosignature"], TECHNOSIGNATURE_INDEX_COLOR)))
+	lines.append("[i]%s[/i]" % _escape(readout["operator_note"]))
+
+	if not probe_block.is_empty():
+		lines.append("")
+		lines.append_array(_common_block_lines(probe_block))
+		if probe_block["suggestion"] != "":
+			lines.append(_line("Threat profile", _escape(probe_block["suggestion"])))
+	if not spy_block.is_empty():
+		lines.append("")
+		lines.append_array(_common_block_lines(spy_block))
+		lines.append(_line("Threat profile", _colored(spy_block["threat_profile"],
+				THREAT_COLOR if spy_block["is_threat"] else NO_THREAT_COLOR)))
+		lines.append(_line("Observed traits", _escape(spy_block["traits"])))
+	return "\n".join(lines)
+
+
+## The readout of an anomaly, from `source`, `type` and `paragraph` (anomalies.md R5).
+static func anomaly_bbcode(parts: Dictionary) -> String:
+	return "\n".join(PackedStringArray([
+		_line("Signal Source", _escape(parts["source"])),
+		_line("Signal Type", _escape(parts["type"])),
+		"",
+		_escape(parts["paragraph"]),
+	]))
+
+
+## The panel's title, as {"text": String, "color": Color or null}. A null colour is
+## the default one: the caller sets no colour, and removes one it set earlier.
+static func panel_title(choice_pending: bool, hunter_active: bool, hunter_turns: int) -> Dictionary:
+	if choice_pending and hunter_active:
+		return {"text": "HUNTER — OPERATION FAILED — CHOOSE", "color": CHOICE_TITLE_COLOR}
+	if choice_pending:
+		return {"text": "Signal Unresolved — Command Decision Required", "color": CHOICE_TITLE_COLOR}
+	if hunter_active:
+		return {"text": "HUNTER ANALYSIS (%d turns remaining)" % hunter_turns, "color": HUNTER_TITLE_COLOR}
+	return {"text": "Signal Analysis", "color": null}
+
+
+## The lines that both intel blocks begin with.
+static func _common_block_lines(block: Dictionary) -> PackedStringArray:
+	return PackedStringArray([
+		_bold_colored(block["heading"], HEADING_COLOR),
+		_line("Origin verified", _escape(block["origin"])),
+		_line("Verified modulation", _escape(block["modulation"])),
+		_line("Technosignature", _colored(block["technosignature"],
+				CIVILIZATION_COLOR if block["is_civilization"] else NATURAL_COLOR)),
+	])
+
+
+## `bbcode` is put in as it is, so any value in it must be escaped already.
+static func _line(label: String, bbcode: String) -> String:
+	return "[b]%s:[/b] %s" % [label, bbcode]
+
+
+static func _colored(value: Variant, color: String) -> String:
+	return "[color=%s]%s[/color]" % [color, _escape(value)]
+
+
+static func _bold_colored(value: Variant, color: String) -> String:
+	return "[color=%s][b]%s[/b][/color]" % [color, _escape(value)]
+
+
+## A value as text that cannot act as markup.
+static func _escape(value: Variant) -> String:
+	return str(value).replace("[", "[lb]")
