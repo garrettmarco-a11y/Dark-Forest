@@ -4,6 +4,10 @@ extends RefCounted
 const Helpers := preload("res://tests/helpers.gd")
 
 
+## What the runner did with tests/fixtures. It takes seconds, so it is run only once.
+var _fixtures_run := {}
+
+
 class ReadyProbe extends VBoxContainer:
 	var ready_ran := false
 
@@ -148,7 +152,7 @@ func test_scene_is_ready_and_laid_out() -> String:
 
 
 func test_runner_on_the_fixtures() -> String:
-	var run := _run_runner("res://tests/fixtures")
+	var run := _run_fixtures()
 	var text: String = run["text"]
 	if run["exit_code"] != 1:
 		return "exit code %d: %s" % [run["exit_code"], text]
@@ -166,19 +170,25 @@ func test_runner_on_the_fixtures() -> String:
 				return "%s: no '%s' in '%s'" % [method, part, line]
 	if not text.contains("FAIL %s.test_fails_with_a_message: the message" % file):
 		return "the returned message is not reported: %s" % text
-	return "" if text.contains("7 passed, 10 failed") else "wrong totals: %s" % text
+	return "" if text.contains("10 passed, 12 failed") else "wrong totals: %s" % text
 
 
 func test_runner_reports_endless_recursion() -> String:
-	var text: String = _run_runner("res://tests/fixtures")["text"]
+	var text: String = _run_fixtures()["text"]
 	var file := "test_recursion_cases.gd"
-	for method in ["itself", "each_other", "after_a_frame", "in_a_thread"]:
+	for method in [
+		"itself", "each_other", "after_a_frame", "in_a_thread", "because_of_state",
+		"long_after_deep_recursion",
+	]:
 		var line := _line_with(text, "FAIL %s.test_fails_on_recursion_%s:" % [file, method])
 		for part in ["script error", "Stack overflow", "res://tests/fixtures/%s:" % file]:
 			if not line.contains(part):
 				return "%s: no '%s' in '%s'" % [method, part, line]
-	for method in ["without_waiting", "waiting", "deep_recursion", "deep_recursion_waiting"]:
-		if not text.contains("pass %s.test_passes_%s" % [file, method]):
+	for method in [
+		"without_waiting", "waiting", "deep_recursion", "deep_recursion_waiting",
+		"deep_recursion_repeated", "deep_recursion_repeated_waiting",
+	]:
+		if not text.contains("pass %s.test_passes_%s\n" % [file, method]):
 			return "%s did not pass" % method
 	return ""
 
@@ -200,13 +210,19 @@ func test_runner_goes_on_after_a_broken_script() -> String:
 	return ""
 
 
+func _run_fixtures() -> Dictionary:
+	if _fixtures_run.is_empty():
+		_fixtures_run = _run_runner("res://tests/fixtures")
+	return _fixtures_run
+
+
 func _run_runner(folder: String) -> Dictionary:
 	var output := []
 	var exit_code := OS.execute(OS.get_executable_path(), [
 		"--headless", "--path", ProjectSettings.globalize_path("res://"),
 		"-s", "res://tests/run_tests.gd", "--", "--dir=" + folder,
 	], output, true)
-	return {"exit_code": exit_code, "text": "".join(output)}
+	return {"exit_code": exit_code, "text": "".join(output).replace("\r", "")}
 
 
 func _line_with(text: String, part: String) -> String:
