@@ -192,8 +192,7 @@ text = "Quantum Spy"
 
 [node name="QuantumSpyDetail" type="Label" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/QuantumSpyColumn"]
 unique_name_in_owner = true
-text = "Cost: 204.0 resources
-Effectiveness: 80%"
+text = "Cost: 204.0 resources\nEffectiveness: 80%"
 horizontal_alignment = 1
 
 [node name="StealthProbeColumn" type="VBoxContainer" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons"]
@@ -205,8 +204,7 @@ text = "Stealth Probe"
 
 [node name="StealthProbeDetail" type="Label" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/StealthProbeColumn"]
 unique_name_in_owner = true
-text = "Cost: 120.0 resources
-Effectiveness: 60%"
+text = "Cost: 120.0 resources\nEffectiveness: 60%"
 horizontal_alignment = 1
 
 [node name="RelativisticStrikeColumn" type="VBoxContainer" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons"]
@@ -218,8 +216,7 @@ text = "Relativistic Strike"
 
 [node name="RelativisticStrikeDetail" type="Label" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/RelativisticStrikeColumn"]
 unique_name_in_owner = true
-text = "Cost: 80.0 resources
-Effectiveness: 90%"
+text = "Cost: 80.0 resources\nEffectiveness: 90%"
 horizontal_alignment = 1
 
 [node name="DimensionalCollapseColumn" type="VBoxContainer" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons"]
@@ -231,8 +228,7 @@ text = "Dimensional Collapse"
 
 [node name="DimensionalCollapseDetail" type="Label" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/DimensionalCollapseColumn"]
 unique_name_in_owner = true
-text = "Cost: 400.0 resources
-Effectiveness: 100%"
+text = "Cost: 400.0 resources\nEffectiveness: 100%"
 horizontal_alignment = 1
 
 [node name="ChoiceButtons" type="HBoxContainer" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column"]

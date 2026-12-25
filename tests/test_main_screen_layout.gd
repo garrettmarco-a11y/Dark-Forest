@@ -203,6 +203,20 @@ func test_weapon_details_have_two_lines() -> String:
 		return "")
 
 
+## A raw line break inside a quoted value becomes a carriage return and a line
+## break when Git checks the scene out on Windows. The Godot editor writes raw
+## breaks when it saves, so this fails on every platform until they are escaped.
+func test_scene_has_no_raw_line_breaks_in_texts() -> String:
+	var lines := FileAccess.get_file_as_string(SCENE).replace("\r", "").split("\n")
+	if lines.size() < 2:
+		return "cannot read %s" % SCENE
+	var open_value := RegEx.create_from_string("^[\\w/]+ = \"([^\"\\\\]|\\\\.)*$")
+	for i in lines.size():
+		if open_value.search(lines[i]) != null:
+			return "line %d has a raw line break in its text; write it as \\n" % (i + 1)
+	return ""
+
+
 func test_button_order() -> String:
 	return _with_screen(func(screen: Control) -> String:
 		var actions := _button_names(_find(screen, "ActionButtons"))
