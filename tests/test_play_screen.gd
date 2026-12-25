@@ -1,0 +1,873 @@
+extends RefCounted
+## Tests of scenes/play.tscn and scripts/ui/play_screen.gd: the main screen with a
+## running game (hub/specs/main_screen.md, whose T-numbers these are). Buttons are
+## pressed as a player could. Names and texts are written out here on purpose.
+
+const Helpers := preload("res://tests/helpers.gd")
+const MAIN_SCENE_SETTING := "application/run/main_scene"
+const SEED_LIMIT := 1000
+
+const PRECISION := [&"RELATIVISTIC_STRIKE", &"PRECISION"]
+const RELATIVISTIC_LOGISTICS := [&"RELATIVISTIC_STRIKE", &"LOGISTICS"]
+const ADVANCED_DECOYS := [&"CORE_SYSTEMS", &"ADVANCED_DECOYS"]
+const TELEPORT := [&"CORE_SYSTEMS", &"EMERGENCY_TELEPORT"]
+
+const TURN_1_TEXTS := {
+	"TurnLabel": "Turn: 1",
+	"ResourcesLabel": "Resources: 857.0",
+	"ResearchPointsLabel": "Research Points (RP): 5.5",
+	"UpgradePointsLabel": "Upgrade Points: 38.0",
+	"ThreatsLabel": "Latent threats: 10",
+	"ArchiveLabel": "Catalogued: 0 · Confirmed strikes: 0",
+	"DetectionMeter/ValueLabel": "0%",
+	"UniverseMeter/ValueLabel": "Stability: 100%",
+	"InternalMeter/ValueLabel": "Loyalty: 80%",
+}
+
+## The policy of T37: the first of these that can be pressed.
+const POLICY := ["RelativisticStrike", "WaitItOut", "Ignore", "DoNothing"]
+
+# Rolls that a press makes against the plain signal, for Helpers.seed_for.
+const ANY_CHANCE := {"randf": [0.0, 1.1]}
+const HIT := {"randi": [1, 100], "in": [1, 50]}
+const STRIKE_MISS := {"randi": [1, 100], "in": [91, 100]}
+const DAMAGE_10 := {"randi": [5, 15], "in": [10, 10]}
+const RETRIEVAL_FINDS := {"randf": [0.0, 0.6]}
+const RETRIEVAL_33 := {"randi": [20, 80], "in": [33, 33]}
+
+
+## Counts its redraws.
+class CountingScreen extends PlayScreen:
+	var redraws := 0
+
+	func redraw() -> void:
+		redraws += 1
+		super()
+
+
+## The project's main scene inside a plain 1280x720 Control.
+class Fixture:
+	var window := Control.new()
+	var screen: PlayScreen
+	var state: GameState
+	var _root: Window = (Engine.get_main_loop() as SceneTree).root
+	var _old_min_size := _root.min_size
+
+	## Without a generator the screen makes its own.
+	func _init(rng: RandomNumberGenerator, counting := false) -> void:
+		_root.min_size = Vector2i.ZERO
+		window.size = Vector2(1280, 720)
+		var node: Node = load(ProjectSettings.get_setting(MAIN_SCENE_SETTING)).instantiate()
+		if counting:
+			node.set_script(CountingScreen)
+		screen = node
+		screen.generator = rng
+		window.add_child(screen)
+		_root.add_child(window)
+		state = screen.game.state
+
+	func close() -> void:
+		window.free()
+		_root.min_size = _old_min_size
+
+	func find(wanted: String) -> Node:
+		if wanted.contains("/"):
+			return screen.get_node("%" + wanted)
+		return screen.find_child(wanted, true, false)
+
+	func text(wanted: String) -> String:
+		return find(wanted).text
+
+	func log_lines() -> PackedStringArray:
+		return screen.log_text.text.split("\n")
+
+	func press(wanted: String) -> String:
+		var button := find(wanted) as Button
+		return "there is no button %s" % wanted if button == null else Helpers.press(button)
+
+	## Presses several in turn, up to the first that cannot be pressed.
+	func press_all(wanted: Array) -> String:
+		for button_name in wanted:
+			var problem := press(button_name)
+			if problem != "":
+				return problem
+		return ""
+
+	func can_press(wanted: String) -> bool:
+		var button := find(wanted) as Button
+		return button != null and button.is_visible_in_tree() and not button.disabled
+
+	func buttons() -> Array:
+		return window.find_children("*", "BaseButton", true, false)
+
+	func shown() -> Array:
+		return _names(buttons().filter(func(b): return b.is_visible_in_tree()))
+
+	func enabled() -> Array:
+		return _names(buttons().filter(func(b): return b.is_visible_in_tree() and not b.disabled))
+
+	func shown_in(region: String) -> Array:
+		return _names(find(region).find_children("*", "BaseButton", true, false).filter(
+				func(b): return b.is_visible_in_tree()))
+
+	func _names(nodes: Array) -> Array:
+		return nodes.map(func(node): return String(node.name))
+
+	## Every text on the screen but the log's, with whether its node is shown.
+	func texts_without_log() -> Array:
+		var result := []
+		for node in screen.find_children("*", "Control", true, false):
+			if (node is Label or node is Button or node is RichTextLabel) and node != screen.log_text:
+				result.append([String(node.name), node.text, node.is_visible_in_tree()])
+		return result
+
+	## Compares texts by node name. Returns "" or the first that differs.
+	func compare_texts(expected: Dictionary) -> String:
+		for wanted in expected:
+			if text(wanted) != expected[wanted]:
+				return "%s says '%s', not '%s'" % [wanted, text(wanted), expected[wanted]]
+		return ""
+
+
+# --- Helpers ---
+
+## Opens the screen, gives it to the body, which returns "" or a problem, and frees it.
+func _on_screen(rng: RandomNumberGenerator, body: Callable, counting := false) -> String:
+	var fixture := Fixture.new(rng, counting)
+	var problem: String = body.call(fixture)
+	fixture.close()
+	return problem
+
+
+func _rng(seed_value: int) -> RandomNumberGenerator:
+	var result := RandomNumberGenerator.new()
+	result.seed = seed_value
+	return result
+
+
+## The first seed with which the first turns are all ordinary signals, when the player
+## only takes no action.
+func _ordinary_seed(turns := 1) -> int:
+	for candidate in SEED_LIMIT:
+		var game := Game.new(_rng(candidate))
+		game.new_game()
+		while game.state.active_event == null and not game.state.game_over:
+			if game.state.turn == turns:
+				return candidate
+			game.take_no_action()
+	return -1
+
+
+## Distance 50, not powerful, no traits, a civilization but no threat. 850 resources.
+func _put_plain_signal(state: GameState) -> void:
+	var target := SignalData.new()
+	target.phase = &"NEUTRAL"
+	target.source = &"HABITABLE_PLANET"
+	target.signal_type = &"COMPLEX"
+	target.confidence = &"HIGH"
+	target.distance = 50
+	target.is_civilization = true
+	state.current_signal = target
+	state.current_estimate = &"MODERATE"
+	state.active_event = null
+	state.resources = 850.0
+
+
+func _put_hunter(state: GameState) -> void:
+	_put_plain_signal(state)
+	state.current_signal.is_hunter = true
+	state.current_signal.is_threat = true
+	state.current_estimate = &"HUNTER"
+	state.hunter_active = true
+	state.hunter_signal = state.current_signal
+	state.hunter_turns_remaining = 10
+
+
+func _put_anomaly(state: GameState, type: StringName) -> void:
+	state.resources = 850.0
+	state.current_estimate = &"EVENT"
+	Anomalies.arrive(state, Anomalies.create(type, _rng(1)))
+
+
+func _put_failed_strike(state: GameState) -> void:
+	_put_plain_signal(state)
+	state.failure_choice_pending = true
+	state.failed_weapon = &"RELATIVISTIC_STRIKE"
+
+
+func _buy_everything(state: GameState) -> void:
+	for data in Balance.UPGRADE_TREE:
+		var upgrade := [data["group"], data["id"]]
+		state.unlocked_upgrades[upgrade] = true
+		state.bought_upgrades[upgrade] = true
+		state.revealed_upgrades[upgrade] = true
+
+
+## Makes the next turn end the run, as Detected.
+func _end_by_press(fixture: Fixture) -> String:
+	_put_plain_signal(fixture.state)
+	fixture.state.detection = 100.0
+	fixture.screen.redraw()
+	var problem := fixture.press("DoNothing")
+	if problem == "" and not fixture.screen.game_over.is_visible_in_tree():
+		return "no game-over message at detection 100"
+	return problem
+
+
+func _mode(state: GameState) -> String:
+	if state.game_over:
+		return "game over"
+	if state.failure_choice_pending:
+		return "failed-strike choice"
+	if state.active_event != null:
+		return "anomaly"
+	return "Hunter" if state.hunter_active else "ordinary signal"
+
+
+func _where(state: GameState) -> String:
+	return "turn %d, mode %s" % [state.turn, _mode(state)]
+
+
+## Presses by the policy of T37. Puts the name of the button in `pressed`.
+func _press_policy(fixture: Fixture, pressed: Array) -> String:
+	for wanted in POLICY:
+		if fixture.can_press(wanted):
+			pressed.append(wanted)
+			return fixture.press(wanted)
+	return "none of %s can be pressed" % [POLICY]
+
+
+## The action of Game that belongs to a button of the policy.
+func _act_policy(game: Game, wanted: String) -> void:
+	match wanted:
+		"RelativisticStrike":
+			game.use_weapon(&"RELATIVISTIC_STRIKE")
+		"WaitItOut":
+			game.choose_after_failure(&"WAIT_IT_OUT")
+		"Ignore":
+			game.choose_anomaly(&"IGNORE")
+		"DoNothing":
+			game.take_no_action()
+
+
+## Compares the whole run and its generator with those of a game without a scene.
+func _compare(fixture: Fixture, other: Game) -> String:
+	var ours := fixture.state.snapshot()
+	var theirs := other.state.snapshot()
+	for field in theirs:
+		if ours[field] != theirs[field]:
+			return "%s is %s, but %s without a scene" % [field, ours[field], theirs[field]]
+	if fixture.screen.game.rng.state != other.rng.state:
+		return "the generator is not where it is without a scene"
+	return ""
+
+
+# --- Start ---
+
+func test_t1_main_scene_starts_a_run() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		var screen := fixture.screen
+		if screen.scene_file_path != "res://scenes/play.tscn" or screen.name != &"MainScreen":
+			return "the main scene is %s with the root %s" % [screen.scene_file_path, screen.name]
+		if screen.turn_label.text != "Turn: 1":
+			return "it starts with '%s'" % screen.turn_label.text
+		if screen.readout.get_parsed_text() == "":
+			return "the readout is empty"
+		if screen.game_over.visible:
+			return "the game-over message is shown"
+		# Nothing was pressed: the run is where New Game alone leaves it.
+		var other := Game.new(_rng(1))
+		other.new_game()
+		return _compare(fixture, other))
+
+
+func test_t4_texts_of_turn_1() -> String:
+	return _on_screen(_rng(_ordinary_seed()), func(fixture: Fixture) -> String:
+		if _mode(fixture.state) != "ordinary signal":
+			return "the first signal is not ordinary"
+		return fixture.compare_texts(TURN_1_TEXTS))
+
+
+func test_given_generator_is_not_seeded() -> String:
+	# Moved on from its seed, so that seeding it again would show.
+	var rng := _rng(7)
+	var twin := _rng(7)
+	for i in 5:
+		rng.randf()
+		twin.randf()
+	return _on_screen(rng, func(fixture: Fixture) -> String:
+		var screen := fixture.screen
+		var game := screen.game
+		if screen.generator != rng or game.rng != rng:
+			return "another generator is used"
+		var other := Game.new(twin)
+		other.new_game()
+		var problem := _compare(fixture, other)
+		if problem != "":
+			return "at the start: " + problem
+
+		problem = _end_by_press(fixture)
+		if problem != "":
+			return problem
+		_put_plain_signal(other.state)
+		other.state.detection = 100.0
+		other.take_no_action()
+		problem = fixture.press("NewGameButton")
+		if problem != "":
+			return problem
+		other.new_game()
+		if screen.game != game or game.rng != rng or rng.seed != twin.seed:
+			return "New Game changed the game object, the generator or its seed"
+		problem = _compare(fixture, other)
+		return "" if problem == "" else "after New Game: " + problem)
+
+
+func test_own_generator_is_randomized_once() -> String:
+	var first := Fixture.new(null)
+	var second := Fixture.new(null)
+	var problem := ""
+	if first.screen.generator == null or first.screen.generator != first.screen.game.rng:
+		problem = "the screen made no generator, or the game does not use it"
+	elif first.screen.generator.seed == second.screen.generator.seed \
+			or first.screen.generator.state == second.screen.generator.state:
+		problem = "two screens started with the same generator state"
+	else:
+		var own_seed := first.screen.generator.seed
+		problem = _end_by_press(first)
+		if problem == "":
+			problem = first.press("NewGameButton")
+		if problem == "" and first.screen.generator.seed != own_seed:
+			problem = "New Game randomized the generator again"
+	first.close()
+	second.close()
+	return problem
+
+
+# --- The window ---
+
+func test_window_settings() -> String:
+	var expected := {
+		"display/window/size/viewport_width": 1280,
+		"display/window/size/viewport_height": 720,
+		"display/window/size/window_width_override": 0,
+		"display/window/size/window_height_override": 0,
+		"display/window/size/resizable": true,
+		"display/window/stretch/mode": "disabled",
+		"display/window/stretch/scale": 1.0,
+	}
+	for setting in expected:
+		var value = ProjectSettings.get_setting(setting)
+		if value != expected[setting]:
+			return "%s is %s, not %s" % [setting, value, expected[setting]]
+	return ""
+
+
+func test_smallest_window_size() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		# The fixture set it to zero before the screen started.
+		var smallest := fixture.screen.get_window().min_size
+		return "" if smallest == Vector2i(1280, 720) else "it is %s" % smallest)
+
+
+# --- One press ---
+
+## Presses the button once on a counting screen, and calls the action on a game without
+## a scene in the same state. Both must end up the same, after one redraw, and the
+## screen must show the texts and the log line.
+func _check_press(button: String, set_up: Callable, draws: Array, action: Callable,
+		texts: Dictionary, log_line := "") -> String:
+	var press_seed := Helpers.seed_for(draws)
+	if press_seed == -1:
+		return "%s: no seed fits" % button
+	var problem := _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		var other := Game.new(_rng(1))
+		other.new_game()
+		for game: Game in [fixture.screen.game, other]:
+			set_up.call(game)
+			game.rng.seed = press_seed
+		fixture.screen.redraw()
+		var before := fixture.state.snapshot()
+		var redraws: int = fixture.screen.redraws
+		var found := fixture.press(button)
+		if found != "":
+			return found
+		if fixture.screen.redraws != redraws + 1:
+			return "it redrew %d times" % (fixture.screen.redraws - redraws)
+		if fixture.state.snapshot() == before:
+			return "it did nothing"
+		action.call(other)
+		found = _compare(fixture, other)
+		if found != "":
+			return found
+		if log_line != "" and not fixture.log_lines().has(log_line):
+			return "the log does not show '%s'" % log_line
+		return fixture.compare_texts(texts), true)
+	return "" if problem == "" else "%s: %s" % [button, problem]
+
+
+func _first_problem(problems: Array) -> String:
+	for problem in problems:
+		if problem != "":
+			return problem
+	return ""
+
+
+func test_press_actions() -> String:
+	var plain := func(game: Game): _put_plain_signal(game.state)
+	return _first_problem([
+		_check_press("DoNothing", plain, [ANY_CHANCE],
+				func(game: Game): game.take_no_action(),
+				{"TurnLabel": "Turn: 2", "ArchiveLabel": "Catalogued: 1 · Confirmed strikes: 0"},
+				"Turn 1: No action taken. Signal logged to archive."),
+		_check_press("QuantumSpy", plain, [ANY_CHANCE, HIT],
+				func(game: Game): game.use_weapon(&"QUANTUM_SPY"),
+				{"TurnLabel": "Turn: 1", "ResourcesLabel": "Resources: 646.0"},
+				"Turn 1: Threat profile: no hostile indicators"),
+		# The first draw brings detection, so that there is no second one before the hit.
+		_check_press("StealthProbe", plain, [{"randf": [0.0, 0.3]}, HIT],
+				func(game: Game): game.use_weapon(&"STEALTH_PROBE"),
+				{"TurnLabel": "Turn: 1", "ResourcesLabel": "Resources: 730.0",
+					"DetectionMeter/ValueLabel": "10%"},
+				"Turn 1: Intel confirm: Technosignature verified — artificial origin."),
+		_check_press("RelativisticStrike", plain, [ANY_CHANCE, HIT],
+				func(game: Game): game.use_weapon(&"RELATIVISTIC_STRIKE"),
+				{"TurnLabel": "Turn: 2", "ArchiveLabel": "Catalogued: 1 · Confirmed strikes: 1",
+					"UniverseMeter/ValueLabel": "Stability: 100%"}),
+		_check_press("DimensionalCollapse", plain, [DAMAGE_10, ANY_CHANCE, HIT],
+				func(game: Game): game.use_weapon(&"DIMENSIONAL_COLLAPSE"),
+				{"TurnLabel": "Turn: 2", "ArchiveLabel": "Catalogued: 1 · Confirmed strikes: 1",
+					"UniverseMeter/ValueLabel": "Stability: 90%"},
+				"Turn 1: Universe stability decreased by 10"),
+	])
+
+
+func test_press_reconnaissance_shows_intel() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		_put_plain_signal(fixture.state)
+		fixture.screen.redraw()
+		for weapon in [["StealthProbe", "STEALTH PROBE INTEL", [{"randf": [0.0, 0.3]}, HIT]],
+				["QuantumSpy", "QUANTUM SPY INTEL", [ANY_CHANCE, HIT]]]:
+			fixture.screen.generator.seed = Helpers.seed_for(weapon[2])
+			var problem := fixture.press(weapon[0])
+			if problem != "":
+				return problem
+			if not fixture.screen.readout.get_parsed_text().contains(weapon[1]):
+				return "the readout has no %s" % weapon[1]
+			if fixture.can_press(weapon[0]):
+				return "%s can be pressed again" % weapon[0]
+		return "")
+
+
+func test_press_choices() -> String:
+	var failed := func(game: Game): _put_failed_strike(game.state)
+	return _first_problem([
+		_check_press("EmergencyCollapse", failed, [DAMAGE_10, ANY_CHANCE, HIT],
+				func(game: Game): game.choose_after_failure(&"EMERGENCY_COLLAPSE"),
+				{"TurnLabel": "Turn: 2", "UniverseMeter/ValueLabel": "Stability: 90%"},
+				"Turn 1: EMERGENCY AUTHORIZATION — dimensional collapse initiated."),
+		_check_press("WaitItOut", failed, [ANY_CHANCE],
+				func(game: Game): game.choose_after_failure(&"WAIT_IT_OUT"),
+				{"TurnLabel": "Turn: 2", "DetectionMeter/ValueLabel": "12%"},
+				"Turn 1: You hold fire. The signal remains on scope — unresolved."),
+		_check_press("Investigate", func(game: Game): _put_anomaly(game.state, &"GHOST_SIGNAL"),
+				[{"randi": [100, 250], "in": [120, 120]}],
+				func(game: Game): game.choose_anomaly(&"INVESTIGATE"),
+				{"TurnLabel": "Turn: 2", "ResourcesLabel": "Resources: 977.0",
+					"UNIQUE_SIGNALS_DECODE_GHOST_SIGNAL": "Decode Ghost Signal · 1 RP"},
+				"Turn 1: Probe reveals a destroyed system. Recovered 120 resources from debris."),
+		_check_press("Attack", func(game: Game): _put_anomaly(game.state, &"SPY_PROBE"), [],
+				func(game: Game): game.choose_anomaly(&"ATTACK"),
+				{"TurnLabel": "Turn: 2", "DetectionMeter/ValueLabel": "15%"},
+				"Turn 1: You destroy the probe. The energy signature will increase your detection level."),
+		_check_press("Destroy", func(game: Game): _put_anomaly(game.state, &"TOMB_WORLD"),
+				[{"randf": [0.25, 1.1]}],
+				func(game: Game): game.choose_anomaly(&"DESTROY"),
+				{"TurnLabel": "Turn: 2"},
+				"Turn 1: You destroy the tomb world. The resulting subspace shockwave is... concerning."),
+	])
+
+
+func test_press_research() -> String:
+	return _first_problem([
+		_check_press("RELATIVISTIC_STRIKE_PRECISION", func(_game: Game): pass, [],
+				func(game: Game): game.queue_research(PRECISION),
+				{"ResearchPointsLabel": "Research Points (RP): 0.5",
+					"RpLabel": "Research Points (RP): 0.5",
+					"CurrentLabel": "Researching: Precision (0/3)",
+					"RELATIVISTIC_STRIKE_PRECISION": "Precision …"},
+				"Turn 1: Queued research: Precision"),
+		_check_press("RELATIVISTIC_STRIKE_PRECISION",
+				func(game: Game):
+					_put_plain_signal(game.state)
+					game.state.unlocked_upgrades[PRECISION] = true
+					game.state.upgrade_points = 80.0,
+				[], func(game: Game): game.buy_upgrade(PRECISION),
+				{"UpgradePointsLabel": "Upgrade Points: 0.0",
+					"RELATIVISTIC_STRIKE_PRECISION": "✓ Precision",
+					"RelativisticStrikeDetail": "Cost: 80.0 resources\nEffectiveness: 100%"},
+				"Turn 1: Purchased upgrade: Precision"),
+	])
+
+
+func test_press_security_and_new_game() -> String:
+	var unlocked := func(game: Game):
+		_put_hunter(game.state)
+		game.state.bought_upgrades[ADVANCED_DECOYS] = true
+		game.state.bought_upgrades[TELEPORT] = true
+	return _first_problem([
+		_check_press("Scramblers", unlocked, [], func(game: Game): game.upgrade_scramblers(),
+				{"ResourcesLabel": "Resources: 775.0"}),
+		_check_press("SecretPolice", unlocked, [], func(game: Game): game.establish_secret_police(),
+				{"ResourcesLabel": "Resources: 700.0"}),
+		_check_press("RetrievalTeam", unlocked, [RETRIEVAL_FINDS, RETRIEVAL_33],
+				func(game: Game): game.deploy_retrieval_team(),
+				{"ResourcesLabel": "Resources: 833.0"}),
+		_check_press("BuildDecoy", unlocked, [], func(game: Game): game.build_decoy(),
+				{"ResourcesLabel": "Resources: 750.0"}),
+		_check_press("EmergencyTeleport", unlocked, [], func(game: Game): game.emergency_teleport(),
+				{"TurnLabel": "Turn: 2", "ResourcesLabel": "Resources: 607.0"}),
+		_check_press("NewGameButton",
+				func(game: Game):
+					game.state.detection = 100.0
+					_put_plain_signal(game.state)
+					game.take_no_action(),
+				[], func(game: Game): game.new_game(), TURN_1_TEXTS),
+	])
+
+
+# --- What a press may and may not change ---
+
+## Edge case 13, for each of the three things that can be paid with.
+func test_press_disables_what_cannot_be_paid_for() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		var state := fixture.state
+		_put_plain_signal(state)
+		state.bought_upgrades[ADVANCED_DECOYS] = true
+		state.resources = 150.0
+		state.research_points = 5.0
+		state.unlocked_upgrades[PRECISION] = true
+		state.unlocked_upgrades[RELATIVISTIC_LOGISTICS] = true
+		state.upgrade_points = 80.0
+		fixture.screen.redraw()
+		var remaining := ["DoNothing", "StealthProbe", "RelativisticStrike",
+			"Scramblers", "SecretPolice", "RetrievalTeam", "BuildDecoy",
+			"STEALTH_PROBE_LOGISTICS", "RELATIVISTIC_STRIKE_LOGISTICS", "RELATIVISTIC_STRIKE_PRECISION"]
+		if fixture.enabled() != remaining:
+			return "before the presses %s can be pressed" % [fixture.enabled()]
+		# Each press, and the buttons that it leaves.
+		var steps := [
+			["SecretPolice", ["DoNothing", "STEALTH_PROBE_LOGISTICS",
+				"RELATIVISTIC_STRIKE_LOGISTICS", "RELATIVISTIC_STRIKE_PRECISION"]],
+			["RELATIVISTIC_STRIKE_PRECISION", ["DoNothing", "STEALTH_PROBE_LOGISTICS"]],
+			["STEALTH_PROBE_LOGISTICS", ["DoNothing"]],
+		]
+		for step in steps:
+			var problem := fixture.press(step[0])
+			if problem != "":
+				return problem
+			if fixture.enabled() != step[1]:
+				return "after %s, %s can be pressed" % [step[0], fixture.enabled()]
+		return "")
+
+
+## Edge case 12, and T16.
+func test_t16_press_on_ineffective_weapon_only_logs() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		var state := fixture.state
+		_put_plain_signal(state)
+		state.current_signal.traits.append(&"HIVE_MIND")
+		fixture.screen.redraw()
+		if not fixture.text("QuantumSpyDetail").ends_with("Effectiveness: 0%"):
+			return "the detail says '%s'" % fixture.text("QuantumSpyDetail")
+		var before := state.snapshot()
+		var generator_state := fixture.screen.generator.state
+		var texts := fixture.texts_without_log()
+		var enabled := fixture.enabled()
+		var lines := fixture.log_lines()
+
+		var problem := fixture.press("QuantumSpy")
+		if problem != "":
+			return problem
+		lines.append("Turn 1: Quantum spy device is ineffective against this target's traits.")
+		if fixture.log_lines() != lines:
+			return "the log shows %s" % [fixture.log_lines()]
+		var after := state.snapshot()
+		before.erase("log_entries")
+		after.erase("log_entries")
+		if after != before or fixture.screen.generator.state != generator_state:
+			return "the run or the generator changed"
+		if fixture.texts_without_log() != texts or fixture.enabled() != enabled:
+			return "the screen changed outside the log"
+		return "")
+
+
+## `pressed` emitted by code on a disabled button. The rules would log a refusal.
+func test_disabled_buttons_do_nothing() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		var state := fixture.state
+		_put_hunter(state)
+		state.resources = 0.0
+		state.bought_upgrades[ADVANCED_DECOYS] = true
+		state.bought_upgrades[TELEPORT] = true
+		fixture.screen.redraw()
+		var before := state.snapshot()
+		var generator_state := fixture.screen.generator.state
+		var redraws: int = fixture.screen.redraws
+		for wanted in ["Scramblers", "SecretPolice", "RetrievalTeam", "BuildDecoy",
+				"EmergencyTeleport", "QuantumSpy", "RelativisticStrike", "QUANTUM_SPY_ADVANCED"]:
+			if fixture.can_press(wanted):
+				return "%s is enabled" % wanted
+			fixture.find(wanted).pressed.emit()
+			if state.snapshot() != before or fixture.screen.generator.state != generator_state:
+				return "%s changed the run" % wanted
+			if fixture.screen.redraws != redraws:
+				return "%s redrew the screen" % wanted
+		return "", true)
+
+
+# --- Choices ---
+
+func test_t19_both_failed_strike_choices() -> String:
+	var expected := {
+		"WaitItOut": "Turn 1: You hold fire. The signal remains on scope — unresolved.",
+		"EmergencyCollapse": "Turn 1: EMERGENCY AUTHORIZATION — dimensional collapse initiated.",
+	}
+	for choice in expected:
+		var problem := _on_screen(_rng(1), func(fixture: Fixture) -> String:
+			_put_plain_signal(fixture.state)
+			fixture.screen.redraw()
+			fixture.screen.generator.seed = Helpers.seed_for([ANY_CHANCE, STRIKE_MISS])
+			var found := fixture.press("RelativisticStrike")
+			if found != "":
+				return found
+			if fixture.shown_in("ActionsPanel") != ["EmergencyCollapse", "WaitItOut"]:
+				return "after the miss %s are shown" % [fixture.shown_in("ActionsPanel")]
+			if fixture.text("TurnLabel") != "Turn: 1":
+				return "the miss ended the turn"
+			found = fixture.press(choice)
+			if found != "":
+				return found
+			if not fixture.log_lines().has(expected[choice]):
+				return "the log does not show the choice"
+			# Far from every ending, so the run goes on.
+			if fixture.text("TurnLabel") != "Turn: 2" or fixture.screen.game_over.visible:
+				return "it did not lead to turn 2: %s" % _where(fixture.state)
+			for old in expected:
+				if fixture.find(old) != null:
+					return "%s is still there" % old
+			return "")
+		if problem != "":
+			return "%s: %s" % [choice, problem]
+	return ""
+
+
+# --- Internal security ---
+
+func test_t25_security_buttons() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		var state := fixture.state
+		_put_hunter(state)
+		state.resources = 2000.0
+		state.bought_upgrades[ADVANCED_DECOYS] = true
+		state.bought_upgrades[TELEPORT] = true
+		fixture.screen.redraw()
+		# Button, texts, log line.
+		var steps := [
+			["Scramblers", {"ScramblerStatus": "Signal Scrambler Level: 1 / 3",
+				"ResourcesLabel": "Resources: 1925.0", "TurnLabel": "Turn: 1"},
+				"Turn 1: Signal scramblers upgraded."],
+			["SecretPolice", {"PoliceStatus": "Secret Police: Active",
+				"InternalMeter/ValueLabel": "Loyalty: 100%",
+				"ResourcesLabel": "Resources: 1775.0", "TurnLabel": "Turn: 1"},
+				"Turn 1: Secret police established. Internal stability increased."],
+			["RetrievalTeam", {"RetrievalStatus": "Retrieval Teams: 1",
+				"ResourcesLabel": "Resources: 1758.0", "TurnLabel": "Turn: 1"},
+				"Turn 1: Retrieval team recovered materials worth 33 resources!"],
+			["BuildDecoy", {"DecoyStatus": "Decoys Available: 1",
+				"ResourcesLabel": "Resources: 1658.0", "TurnLabel": "Turn: 1"},
+				"Turn 1: Constructed one high-energy decoy."],
+			# The new turn brings 7 resources.
+			["EmergencyTeleport", {"InternalMeter/ValueLabel": "Loyalty: 80%",
+				"ResourcesLabel": "Resources: 1415.0", "TurnLabel": "Turn: 2"},
+				"Turn 1: Emergency Teleport Activated! The Hunter has lost your trail, but the massive energy expenditure has destabilized your society."],
+		]
+		for step in steps:
+			fixture.screen.generator.seed = Helpers.seed_for([RETRIEVAL_FINDS, RETRIEVAL_33])
+			var problem := fixture.press(step[0])
+			if problem == "":
+				problem = fixture.compare_texts(step[1])
+			if problem != "":
+				return "%s: %s" % [step[0], problem]
+			if not fixture.log_lines().has(step[2]):
+				return "%s: the log does not show its line" % step[0]
+		if fixture.screen.emergency_teleport.visible:
+			return "the used teleport is still shown"
+		return "")
+
+
+func test_t26_retrieval_team_while_a_choice_waits() -> String:
+	var modes := {
+		"anomaly": [func(state: GameState): _put_anomaly(state, &"SPY_PROBE"),
+			["Attack", "Ignore", "Contact"]],
+		"failed-strike choice": [_put_failed_strike, ["EmergencyCollapse", "WaitItOut"]],
+	}
+	for mode in modes:
+		var problem := _on_screen(_rng(1), func(fixture: Fixture) -> String:
+			modes[mode][0].call(fixture.state)
+			fixture.screen.redraw()
+			fixture.screen.generator.seed = Helpers.seed_for([RETRIEVAL_FINDS, RETRIEVAL_33])
+			var found := fixture.press("RetrievalTeam")
+			if found != "":
+				return found
+			if not fixture.log_lines().has(
+					"Turn 1: Retrieval team recovered materials worth 33 resources!"):
+				return "the log does not show the team"
+			if fixture.shown_in("ActionsPanel") != modes[mode][1]:
+				return "%s are shown" % [fixture.shown_in("ActionsPanel")]
+			for choice in modes[mode][1]:
+				if not fixture.can_press(choice):
+					return "%s cannot be pressed" % choice
+			return fixture.compare_texts(
+					{"ResourcesLabel": "Resources: 833.0", "TurnLabel": "Turn: 1"}))
+		if problem != "":
+			return "%s: %s" % [mode, problem]
+	return ""
+
+
+# --- Research ---
+
+func test_t29_research_over_turns() -> String:
+	return _on_screen(_rng(_ordinary_seed(4)), func(fixture: Fixture) -> String:
+		var state := fixture.state
+		state.research_points = 20.0
+		fixture.screen.redraw()
+		var problem := fixture.press_all(
+				["RELATIVISTIC_STRIKE_PRECISION", "RELATIVISTIC_STRIKE_LOGISTICS"])
+		if problem == "":
+			problem = fixture.compare_texts({
+				"CurrentLabel": "Researching: Precision (0/3)", "QueueLabel": "Queue: Logistics"})
+		if problem == "":
+			problem = fixture.press_all(["DoNothing", "DoNothing", "DoNothing"])
+		if problem == "":
+			problem = fixture.compare_texts({
+				"TurnLabel": "Turn: 4",
+				"CurrentLabel": "Researching: Logistics (0/3)",
+				"QueueLabel": "Queue: —",
+				"RELATIVISTIC_STRIKE_PRECISION": "Precision · 80 UP",
+			})
+		if problem != "":
+			return problem
+
+		state.upgrade_points = 80.0
+		fixture.screen.redraw()
+		problem = fixture.press("RELATIVISTIC_STRIKE_PRECISION")
+		if problem == "":
+			problem = fixture.compare_texts({
+				"RELATIVISTIC_STRIKE_PRECISION": "✓ Precision",
+				"RELATIVISTIC_STRIKE_SILENT": "Silent · 15 RP",
+				"RpLabel": "Research Points (RP): 12.5",
+			})
+		if problem != "":
+			return problem
+		if fixture.can_press("RELATIVISTIC_STRIKE_SILENT"):
+			return "Silent can be pressed with 12.5 RP"
+		state.research_points = 15.0
+		fixture.screen.redraw()
+		return "" if fixture.can_press("RELATIVISTIC_STRIKE_SILENT") \
+				else "Silent cannot be pressed with 15 RP")
+
+
+# --- Game over ---
+
+func test_only_new_game_after_an_ending() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		# Everything could be paid for, and a Hunter keeps the teleport on the screen.
+		var state := fixture.state
+		_put_hunter(state)
+		state.bought_upgrades[ADVANCED_DECOYS] = true
+		state.bought_upgrades[TELEPORT] = true
+		state.unlocked_upgrades[PRECISION] = true
+		state.resources = 5000.0
+		state.research_points = 500.0
+		state.upgrade_points = 5000.0
+		state.detection = 100.0
+		fixture.screen.redraw()
+		var problem := fixture.press("DoNothing")
+		if problem == "":
+			problem = fixture.compare_texts({"GameOverTitle": "Detected"})
+		if problem != "":
+			return problem
+		if fixture.enabled() != ["NewGameButton"]:
+			return "%s can be pressed" % [fixture.enabled()]
+		for wanted in ["DoNothing", "EmergencyTeleport", "RELATIVISTIC_STRIKE_PRECISION"]:
+			if not fixture.shown().has(wanted):
+				return "%s is not shown" % wanted
+		return "")
+
+
+func test_t33_new_game_after_an_ending() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		_buy_everything(fixture.state)
+		var problem := _end_by_press(fixture)
+		if problem != "":
+			return problem
+		if not fixture.screen.special_projects.is_visible_in_tree():
+			return "Special Projects is not shown before New Game"
+		var first_seed := _ordinary_seed()
+		fixture.screen.generator.seed = first_seed
+		problem = fixture.press("NewGameButton")
+		if problem == "":
+			problem = fixture.compare_texts(TURN_1_TEXTS)
+		if problem != "":
+			return problem
+		if fixture.screen.game_over.visible:
+			return "the message is still shown"
+		if fixture.log_lines() != PackedStringArray(["Turn 1: Income: +7.0 res, +0.5 RP, +8.0 UP."]):
+			return "the log shows %s" % [fixture.log_lines()]
+		if fixture.shown_in("UpgradeTrees").size() != 15:
+			return "%d upgrades are shown" % fixture.shown_in("UpgradeTrees").size()
+		if fixture.shown_in("SecurityActions") != ["Scramblers", "SecretPolice", "RetrievalTeam"]:
+			return "the security buttons are %s" % [fixture.shown_in("SecurityActions")]
+		var other := Game.new(_rng(first_seed))
+		other.new_game()
+		return _compare(fixture, other))
+
+
+# --- Whole runs ---
+
+func test_t36_same_run_with_and_without_the_screen() -> String:
+	return _on_screen(_rng(42), func(fixture: Fixture) -> String:
+		var other := Game.new(_rng(42))
+		other.new_game()
+		var pressed := []
+		while pressed.size() < 30 and not fixture.state.game_over:
+			var where := _where(fixture.state)
+			var problem := _press_policy(fixture, pressed)
+			if problem == "":
+				for i in 5:
+					fixture.screen.redraw()
+				_act_policy(other, pressed.back())
+				problem = _compare(fixture, other)
+			if problem != "":
+				return "press %d, %s: %s" % [pressed.size(), where, problem]
+		return "")
+
+
+func test_t37_run_to_an_ending_and_again() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		var pressed := []
+		while not fixture.state.game_over:
+			if pressed.size() >= 500:
+				return "not over after 500 presses: %s" % _where(fixture.state)
+			var where := _where(fixture.state)
+			var problem := _press_policy(fixture, pressed)
+			if problem != "":
+				return "%s: %s" % [where, problem]
+		if not fixture.screen.game_over.is_visible_in_tree() or fixture.text("GameOverTitle") == "":
+			return "no message at the end: %s" % _where(fixture.state)
+		var problem := fixture.press("NewGameButton")
+		if problem != "":
+			return "%s: %s" % [_where(fixture.state), problem]
+		if fixture.screen.game_over.visible or fixture.text("TurnLabel") != "Turn: 1":
+			return "after New Game: '%s', %s" % [fixture.text("TurnLabel"), _where(fixture.state)]
+		return "")
