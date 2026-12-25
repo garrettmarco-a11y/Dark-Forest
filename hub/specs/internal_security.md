@@ -1,0 +1,637 @@
+# Internal security
+
+Internal stability, what it does to detection, and the five internal security
+actions: scramblers, secret police, retrieval team, decoy and emergency teleport.
+
+Written from `reference/darkforest.py`. `hub/decisions.md` overrides the
+prototype.
+
+Owned by other specs, and only referred to here:
+
+- `hunters.md`: when a Hunter appears, how long it stays, how it ends, and how a decoy or a teleport affects it in full.
+- `research_and_upgrades.md`: the upgrades Advanced Decoys and Emergency Teleport, their costs, and how they are bought.
+- `turn_and_endings.md`: the order of events within a turn, and the endings.
+- `weapons.md`: strikes, the failed-strike choice, and the stability lost by striking a harmless civilization.
+- `anomalies.md`: the anomalies and their choices, and the stability lost through the tomb world.
+
+## What the player sees and does
+
+A bar headed **Internal Stability** reads `Loyalty: 80%` at the start. It falls a
+little every turn. Below 80, each new turn raises detection and says so in the
+log:
+
+```
+Turn 9: Low internal stability increased detection level by 0.7!
+```
+
+The **Internal Security** panel has a list of buttons and a **Defense Status**
+list:
+
+```
+Signal Scrambler Level: 0 / 3
+Secret Police: Inactive
+Retrieval Teams: 1
+Decoys Available: 0
+```
+
+| Button | Cost | What it does |
+|---|---|---|
+| Upgrade Scramblers | 75 | Weakens the effect of low stability on detection. Three levels. |
+| Secret Police | 150 | Stability +20 and no more decay. Once. |
+| Retrieval Team | 50 | 60% chance to bring back 20 to 80 resources. Any number of times. |
+| Build Decoy | 100 | Adds a decoy. Any number of times, once Advanced Decoys is bought. |
+| Emergency Teleport | 250 | Shakes off an active Hunter, for 20 stability. Once per game, once Emergency Teleport is bought. |
+
+The first four do not use up the turn. The teleport brings the next turn at once.
+
+## Rules
+
+### R1. Conventions
+
+- All chance goes through one injected `RandomNumberGenerator` (`rng` below).
+- Rules return plain values, never markup. Log lines are plain text with the prototype's words. (`hub/decisions.md`)
+- "Uniform integer a to b" includes both ends: `rng.randi_range(a, b)`.
+- "Stability" means internal stability. Universe stability is a different number and nothing here touches it.
+- A log line belongs to the turn in progress when it is logged.
+- "Bought" means the upgrade has been purchased with upgrade points. Finishing its research is not enough.
+
+### R2. What is kept
+
+(Source: `DefenseSystems.__init__`, `GameConstants`, `_init_game_state`.)
+
+| Field | Type | At the start of a game |
+|---|---|---|
+| `internal_stability` | int, 0 to 100 | 80 |
+| `scrambler_level` | int, 0 to 3 | 0 |
+| `secret_police_active` | bool | false |
+| `retrieval_teams` | int | 1 |
+| `decoys` | int, 0 or more | 0 |
+| `teleport_used` | bool | false |
+
+New Game sets all six back to these values.
+
+`retrieval_teams` is always 1. Nothing in the prototype changes it and no rule
+reads it; it is only shown. It is not a limit on the retrieval team action.
+
+### R3. What changes stability
+
+Stability is always a whole number. Every loss stops at 0 and the gain stops at
+100. Reaching 0 is not an ending and has no effect beyond the penalty in R5.
+
+| Cause | Change | Source |
+|---|---|---|
+| Decay, each turn | −1, −2 or −3 (R6) | `_process_turn_events` |
+| Establishing the secret police | +20 (R9) | `establish_secret_police` |
+| Emergency teleport | −20 (R12) | `emergency_teleport` |
+| Striking a harmless civilization | in `weapons.md` | `use_weapon` |
+| The tomb world | in `anomalies.md` | `handle_event_choice` |
+
+The secret police are the only thing that ever raises it.
+
+### R4. The stability step of a turn
+
+(Source: the end of `_process_turn_events`.)
+
+Every turn has one stability step: **first the penalty (R5), then the decay
+(R6).** So a turn's penalty is worked out from stability as it was before that
+turn's decay.
+
+It is the last thing that happens to the state in a new turn before the ending
+check. In particular it comes after the check for a Hunter's arrival. The full
+order is in `turn_and_endings.md`.
+
+### R5. The detection penalty
+
+(Source: `DefenseSystems.calculate_detection_penalty`; `_process_turn_events` for
+applying and logging it.)
+
+1. If stability is 80 or more, the penalty is 0.
+2. Otherwise it is (80 − stability) / 20 − 0.5 × scrambler level, and never less than 0.
+3. If the penalty is more than 0, add it to detection, to at most 100, and log `Low internal stability increased detection level by {penalty}!`
+4. If it is 0, change nothing and log nothing.
+
+| Stability | Scramblers 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| 80 (or more) | 0 | 0 | 0 | 0 |
+| 79 | 0.05 | 0 | 0 | 0 |
+| 60 | 1 | 0.5 | 0 | 0 |
+| 40 | 2 | 1.5 | 1 | 0.5 |
+| 20 | 3 | 2.5 | 2 | 1.5 |
+| 0 | 4 | 3.5 | 3 | 2.5 |
+
+What follows from the formula:
+
+- Each scrambler level is worth 10 points of stability: there is no penalty at 80 or more with level 0, 70 or more with level 1, 60 or more with level 2, 50 or more with level 3.
+- The largest penalty is 4 a turn.
+- **The penalty is a fraction, and so detection is a fractional number.** Keep detection as a `float` and add the penalty unrounded. In GDScript, dividing two ints drops the fraction, so divide by `20.0`.
+- The rule has no turn condition. Turn 1 has no penalty only because stability is then 80.
+- The secret police do not stop the penalty. They stop only the decay.
+- Everything that compares detection with a limit uses the unrounded number: 99.95 is not 100.
+
+**What is shown.** `{penalty}` has exactly one decimal place: 1 is shown as
+`1.0`, and 0.05 as `0.1`. It is the whole penalty even when detection was stopped
+at 100.
+
+The text is the prototype's `f"{detection_penalty:.1f}"`: the exact value of the
+64-bit float, rounded to the nearest tenth, and an exact half to the even tenth.
+So 0.25 is `0.2` and 0.75 is `0.8`. Two things decide the last digit:
+
+- **Work the penalty out in the prototype's order**, `(80 - stability) / 20.0 - scrambler_level * 0.5`. Most of these fractions have no exact float, and the last digit depends on which side of the half the result falls. At stability 51 with level 0 the penalty is a hair under 1.45 and reads `1.4`; at stability 31 with level 2 it is a hair over and reads `1.5`.
+- **Do not use GDScript's `"%.1f" % penalty`.** It leaves the rounding to the platform. Godot 4.8 on Windows gives a different text from the prototype in 17 of the 260 cases, for example `0.3` for 0.25 and `1.5` at stability 51 with level 0.
+
+This function uses whole numbers only, so it gives the same text on every
+platform. Its text was compared with the prototype's expression for every
+stability and scrambler level that has a penalty, and is the same in all 260.
+
+```gdscript
+# For 0 and for penalties from 0.05 to 4.0. Multiplying by 2^57 is exact.
+func penalty_text(penalty: float) -> String:
+	var one := 1 << 57
+	var scaled := int(penalty * float(one)) * 10
+	var tenths := scaled >> 57
+	var rest := scaled & (one - 1)
+	var half := one >> 1
+	if rest > half or (rest == half and tenths % 2 == 1):
+		tenths += 1
+	return "%d.%d" % [tenths / 10, tenths % 10]
+```
+
+The detection meter shows detection with the fraction dropped, `int(detection)`:
+99.95 reads 99 (source: `_update_ui`).
+
+### R6. Decay
+
+(Source: `_process_turn_events`.)
+
+After the penalty, if the turn number is more than 1 **and** the secret police
+are not active, subtract a uniform integer 1 to 3 from stability, to not less
+than 0.
+
+- On turn 1 there is no decay and no roll.
+- Once the secret police are active there is no decay and no roll, for the rest of the game. `hub/decisions.md` lists this under "Oddities kept for now".
+- At stability 0 the roll is still made and changes nothing.
+- Decay is not logged.
+
+So in a game where nothing else touches stability: turn 1 leaves it at 80; turn 2
+has no penalty and leaves it at 77 to 79; the first penalty, 0.05 to 0.15,
+comes on turn 3.
+
+### R7. When the five actions are allowed
+
+(Source: `_update_internal_security_ui`, which looks at neither
+`pending_failure_resolution` nor `active_event`.)
+
+| Situation | Scramblers, police, retrieval, decoy | Teleport |
+|---|---|---|
+| An ordinary signal on the scope | allowed | refused, as there is no Hunter |
+| A Hunter on the scope | allowed | allowed |
+| A failed-strike choice pending, no Hunter active | allowed | refused, as there is no Hunter |
+| A failed-strike choice pending against the Hunter | allowed | allowed (R13) |
+| An anomaly on the scope, no Hunter active | allowed | refused, as there is no Hunter |
+| A Hunter that arrived on the same turn as an anomaly | allowed | allowed (edge case 9) |
+| The game is over | **refused** | **refused** |
+
+"Allowed" means that the situation does not prevent it; each action's own
+conditions still apply.
+
+After the game is over each action is refused silently: no log line and no
+change. The prototype holds this only in the interface: the buttons are disabled
+in `_update_internal_security_ui` and the end-of-game overlay covers them. Here
+it is a rule.
+
+**Every refusal.** A refused action costs nothing, makes no roll and changes no
+state. At most one line is logged: that of the first check that fails, in the
+order given for each action. Resources exactly equal to a cost are enough.
+
+**Asking without acting.** The rules let a caller ask whether an action would be
+refused, and why, without attempting it and without logging. The interface uses
+this for its buttons (R14).
+
+**Actions that do not end the turn.** After scramblers, secret police, a
+retrieval team or a decoy, the turn number, the signal on the scope, its intel, a
+pending choice and a Hunter's countdown are as before. Nothing that belongs to a
+new turn happens and no ending is checked. There is no limit on how many of these
+actions are taken in one turn.
+
+### R8. Scramblers
+
+(Source: `upgrade_scramblers`.)
+
+| # | Refused when | Log line |
+|---|---|---|
+| 1 | the game is over | none |
+| 2 | the scrambler level is 3 | `Signal scramblers are at maximum level.` |
+| 3 | resources are less than 75 | `Not enough resources.` |
+
+At maximum level with too few resources, only the maximum-level line appears.
+
+Otherwise: subtract 75 from resources, add 1 to the scrambler level, log `Signal
+scramblers upgraded.` Every level costs the same, 225 for all three. The level
+counts from the next turn's stability step. It does not change stability.
+
+### R9. Secret police
+
+(Source: `establish_secret_police`.)
+
+| # | Refused when | Log line |
+|---|---|---|
+| 1 | the game is over | none |
+| 2 | the secret police are already active | `Secret police are already active.` |
+| 3 | resources are less than 150 | `Not enough resources.` |
+
+Already active with too few resources, only the already-active line appears.
+
+Otherwise: subtract 150 from resources, make the secret police active, add 20 to
+stability, to at most 100, and log `Secret police established. Internal stability
+increased.`
+
+They stay active for the rest of the game. They stop the decay (R6) and nothing
+else: losses from strikes, the tomb world and the teleport are unchanged.
+
+### R10. Retrieval team
+
+(Source: `deploy_retrieval_team`.)
+
+| # | Refused when | Log line |
+|---|---|---|
+| 1 | the game is over | none |
+| 2 | resources are less than 50 | `Not enough resources.` |
+
+Otherwise, in this order:
+
+1. Subtract 50 from resources.
+2. Roll `rng.randf() < 0.6`.
+3. If it succeeds, the amount is a uniform integer 20 to 80. Add it to resources and log `Retrieval team recovered materials worth {amount} resources!`, with the amount as a whole number.
+4. If it fails, make no second roll and log `Retrieval team found nothing of value.`
+
+It can be repeated as often as the player can pay, also within one turn. The net
+result is between −30 and +30 on success and −50 on failure, on average −20.
+Nothing done earlier in the game affects it, although the tooltip speaks of
+"prior operations".
+
+### R11. Decoy
+
+(Source: `build_decoy`; check 2 from `_update_internal_security_ui`.)
+
+| # | Refused when | Log line |
+|---|---|---|
+| 1 | the game is over | none |
+| 2 | Advanced Decoys has not been bought | none |
+| 3 | resources are less than 100 | `Not enough resources to build a decoy.` |
+
+Otherwise: subtract 100 from resources, add 1 to the decoys, log `Constructed one
+high-energy decoy.`
+
+There is no maximum. A decoy can be built with or without a Hunter active. What a
+decoy does, and when it is used up, is in `hunters.md`.
+
+In the prototype `build_decoy` never looks at the upgrade. The button is simply
+not created until Advanced Decoys has been bought. Here it is a rule. It has no
+line, since the prototype has no words for it.
+
+### R12. Emergency teleport
+
+(Source: `emergency_teleport`; checks 2 and 4 from
+`_update_internal_security_ui`.)
+
+| # | Refused when | Log line |
+|---|---|---|
+| 1 | the game is over | none |
+| 2 | the Emergency Teleport upgrade has not been bought | none |
+| 3 | the teleport has already been used in this game | `Cannot activate teleport. Check resources or if it has already been used.` |
+| 4 | no Hunter is active | none |
+| 5 | resources are less than 250 | `Cannot activate teleport. Check resources or if it has already been used.` |
+
+Checks 3 and 5 share one line, as in the prototype, so it does not matter to the
+player which of the two applied. A caller asking for the reason (R7) is told
+which. A used teleport logs the line whether or not a Hunter is active.
+
+In the prototype `emergency_teleport` tests only checks 3 and 5. Check 2 is held
+by the button, which is not created until the upgrade has been bought. Check 4
+is held by the button being visible only while `hunter_active` is true. Here both
+are rules. They have no line, since the prototype has no words for them.
+
+Otherwise, in this order:
+
+1. Subtract 250 from resources.
+2. Mark the teleport as used.
+3. The Hunter is no longer active and is forgotten (`hunters.md`).
+4. Subtract 20 from stability, to not less than 0.
+5. Log `Emergency Teleport Activated! The Hunter has lost your trail, but the massive energy expenditure has destabilized your society.`
+6. Start the next turn at once (`turn_and_endings.md`).
+
+What it does not do: it makes no roll of its own; it does not lower detection;
+it does not use up decoys; it does not add anything to the archive
+(`archive.md`); and it does not settle a pending failed-strike choice (R13).
+
+What follows from step 6:
+
+- The next turn's stability step sees the loss immediately. From stability 80 with no scramblers, the new turn adds 1 to detection.
+- The Hunter being gone, the new turn brings a new signal or an anomaly.
+- If detection is still high enough, the ordinary arrival check of the new turn can bring a new Hunter at once.
+
+### R13. The teleport while a failed-strike choice is pending
+
+(Source: `emergency_teleport` and `next_turn`, neither of which reads or clears
+`pending_failure_resolution`; `_update_ui`; `handle_failure_choice`.)
+
+When a strike on the Hunter has failed, the player owes a choice between
+"Emergency Dimensional Collapse" and "Wait It Out". The teleport is allowed at
+that moment, and works exactly as in R12. **The choice is not cancelled.** After
+the teleport:
+
+1. The next turn arrives in full: the turn number goes up by 1, income is paid, the stability step runs, and there is something new on the scope.
+2. The choice is still pending, now about whatever is on the scope. The name of the weapon that failed, shown in the choice's description, is still the old one.
+3. Until it is made, everything a pending choice refuses is refused for the new signal: strikes, reconnaissance and taking no action. The first four security actions stay allowed. The teleport has been used.
+4. Both options act on the new target, by the rules in `weapons.md`. The cost and effectiveness of the collapse, and the chances and results of either option, are those of the new signal, not of the Hunter that is gone.
+5. Making the choice clears it and the game goes on normally.
+
+The new turn can put three special things in front of the player. Which target
+the choice is about depends only on what is on the scope, never on whether an
+anomaly is active.
+
+**An anomaly, and no Hunter arriving on the same turn.** The anomaly is on the
+scope, so the choice is about it:
+
+- The player is offered the two failed-strike options and not the anomaly's own choices. The anomaly's choices are refused while the other is pending. (`_update_ui` shows the failure buttons in preference to the event buttons.)
+- "Emergency Dimensional Collapse" cannot be paid for: an anomaly's cost is 99999 (`SpecialEvent.get_weapon_cost`). It is refused with `Insufficient resources for emergency dimensional collapse.` and the choice stays pending. Refuse it whenever the target on the scope is an anomaly, whatever the player's resources.
+- "Wait It Out" has its usual effect on detection, adds no threat, since an anomaly is neither a threat nor a civilization, and starts the next turn. The anomaly is then gone without having been answered.
+
+**A new Hunter, and no anomaly.** The choice is about that Hunter, by the rules
+in `weapons.md` for a strike on a Hunter.
+
+**An anomaly and a new Hunter on the same turn.** `next_turn` first makes the
+anomaly active and puts it on the scope; the arrival check in
+`_process_turn_events` then replaces it on the scope with the Hunter, and the
+anomaly stays active behind it. This needs detection of at least
+`HUNTER_SPAWN_THRESHOLD` (`hunters.md`). The choice is about the Hunter:
+
+- The player is offered the two failed-strike options. The anomaly's own choices are refused, as above.
+- "Emergency Dimensional Collapse" costs what it costs against the Hunter. It is accepted if the player can pay that, and is carried out against the Hunter. If not, it is refused with the line above and stays pending. The active anomaly does not prevent it.
+- "Wait It Out" treats the Hunter as the threat it is: detection rises as usual, and a threat can be added, with the first roll at the 0.55 chance for a threat (`handle_failure_choice`; `weapons.md`).
+- Either option, once accepted, brings the next turn, and that removes the anomaly. **The anomaly always goes unanswered.** After "Wait It Out" the Hunter is on the scope again, with one turn less on its countdown.
+
+If the new turn ends the game, nothing is pending any more
+(`_show_game_over_overlay`).
+
+### R14. What the interface shows
+
+(Source: `create_status_bars`, `create_internal_security_panel`, `_update_ui`,
+`_update_internal_security_ui`.)
+
+**Status texts**
+
+| What | Text |
+|---|---|
+| Stability bar heading | `Internal Stability` |
+| Stability bar | `Loyalty: {stability}%` |
+| Panel, and its two parts | `Internal Security`; `Actions`, `Defense Status` |
+| Scramblers | `Signal Scrambler Level: {level} / 3` |
+| Secret police | `Secret Police: Active` or `Secret Police: Inactive` |
+| Retrieval teams | `Retrieval Teams: {n}`, always 1 |
+| Decoys | `Decoys Available: {n}` |
+
+The status list has no line for the teleport, before or after its use.
+
+**Buttons**
+
+| Button | Shown | Enabled |
+|---|---|---|
+| `Upgrade Scramblers` | always | when the action would not be refused |
+| `Secret Police` | always | the same |
+| `Retrieval Team` | always | the same |
+| `Build Decoy` | when Advanced Decoys has been bought | the same |
+| `Emergency Teleport` | when its upgrade has been bought, it has not been used, and a Hunter is active | the same |
+
+As a refused action's button is disabled, the refusal lines are hardly ever seen
+in ordinary play. The rules still give them.
+
+**Tooltips** ("/" marks a line break; tooltips beyond cost and effectiveness are
+out of scope for Stage 1 in `hub/roadmap.md`, and the words are kept here for
+later)
+
+| Button | Text |
+|---|---|
+| Upgrade Scramblers | Upgrade signal scramblers (75 resources). / Each level reduces detection drift from low internal stability. / Current level: {level} / 3 (the last "/" is part of the text) |
+| Secret Police | Establish secret police (150 resources). / One-time purchase: +20 internal stability and slower loyalty decay. |
+| Retrieval Team | Deploy a salvage team (50 resources). / 60% chance to recover 20–80 resources from prior operations. |
+| Build Decoy | Construct a high-energy decoy (100 resources). / Absorbs one Hunter strike before your homeworld is hit. |
+| Emergency Teleport | Emergency displacement (250 resources). One use only. / Breaks an active Hunter lock; costs 20 internal stability. |
+
+"20–80" has an en dash (U+2013).
+
+**The prototype's look**, for the interface only: the stability bar is `#C55`
+below 50 and `#5C5` from 50 up. Log lines: scramblers upgraded, police
+established and decoy built cyan; at maximum level and already active yellow;
+resources refusals and the teleport refusal red; recovered materials lime;
+nothing of value and the detection penalty orange; the teleport purple, with
+"Emergency Teleport Activated!" bold.
+
+## Numbers
+
+All of these belong in `scripts/sim/balance.gd`.
+
+| Name | Value | Prototype source |
+|---|---|---|
+| `INITIAL_INTERNAL_STABILITY` | 80 | `GameConstants` |
+| `MAX_DETECTION_LEVEL` | 100 | `GameConstants` |
+
+Proposed names for numbers written inline in the prototype:
+
+| Proposed name | Value | Prototype source |
+|---|---|---|
+| `MAX_INTERNAL_STABILITY` | 100 | `establish_secret_police` |
+| `STABILITY_PENALTY_THRESHOLD` | 80. Not the same constant as the starting value, though equal to it. | `calculate_detection_penalty` |
+| `STABILITY_PENALTY_DIVISOR` | 20.0 | `calculate_detection_penalty` |
+| `SCRAMBLER_PENALTY_REDUCTION` | 0.5 per level | `calculate_detection_penalty` |
+| `STABILITY_DECAY_MIN`, `STABILITY_DECAY_MAX` | 1, 3 | `_process_turn_events` |
+| `STABILITY_DECAY_FIRST_TURN` | 2 (the prototype tests `turns > 1`) | `_process_turn_events` |
+| `SCRAMBLER_COST` | 75 | `upgrade_scramblers` |
+| `MAX_SCRAMBLER_LEVEL` | 3 | `upgrade_scramblers` |
+| `SECRET_POLICE_COST` | 150 | `establish_secret_police` |
+| `SECRET_POLICE_STABILITY_BONUS` | 20 | `establish_secret_police` |
+| `INITIAL_RETRIEVAL_TEAMS` | 1 | `DefenseSystems.__init__` |
+| `RETRIEVAL_TEAM_COST` | 50 | `deploy_retrieval_team` |
+| `RETRIEVAL_SUCCESS_CHANCE` | 0.6 | `deploy_retrieval_team` |
+| `RETRIEVAL_RESOURCES_MIN`, `RETRIEVAL_RESOURCES_MAX` | 20, 80 | `deploy_retrieval_team` |
+| `DECOY_COST` | 100 | `build_decoy` |
+| `EMERGENCY_TELEPORT_COST` | 250 | `emergency_teleport` |
+| `EMERGENCY_TELEPORT_STABILITY_COST` | 20 | `emergency_teleport` |
+
+The bar's colour limit, 50 (`_update_ui`), belongs to the interface.
+
+The log lines, all of them:
+
+| Text | Prototype source |
+|---|---|
+| Low internal stability increased detection level by {penalty}! | `_process_turn_events` |
+| Signal scramblers upgraded. | `upgrade_scramblers` |
+| Signal scramblers are at maximum level. | `upgrade_scramblers` |
+| Secret police established. Internal stability increased. | `establish_secret_police` |
+| Secret police are already active. | `establish_secret_police` |
+| Not enough resources. | `upgrade_scramblers`, `establish_secret_police`, `deploy_retrieval_team` |
+| Retrieval team recovered materials worth {amount} resources! | `deploy_retrieval_team` |
+| Retrieval team found nothing of value. | `deploy_retrieval_team` |
+| Constructed one high-energy decoy. | `build_decoy` |
+| Not enough resources to build a decoy. | `build_decoy` |
+| Emergency Teleport Activated! The Hunter has lost your trail, but the massive energy expenditure has destabilized your society. | `emergency_teleport` |
+| Cannot activate teleport. Check resources or if it has already been used. | `emergency_teleport` |
+
+## Edge cases
+
+1. **Spending the last resource.** An action that brings resources to exactly 0 is allowed, and 0 is not an ending (`turn_and_endings.md`). None of these actions can bring resources below 0.
+2. **A retrieval team must be paid for in advance.** With 49 resources it is refused, although it might have brought back 80.
+3. **Secret police at the starting 80** give exactly 100. With stability above 80 the gain would stop at 100; ordinary play cannot get there first, because only the police raise stability.
+4. **Secret police on turn 1** mean that stability never decays at all.
+5. **Secret police bought late.** At stability 30 they give 50, where it then stays. With no scramblers the penalty of 1.5 a turn then continues for the rest of the game.
+6. **Penalty and Hunter arrival.** The arrival check comes before the penalty in the same turn. Detection that the penalty lifts to the arrival threshold can bring a Hunter from the next turn on, not in this one.
+7. **The penalty can end the game.** Detection at 99 with a penalty of 1 becomes 100, and the ending check of the same turn finds it. At 99.5 with a penalty of 0.05 it is 99.55 and the game goes on.
+8. **On the turn the game ends** the stability step has still run in full, including the decay.
+9. **A Hunter that arrived with an anomaly.** Both are present: the Hunter is on the scope and the anomaly's choice is waiting. The teleport is allowed. The next turn removes the anomaly unanswered, as every new turn does (`next_turn`). If the pair arrives through a teleport made while a failed-strike choice was pending, that choice is also waiting; it comes first and is about the Hunter (R13).
+10. **Teleport at stability below 20.** Allowed; stability becomes 0.
+11. **Teleport with detection already 100** (possible after reconnaissance, `reconnaissance.md` R7). Allowed; the check at the end of the new turn then ends the game.
+12. **Teleport and a new Hunter in the same turn.** Possible, and the teleport is then spent. The new Hunter has its full countdown. A failed-strike choice still pending is then about the new Hunter, also when an anomaly arrived with it (R13).
+13. **Retrieval while a choice is pending.** The resources can make the emergency collapse affordable. The choice's cost is compared with resources when the choice is made, not when the strike failed.
+14. **An upgrade that is researched but not bought** does not unlock its action.
+15. **Floating-point sums.** Repeated penalties add up with the usual tiny errors. Compare with `is_equal_approx` in tests, and with plain `>=` in the rules.
+
+## How to test
+
+Requirements this puts on the build: a test can start a game with its own `rng`;
+set and read every field in R2, resources, detection, the turn number and the
+pending failed-strike choice; mark an upgrade as bought; set a Hunter active; put
+an anomaly on the scope; run the stability step (R4) on its own; and read the
+log lines with their turn numbers. No scene is needed.
+
+**Fixing the rolls.** Search for a seed, as in `archive.md`. Each draw is
+`["randf", low, high]`, with high excluded, or `["int", from, to, low, high]`,
+with both ends included:
+
+```gdscript
+func seed_for(draws: Array) -> int:
+	var probe := RandomNumberGenerator.new()
+	for candidate in range(1, 1000000):
+		probe.seed = candidate
+		var fits := true
+		for d in draws:
+			if d[0] == "int":
+				var n := probe.randi_range(d[1], d[2])
+				fits = n >= d[3] and n <= d[4]
+			else:
+				var x := probe.randf()
+				fits = x >= d[1] and x < d[2]
+			if not fits:
+				break
+		if fits:
+			return candidate
+	return -1
+```
+
+Set up the state first, then set `rng.seed` just before the action or step, so
+that its rolls are the first draws. A test fails if the helper returns -1.
+
+| Name | Draws |
+|---|---|
+| DECAY-n (n is 1, 2 or 3) | int 1 to 3, equal to n |
+| FOUND-n | randf 0.0–0.6, then int 20 to 80, equal to n |
+| NOTHING | randf 0.6–1.0 |
+
+A teleport starts a whole turn, whose draws belong to other specs. Tests of it
+keep detection low enough that no Hunter arrives, and make the secret police
+active so that there is no decay; what they check then holds for any seed. Where
+the new turn must bring something in particular, try seeds 1, 2, 3, … in fresh
+copies of the same state until one does, and fail after 5,000.
+
+Unless stated, a test starts from: turn 6, resources 850, detection 10, stability
+80, scramblers 0, no secret police, no decoys, no Hunter, an ordinary signal that
+is not a civilization, both upgrades **not** bought. "HUNTER state" means: both
+upgrades bought, a Hunter active with 5 turns left, and the secret police
+active.
+
+| Test | Rule | How the outcome is fixed | Expect |
+|---|---|---|---|
+| T1 | R2 | None needed: start a game; then change all six fields and choose New Game | Both times the values in R2 |
+| T2 | R5 | Secret police active, so no draw. Stability step at each stability and scrambler level in the table, detection 10 | Detection is 10 plus the table's value, within 0.0001. A log line exactly when the value is not 0. Also stability 100: no change. |
+| T3 | R5 | The same, at stability 79, 60 and 40 with level 0, and 40 with level 3 | The number in the line is `0.1`, `1.0`, `2.0`, `0.5`. T44 covers every other case. |
+| T4 | R5 | Secret police active; stability 60; detection 99.5, then in a fresh game 98.5 | 100 exactly, with the line still saying `1.0`; then 99.5. |
+| T5 | R5 | Secret police active; stability 70, 60, 50 with levels 1, 2, 3; then 69, 59, 49 | No penalty; then 0.05 each |
+| T6 | R4 | Stability 80; step with DECAY-3; then again with DECAY-3 | After the first: stability 77, detection 10, no line. After the second: stability 74, detection 10.15 (from 77, not from 74). |
+| T7 | R6 | DECAY-1, DECAY-2, DECAY-3 on turn 2 | Stability 79, 78, 77; nothing logged |
+| T8 | R6 | Turn 1, any seed | Stability 80; `rng.state` unchanged |
+| T9 | R6 | Secret police active, turn 6, any seed, 50 steps | Stability unchanged; `rng.state` unchanged |
+| T10 | R6 | Stability 2 with DECAY-3; then stability 0 with any seed | 0 both times; in the second, `rng.state` equals that of a second generator with the same seed after one `randi_range(1, 3)` |
+| T11 | R6 | Statistical: 20,000 steps from stability 80, one `rng` with a fixed seed | Falls of 1, 2 and 3 each have a share of 0.333 ± 0.015; no other value |
+| T12 | R8 | None needed: upgrade four times | Levels 1, 2, 3, 3; resources 775, 700, 625, 625; three upgraded lines, then the maximum line; stability 80 |
+| T13 | R8 | None needed: resources 75; then 74.9; then level 3 with resources 0 | Accepted, resources 0; refused with "Not enough resources."; refused with the maximum line only |
+| T14 | R9 | None needed: stability 50, then establish twice | First: stability 70, resources 700, active, the established line. Second: the already-active line, nothing changed. |
+| T15 | R9, R3 | None needed: stability 80; stability 90; resources 149.9; resources 150; already active with resources 0 | 100; 100; refused with "Not enough resources."; accepted, resources 0; the already-active line only |
+| T16 | R10 | FOUND-20, FOUND-80, FOUND-37 | Resources 820, 880, 837; the line with `20`, `80`, `37`, without a decimal point |
+| T17 | R10 | NOTHING | Resources 800; the nothing line; `rng.state` equals that of a second generator with the same seed after one `randf()` |
+| T18 | R10 | randf 0.55–0.6, then in a fresh game randf 0.6–0.65 | Success, then failure |
+| T19 | R10 | Resources 50 with NOTHING; resources 49.9 with any seed | Accepted, resources 0; refused with "Not enough resources.", `rng.state` unchanged |
+| T20 | R10 | NOTHING, set again before each of five uses in one turn | All accepted; resources 600; turn 6; `retrieval_teams` still 1 |
+| T21 | R10 | Statistical: 20,000 uses, resources reset to 850 before each, one `rng` with a fixed seed | Success share 0.60 ± 0.015; mean amount 50 ± 1; smallest 20 and largest 80 |
+| T22 | R11 | None needed: build without the upgrade; with it researched but not bought; with it bought | Refused with no line and no change, twice; then accepted: decoys 1, resources 750, the decoy line |
+| T23 | R11 | None needed: upgrade bought, resources 1,000, build ten; then an eleventh; and without the upgrade at resources 0 | Decoys 10, resources 0; refused with the decoy resources line; refused with no line |
+| T24 | R12 | HUNTER state, stability 80, any seed | Turn 7; resources 850 − 250 + 7 = 607; stability 60; detection 11 (10, plus the new turn's penalty of 1); teleport used; no Hunter active; the old Hunter not on the scope; decoys unchanged. The teleport line is stamped turn 6 and the penalty line turn 7. |
+| T25 | R12 | After T24, set a Hunter active again and resources to 850, and teleport again; then with no Hunter active | **The first use worked; the second is refused** with "Cannot activate teleport. …". Resources, stability, turn, the Hunter and `rng.state` unchanged. The same line without a Hunter. |
+| T26 | R12 | None needed. HUNTER state changed so that: the upgrade is not bought; no Hunter is active; resources 249.9; no Hunter is active and resources 0 | Refused with no line; no line; the teleport line; no line. Nothing changed, `teleport_used` false. |
+| T27 | R12 | HUNTER state, resources 250, stability 15, any seed | Accepted; resources 7; stability 0; detection 14 |
+| T28 | R12 | HUNTER state without the secret police, stability 80, any seed | Stability 57, 58 or 59, and detection 11: the penalty is worked out after the loss and before the decay |
+| T29 | R12 | HUNTER state, detection 60; try seeds until a Hunter is active after the teleport | One is found; it is not the old Hunter, and it has `HUNTER_DURATION_TURNS` turns left |
+| T30 | R7 | None needed, except NOTHING for the retrieval team. Both upgrades bought. With a failed-strike choice pending, and with each of the three anomalies on the scope: scramblers, police, retrieval, decoy, then teleport with no Hunter active | The four are accepted with their usual effects; the same signal, turn 6, the choice or anomaly still waiting. The teleport is refused with no line. |
+| T31 | R7 | None needed. HUNTER state, secret police off, game over; all five actions | All refused; log, all fields, resources, turn and `rng.state` unchanged |
+| T32 | R7 | None needed. Ask whether each action would be refused in the states of T13, T15, T19, T22, T23, T26 and T31 | The reason of the first check that fails; no line and no change |
+| T33 | R13 | HUNTER state, stability 100, a failed-strike choice pending; try seeds until the new signal is ordinary and not a civilization | Turn 7; stability 80; detection 10; the choice still pending. A strike, a probe and taking no action are refused; scramblers are accepted. Then "Wait It Out" is accepted: turn 8, nothing pending, detection 22 (the 12 of `weapons.md`, and no penalty at 80). |
+| T34 | R13 | The same (detection 10, so no Hunter can arrive), trying seeds until the new turn brings an anomaly; resources set to 1,000,000 after the teleport | The anomaly's own choices are refused. The emergency collapse is refused with the insufficient-resources line and stays pending. "Wait It Out": threats remaining unchanged, turn 8. |
+| T35 | R13 | As T33, detection 60, trying seeds until a new Hunter is active and no anomaly is | The choice is pending and the new Hunter is on the scope |
+| T36 | R13 | As T33, stability 0, detection 99, any seed | The game is over, "Detected"; nothing pending |
+| T37 | R7, R12 | HUNTER state with an anomaly's choice also waiting, any seed | Teleport accepted; turn 7; the old anomaly's choice is gone |
+| T38 | R14 | None needed. Read the status values at the start, and after buying two scrambler levels, the police and three decoys | `Signal Scrambler Level: 0 / 3`, `Secret Police: Inactive`, `Retrieval Teams: 1`, `Decoys Available: 0`; then `2 / 3`, `Active`, `1`, `3` |
+| T39 | R1, Numbers | None needed. Collect all log lines from all the other tests; read each constant | The texts equal the table exactly; no line contains `<` or `[`; the constants equal the tables |
+| T40 | R13 | As T33, detection 60, resources 5,000, trying seeds until an anomaly **and** a new Hunter are both active. This state is the start of T41 and T42. | Turn 7; resources 4,757; stability 80; detection 60; the choice pending; the new Hunter, not the anomaly, on the scope, with `HUNTER_DURATION_TURNS` turns left. The anomaly's own choices are refused and change nothing. |
+| T41 | R13 | From T40, the emergency collapse: with resources set to 10; then with resources 4,757, any seed | First: refused with the insufficient-resources line, still pending, turn 7, nothing spent. Second: accepted; turn 8; nothing pending; resources 4,757 − the collapse's cost against the Hunter + 7; universe stability lower; the old anomaly no longer active and never answered. |
+| T42 | R13 | From T40, "Wait It Out", `rng.seed` set just before it: randf 0.0–0.55; then in a fresh copy randf 0.55–1.0 followed by randf 0.35–1.0 | Threats remaining 1 higher; then unchanged. Both times: turn 8, detection 72, nothing pending, no anomaly active, the same Hunter on the scope with one turn less left. |
+| T43 | R7 | NOTHING for the retrieval team, otherwise none needed. HUNTER state, secret police off: scramblers, police, retrieval, decoy | All accepted; the Hunter still active and on the scope with 5 turns left; turn 6; `teleport_used` false |
+| T44 | R5 | Secret police active, so no draw. At each scrambler level, the stability step at every stability from the highest that has a penalty (79, 69, 59, 49) down to 0, detection 10 | The number in the line is the entry of `PENALTY_TENTHS` below, divided by 10 and written with one decimal place. Among them, at level 0: stability 75 `0.2`, 65 `0.8`, 55 `1.2`, 51 `1.4`, 41 `1.9`, 35 `2.2`, 15 `3.2`; and at stability 31: level 1 `2.0`, level 2 `1.5`. The same on Windows and on Linux. |
+
+`PENALTY_TENTHS` for T44 was made with the prototype's own expression in Python.
+There is one list for each scrambler level, 0 to 3. The first entry is for
+stability 79, 69, 59 and 49 respectively, and each next entry is for one less,
+down to 0. Compare whole numbers: for an entry `t` the expected text is
+`"%d.%d" % [t / 10, t % 10]`.
+
+```gdscript
+const PENALTY_TENTHS := [
+	[1, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8, 9, 9, 10, 11, 11, 11, 12, 12, 13, 14, 14, 14, 15, 16, 16, 16, 17, 18, 18, 19, 19, 19, 20, 20, 21, 21, 22, 22, 23, 24, 24, 25, 25, 25, 26, 26, 27, 28, 28, 29, 29, 30, 30, 30, 31, 31, 32, 32, 33, 34, 34, 35, 35, 35, 36, 36, 37, 38, 38, 39, 39, 40, 40],
+	[1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 6, 6, 6, 7, 8, 8, 9, 9, 9, 10, 11, 11, 11, 12, 12, 13, 14, 14, 14, 15, 15, 16, 16, 17, 18, 18, 19, 19, 20, 20, 20, 21, 21, 22, 22, 23, 24, 24, 25, 25, 25, 26, 26, 27, 28, 28, 29, 29, 30, 30, 30, 31, 31, 32, 32, 33, 34, 34, 35, 35],
+	[1, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6, 6, 6, 7, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12, 13, 14, 14, 15, 15, 15, 16, 16, 17, 18, 18, 19, 19, 20, 20, 20, 21, 21, 22, 22, 23, 24, 24, 25, 25, 25, 26, 26, 27, 28, 28, 29, 29, 30, 30],
+	[1, 1, 1, 2, 2, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 9, 10, 10, 10, 11, 11, 12, 12, 13, 14, 14, 15, 15, 15, 16, 16, 17, 18, 18, 19, 19, 20, 20, 20, 21, 21, 22, 22, 23, 24, 24, 25, 25],
+]
+```
+
+## Differences from the prototype
+
+1. **The game being over refuses all five actions by rule.** The prototype's functions do not check it; only the buttons and the overlay prevent it (`_update_internal_security_ui`, `_show_game_over_overlay`). The interface implements no rules (`hub/decisions.md`, "Rules and interface are separate").
+2. **Advanced Decoys is needed to build a decoy, by rule.** In the prototype only the missing button holds this. It also leaks: the button is never removed, so after a game in which it was shown it is still there in the next one, before the upgrade has been bought. That cannot happen here.
+3. **The Emergency Teleport upgrade and an active Hunter are needed to teleport, by rule.** In the prototype only the button's existence and visibility hold this. Same decision.
+4. **No one-second pause.** In the prototype the security buttons stay live, and not refreshed, during the second after a successful action. In that time a teleport could be started against a Hunter already destroyed, moving the game on twice. There are no timers in the rules (`hub/decisions.md`), so this cannot happen here.
+5. **Plain values instead of HTML**; the words are the prototype's (`hub/decisions.md`, "Rules never return markup").
+6. **With an anomaly on the scope, the emergency collapse is refused whatever the resources** (R13). This does not apply when a Hunter has taken the anomaly's place on the scope. In the prototype the impossible cost of 99999 does this. The result is the same for any sum a player can reach.
+7. **Random sequences need not match Python's** (`hub/decisions.md`, "Randomness is injected").
+8. **An anomaly's own choices are refused by rule while a failed-strike choice is pending** (R13). In the prototype `handle_event_choice` does not check this; only the buttons shown by `_update_ui` hold it. Same decision as item 1.
+
+Kept although it looks unintended, by `hub/decisions.md`, "Oddities kept for now":
+stability decays every turn until the secret police are bought and never by
+itself afterwards.
+
+## Open questions
+
+Each has a default, which is what this spec says and what gets built.
+
+1. **Should the teleport cancel a failed-strike choice that is pending against the Hunter?** Default: no, as in the prototype. The turn advances and the choice is still pending on the new signal, which the player has not struck (R13). It looks unintended: the player must spend a collapse on, or take 12 detection from, a signal unrelated to the failure, and an anomaly that arrives then cannot be answered, whether or not a new Hunter arrives with it. The alternative is for the teleport to clear the choice.
+2. **Should the refusals the prototype holds only by hiding a button have a message?** This covers a missing upgrade, no active Hunter, and the game being over. Default: no message, since the prototype has no words for them and the button is not shown.
+3. **Should the retrieval team count mean anything?** Default: no. It is shown as 1 and never changes, as in the prototype.
+4. **Should decoys have a maximum?** Default: none, as in the prototype.
+5. **The Secret Police tooltip promises "slower loyalty decay", but the decay stops altogether.** Default: keep both the words and the rule.
+6. **Should the retrieval team be worth using?** It loses 20 resources on average, so its only use is a gamble when a little more is needed. Default: keep the prototype's numbers.
