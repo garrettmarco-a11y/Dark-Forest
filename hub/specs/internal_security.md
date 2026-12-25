@@ -9,7 +9,7 @@ prototype.
 Owned by other specs, and only referred to here:
 
 - `hunters.md`: when a Hunter appears, how long it stays, how it ends, and how a decoy or a teleport affects it in full.
-- `research_and_upgrades.md`: the upgrades Advanced Decoys and Emergency Teleport, their costs, and how they are bought.
+- `research_and_upgrades.md`: the upgrades Advanced Decoys and Emergency Teleport, their prices, and how they come to be owned.
 - `turn_and_endings.md`: the order of events within a turn, and the endings.
 - `weapons.md`: strikes, the failed-strike choice, and the stability lost by striking a harmless civilization.
 - `anomalies.md`: the anomalies and their choices, and the stability lost through the tomb world.
@@ -39,8 +39,8 @@ Decoys Available: 0
 | Upgrade Scramblers | 75 | Weakens the effect of low stability on detection. Three levels. |
 | Secret Police | 150 | Stability +20 and no more decay. Once. |
 | Retrieval Team | 50 | 60% chance to bring back 20 to 80 resources. Any number of times. |
-| Build Decoy | 100 | Adds a decoy. Any number of times, once Advanced Decoys is bought. |
-| Emergency Teleport | 250 | Shakes off an active Hunter, for 20 stability. Once per game, once Emergency Teleport is bought. |
+| Build Decoy | 100 | Adds a decoy. Any number of times, once Advanced Decoys is owned. |
+| Emergency Teleport | 250 | Shakes off an active Hunter, for 20 stability. Once per game, once Emergency Teleport is owned. |
 
 The first four do not use up the turn. The teleport brings the next turn at once.
 
@@ -53,7 +53,7 @@ The first four do not use up the turn. The teleport brings the next turn at once
 - "Uniform integer a to b" includes both ends: `rng.randi_range(a, b)`.
 - "Stability" means internal stability. Universe stability is a different number and nothing here touches it.
 - A log line belongs to the turn in progress when it is logged.
-- "Bought" means the upgrade has been purchased with upgrade points. Finishing its research is not enough.
+- "Owned" means the upgrade's project has finished (`research_and_upgrades.md` R7). Its condition here is met from that moment, and the player does nothing more for it. A project that is queued or in progress is not enough. This differs from the prototype's research economy (`hub/decisions.md`, "One resource").
 
 ### R2. What is kept
 
@@ -276,7 +276,7 @@ Nothing done earlier in the game affects it, although the tooltip speaks of
 | # | Refused when | Log line |
 |---|---|---|
 | 1 | the game is over | none |
-| 2 | Advanced Decoys has not been bought | none |
+| 2 | Advanced Decoys is not owned | none |
 | 3 | resources are less than 100 | `Not enough resources to build a decoy.` |
 
 Otherwise: subtract 100 from resources, add 1 to the decoys, log `Constructed one
@@ -286,7 +286,7 @@ There is no maximum. A decoy can be built with or without a Hunter active. What 
 decoy does, and when it is used up, is in `hunters.md`.
 
 In the prototype `build_decoy` never looks at the upgrade. The button is simply
-not created until Advanced Decoys has been bought. Here it is a rule. It has no
+not created until the player has Advanced Decoys. Here it is a rule. It has no
 line, since the prototype has no words for it.
 
 ### R12. Emergency teleport
@@ -297,7 +297,7 @@ line, since the prototype has no words for it.
 | # | Refused when | Log line |
 |---|---|---|
 | 1 | the game is over | none |
-| 2 | the Emergency Teleport upgrade has not been bought | none |
+| 2 | the Emergency Teleport upgrade is not owned | none |
 | 3 | the teleport has already been used in this game | `Cannot activate teleport. Check resources or if it has already been used.` |
 | 4 | no Hunter is active | none |
 | 5 | resources are less than 250 | `Cannot activate teleport. Check resources or if it has already been used.` |
@@ -307,7 +307,7 @@ player which of the two applied. A caller asking for the reason (R7) is told
 which. A used teleport logs the line whether or not a Hunter is active.
 
 In the prototype `emergency_teleport` tests only checks 3 and 5. Check 2 is held
-by the button, which is not created until the upgrade has been bought. Check 4
+by the button, which is not created until the player has the upgrade. Check 4
 is held by the button being visible only while `hunter_active` is true. Here both
 are rules. They have no line, since the prototype has no words for them.
 
@@ -400,8 +400,8 @@ The status list has no line for the teleport, before or after its use.
 | `Upgrade Scramblers` | always | when the action would not be refused |
 | `Secret Police` | always | the same |
 | `Retrieval Team` | always | the same |
-| `Build Decoy` | when Advanced Decoys has been bought | the same |
-| `Emergency Teleport` | when its upgrade has been bought, it has not been used, and a Hunter is active | the same |
+| `Build Decoy` | when Advanced Decoys is owned | the same |
+| `Emergency Teleport` | when its upgrade is owned, it has not been used, and a Hunter is active | the same |
 
 As a refused action's button is disabled, the refusal lines are hardly ever seen
 in ordinary play. The rules still give them.
@@ -492,16 +492,17 @@ The log lines, all of them:
 11. **Teleport with detection already 100** (possible after reconnaissance, `reconnaissance.md` R7). Allowed; the check at the end of the new turn then ends the game.
 12. **Teleport and a new Hunter in the same turn.** Possible, and the teleport is then spent. The new Hunter has its full countdown. A failed-strike choice still pending is then about the new Hunter, also when an anomaly arrived with it (R13).
 13. **Retrieval while a choice is pending.** The resources can make the emergency collapse affordable. The choice's cost is compared with resources when the choice is made, not when the strike failed.
-14. **An upgrade that is researched but not bought** does not unlock its action.
+14. **An upgrade whose project is queued or in progress** does not unlock its action. The action is open from the moment the project finishes, at the start of a turn, also against a Hunter already on the scope.
 15. **Floating-point sums.** Repeated penalties add up with the usual tiny errors. Compare with `is_equal_approx` in tests, and with plain `>=` in the rules.
 
 ## How to test
 
 Requirements this puts on the build: a test can start a game with its own `rng`;
 set and read every field in R2, resources, detection, the turn number and the
-pending failed-strike choice; mark an upgrade as bought; set a Hunter active; put
-an anomaly on the scope; run the stability step (R4) on its own; and read the
-log lines with their turn numbers. No scene is needed.
+pending failed-strike choice; put an upgrade in the owned set, in progress or in
+the research queue; set a Hunter active; put an anomaly on the scope; run the
+stability step (R4) on its own; and read the log lines with their turn numbers.
+No scene is needed.
 
 **Fixing the rolls.** Search for a seed, as in `archive.md`. Each draw is
 `["randf", low, high]`, with high excluded, or `["int", from, to, low, high]`,
@@ -542,11 +543,11 @@ active so that there is no decay; what they check then holds for any seed. Where
 the new turn must bring something in particular, try seeds 1, 2, 3, … in fresh
 copies of the same state until one does, and fail after 5,000.
 
-Unless stated, a test starts from: turn 6, resources 850, detection 10, stability
-80, scramblers 0, no secret police, no decoys, no Hunter, an ordinary signal that
-is not a civilization, both upgrades **not** bought. "HUNTER state" means: both
-upgrades bought, a Hunter active with 5 turns left, and the secret police
-active.
+Unless stated, a test starts from: turn 6, resources 850, detection 10,
+stability 80, scramblers 0, no secret police, no decoys, no Hunter, an ordinary
+signal that is not a civilization, both upgrades **not** owned. "HUNTER state"
+means: both upgrades owned (set directly), a Hunter active with 5 turns left,
+and the secret police active.
 
 | Test | Rule | How the outcome is fixed | Expect |
 |---|---|---|---|
@@ -571,15 +572,15 @@ active.
 | T19 | R10 | Resources 50 with NOTHING; resources 49.9 with any seed | Accepted, resources 0; refused with "Not enough resources.", `rng.state` unchanged |
 | T20 | R10 | NOTHING, set again before each of five uses in one turn | All accepted; resources 600; turn 6; `retrieval_teams` still 1 |
 | T21 | R10 | Statistical: 20,000 uses, resources reset to 850 before each, one `rng` with a fixed seed | Success share 0.60 ± 0.015; mean amount 50 ± 1; smallest 20 and largest 80 |
-| T22 | R11 | None needed: build without the upgrade; with it researched but not bought; with it bought | Refused with no line and no change, twice; then accepted: decoys 1, resources 750, the decoy line |
-| T23 | R11 | None needed: upgrade bought, resources 1,000, build ten; then an eleventh; and without the upgrade at resources 0 | Decoys 10, resources 0; refused with the decoy resources line; refused with no line |
+| T22 | R11 | None needed: build without the upgrade; with its project in the queue behind another; with its project in progress; with it owned (each set directly) | Refused with no line and no change until it is owned; then accepted: decoys 1, resources 750, the decoy line |
+| T23 | R11 | None needed: upgrade owned (set directly), resources 1,000, build ten; then an eleventh; and without the upgrade at resources 0 | Decoys 10, resources 0; refused with the decoy resources line; refused with no line |
 | T24 | R12 | HUNTER state, stability 80, any seed | Turn 7; resources 850 − 250 + 7 = 607; stability 60; detection 11 (10, plus the new turn's penalty of 1); teleport used; no Hunter active; the old Hunter not on the scope; decoys unchanged. The teleport line is stamped turn 6 and the penalty line turn 7. |
 | T25 | R12 | After T24, set a Hunter active again and resources to 850, and teleport again; then with no Hunter active | **The first use worked; the second is refused** with "Cannot activate teleport. …". Resources, stability, turn, the Hunter and `rng.state` unchanged. The same line without a Hunter. |
-| T26 | R12 | None needed. HUNTER state changed so that: the upgrade is not bought; no Hunter is active; resources 249.9; no Hunter is active and resources 0 | Refused with no line; no line; the teleport line; no line. Nothing changed, `teleport_used` false. |
+| T26 | R12 | None needed. HUNTER state changed so that: the upgrade is not owned; no Hunter is active; resources 249.9; no Hunter is active and resources 0 | Refused with no line; no line; the teleport line; no line. Nothing changed, `teleport_used` false. |
 | T27 | R12 | HUNTER state, resources 250, stability 15, any seed | Accepted; resources 7; stability 0; detection 14 |
 | T28 | R12 | HUNTER state without the secret police, stability 80, any seed | Stability 57, 58 or 59, and detection 11: the penalty is worked out after the loss and before the decay |
 | T29 | R12 | HUNTER state, detection 60; try seeds until a Hunter is active after the teleport | One is found; it is not the old Hunter, and it has `HUNTER_DURATION_TURNS` turns left |
-| T30 | R7 | None needed, except NOTHING for the retrieval team. Both upgrades bought. With a failed-strike choice pending, and with each of the three anomalies on the scope: scramblers, police, retrieval, decoy, then teleport with no Hunter active | The four are accepted with their usual effects; the same signal, turn 6, the choice or anomaly still waiting. The teleport is refused with no line. |
+| T30 | R7 | None needed, except NOTHING for the retrieval team. Both upgrades owned (set directly). With a failed-strike choice pending, and with each of the three anomalies on the scope: scramblers, police, retrieval, decoy, then teleport with no Hunter active | The four are accepted with their usual effects; the same signal, turn 6, the choice or anomaly still waiting. The teleport is refused with no line. |
 | T31 | R7 | None needed. HUNTER state, secret police off, game over; all five actions | All refused; log, all fields, resources, turn and `rng.state` unchanged |
 | T32 | R7 | None needed. Ask whether each action would be refused in the states of T13, T15, T19, T22, T23, T26 and T31 | The reason of the first check that fails; no line and no change |
 | T33 | R13 | HUNTER state, stability 100, a failed-strike choice pending; try seeds until the new signal is ordinary and not a civilization | Turn 7; stability 80; detection 10; the choice still pending. A strike, a probe and taking no action are refused; scramblers are accepted. Then "Wait It Out" is accepted: turn 8, nothing pending, detection 22 (the 12 of `weapons.md`, and no penalty at 80). |
@@ -587,7 +588,7 @@ active.
 | T35 | R13 | As T33, detection 60, trying seeds until a new Hunter is active and no anomaly is | The choice is pending and the new Hunter is on the scope |
 | T36 | R13 | As T33, stability 0, detection 99, any seed | The game is over, "Detected"; nothing pending |
 | T37 | R7, R12 | HUNTER state with an anomaly's choice also waiting, any seed | Teleport accepted; turn 7; the old anomaly's choice is gone |
-| T38 | R14 | None needed. Read the status values at the start, and after buying two scrambler levels, the police and three decoys | `Signal Scrambler Level: 0 / 3`, `Secret Police: Inactive`, `Retrieval Teams: 1`, `Decoys Available: 0`; then `2 / 3`, `Active`, `1`, `3` |
+| T38 | R14 | None needed. Advanced Decoys owned (set directly). Read the status values at the start, and after buying two scrambler levels, the police and three decoys | `Signal Scrambler Level: 0 / 3`, `Secret Police: Inactive`, `Retrieval Teams: 1`, `Decoys Available: 0`; then `2 / 3`, `Active`, `1`, `3` |
 | T39 | R1, Numbers | None needed. Collect all log lines from all the other tests; read each constant | The texts equal the table exactly; no line contains `<` or `[`; the constants equal the tables |
 | T40 | R13 | As T33, detection 60, resources 5,000, trying seeds until an anomaly **and** a new Hunter are both active. This state is the start of T41 and T42. | Turn 7; resources 4,757; stability 80; detection 60; the choice pending; the new Hunter, not the anomaly, on the scope, with `HUNTER_DURATION_TURNS` turns left. The anomaly's own choices are refused and change nothing. |
 | T41 | R13 | From T40, the emergency collapse: with resources set to 10; then with resources 4,757, any seed | First: refused with the insufficient-resources line, still pending, turn 7, nothing spent. Second: accepted; turn 8; nothing pending; resources 4,757 − the collapse's cost against the Hunter + 7; universe stability lower; the old anomaly no longer active and never answered. |
@@ -613,7 +614,7 @@ const PENALTY_TENTHS := [
 ## Differences from the prototype
 
 1. **The game being over refuses all five actions by rule.** The prototype's functions do not check it; only the buttons and the overlay prevent it (`_update_internal_security_ui`, `_show_game_over_overlay`). The interface implements no rules (`hub/decisions.md`, "Rules and interface are separate").
-2. **Advanced Decoys is needed to build a decoy, by rule.** In the prototype only the missing button holds this. It also leaks: the button is never removed, so after a game in which it was shown it is still there in the next one, before the upgrade has been bought. That cannot happen here.
+2. **Advanced Decoys is needed to build a decoy, by rule.** In the prototype only the missing button holds this. It also leaks: the button is never removed, so after a game in which it was shown it is still there in the next one, before the player has the upgrade. That cannot happen here.
 3. **The Emergency Teleport upgrade and an active Hunter are needed to teleport, by rule.** In the prototype only the button's existence and visibility hold this. Same decision.
 4. **No one-second pause.** In the prototype the security buttons stay live, and not refreshed, during the second after a successful action. In that time a teleport could be started against a Hunter already destroyed, moving the game on twice. There are no timers in the rules (`hub/decisions.md`), so this cannot happen here.
 5. **Plain values instead of HTML**; the words are the prototype's (`hub/decisions.md`, "Rules never return markup").
