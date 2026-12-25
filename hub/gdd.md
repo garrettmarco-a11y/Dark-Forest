@@ -80,9 +80,10 @@ arrives.
 
 ### Research and upgrades (first playable)
 
-Research points arrive each turn and are spent to queue research, which takes
-several turns. Finished research is then bought with upgrade points. Each
-weapon has a small tree (cheaper, more effective, quieter), and there are
+Research is paid for with resources, the same resources that pay for strikes,
+so every project is a strike the player cannot afford. A project takes several
+turns, one at a time, and the upgrade belongs to the player when it finishes.
+Each weapon has a small tree (cheaper, more effective, quieter), and there are
 defensive technologies and special projects that events reveal.
 
 ### Internal security (first playable)

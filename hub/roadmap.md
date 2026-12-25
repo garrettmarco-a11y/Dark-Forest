@@ -4,7 +4,7 @@ The planner works on the earliest stage that is not finished, and only that one.
 A stage is finished when every acceptance line is covered by a merged order in
 `hub/ledger/`. The owner opens each stage by writing it here.
 
-## Stage 1: the rules, rebuilt in Godot (current)
+## Stage 1: the rules, rebuilt in Godot (finished 2026-12-25)
 
 **Goal:** the Godot build plays a complete run by the rules of the Python
 prototype in `reference/`, with the corrections in `hub/decisions.md`, on a
@@ -49,9 +49,41 @@ Out of scope for Stage 1: the animated scope, the frequency analyzer, the title
 screen, music, the console styling, tooltips beyond cost and effectiveness, and
 any rule the prototype does not have other than those in `hub/decisions.md`.
 
+## Stage 1b: one resource (current)
+
+**Goal:** resources are the only currency. Research points and upgrade points
+are gone, research is paid for in resources, and a finished project is owned
+without a second purchase. The rules are in `hub/decisions.md`, "One resource".
+From this stage on, the merged specs and `hub/decisions.md` are the authority;
+`reference/` is no longer followed where they differ.
+
+Order of work:
+
+1. **Specs first.** Revise `research_and_upgrades.md` to the new rules. Then revise every other spec that mentions research points or upgrade points (at least `turn_and_endings.md`, `weapons.md`, `main_screen.md`, `anomalies.md`), including their tests and their lists of numbers. No spec may still describe either currency when this step is done.
+2. **The rules.** Remove both currencies from the state, the income and the salvage; one price per upgrade; pay on queueing; own on finishing. Numbers in `scripts/sim/balance.gd`.
+3. **The screen.** The header loses the two fields. Each research button shows its price in resources and its state. The "Buy" step is gone.
+4. **The layout scene.** `scenes/main_screen.tscn` run by itself must not look like a game in progress: no sample numbers in the header or the weapon details.
+5. **The balance check** plays two policies and prints both blocks.
+
+Acceptance:
+
+- No file under `scripts/` or `scenes/`, and no spec, mentions research points or upgrade points, under any name. A test checks the scripts and scenes.
+- An upgrade's price in resources equals what its upgrade point cost was (70 to 600, and 50 for Decode Ghost Signal), read from one table, with a test.
+- Queueing an upgrade takes its price from resources at once and is refused, with a log line, when resources are short. Nothing is ever refunded.
+- A project takes `RESEARCH_COMPLETION_TURNS` turns, one project at a time, in the order queued. When it finishes the upgrade is owned and its effects apply from that moment, with no further action by the player.
+- An upgrade cannot be queued until its prerequisite is owned. Being queued or in progress is not enough.
+- Decode Ghost Signal adds its threat when the project finishes.
+- Starting resources, income per turn and salvage are unchanged. A kill grants resources only.
+- Each research button shows one of six states: available, cannot afford, needs prerequisite, queued, in progress (with turns left), owned.
+- The balance check prints two blocks of 200 games: the fixed policy as before, and the "sensible" policy described in `hub/decisions.md`. It still asserts only that every game ends.
+- Every earlier test that does not concern the two removed currencies still passes.
+
+Out of scope for Stage 1b: any other change to numbers, the oddities listed in
+`hub/decisions.md`, the scope, the analyzer, presentation.
+
 ## Later stages
 
-- **Stage 2: the scope and the frequency analyzer.** The animated trace and the spectrum puzzle, with the analyzer's rules (two attempts a signal, detection for a wrong guess, research points and verified intel for a right one). The owner playtests this stage before anything builds on it.
+- **Stage 2: the scope and the frequency analyzer.** The animated trace and the spectrum puzzle, with the analyzer's rules (two attempts a signal, detection for a wrong guess; verified intel for a right one, and one turn off the research project in progress). The owner playtests this stage before anything builds on it.
 - **Stage 3: presentation.** Title screen, music, console styling, game-over overlay.
 - **Stage 4: first changes after the playtest.** Whatever the owner's playtest of Stages 1 to 3 turns up, including the oddities listed in `hub/decisions.md`.
 - **After that:** the galactic map; civilizations that develop and react; more technologies; diplomacy; crisis events; lore and endings.
