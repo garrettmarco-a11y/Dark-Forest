@@ -146,7 +146,7 @@ func _first_problem(problems: Array) -> String:
 
 func test_t4_header_and_meters_on_turn_1() -> String:
 	return await _with_screen(func(screen: MainScreen, state: GameState) -> String:
-		# Spoil the stand-in texts of the scene, which are those of turn 1.
+		# Spoil the texts and bars of the scene, so that each has to be set here.
 		for label: Label in [screen.turn_label, screen.resources_label,
 				screen.threats_label, screen.archive_label,
 				screen.detection_value, screen.universe_value, screen.internal_value]:
