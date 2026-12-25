@@ -310,7 +310,6 @@ func test_harmless_target_costs_no_stability_and_gives_no_salvage() -> String:
 			_equal("internal stability", state.internal_stability, 80),
 			_equal("confirmed strikes", state.confirmed_strikes, 0),
 			_equal("threats remaining", state.threats_remaining, 10),
-			_equal("upgrade points", state.upgrade_points, 30.0),
 			_equal("resources", state.resources, case[1]),
 		])
 	return _report(problems)
@@ -375,8 +374,6 @@ func test_nothing_of_a_new_turn_happens() -> String:
 	return _report([
 		_win(state, PROBE),
 		_equal("resources", state.resources, 730.0),
-		_equal("research points", state.research_points, 5.0),
-		_equal("upgrade points", state.upgrade_points, 30.0),
 		_equal("research", state.current_research, [PROBE, &"LOGISTICS"]),
 		_equal("research progress", state.research_progress, 1),
 		_equal("estimate", state.current_estimate, &"ELEVATED"),
@@ -481,7 +478,7 @@ func test_no_upgrade_reduces_the_rise_of_a_failure() -> String:
 		[PROBE, [&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"]],
 		[SPY, [&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"]],
 	]:
-		var state := _state("hostile", {"bought_upgrades": {case[1]: true}})
+		var state := _state("hostile", {"owned_upgrades": {case[1]: true}})
 		problems.append_array([
 			_lose(state, case[0]),
 			_equal("detection with %s" % [case[1]], state.detection, 30.0),
@@ -490,10 +487,10 @@ func test_no_upgrade_reduces_the_rise_of_a_failure() -> String:
 
 
 # Edge case 7
-func test_upgrades_bought_between_uses_count() -> String:
+func test_upgrades_owned_between_uses_count() -> String:
 	var state := _state("hostile")
 	var first := _win(state, PROBE)
-	state.bought_upgrades[[SPY, &"ADVANCED"]] = true
+	state.owned_upgrades[[SPY, &"ADVANCED"]] = true
 	# 80 + 10 to hit, and the rolled 10 times 0.9.
 	return _report([
 		first, _use(state, SPY, 90), _equal("detection", state.detection, 19.0),
@@ -552,7 +549,7 @@ func test_hive_mind_is_immune_to_the_quantum_spy() -> String:
 
 # R12: refused for an effectiveness of 0, not for the trait.
 func test_upgraded_spy_works_on_a_hive_mind() -> String:
-	return _use(_state("hive", {"bought_upgrades": {[SPY, &"ADVANCED"]: true}}), SPY, 10)
+	return _use(_state("hive", {"owned_upgrades": {[SPY, &"ADVANCED"]: true}}), SPY, 10)
 
 
 # T21, T25

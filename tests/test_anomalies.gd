@@ -477,11 +477,10 @@ func test_ghost_readout_after_investigate() -> String:
 func test_ghost_project_already_known() -> String:
 	var revealed := _state(&"GHOST_SIGNAL")
 	revealed.revealed_upgrades[PROJECT] = true
-	var bought := _state(&"GHOST_SIGNAL")
-	bought.revealed_upgrades[PROJECT] = true
-	bought.unlocked_upgrades[PROJECT] = true
-	bought.bought_upgrades[PROJECT] = true
-	for state in [revealed, bought]:
+	var owned := _state(&"GHOST_SIGNAL")
+	owned.revealed_upgrades[PROJECT] = true
+	owned.owned_upgrades[PROJECT] = true
+	for state in [revealed, owned]:
 		var problem := _resolve(_case_with("ghost Investigate, gain 175", {"resources": 675.0}), state)
 		if problem != "":
 			return problem
@@ -502,7 +501,7 @@ func test_attack_detection() -> String:
 # T19
 func test_attack_ignores_improved_cloaking() -> String:
 	var state := _state(&"SPY_PROBE")
-	state.bought_upgrades[[&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"]] = true
+	state.owned_upgrades[[&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"]] = true
 	return _resolve(_case("probe Attack"), state)
 
 

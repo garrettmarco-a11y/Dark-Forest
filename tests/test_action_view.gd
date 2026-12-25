@@ -204,9 +204,9 @@ func test_plain_signal() -> String:
 
 
 ## T13.
-func test_bought_upgrades_count() -> String:
+func test_owned_upgrades_count() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
-		f.state.bought_upgrades = {
+		f.state.owned_upgrades = {
 			[&"RELATIVISTIC_STRIKE", &"LOGISTICS"]: true,
 			[&"RELATIVISTIC_STRIKE", &"PRECISION"]: true,
 		}
@@ -486,7 +486,7 @@ func test_fits_the_window() -> String:
 			f.screen.get_node(path).show()
 		var nothing := func(_upgrade): pass
 		var research := ResearchView.new()
-		research.setup(f.screen, nothing, nothing)
+		research.setup(f.screen, nothing)
 		for mode in MODES + ["failure at an anomaly"]:
 			f.set_mode("failure" if mode == "failure at an anomaly" else mode, &"TOMB_WORLD")
 			if mode == "failure at an anomaly":

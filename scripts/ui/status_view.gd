@@ -12,8 +12,6 @@ const DEFEAT_COLOR := Color("#ff8888")
 static func show_header(screen: MainScreen, state: GameState) -> void:
 	screen.turn_label.text = "Turn: %d" % state.turn
 	screen.resources_label.text = "Resources: %.1f" % state.resources
-	screen.research_points_label.text = "Research Points (RP): %.1f" % state.research_points
-	screen.upgrade_points_label.text = "Upgrade Points: %.1f" % state.upgrade_points
 	screen.threats_label.text = "Latent threats: %d" % state.threats_remaining
 	screen.archive_label.text = "Catalogued: %d · Confirmed strikes: %d" % [
 			Archive.catalogued_count(state), state.confirmed_strikes]
@@ -34,11 +32,11 @@ static func show_security(screen: MainScreen, state: GameState) -> void:
 	_show_security_button(screen, screen.retrieval_team, true,
 			Balance.RETRIEVAL_TEAM_COST, InternalSecurity.retrieval_refusal(state))
 	_show_security_button(screen, screen.build_decoy,
-			state.bought_upgrades.has(InternalSecurity.ADVANCED_DECOYS),
+			state.owned_upgrades.has(InternalSecurity.ADVANCED_DECOYS),
 			Balance.DECOY_COST, InternalSecurity.decoy_refusal(state))
 	# Not read from the refusal, which after an ending is GAME_OVER whatever else holds.
 	_show_security_button(screen, screen.emergency_teleport,
-			state.bought_upgrades.has(InternalSecurity.EMERGENCY_TELEPORT)
+			state.owned_upgrades.has(InternalSecurity.EMERGENCY_TELEPORT)
 					and not state.teleport_used and state.hunter_active,
 			Balance.EMERGENCY_TELEPORT_COST, InternalSecurity.teleport_refusal(state))
 

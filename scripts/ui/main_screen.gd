@@ -7,8 +7,6 @@ extends MarginContainer
 # Header
 @onready var turn_label: Label = %TurnLabel
 @onready var resources_label: Label = %ResourcesLabel
-@onready var research_points_label: Label = %ResearchPointsLabel
-@onready var upgrade_points_label: Label = %UpgradePointsLabel
 @onready var threats_label: Label = %ThreatsLabel
 @onready var archive_label: Label = %ArchiveLabel
 
@@ -46,7 +44,6 @@ extends MarginContainer
 @onready var decoy_status: Label = %DecoyStatus
 
 # Research
-@onready var rp_label: Label = %RpLabel
 @onready var current_label: Label = %CurrentLabel
 @onready var queue_label: Label = %QueueLabel
 @onready var weapons: Container = %Weapons

@@ -554,7 +554,7 @@ func test_teleport_escapes_the_hunter() -> String:
 	var found := _find(func() -> GameState:
 		var state := _hunted()
 		state.decoys = 1
-		state.bought_upgrades[TELEPORT_UPGRADE] = true
+		state.owned_upgrades[TELEPORT_UPGRADE] = true
 		return state, _teleport, func(state: GameState) -> bool:
 			return not state.hunter_active)
 	if found.is_empty():
@@ -573,7 +573,7 @@ func test_teleport_escapes_the_hunter() -> String:
 func test_teleport_on_an_anomalys_turn() -> String:
 	var found := _arrival(&"SPY_PROBE", func() -> GameState:
 		var state := _state()
-		state.bought_upgrades[TELEPORT_UPGRADE] = true
+		state.owned_upgrades[TELEPORT_UPGRADE] = true
 		return state)
 	if found.is_empty():
 		return "no seed found"

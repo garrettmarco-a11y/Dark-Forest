@@ -142,13 +142,9 @@ func _next_turn(problems: Array, label: String, state: GameState, outcome: Strin
 	_same(problems, label + ": outcome", outcome, &"NEXT_TURN")
 	var old_signal := state.current_signal
 	var resources := state.resources
-	var research_points := state.research_points
-	var upgrade_points := state.upgrade_points
 	TurnScript.after_action(state, outcome, rng)
 	_same(problems, label + ": turn", state.turn, 13)
 	_same(problems, label + ": resources", state.resources, resources + 7.0)
-	_same(problems, label + ": research points", state.research_points, research_points + 0.5)
-	_same(problems, label + ": upgrade points", state.upgrade_points, upgrade_points + 8.0)
 	if state.current_signal == null or state.current_signal == old_signal:
 		problems.append(label + ": no new signal on the scope")
 
@@ -326,8 +322,6 @@ func test_a_new_path() -> String:
 ## The amounts are still those of _state.
 func _no_income(problems: Array, label: String, state: GameState) -> void:
 	_same(problems, label + ": resources", state.resources, 850.0)
-	_same(problems, label + ": research points", state.research_points, 5.0)
-	_same(problems, label + ": upgrade points", state.upgrade_points, 30.0)
 
 
 # --- Limits, and two results at once ---

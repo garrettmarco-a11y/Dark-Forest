@@ -62,8 +62,6 @@ func _turn_1() -> GameState:
 	var state := GameState.new()
 	state.turn = 1
 	state.resources = 857.0
-	state.research_points = 5.5
-	state.upgrade_points = 38.0
 	return state
 
 
@@ -149,8 +147,8 @@ func _first_problem(problems: Array) -> String:
 func test_t4_header_and_meters_on_turn_1() -> String:
 	return await _with_screen(func(screen: MainScreen, state: GameState) -> String:
 		# Spoil the stand-in texts of the scene, which are those of turn 1.
-		for label: Label in [screen.turn_label, screen.resources_label, screen.research_points_label,
-				screen.upgrade_points_label, screen.threats_label, screen.archive_label,
+		for label: Label in [screen.turn_label, screen.resources_label,
+				screen.threats_label, screen.archive_label,
 				screen.detection_value, screen.universe_value, screen.internal_value]:
 			label.text = "?"
 		for bar: ProgressBar in [screen.detection_bar, screen.universe_bar, screen.internal_bar]:
@@ -161,8 +159,6 @@ func test_t4_header_and_meters_on_turn_1() -> String:
 			_check_texts(screen, {
 				"TurnLabel": "Turn: 1",
 				"ResourcesLabel": "Resources: 857.0",
-				"ResearchPointsLabel": "Research Points (RP): 5.5",
-				"UpgradePointsLabel": "Upgrade Points: 38.0",
 				"ThreatsLabel": "Latent threats: 10",
 				"ArchiveLabel": "Catalogued: 0 · Confirmed strikes: 0",
 				"DetectionMeter/ValueLabel": "0%",
@@ -177,8 +173,6 @@ func test_t5_header_and_meters_later() -> String:
 	return await _with_screen(func(screen: MainScreen, state: GameState) -> String:
 		state.turn = 37
 		state.resources = 123.44
-		state.research_points = 7.5
-		state.upgrade_points = 12.0
 		state.threats_remaining = 11
 		state.detection = 99.95
 		state.universe_stability = -3
@@ -191,8 +185,6 @@ func test_t5_header_and_meters_later() -> String:
 			_check_texts(screen, {
 				"TurnLabel": "Turn: 37",
 				"ResourcesLabel": "Resources: 123.4",
-				"ResearchPointsLabel": "Research Points (RP): 7.5",
-				"UpgradePointsLabel": "Upgrade Points: 12.0",
 				"ThreatsLabel": "Latent threats: 11",
 				"ArchiveLabel": "Catalogued: 3 · Confirmed strikes: 2",
 				"DetectionMeter/ValueLabel": "99%",
@@ -241,10 +233,10 @@ func test_t23_security_buttons_shown() -> String:
 				"EmergencyTeleport": "Emergency Teleport", "EmergencyTeleportDetail": "250 resources",
 			}),
 		]
-		state.bought_upgrades[DECOYS_UPGRADE] = true
+		state.owned_upgrades[DECOYS_UPGRADE] = true
 		StatusView.show_security(screen, state)
 		problems.append(_check_shown(screen, first_three + ["BuildDecoy"]))
-		state.bought_upgrades[TELEPORT_UPGRADE] = true
+		state.owned_upgrades[TELEPORT_UPGRADE] = true
 		StatusView.show_security(screen, state)
 		problems.append(_check_shown(screen, first_three + ["BuildDecoy"]))
 		_hunter(state)
@@ -256,7 +248,7 @@ func test_t23_security_buttons_shown() -> String:
 		problems.append(_check_shown(screen, first_three + ["BuildDecoy"]))
 		# A Hunter alone does not show the teleport.
 		state.teleport_used = false
-		state.bought_upgrades.erase(TELEPORT_UPGRADE)
+		state.owned_upgrades.erase(TELEPORT_UPGRADE)
 		StatusView.show_security(screen, state)
 		problems.append(_check_shown(screen, first_three + ["BuildDecoy"]))
 		return _first_problem(problems))
@@ -288,7 +280,7 @@ func test_status_lines() -> String:
 
 func test_t24_security_buttons_enabled_by_resources() -> String:
 	return await _with_screen(func(screen: MainScreen, state: GameState) -> String:
-		state.bought_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
+		state.owned_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
 		_hunter(state)
 		var costs := {
 			"Scramblers": 75, "SecretPolice": 150, "RetrievalTeam": 50,
@@ -319,8 +311,8 @@ func test_enabled_matches_the_query_for_each_reason() -> String:
 		var cases := [
 			["Scramblers", &"MAXIMUM_LEVEL", func(s: GameState): s.scrambler_level = 3],
 			["SecretPolice", &"ALREADY_ACTIVE", func(s: GameState): s.secret_police_active = true],
-			["BuildDecoy", &"NOT_BOUGHT", func(s: GameState): s.bought_upgrades.erase(DECOYS_UPGRADE)],
-			["EmergencyTeleport", &"NOT_BOUGHT", func(s: GameState): s.bought_upgrades.erase(TELEPORT_UPGRADE)],
+			["BuildDecoy", &"NOT_OWNED", func(s: GameState): s.owned_upgrades.erase(DECOYS_UPGRADE)],
+			["EmergencyTeleport", &"NOT_OWNED", func(s: GameState): s.owned_upgrades.erase(TELEPORT_UPGRADE)],
 			["EmergencyTeleport", &"ALREADY_USED", func(s: GameState): s.teleport_used = true],
 			["EmergencyTeleport", &"NO_HUNTER", func(s: GameState): s.hunter_active = false],
 		]
@@ -330,7 +322,7 @@ func test_enabled_matches_the_query_for_each_reason() -> String:
 			cases.append([name, &"GAME_OVER", func(s: GameState): Endings.finish(s, &"DETECTED")])
 		for case in cases:
 			var state := _turn_1()
-			state.bought_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
+			state.owned_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
 			_hunter(state)
 			case[2].call(state)
 			var reason: StringName = queries[case[0]].call(state)
@@ -370,7 +362,7 @@ func test_security_works_while_a_choice_is_waiting() -> String:
 
 func test_teleport_stays_shown_after_an_ending_with_a_hunter() -> String:
 	return await _with_screen(func(screen: MainScreen, state: GameState) -> String:
-		state.bought_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
+		state.owned_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
 		_hunter(state)
 		Endings.finish(state, &"DETECTED")
 		StatusView.show_security(screen, state)
@@ -449,7 +441,7 @@ func test_log_is_at_its_end_when_the_layout_follows() -> String:
 
 	var height := screen.log_text.size.y
 	screen.log_text.get_v_scroll_bar().value = 0
-	state.bought_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
+	state.owned_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
 	_hunter(state)
 	state.add_log("One more")
 	StatusView.show_log(screen, state)
@@ -478,7 +470,7 @@ func test_t32_game_over_message() -> String:
 	return await _with_screen(func(screen: MainScreen, _unused: GameState) -> String:
 		for id: StringName in ENDINGS:
 			var state := _turn_1()
-			state.bought_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
+			state.owned_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
 			_hunter(state)
 			_show_all(screen, state)
 			if screen.game_over.visible:
@@ -502,7 +494,7 @@ func test_t32_game_over_message() -> String:
 
 func test_nothing_is_left_after_a_reset() -> String:
 	return await _with_screen(func(screen: MainScreen, state: GameState) -> String:
-		state.bought_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
+		state.owned_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
 		_hunter(state)
 		state.add_log("An old entry")
 		Endings.finish(state, &"DETECTED")
@@ -531,7 +523,7 @@ func test_nothing_is_left_after_a_reset() -> String:
 
 func test_further_calls_change_nothing() -> String:
 	return await _with_screen(func(screen: MainScreen, state: GameState) -> String:
-		state.bought_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
+		state.owned_upgrades = {DECOYS_UPGRADE: true, TELEPORT_UPGRADE: true}
 		_hunter(state)
 		state.detection = 61.7
 		state.add_log("An entry")

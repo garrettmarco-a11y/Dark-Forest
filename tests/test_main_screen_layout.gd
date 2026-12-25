@@ -9,8 +9,7 @@ const SCENE := "res://scenes/main_screen.tscn"
 const REGIONS := {
 	"": ["Header", "Meters", "Centre", "Bottom", "GameOver"],
 	"Header": [
-		"TurnLabel", "ResourcesLabel", "ResearchPointsLabel",
-		"UpgradePointsLabel", "ThreatsLabel", "ArchiveLabel",
+		"TurnLabel", "ResourcesLabel", "ThreatsLabel", "ArchiveLabel",
 	],
 	"Meters": ["DetectionMeter", "UniverseMeter", "InternalMeter"],
 	"Meters/DetectionMeter": ["Heading", "Bar", "ValueLabel"],
@@ -36,7 +35,7 @@ const REGIONS := {
 		"Heading", "ScramblerStatus", "PoliceStatus", "RetrievalStatus", "DecoyStatus",
 	],
 	"Bottom/ResearchPanel": ["Heading", "ResearchStatus", "UpgradeTrees"],
-	"Bottom/ResearchPanel/ResearchStatus": ["RpLabel", "CurrentLabel", "QueueLabel"],
+	"Bottom/ResearchPanel/ResearchStatus": ["CurrentLabel", "QueueLabel"],
 	"Bottom/ResearchPanel/UpgradeTrees": ["Weapons", "Defensive", "SpecialProjects"],
 	"Bottom/ResearchPanel/UpgradeTrees/Weapons": [
 		"Heading", "QUANTUM_SPY", "STEALTH_PROBE", "RELATIVISTIC_STRIKE", "DIMENSIONAL_COLLAPSE",
@@ -51,8 +50,6 @@ const REGIONS := {
 const TEXTS := {
 	"TurnLabel": "Turn: 1",
 	"ResourcesLabel": "Resources: 857.0",
-	"ResearchPointsLabel": "Research Points (RP): 5.5",
-	"UpgradePointsLabel": "Upgrade Points: 38.0",
 	"ThreatsLabel": "Latent threats: 10",
 	"ArchiveLabel": "Catalogued: 0 · Confirmed strikes: 0",
 	"DetectionMeter/Heading": "Detection Level",
@@ -88,7 +85,6 @@ const TEXTS := {
 	"RetrievalStatus": "Retrieval Teams: 1",
 	"DecoyStatus": "Decoys Available: 0",
 	"ResearchPanel/Heading": "Research & Development",
-	"RpLabel": "Research Points (RP): 5.5",
 	"CurrentLabel": "Idle",
 	"QueueLabel": "Queue: —",
 	"Weapons/Heading": "Weapons",
