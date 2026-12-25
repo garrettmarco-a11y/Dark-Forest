@@ -166,7 +166,21 @@ func test_runner_on_the_fixtures() -> String:
 				return "%s: no '%s' in '%s'" % [method, part, line]
 	if not text.contains("FAIL %s.test_fails_with_a_message: the message" % file):
 		return "the returned message is not reported: %s" % text
-	return "" if text.contains("3 passed, 6 failed") else "wrong totals: %s" % text
+	return "" if text.contains("7 passed, 10 failed") else "wrong totals: %s" % text
+
+
+func test_runner_reports_endless_recursion() -> String:
+	var text: String = _run_runner("res://tests/fixtures")["text"]
+	var file := "test_recursion_cases.gd"
+	for method in ["itself", "each_other", "after_a_frame", "in_a_thread"]:
+		var line := _line_with(text, "FAIL %s.test_fails_on_recursion_%s:" % [file, method])
+		for part in ["script error", "Stack overflow", "res://tests/fixtures/%s:" % file]:
+			if not line.contains(part):
+				return "%s: no '%s' in '%s'" % [method, part, line]
+	for method in ["without_waiting", "waiting", "deep_recursion", "deep_recursion_waiting"]:
+		if not text.contains("pass %s.test_passes_%s" % [file, method]):
+			return "%s did not pass" % method
+	return ""
 
 
 func test_runner_goes_on_after_a_broken_script() -> String:
@@ -178,7 +192,8 @@ func test_runner_goes_on_after_a_broken_script() -> String:
 		"FAIL test_a_does_not_load.gd: script did not load",
 		"FAIL test_b_setup_crashes.gd: could not be set up",
 		"pass test_c_runs_afterwards.gd.test_passes",
-		"1 passed, 2 failed",
+		"FAIL test_d_setup_recurses.gd: could not be set up: Stack overflow",
+		"1 passed, 3 failed",
 	]:
 		if not text.contains(part):
 			return "no '%s' in: %s" % [part, text]
