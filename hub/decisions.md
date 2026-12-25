@@ -42,6 +42,22 @@ which a successful probe or spy counts as a kill.
 - **Signatures are catalogued by reconnaissance** as by any other action.
 - **Against anomalies and Hunters:** unchanged from the prototype. Anomalies cannot be targeted. A Hunter can be struck but reconnaissance does nothing to it beyond its cost.
 
+## One resource
+
+Decided by the owner on 2026-12-25 after the first playtest: having resources,
+research points and upgrade points was confusing and redundant. This replaces
+the prototype's research economy from Stage 1b on.
+
+- **Resources are the only currency.** Research points and upgrade points do not exist: no starting amount, no income, no bonus for a kill, no field on the screen.
+- **Each upgrade has one price in resources, equal to its former upgrade point cost.** Its former research point cost is dropped.
+- **Paying starts the research.** The price is taken when the upgrade is queued. There are no refunds and no cancelling.
+- **One project at a time, three turns each, in the order queued.** When a project finishes the upgrade is owned. There is no separate purchase.
+- **A prerequisite must be owned** before the next upgrade in its line can be queued.
+- **Resource income and salvage are unchanged.**
+- **The balance check also plays a "sensible" policy**, so that each stage shows how a player who uses the systems fares. In addition to the fixed policy's rules, before acting on a signal it: establishes the secret police when it has 150 plus 200 in hand; raises the scramblers by a level when internal stability is below 80 and it has 75 plus 200 in hand; and queues the first upgrade it does not own or have queued from this list when it has the price plus 200 in hand: Relativistic Precision, Relativistic Logistics, Improved Cloaking, Relativistic Silent, Dimensional Logistics, Dimensional Void, Advanced Decoys.
+- **Why these prices.** Simulated on the Stage 1 build over 400 games with that policy: with three currencies it won 36.5% of games and owned 2.4 upgrades; with one resource at these prices, 45.0% and 3.1 upgrades. Spending everything won 41.5% and keeping 400 in hand won 37.0%, so both too little and too much research cost games. At one and a half times these prices the three were 37.2%, 36.2% and 34.2%, which is too flat to be a decision. These figures are orientation, not targets.
+- **For Stage 2:** a right answer on the frequency analyzer takes one turn off the project in progress, in place of research points.
+
 ## Oddities kept for now
 
 Things in the prototype that look unintended. Stage 1 rebuilds them as they are;
@@ -49,7 +65,6 @@ the owner decides after playing (Stage 4).
 
 - The text readout names the modulation family outright, which gives away the answer to the frequency analyzer.
 - A decoy "saves" the player only when a strike on the Hunter succeeds, and the Hunter then stays.
-- Research points arrive at 0.5 a turn against costs of 4 to 35, so most of the tree is out of reach in a ten-threat run.
 - Stability decays every turn until the secret police are bought, and no longer decays by itself afterwards.
 - The "resources exhausted" ending needs resources below zero, and every purchase is refused when it cannot be afforded, so ordinary play appears unable to reach it.
 - The Quantum Spy is described as suppressing technology, and nothing in the rules does that.
