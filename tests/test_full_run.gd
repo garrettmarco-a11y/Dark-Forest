@@ -1,11 +1,36 @@
 extends RefCounted
-## Plays complete runs with no scene, with the fixed policy of
+## Plays complete runs with no scene, with the fixed and the sensible policy of
 ## hub/specs/turn_and_endings.md R10. T-numbers are those of that spec. Expected titles
 ## and log lines are literals copied from it.
+
+const Helpers := preload("res://tests/helpers.gd")
 
 const BALANCE_GAMES := 200
 const BALANCE_FIRST_SEED := 1
 const BALANCE_TURN_LIMIT := 100
+const SENSIBLE_TURN_LIMIT := 300
+## Left in hand after each payment of the sensible policy's steps.
+const SENSIBLE_RESERVE := 200
+## The scramblers are raised below this, not at it.
+const SENSIBLE_STABILITY := 80
+## What the sensible policy researches, in this order.
+const SENSIBLE_UPGRADES := [
+	[&"RELATIVISTIC_STRIKE", &"PRECISION"],
+	[&"RELATIVISTIC_STRIKE", &"LOGISTICS"],
+	[&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"],
+	[&"RELATIVISTIC_STRIKE", &"SILENT"],
+	[&"DIMENSIONAL_COLLAPSE", &"LOGISTICS"],
+	[&"DIMENSIONAL_COLLAPSE", &"VOID"],
+	[&"CORE_SYSTEMS", &"ADVANCED_DECOYS"],
+]
+
+const FIXED := &"fixed"
+const SENSIBLE := &"sensible"
+## The turn limit and the heading of each policy, in the order the blocks are printed.
+const POLICIES := {
+	FIXED: {"limit": BALANCE_TURN_LIMIT, "heading": "balance"},
+	SENSIBLE: {"limit": SENSIBLE_TURN_LIMIT, "heading": "balance, sensible policy"},
+}
 
 ## Title and log line of each ending, in the order the balance block prints them.
 const ENDINGS := {
@@ -24,11 +49,66 @@ const EMERGENCY := "EMERGENCY AUTHORIZATION — dimensional collapse initiated."
 const STRIKE_MISSED := "Failure! Relativistic strike did not neutralize the signal."
 const HUNTER_DESTROYED := "HUNTER DESTROYED! You are safe... for now."
 const SALVAGE := "Salvage from confirmed civilization:"
+const PROBE_IGNORED := "You choose to ignore the probe, hoping it is friendly... or blind."
+const POLICE := "Secret police established. Internal stability increased."
+const SCRAMBLERS := "Signal scramblers upgraded."
+const QUEUED := "Queued research: "
 
 
-# --- The policy (R10) ---
+# --- The policies (R10) ---
 
-## Makes one action, and starts the next turn if the outcome asks for it. Rolls nothing
+## Makes one action of the policy. Returns whether the game accepted everything it chose.
+func _play(policy: StringName, state: GameState, rng: RandomNumberGenerator) -> bool:
+	# A pending choice means that this is the turn's second action: the steps are done.
+	if policy == SENSIBLE and not state.failure_choice_pending and not _take_sensible_steps(state):
+		return false
+	return _play_policy(state, rng)
+
+
+## The three steps the sensible policy takes once a turn, without the action after them.
+## Each reads the state afresh. Returns whether the game accepted every step attempted.
+func _take_sensible_steps(state: GameState) -> bool:
+	return _step_secret_police(state) and _step_scramblers(state) and _step_research(state)
+
+
+func _step_secret_police(state: GameState) -> bool:
+	if state.secret_police_active \
+			or state.resources < Balance.SECRET_POLICE_COST + SENSIBLE_RESERVE:
+		return true
+	InternalSecurity.establish_secret_police(state)
+	return state.secret_police_active
+
+
+func _step_scramblers(state: GameState) -> bool:
+	var level := state.scrambler_level
+	if state.internal_stability >= SENSIBLE_STABILITY or level >= Balance.MAX_SCRAMBLER_LEVEL \
+			or state.resources < Balance.SCRAMBLER_COST + SENSIBLE_RESERVE:
+		return true
+	InternalSecurity.upgrade_scramblers(state)
+	return state.scrambler_level == level + 1
+
+
+## Only the first upgrade that is still to be queued counts. If it cannot be queued now,
+## a later one is not tried.
+func _step_research(state: GameState) -> bool:
+	for upgrade in SENSIBLE_UPGRADES:
+		if _is_owned_or_queued(state, upgrade):
+			continue
+		var data := Research.upgrade_data(upgrade)
+		if not Research.is_owned(state, [upgrade[0], data["prerequisite"]]) \
+				or state.resources < data["price"] + SENSIBLE_RESERVE:
+			return true
+		Research.queue_research(state, upgrade)
+		return _is_owned_or_queued(state, upgrade)
+	return true
+
+
+func _is_owned_or_queued(state: GameState, upgrade: Array) -> bool:
+	return Research.is_owned(state, upgrade) or state.current_research == upgrade \
+			or state.research_queue.has(upgrade)
+
+
+## The fixed policy. Makes one action, and starts the next turn if the outcome asks for it. Rolls nothing
 ## itself. Returns whether the game accepted the action.
 func _play_policy(state: GameState, rng: RandomNumberGenerator) -> bool:
 	var target: SignalData = state.current_signal
@@ -71,13 +151,14 @@ func _new_game(rng: RandomNumberGenerator) -> GameState:
 
 
 ## Plays on until the game is over. Returns "", or why it counts as not ended.
-func _play_to_end(state: GameState, rng: RandomNumberGenerator) -> String:
+func _play_to_end(policy: StringName, state: GameState, rng: RandomNumberGenerator) -> String:
+	var limit: int = POLICIES[policy]["limit"]
 	while not state.game_over:
 		var turn := state.turn
-		if not _play_policy(state, rng):
+		if not _play(policy, state, rng):
 			return "the policy's action was refused on turn %d" % turn
-		if state.turn > BALANCE_TURN_LIMIT:
-			return "not over by turn %d" % BALANCE_TURN_LIMIT
+		if state.turn > limit:
+			return "not over by turn %d" % limit
 	return ""
 
 
@@ -109,7 +190,7 @@ func _read_everything(state: GameState) -> void:
 	InternalSecurity.teleport_refusal(state)
 
 
-# --- Each line of the policy ---
+# --- Each line of the fixed policy ---
 
 func _signal(source: StringName, type: StringName) -> SignalData:
 	var result := SignalData.new()
@@ -169,18 +250,261 @@ func test_policy_follows_each_line_of_r10() -> String:
 	problems.append(_check_policy(hunter, strike, -0.01, false, [NO_ACTION]))
 	var ignored := {
 		&"GHOST_SIGNAL": "The anomalous signal is dismissed as a natural phenomenon.",
-		&"SPY_PROBE": "You choose to ignore the probe, hoping it is friendly... or blind.",
+		&"SPY_PROBE": PROBE_IGNORED,
 		&"TOMB_WORLD": "You leave the tomb world undisturbed.",
 	}
 	for type in ignored:
 		problems.append(_check_policy(
 				Anomalies.create(type, _rng(1)), strike, 850.0, false, [ignored[type]]))
+	return _join(problems)
+
+
+# --- The steps of the sensible policy ---
+
+## The start the spec gives for the tests of the steps, with this many of the list owned.
+func _steps_state(resources: float, owned: int = SENSIBLE_UPGRADES.size()) -> GameState:
+	var state := GameState.new()
+	state.turn = 12
+	state.current_signal = _signal(&"GAS_GIANT", &"NATURAL")
+	state.internal_stability = 100
+	state.secret_police_active = true
+	state.resources = resources
+	for upgrade in SENSIBLE_UPGRADES.slice(0, owned):
+		state.owned_upgrades[upgrade] = true
+	return state
+
+
+## Takes the three steps. Returns "" if exactly the fields given have changed, and to
+## these values, and exactly these lines were logged.
+func _check_steps(label: String, state: GameState, changes: Dictionary, lines: Array) -> String:
+	var expected := state.snapshot()
+	expected.merge(changes, true)
+	for line in lines:
+		expected["log_entries"].append({"turn": 12, "message": line})
+	if not _take_sensible_steps(state):
+		return "%s: a step was refused" % label
+	var after := state.snapshot()
+	for field in expected:
+		var same: bool = is_equal_approx(after[field], expected[field]) if field == "resources" \
+				else after[field] == expected[field]
+		if not same:
+			return "%s: %s is %s, expected %s" % [label, field, after[field], expected[field]]
+	return ""
+
+
+func _join(problems: Array) -> String:
 	return "; ".join(problems.filter(func(problem: String) -> bool: return problem != ""))
+
+
+func test_t43_secret_police_step() -> String:
+	var enough := _steps_state(350.0)
+	enough.secret_police_active = false
+	var too_few := _steps_state(349.99)
+	too_few.secret_police_active = false
+	return _join([
+		_check_steps("350", enough, {"secret_police_active": true, "resources": 200.0}, [POLICE]),
+		_check_steps("349.99", too_few, {}, []),
+		_check_steps("already active", _steps_state(850.0), {}, []),
+	])
+
+
+func test_t44_scrambler_step() -> String:
+	var problems: Array[String] = []
+	# Resources, stability and level before; resources and level after.
+	for case in [
+		[275.0, 79, 0, 200.0, 1],
+		[274.99, 79, 0, 274.99, 0],
+		[850.0, 80, 0, 850.0, 0],
+		[850.0, 79, 2, 775.0, 3],
+		[850.0, 79, 3, 850.0, 3],
+		[850.0, 10, 0, 775.0, 1],
+	]:
+		var state := _steps_state(case[0])
+		state.internal_stability = case[1]
+		state.scrambler_level = case[2]
+		problems.append(_check_steps(str(case), state,
+				{"resources": case[3], "scrambler_level": case[4]},
+				[SCRAMBLERS] if case[4] > case[2] else []))
+	return _join(problems)
+
+
+func test_t45_research_step_thresholds() -> String:
+	var cases := [
+		[[&"RELATIVISTIC_STRIKE", &"PRECISION"], 280.0, "Precision"],
+		[[&"RELATIVISTIC_STRIKE", &"LOGISTICS"], 270.0, "Logistics"],
+		[[&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"], 400.0, "Improved Cloaking"],
+		[[&"RELATIVISTIC_STRIKE", &"SILENT"], 400.0, "Silent"],
+		[[&"DIMENSIONAL_COLLAPSE", &"LOGISTICS"], 320.0, "Logistics"],
+		[[&"DIMENSIONAL_COLLAPSE", &"VOID"], 400.0, "Void"],
+		[[&"CORE_SYSTEMS", &"ADVANCED_DECOYS"], 450.0, "Advanced Decoys"],
+	]
+	if SENSIBLE_UPGRADES.size() != cases.size():
+		return "the list has %d upgrades" % SENSIBLE_UPGRADES.size()
+	var problems: Array[String] = []
+	for i in cases.size():
+		var threshold: float = cases[i][1]
+		problems.append(_check_steps("entry %d at %.2f" % [i + 1, threshold],
+				_steps_state(threshold, i),
+				{"current_research": cases[i][0], "resources": 200.0}, [QUEUED + cases[i][2]]))
+		# For entry 3 this is enough for entry 5, which must not be queued instead.
+		problems.append(_check_steps("entry %d at %.2f" % [i + 1, threshold - 0.01],
+				_steps_state(threshold - 0.01, i), {}, []))
+	return _join(problems)
+
+
+func test_t46_research_step_never_skips() -> String:
+	var precision := [&"RELATIVISTIC_STRIKE", &"PRECISION"]
+	var logistics := [&"RELATIVISTIC_STRIKE", &"LOGISTICS"]
+	var cloaking := [&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"]
+	var silent := [&"RELATIVISTIC_STRIKE", &"SILENT"]
+	var a := _steps_state(850.0, 0)
+	a.current_research = precision
+	a.research_queue = [logistics]
+	var b := _steps_state(850.0, 0)
+	b.current_research = precision
+	b.owned_upgrades = {logistics: true, cloaking: true}
+	return _join([
+		_check_steps("a", a, {"research_queue": [logistics, cloaking], "resources": 650.0},
+				[QUEUED + "Improved Cloaking"]),
+		_check_steps("b", b, {}, []),
+		_check_steps("c", _steps_state(850.0, 3),
+				{"current_research": silent, "resources": 650.0}, [QUEUED + "Silent"]),
+		_check_steps("d", _steps_state(850.0), {}, []),
+	])
+
+
+## No upgrade owned and the secret police not active, as T47 and T48 start.
+func _bare_state(resources: float, stability: int) -> GameState:
+	var state := _steps_state(resources, 0)
+	state.secret_police_active = false
+	state.internal_stability = stability
+	return state
+
+
+func test_t47_order_of_the_steps() -> String:
+	var precision := [&"RELATIVISTIC_STRIKE", &"PRECISION"]
+	return _join([
+		_check_steps("a", _bare_state(850.0, 55), {
+			"secret_police_active": true, "internal_stability": 75, "scrambler_level": 1,
+			"current_research": precision, "resources": 545.0,
+		}, [POLICE, SCRAMBLERS, QUEUED + "Precision"]),
+		_check_steps("b", _bare_state(850.0, 60), {
+			"secret_police_active": true, "internal_stability": 80,
+			"current_research": precision, "resources": 620.0,
+		}, [POLICE, QUEUED + "Precision"]),
+	])
+
+
+func test_t48_each_step_reads_afresh() -> String:
+	return _join([
+		_check_steps("a, 425", _bare_state(425.0, 55), {
+			"secret_police_active": true, "internal_stability": 75, "scrambler_level": 1,
+			"resources": 200.0,
+		}, [POLICE, SCRAMBLERS]),
+		_check_steps("a, 424.99", _bare_state(424.99, 55), {
+			"secret_police_active": true, "internal_stability": 75, "resources": 274.99,
+		}, [POLICE]),
+		_check_steps("b, 430", _bare_state(430.0, 100), {
+			"secret_police_active": true, "resources": 200.0,
+			"current_research": [&"RELATIVISTIC_STRIKE", &"PRECISION"],
+		}, [POLICE, QUEUED + "Precision"]),
+		_check_steps("b, 429.99", _bare_state(429.99, 100), {
+			"secret_police_active": true, "resources": 279.99,
+		}, [POLICE]),
+	])
+
+
+## Before the first New Game every action is refused, so each step that is attempted
+## must be reported.
+func test_refused_step_is_reported() -> String:
+	var police := _bare_state(850.0, 100)
+	var scramblers := _steps_state(850.0)
+	scramblers.internal_stability = 10
+	var states := {"police": police, "scramblers": scramblers, "research": _steps_state(850.0, 0)}
+	for step in states:
+		states[step].turn = 0
+		if _play(SENSIBLE, states[step], _rng(1)):
+			return "%s: the refusal was not reported" % step
+	return ""
+
+
+func test_t49_steps_are_taken_once_a_turn() -> String:
+	# The strike's detection roll, then its hit roll against 90%.
+	var rng := Helpers.rng_for([{"randf": [0.0, 1.0]}, {"randi": [1, 100], "in": [91, 100]}])
+	if rng == null:
+		return "no seed makes the strike miss"
+	var state := _steps_state(850.0, 0)
+	state.internal_stability = 10
+	state.current_signal = _signal(&"HABITABLE_PLANET", &"COMPLEX")
+	var actions := 0
+	while state.turn == 12 and not state.game_over and actions < 3:
+		if not _play(SENSIBLE, state, rng):
+			return "action %d was refused" % (actions + 1)
+		actions += 1
+	if state.turn != 13 or actions != 2:
+		return "turn %d after %d actions" % [state.turn, actions]
+	var lines := _lines_of_turn(state, 12)
+	if lines.slice(0, 3) != [SCRAMBLERS, QUEUED + "Precision", STRIKE_MISSED]:
+		return "turn 12 begins with %s" % [lines.slice(0, 3)]
+	for line: String in lines.slice(3):
+		if line == SCRAMBLERS or line.begins_with(QUEUED):
+			return "a step was repeated: '%s'" % line
+	return ""
+
+
+func test_t50_steps_come_before_an_anomaly_or_a_hunter() -> String:
+	for seed_value in range(1, 21):
+		var probe := _steps_state(850.0)
+		probe.secret_police_active = false
+		probe.current_signal = Anomalies.create(&"SPY_PROBE", _rng(1))
+		probe.active_event = probe.current_signal
+		var problem := _check_police_first(probe, seed_value, [PROBE_IGNORED])
+		if problem != "":
+			return "spy probe, seed %d: %s" % [seed_value, problem]
+
+		var hunted := _steps_state(850.0)
+		hunted.secret_police_active = false
+		hunted.current_signal = _signal(&"GAS_GIANT", &"SIMPLE")
+		hunted.current_signal.is_hunter = true
+		hunted.current_signal.is_threat = true
+		hunted.hunter_active = true
+		hunted.hunter_signal = hunted.current_signal
+		hunted.hunter_turns_remaining = 5
+		problem = _check_police_first(hunted, seed_value, [HUNTER_DESTROYED, STRIKE_MISSED])
+		if problem != "":
+			return "Hunter, seed %d: %s" % [seed_value, problem]
+	return ""
+
+
+## Lets the sensible policy act once. The first line of turn 12 must be that of the
+## secret police and the second one of those given.
+func _check_police_first(state: GameState, seed_value: int, second: Array) -> String:
+	if not _play(SENSIBLE, state, _rng(seed_value)):
+		return "the action was refused"
+	var lines := _lines_of_turn(state, 12)
+	if not state.secret_police_active or lines.size() < 2 or lines[0] != POLICE \
+			or not second.has(lines[1]):
+		return "police active %s, lines %s" % [state.secret_police_active, lines]
+	return ""
+
+
+func _lines_of_turn(state: GameState, turn: int) -> Array:
+	return state.log_entries.filter(func(entry: Dictionary) -> bool: return entry["turn"] == turn) \
+			.map(func(entry: Dictionary) -> String: return entry["message"])
 
 
 # --- Complete runs ---
 
 func test_t35_full_run_without_a_scene() -> String:
+	for policy in POLICIES:
+		var problem := _check_full_run(policy)
+		if problem != "":
+			return "%s policy, seed 1: %s" % [policy, problem]
+	return ""
+
+
+func _check_full_run(policy: StringName) -> String:
+	var limit: int = POLICIES[policy]["limit"]
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree.current_scene != null:
 		return "a scene is loaded before the run"
@@ -190,12 +514,12 @@ func test_t35_full_run_without_a_scene() -> String:
 		return "the run starts on turn %d with signal %s" % [state.turn, state.current_signal]
 	while not state.game_over:
 		var before := state.turn
-		if not _play_policy(state, rng):
+		if not _play(policy, state, rng):
 			return "the policy's action was refused on turn %d" % before
 		if state.turn != before and state.turn != before + 1:
 			return "one action went from turn %d to turn %d" % [before, state.turn]
-		if state.turn > BALANCE_TURN_LIMIT:
-			return "not over by turn %d" % BALANCE_TURN_LIMIT
+		if state.turn > limit:
+			return "not over by turn %d" % limit
 		if tree.current_scene != null:
 			return "a scene is loaded on turn %d" % state.turn
 	if not ENDINGS.has(state.ending):
@@ -212,10 +536,18 @@ func test_t35_full_run_without_a_scene() -> String:
 ## next to nothing to compare. So seeds 1 to 10 are compared too, and the runs together
 ## must reach later turns and the choice after a missed strike.
 func test_t33_same_seed_gives_the_same_run() -> String:
+	for policy in POLICIES:
+		var problem := _check_same_seed(policy)
+		if problem != "":
+			return "%s policy, %s" % [policy, problem]
+	return ""
+
+
+func _check_same_seed(policy: StringName) -> String:
 	var last_turn := 0
 	var failure_choices := 0
 	for seed_value in [42] + range(1, 11):
-		var run := _compare_runs(seed_value)
+		var run := _compare_runs(policy, seed_value)
 		if run["problem"] != "":
 			return "seed %d: %s" % [seed_value, run["problem"]]
 		last_turn = maxi(last_turn, run["last_turn"])
@@ -230,7 +562,8 @@ func test_t33_same_seed_gives_the_same_run() -> String:
 ## Plays two games with the same seed side by side, one of them read several times
 ## before each action, and compares them after every action. Returns the first problem
 ## or "", the last turn, and how many choices after a missed strike were made.
-func _compare_runs(seed_value: int) -> Dictionary:
+func _compare_runs(policy: StringName, seed_value: int) -> Dictionary:
+	var limit: int = POLICIES[policy]["limit"]
 	var result := {"problem": "", "last_turn": 0, "failure_choices": 0}
 	var rng := _rng(seed_value)
 	var read_rng := _rng(seed_value)
@@ -243,15 +576,15 @@ func _compare_runs(seed_value: int) -> Dictionary:
 			result["problem"] = "the states differ after %d actions" % actions
 		elif rng.state != read_rng.state:
 			result["problem"] = "the generators differ after %d actions" % actions
-		elif state.turn > BALANCE_TURN_LIMIT:
-			result["problem"] = "not over by turn %d" % BALANCE_TURN_LIMIT
+		elif state.turn > limit:
+			result["problem"] = "not over by turn %d" % limit
 		if result["problem"] != "" or state.game_over:
 			break
 		if state.failure_choice_pending:
 			result["failure_choices"] += 1
 		_read_everything(read_state)
-		var accepted := _play_policy(state, rng)
-		var read_accepted := _play_policy(read_state, read_rng)
+		var accepted := _play(policy, state, rng)
+		var read_accepted := _play(policy, read_state, read_rng)
 		actions += 1
 		if not accepted or not read_accepted:
 			result["problem"] = "action %d was refused" % actions
@@ -260,22 +593,33 @@ func _compare_runs(seed_value: int) -> Dictionary:
 
 
 func test_t33_seeds_give_different_runs() -> String:
-	var logs := {}
-	for seed_value in range(1, 11):
-		var rng := _rng(seed_value)
-		var state := _new_game(rng)
-		var problem := _play_to_end(state, rng)
-		if problem != "":
-			return "seed %d: %s" % [seed_value, problem]
-		logs[str(state.log_entries)] = true
-	return "" if logs.size() > 1 else "seeds 1 to 10 all gave the same log"
+	for policy in POLICIES:
+		var logs := {}
+		for seed_value in range(1, 11):
+			var rng := _rng(seed_value)
+			var state := _new_game(rng)
+			var problem := _play_to_end(policy, state, rng)
+			if problem != "":
+				return "%s policy, seed %d: %s" % [policy, seed_value, problem]
+			logs[str(state.log_entries)] = true
+		if logs.size() < 2:
+			return "%s policy: seeds 1 to 10 all gave the same log" % policy
+	return ""
 
 
 # --- The balance check (R10) ---
 
-## Prints how the games end. Only that every game ends is checked: the counts and the
+## Prints how the games of each policy end. Only that every game ends is checked: the counts and the
 ## average are for the owner to read.
 func test_t36_balance_check() -> String:
+	var problems: Array[String] = []
+	for policy in POLICIES:
+		problems.append_array(_play_balance_games(policy))
+	return "; ".join(problems)
+
+
+## Plays the games of one policy and prints its block. Returns what went wrong.
+func _play_balance_games(policy: StringName) -> Array[String]:
 	var counts := {}
 	for ending in ENDINGS:
 		counts[ending] = 0
@@ -284,19 +628,20 @@ func test_t36_balance_check() -> String:
 	for seed_value in range(BALANCE_FIRST_SEED, BALANCE_FIRST_SEED + BALANCE_GAMES):
 		var rng := _rng(seed_value)
 		var state := _new_game(rng)
-		var problem := _play_to_end(state, rng)
+		var problem := _play_to_end(policy, state, rng)
 		if problem == "":
 			counts[state.ending] += 1
 			end_turns.append(state.turn)
 		else:
-			problems.append("seed %d: %s" % [seed_value, problem])
-	_print_balance(counts, end_turns, problems.size())
-	return "; ".join(problems)
+			problems.append("%s policy, seed %d: %s" % [policy, seed_value, problem])
+	_print_balance(POLICIES[policy]["heading"], counts, end_turns, problems.size())
+	return problems
 
 
-func _print_balance(counts: Dictionary, end_turns: Array[int], not_ended: int) -> void:
-	print("balance: %d games, seeds %d-%d" % [
-		BALANCE_GAMES, BALANCE_FIRST_SEED, BALANCE_FIRST_SEED + BALANCE_GAMES - 1])
+func _print_balance(heading: String, counts: Dictionary, end_turns: Array[int],
+		not_ended: int) -> void:
+	print("%s: %d games, seeds %d-%d" % [
+		heading, BALANCE_GAMES, BALANCE_FIRST_SEED, BALANCE_FIRST_SEED + BALANCE_GAMES - 1])
 	for ending in ENDINGS:
 		print("  %s: %d" % [ENDINGS[ending][0], counts[ending]])
 	print("  not ended: %d" % not_ended)
