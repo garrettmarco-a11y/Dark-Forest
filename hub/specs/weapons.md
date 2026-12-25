@@ -671,6 +671,9 @@ threat; "natural" neither.
 | T53 | R1 | Collect the messages of every test above | Word for word as given; none contains `<` or `[` |
 | T54 | Edge case 16 | Choice pending on a Hunter; put a harmless signal on the scope as the teleport does; Wait It Out | One roll, against 0.35: the new signal is the one judged |
 | T55 | Numbers | None needed | A test reads each constant and compares it with the tables |
+| T56 | R14 | None needed | The four descriptions, word for word, with their line breaks |
+| T57 | R14 | Relativistic Strike, distance 50: resources 80, then 79.99, then 80 with the game over. Quantum Spy, hive mind, resources 850. Choice pending, distance 100: resources 600, then 599.99. | Available, not, not. Available, at 0%. Emergency button available, then not; Wait It Out available both times. |
+| T58 | R9 | A new game, after one with confirmed strikes | Confirmed strikes 0 |
 
 R15 is appearance only and is checked by looking at the interface.
 
