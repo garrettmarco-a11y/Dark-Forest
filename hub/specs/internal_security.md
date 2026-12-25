@@ -130,10 +130,34 @@ What follows from the formula:
 
 **What is shown.** `{penalty}` has exactly one decimal place: 1 is shown as
 `1.0`, and 0.05 as `0.1`. It is the whole penalty even when detection was stopped
-at 100. Use GDScript's `"%.1f" % penalty`. This gives the prototype's text
-except in the 17 cases under "Differences from the prototype", item 6. The
-detection meter shows detection with the fraction dropped, `int(detection)`: 99.95
-reads 99 (source: `_update_ui`).
+at 100.
+
+The text is the prototype's `f"{detection_penalty:.1f}"`: the exact value of the
+64-bit float, rounded to the nearest tenth, and an exact half to the even tenth.
+So 0.25 is `0.2` and 0.75 is `0.8`. Two things decide the last digit:
+
+- **Work the penalty out in the prototype's order**, `(80 - stability) / 20.0 - scrambler_level * 0.5`. Most of these fractions have no exact float, and the last digit depends on which side of the half the result falls. At stability 51 with level 0 the penalty is a hair under 1.45 and reads `1.4`; at stability 31 with level 2 it is a hair over and reads `1.5`.
+- **Do not use GDScript's `"%.1f" % penalty`.** It leaves the rounding to the platform. Godot 4.8 on Windows gives a different text from the prototype in 17 of the 260 cases, for example `0.3` for 0.25 and `1.5` at stability 51 with level 0.
+
+This function uses whole numbers only, so it gives the same text on every
+platform. Its text was compared with the prototype's expression for every
+stability and scrambler level that has a penalty, and is the same in all 260.
+
+```gdscript
+# For 0 and for penalties from 0.05 to 4.0. Multiplying by 2^57 is exact.
+func penalty_text(penalty: float) -> String:
+	var one := 1 << 57
+	var scaled := int(penalty * float(one)) * 10
+	var tenths := scaled >> 57
+	var rest := scaled & (one - 1)
+	var half := one >> 1
+	if rest > half or (rest == half and tenths % 2 == 1):
+		tenths += 1
+	return "%d.%d" % [tenths / 10, tenths % 10]
+```
+
+The detection meter shows detection with the fraction dropped, `int(detection)`:
+99.95 reads 99 (source: `_update_ui`).
 
 ### R6. Decay
 
@@ -528,7 +552,7 @@ active.
 |---|---|---|---|
 | T1 | R2 | None needed: start a game; then change all six fields and choose New Game | Both times the values in R2 |
 | T2 | R5 | Secret police active, so no draw. Stability step at each stability and scrambler level in the table, detection 10 | Detection is 10 plus the table's value, within 0.0001. A log line exactly when the value is not 0. Also stability 100: no change. |
-| T3 | R5 | The same, at stability 79, 60 and 40 with level 0, and 40 with level 3 | The number in the line is `0.1`, `1.0`, `2.0`, `0.5` |
+| T3 | R5 | The same, at stability 79, 60 and 40 with level 0, and 40 with level 3 | The number in the line is `0.1`, `1.0`, `2.0`, `0.5`. T44 covers every other case. |
 | T4 | R5 | Secret police active; stability 60; detection 99.5, then in a fresh game 98.5 | 100 exactly, with the line still saying `1.0`; then 99.5. |
 | T5 | R5 | Secret police active; stability 70, 60, 50 with levels 1, 2, 3; then 69, 59, 49 | No penalty; then 0.05 each |
 | T6 | R4 | Stability 80; step with DECAY-3; then again with DECAY-3 | After the first: stability 77, detection 10, no line. After the second: stability 74, detection 10.15 (from 77, not from 74). |
@@ -569,6 +593,22 @@ active.
 | T41 | R13 | From T40, the emergency collapse: with resources set to 10; then with resources 4,757, any seed | First: refused with the insufficient-resources line, still pending, turn 7, nothing spent. Second: accepted; turn 8; nothing pending; resources 4,757 − the collapse's cost against the Hunter + 7; universe stability lower; the old anomaly no longer active and never answered. |
 | T42 | R13 | From T40, "Wait It Out", `rng.seed` set just before it: randf 0.0–0.55; then in a fresh copy randf 0.55–1.0 followed by randf 0.35–1.0 | Threats remaining 1 higher; then unchanged. Both times: turn 8, detection 72, nothing pending, no anomaly active, the same Hunter on the scope with one turn less left. |
 | T43 | R7 | NOTHING for the retrieval team, otherwise none needed. HUNTER state, secret police off: scramblers, police, retrieval, decoy | All accepted; the Hunter still active and on the scope with 5 turns left; turn 6; `teleport_used` false |
+| T44 | R5 | Secret police active, so no draw. At each scrambler level, the stability step at every stability from the highest that has a penalty (79, 69, 59, 49) down to 0, detection 10 | The number in the line is the entry of `PENALTY_TENTHS` below, divided by 10 and written with one decimal place. Among them, at level 0: stability 75 `0.2`, 65 `0.8`, 55 `1.2`, 51 `1.4`, 41 `1.9`, 35 `2.2`, 15 `3.2`; and at stability 31: level 1 `2.0`, level 2 `1.5`. The same on Windows and on Linux. |
+
+`PENALTY_TENTHS` for T44 was made with the prototype's own expression in Python.
+There is one list for each scrambler level, 0 to 3. The first entry is for
+stability 79, 69, 59 and 49 respectively, and each next entry is for one less,
+down to 0. Compare whole numbers: for an entry `t` the expected text is
+`"%d.%d" % [t / 10, t % 10]`.
+
+```gdscript
+const PENALTY_TENTHS := [
+	[1, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8, 9, 9, 10, 11, 11, 11, 12, 12, 13, 14, 14, 14, 15, 16, 16, 16, 17, 18, 18, 19, 19, 19, 20, 20, 21, 21, 22, 22, 23, 24, 24, 25, 25, 25, 26, 26, 27, 28, 28, 29, 29, 30, 30, 30, 31, 31, 32, 32, 33, 34, 34, 35, 35, 35, 36, 36, 37, 38, 38, 39, 39, 40, 40],
+	[1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 6, 6, 6, 7, 8, 8, 9, 9, 9, 10, 11, 11, 11, 12, 12, 13, 14, 14, 14, 15, 15, 16, 16, 17, 18, 18, 19, 19, 20, 20, 20, 21, 21, 22, 22, 23, 24, 24, 25, 25, 25, 26, 26, 27, 28, 28, 29, 29, 30, 30, 30, 31, 31, 32, 32, 33, 34, 34, 35, 35],
+	[1, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6, 6, 6, 7, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12, 13, 14, 14, 15, 15, 15, 16, 16, 17, 18, 18, 19, 19, 20, 20, 20, 21, 21, 22, 22, 23, 24, 24, 25, 25, 25, 26, 26, 27, 28, 28, 29, 29, 30, 30],
+	[1, 1, 1, 2, 2, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 9, 10, 10, 10, 11, 11, 12, 12, 13, 14, 14, 15, 15, 15, 16, 16, 17, 18, 18, 19, 19, 20, 20, 20, 21, 21, 22, 22, 23, 24, 24, 25, 25],
+]
+```
 
 ## Differences from the prototype
 
@@ -577,14 +617,9 @@ active.
 3. **The Emergency Teleport upgrade and an active Hunter are needed to teleport, by rule.** In the prototype only the button's existence and visibility hold this. Same decision.
 4. **No one-second pause.** In the prototype the security buttons stay live, and not refreshed, during the second after a successful action. In that time a teleport could be started against a Hunter already destroyed, moving the game on twice. There are no timers in the rules (`hub/decisions.md`), so this cannot happen here.
 5. **Plain values instead of HTML**; the words are the prototype's (`hub/decisions.md`, "Rules never return markup").
-6. **The rounding of the penalty in the log line, in 17 cases.** Python and Godot 4.8 round a number that lies halfway between two decimals differently. Godot then shows 0.1 more. The penalty added to detection is the same. The cases, as "stability: prototype → Godot":
-   - level 0: 15: 3.2 → 3.3; 35: 2.2 → 2.3; 41: 1.9 → 2.0; 51: 1.4 → 1.5; 55: 1.2 → 1.3; 75: 0.2 → 0.3
-   - level 1: 5: 3.2 → 3.3; 25: 2.2 → 2.3; 41: 1.4 → 1.5; 45: 1.2 → 1.3; 65: 0.2 → 0.3
-   - level 2: 15: 2.2 → 2.3; 35: 1.2 → 1.3; 55: 0.2 → 0.3
-   - level 3: 5: 2.2 → 2.3; 25: 1.2 → 1.3; 45: 0.2 → 0.3
-7. **With an anomaly on the scope, the emergency collapse is refused whatever the resources** (R13). This does not apply when a Hunter has taken the anomaly's place on the scope. In the prototype the impossible cost of 99999 does this. The result is the same for any sum a player can reach.
-8. **Random sequences need not match Python's** (`hub/decisions.md`, "Randomness is injected").
-9. **An anomaly's own choices are refused by rule while a failed-strike choice is pending** (R13). In the prototype `handle_event_choice` does not check this; only the buttons shown by `_update_ui` hold it. Same decision as item 1.
+6. **With an anomaly on the scope, the emergency collapse is refused whatever the resources** (R13). This does not apply when a Hunter has taken the anomaly's place on the scope. In the prototype the impossible cost of 99999 does this. The result is the same for any sum a player can reach.
+7. **Random sequences need not match Python's** (`hub/decisions.md`, "Randomness is injected").
+8. **An anomaly's own choices are refused by rule while a failed-strike choice is pending** (R13). In the prototype `handle_event_choice` does not check this; only the buttons shown by `_update_ui` hold it. Same decision as item 1.
 
 Kept although it looks unintended, by `hub/decisions.md`, "Oddities kept for now":
 stability decays every turn until the secret police are bought and never by
@@ -596,8 +631,7 @@ Each has a default, which is what this spec says and what gets built.
 
 1. **Should the teleport cancel a failed-strike choice that is pending against the Hunter?** Default: no, as in the prototype. The turn advances and the choice is still pending on the new signal, which the player has not struck (R13). It looks unintended: the player must spend a collapse on, or take 12 detection from, a signal unrelated to the failure, and an anomaly that arrives then cannot be answered, whether or not a new Hunter arrives with it. The alternative is for the teleport to clear the choice.
 2. **Should the refusals the prototype holds only by hiding a button have a message?** This covers a missing upgrade, no active Hunter, and the game being over. Default: no message, since the prototype has no words for them and the button is not shown.
-3. **Should the penalty in the log be rounded exactly as Python does?** Default: no; use Godot's own formatting, which differs by 0.1 in the 17 cases above, in the text only.
-4. **Should the retrieval team count mean anything?** Default: no. It is shown as 1 and never changes, as in the prototype.
-5. **Should decoys have a maximum?** Default: none, as in the prototype.
-6. **The Secret Police tooltip promises "slower loyalty decay", but the decay stops altogether.** Default: keep both the words and the rule.
-7. **Should the retrieval team be worth using?** It loses 20 resources on average, so its only use is a gamble when a little more is needed. Default: keep the prototype's numbers.
+3. **Should the retrieval team count mean anything?** Default: no. It is shown as 1 and never changes, as in the prototype.
+4. **Should decoys have a maximum?** Default: none, as in the prototype.
+5. **The Secret Police tooltip promises "slower loyalty decay", but the decay stops altogether.** Default: keep both the words and the rule.
+6. **Should the retrieval team be worth using?** It loses 20 resources on average, so its only use is a gamble when a little more is needed. Default: keep the prototype's numbers.
