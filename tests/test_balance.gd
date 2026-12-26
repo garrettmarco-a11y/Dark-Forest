@@ -229,7 +229,7 @@ const EXPECTED_TREE := [
 	{
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"ADVANCED_DECOYS", "name": "Advanced Decoys",
 		"price": 250, "prerequisite": &"IMPROVED_CLOAKING",
-		"tooltip": "Unlocks construction of high-energy decoys that can absorb Hunter strikes.",
+		"tooltip": "Unlocks construction of high-energy decoys. A decoy saves you when a Hunter's time runs out.",
 	},
 	{
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"EMERGENCY_TELEPORT", "name": "Emergency Teleport",
