@@ -219,13 +219,23 @@ system, `BROADCAST`, distance 100, `threat_level` 100, `range_error` 8,
 | Attempt 2 | 50999999 | 33, −19, 10, −22, −32, −28, 40, −31, −20, 39 | 61, 19, 65, 40, 60, 32, **94**, 9, 10, 64 |
 
 **Neighbouring seeds** were checked in Godot 4.8, since the seeds of similar
-signals are close together. For each part of the seed, 300,000 pairs of seeds one
-step apart in that part were drawn with, at A = 12 and at A = 42, and the ten
-bands of the two draws compared:
+signals are close together. How the pairs were made, so that the figures can be
+repeated:
 
-- The correlation between the two draws of a band was at most 0.005 in every case.
-- The two attempts on one signal showed no relation at all.
-- At A = 42, seeds one step of `threat_level` or of `confidence` apart showed a faint statistical dependence in at least one band (chi-square 15.8 and 6.8 standard deviations too high). It is real but tiny: with the values in groups of five, no pair of groups came up more than 14% more or less often than expected, where pure chance gives 10 to 13%. No player can see it. Multiplying the seed by a large constant did not remove such traces, it only moved them, so the formula stays plain.
+- For each of the eight parts of the seed, at A = 12 and at A = 42, one generator with seed 55 draws 300,000 sets of the eight indices, in the order of the table, one `randi_range` each. The part under test is drawn from all its values but the last. The second seed of the pair has that part one higher. The whole is repeated with seed 56.
+- A control does the same with two unrelated sets, eight draws for the first and then eight for the second.
+- Each seed gives ten draws as in R6, and each band of the first is compared with the same band of the second.
+
+What came out, as the worst band of any run:
+
+| | Eight parts, A = 12 | Eight parts, A = 42 | Control |
+|---|---|---|---|
+| Correlation, either sign | 0.005 | 0.007 | 0.006 |
+| Chi-square over all pairs of values, standard deviations too high | 2.9 | 6.9 | 1.8 |
+| Values in groups of five: a pair of groups more or less often than expected, at most | 3.3% | 15.2% | 3.3% at A = 12, 12.6% at A = 42 |
+
+- **No draws are visibly related**, neither those of similar signals nor those of the two attempts.
+- At A = 42 there is a faint statistical dependence, strongest one step of `threat_level` apart (6.3 and 6.9 in the two runs), then `range_error` (5.7 and 3.5), the attempt (4.3 and 2.3) and `confidence` (4.2 and 4.0). It is hardly above the control in the last row, and no player can see it, so the formula stays plain.
 - In 306,000 signals (102,000 at each of distance 1, 50 and 100) the two attempts never gave the same spectrum.
 
 ### R7. When it is closed
@@ -411,7 +421,8 @@ All belong in `scripts/sim/balance.gd`. The first two are there already.
 | `SPECTRUM_BAND_MIN` | 5 | `generate_spectrum` |
 | `SPECTRUM_BAND_MAX` | 100 | `generate_spectrum` |
 
-`DECIPHER_SUCCESS_RP` (1.5) is not carried over: there are no research points.
+The prototype's reward constant is not carried over. It belongs to the
+prototype's research economy, which is gone (`hub/decisions.md`, "One resource").
 
 The multipliers in R5 are the sizes of the fields' ranges. Where `balance.gd` has
 the range (distance, threat level, `RANGE_ERROR_MAX`), use it.
@@ -447,7 +458,7 @@ everything stays forbidden in every other file.
 9. **The second wrong answer also ends the game.** The log has the mismatch, then `Analyzer exhausted on this signature.`, then the ending's line.
 10. **After an ending** the refusal is `GAME_OVER`, whatever else holds. The readout stays as it was: a signal that was verified stays verified, and one that was not stays `unresolved`.
 11. **A failed strike after a right answer.** The verified block stays while the choice is pending. After a wrong answer, a pending choice closes the analyzer with the attempt still left; the choice then ends the turn or the game.
-12. **An emergency teleport with a failed-strike choice pending** brings a new signal, and both fields go back to "Start". The analyzer is still closed (`CHOICE_PENDING`), since the choice is still pending.
+12. **An emergency teleport with a failed-strike choice pending.** This only happens after a missed strike on a Hunter, because the teleport is refused without an active one (`internal_security.md`). It brings a new signal, and both fields are set to "Start" as on every turn; in play they were there already, since the analyzer is closed on a Hunter. On the new signal the analyzer is still closed (`CHOICE_PENDING`), since the choice is still pending.
 13. **The same answer twice.** Giving the wrong answer again is allowed and costs the second attempt. The rules do not remember which answers were tried.
 14. **A Hunter on several turns** is `HUNTER` on each of them, although the fields are reset every turn.
 
@@ -502,8 +513,8 @@ after.
 | T28 | R7 | M; answer `ANOMALOUS`, `Broadcast` and `&""` | `UNKNOWN_ANSWER`; untouched; the view is still open |
 | T29 | R7 | Start with every condition of the table true that can be together, then remove the first that holds, again and again | The ids come in the order of the table |
 | T30 | R7 | A Hunter on the scope with an anomaly's choice waiting; then the anomaly's Ignore, with the Hunter still active | `ANOMALY_WAITING`; on the next turn `HUNTER` |
-| T31 | R2 | After a right answer, and in a fresh game after two wrong ones at detection 0, end the turn; any seed that brings an ordinary signal. Repeat with New Game, and with the emergency teleport (owned), no choice pending. | Attempts 2, not verified, no block, readout `unresolved`, the analyzer open |
-| T32 | R2, edge case 12 | A choice pending, attempts 1; teleport; any seed that brings an ordinary signal | Attempts 2; `CHOICE_PENDING` |
+| T31 | R2 | After a right answer, and in a fresh game after two wrong ones at detection 0, end the turn; any seed that brings an ordinary signal. Repeat with New Game in place of ending the turn, and with the emergency teleport in place of it: after the answers, set an active Hunter and Emergency Teleport owned; no choice pending. | Attempts 2, not verified, no block, readout `unresolved`, the analyzer open |
+| T32 | R2, edge case 12 | M, attempts 1, a failed-strike choice pending, an active Hunter, Emergency Teleport owned; teleport; any seed that brings an ordinary signal | The teleport returns `NEXT_TURN`; turn 7; attempts 2; the choice still pending; `CHOICE_PENDING` |
 | T33 | R3 | M with each of the five ordinary modulations; answer `REPEATING_ECHO` | Wrong every time |
 | T34 | R10 | M with each of the five ordinary modulations, not verified; collect all texts of the view, the base readout, the block and the log | No signal type's display name in any. The view has only the keys of R10, and `answers` is the same for all five. |
 | T35 | Edge case 6 | M; the probe and the spy both succeeded (states set); right | The probe and spy blocks are the same as before; both states unchanged. In a fresh game, answer first and then use the probe: it is accepted, and the verified block stays. |
@@ -513,8 +524,11 @@ after.
 | T39 | Numbers | The source check, on `scripts/sim/` and on small samples | One `RandomNumberGenerator.new()` and one seed set are accepted in `analyzer.gd`; a second of either, `randomize()` or `randf()` there is found; so is any of them in another file. No file in `scripts/sim/` calls `hash`. |
 | T40 | R1 | Collect all texts from the tests above | None contains `<` or `[` |
 
-T27 to T30 set states directly. "No signal" on a turn above 0 cannot be reached in
-play.
+T27 to T32 set states directly. "No signal" on a turn above 0 cannot be reached in
+play. Nor can an answered ordinary signal together with an active Hunter, which
+T31 and T32 need: without `hunter_active` the teleport is refused (`NO_HUNTER`)
+and no turn starts. The Hunter's signal is set as `hunter_signal`, with M still on
+the scope. The 500 resources pay for the teleport.
 
 The interface tests, that opening and closing the panel changes nothing and that
 reopening keeps attempts and bars, are in `main_screen.md`; T10 covers the part of
@@ -537,7 +551,7 @@ The Stage 2 acceptance lines of `hub/roadmap.md` that concern this spec:
 From `hub/decisions.md`, "The scope and the frequency analyzer", unless another
 source is given.
 
-1. **The reward is a turn of research** instead of 1.5 research points, and the log line no longer names points. (Also "One resource".)
+1. **The reward is a turn of research.** This replaces the part the prototype's research economy had in a right answer, and the log line names no amount. (Also "One resource".)
 2. **The verified block has two facts.** The prototype adds the origin, and for a civilization the threat profile and the traits.
 3. **Noise grows with distance.** The prototype draws from −12 to 12 at every distance.
 4. **The seed is arithmetic on the signal's own values.** The prototype uses `abs(hash(signature))` plus the attempts used, which differs from run to run in Python, and is the same for every signal with that signature within a run. ("The analyzer's seed does not use Python's `hash`".)
