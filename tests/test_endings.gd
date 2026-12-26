@@ -6,7 +6,7 @@ const EndingsScript := preload("res://scripts/sim/endings.gd")
 const GameStateScript := preload("res://scripts/sim/game_state.gd")
 const SignalDataScript := preload("res://scripts/sim/signal_data.gd")
 
-## [id, title, body, victory, log line]. The first four are in the order of the check.
+## [id, title, body, victory, log line]. The first three are in the order of the check.
 const EXPECTED := [
 	[&"MISSION_COMPLETE", "Mission Complete",
 		"All catalogued latent threats in this sector have been neutralized. The forest is quiet — for now.",
@@ -14,9 +14,6 @@ const EXPECTED := [
 	[&"DETECTED", "Detected",
 		"A superior civilization has fixed your coordinates. There is no second chance in the dark.",
 		false, "DISASTER! A powerful civilization has detected you!"],
-	[&"RESOURCES_EXHAUSTED", "Resources Exhausted",
-		"Your empire can no longer fund the watch. The silence you kept breaks.",
-		false, "GAME OVER! You have exhausted your resources."],
 	[&"UNIVERSE_COLLAPSE", "Universe Collapse",
 		"Too many dimensional wounds. Reality unraveled — everyone loses.",
 		false, "UNIVERSE COLLAPSE TRIGGERED! Your actions have doomed everyone."],
@@ -38,13 +35,12 @@ func _state() -> GameState:
 	return state
 
 
-## Makes condition 0 to 3 of the ending check hold.
+## Makes condition 0 to 2 of the ending check hold.
 func _make_hold(state: GameState, condition: int) -> void:
 	match condition:
 		0: state.threats_remaining = 0
 		1: state.detection = 100.0
-		2: state.resources = -1.0
-		3: state.universe_stability = 0
+		2: state.universe_stability = 0
 
 
 ## The snapshot expected after the ending, everything else being as before.
@@ -89,7 +85,7 @@ func test_nothing_changes_after_an_ending() -> String:
 		var state := _state()
 		EndingsScript.finish(state, ending[0])
 		# Every condition of the check now holds, and must not matter.
-		for condition in 4:
+		for condition in 3:
 			_make_hold(state, condition)
 		var before := state.snapshot()
 		for other in EXPECTED:
@@ -103,24 +99,43 @@ func test_nothing_changes_after_an_ending() -> String:
 	return ""
 
 
-# T24
+# T24. Resources of -1 are set directly, and must make no difference.
 func test_check_takes_the_first_condition_that_holds() -> String:
-	for combination in range(1, 16):
+	for combination in range(1, 8):
+		for resources in [850.0, -1.0]:
+			var label := "combination %d, resources %s" % [combination, resources]
+			var state := _state()
+			state.resources = resources
+			state.failure_choice_pending = true
+			state.failed_weapon = &"DIMENSIONAL_COLLAPSE"
+			var first := -1
+			for condition in 3:
+				if combination & (1 << condition):
+					_make_hold(state, condition)
+					if first == -1:
+						first = condition
+			var expected := _after(state.snapshot(), EXPECTED[first])
+			if not EndingsScript.check(state):
+				return "%s: not over" % label
+			var problem := _difference(state.snapshot(), expected)
+			if problem != "":
+				return "%s: %s" % [label, problem]
+	return ""
+
+
+# T19 (c). Play cannot reach resources below 0: every purchase is refused when it cannot
+# be afforded. They are set directly here, to show that the check does not look at them.
+func test_t19_check_does_not_look_at_resources() -> String:
+	for resources in [-0.01, -8.0]:
 		var state := _state()
-		state.failure_choice_pending = true
-		state.failed_weapon = &"DIMENSIONAL_COLLAPSE"
-		var first := -1
-		for condition in 4:
-			if combination & (1 << condition):
-				_make_hold(state, condition)
-				if first == -1:
-					first = condition
-		var expected := _after(state.snapshot(), EXPECTED[first])
-		if not EndingsScript.check(state):
-			return "combination %d: not over" % combination
-		var problem := _difference(state.snapshot(), expected)
-		if problem != "":
-			return "combination %d: %s" % [combination, problem]
+		state.resources = resources
+		var before := state.snapshot()
+		if EndingsScript.check(state):
+			return "resources %s: the check says the game is over" % resources
+		if state.game_over or state.ending != &"":
+			return "resources %s: over is %s, ending '%s'" % [resources, state.game_over, state.ending]
+		if state.snapshot() != before:
+			return "resources %s: the check changed the state" % resources
 	return ""
 
 
@@ -133,7 +148,7 @@ func test_check_limits() -> String:
 		["detection", 99.95, false],
 		["detection", 100.0, true],
 		["resources", 0.0, false],
-		["resources", -0.01, true],
+		["resources", -0.01, false],
 		["universe_stability", 1, false],
 		["universe_stability", 0, true],
 		["universe_stability", -3, true],

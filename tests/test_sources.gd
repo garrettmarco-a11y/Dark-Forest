@@ -1,6 +1,7 @@
 extends RefCounted
 ## Reads the game's source files for calls and mentions the design forbids:
-## hub/specs/main_screen.md T38, T41 (R14) and T57 (R1) and hub/specs/turn_and_endings.md R9.
+## hub/specs/main_screen.md T38, T41 (R14) and T57 (R1) and hub/specs/turn_and_endings.md R9,
+## and that the ending taken out in Stage 3 (hub/decisions.md, "The oddities, settled") stays out.
 ## Each check takes a text, and the path it is from, and returns what it found, as "line 3: randf(" and so on.
 
 const UI_FOLDER := "res://scripts/ui"
@@ -50,6 +51,10 @@ const REMOVED_CURRENCIES: Array[String] = [
 	"(?<![A-Za-z0-9])[Uu]p_?(?i:point|bonus|cost|label)",
 ]
 
+## The ending for resources below 0, by any of its names, in any case, its words apart,
+## joined or run together.
+const REMOVED_ENDING := "(?i)resources?[ _-]?exhausted|exhausted[ _-]?(?:your[ _-]?)?resources?"
+
 
 # --- The checks ---
 
@@ -88,6 +93,11 @@ func _removed_currencies(text: String, _path := "") -> Array[String]:
 	for pattern in REMOVED_CURRENCIES:
 		result.append_array(_matches(pattern, text))
 	return result
+
+
+## Counts anywhere, like the removed currencies.
+func _removed_ending(text: String, _path := "") -> Array[String]:
+	return _matches(REMOVED_ENDING, text)
 
 
 ## The text with its strings emptied and its comments removed, on the same lines.
@@ -188,6 +198,14 @@ func test_t41_scripts_mention_no_removed_currency() -> String:
 
 func test_t41_scenes_mention_no_removed_currency() -> String:
 	return _check_folder(SCENES_FOLDER, _removed_currencies, ".tscn")
+
+
+func test_scripts_do_not_name_the_removed_ending() -> String:
+	return _check_folder(SCRIPTS_FOLDER, _removed_ending)
+
+
+func test_scenes_do_not_name_the_removed_ending() -> String:
+	return _check_folder(SCENES_FOLDER, _removed_ending, ".tscn")
 
 
 # --- The checks find what they should ---
@@ -322,6 +340,26 @@ func test_t41_check_allows_ordinary_words() -> String:
 		# Near misses of the conditions about what stands before and after.
 		"Up", "GROUP", "SETUP_DONE", "UPGRADE_COST", "group_label", "Rpm", "HTTPRp", "sharp",
 		"upgrade_label", "# research and points",
+	])
+
+
+## The samples are the only place in the tests that may still name the ending.
+func test_removed_ending_check_finds_each_name() -> String:
+	return _try_check(_removed_ending, [
+		"\"title\": \"Resources Exhausted\",", "# RESOURCES EXHAUSTED", "# resources exhausted",
+		"const RESOURCES_EXHAUSTED := &\"NONE\"", "finish(state, Ids.RESOURCES_EXHAUSTED)",
+		"const EXHAUSTED_RESOURCES := 0.0  # Below, not at.", "var exhausted_resources := 0.0",
+		"\"log_line\": \"GAME OVER! You have exhausted your resources.\",",
+		"# Exhausted Your Resources", "var a := exhausted_your_resources",
+		"[node name=\"ResourcesExhausted\" type=\"Label\" parent=\".\"]",
+		"var resourcesExhausted := true", "var a := ExhaustedResources", "func exhaustedYourResources():",
+		"# resources-exhausted", "# The Resource Exhausted ending",
+	], [
+		"const EXHAUSTED_MESSAGE := \"Analyzer exhausted on this signature.\"",
+		"state.add_log(EXHAUSTED_MESSAGE)", "Analyzer exhausted on this signature.",
+		"state.resources -= Balance.SCRAMBLER_COST", "const NOT_ENOUGH_RESOURCES := &\"NONE\"",
+		"# Not enough resources to research this.", "if state.resources < 0.0: return",
+		"text = \"Resources: 850\"", "# Resources pay for it. An exhausted analyzer is closed.",
 	])
 
 

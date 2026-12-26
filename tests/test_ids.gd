@@ -79,7 +79,7 @@ func test_ordered_sets_match_the_specs() -> String:
 		"ANOMALY_TYPES": [&"GHOST_SIGNAL", &"SPY_PROBE", &"TOMB_WORLD"],
 		"ANOMALY_CHOICES": [&"INVESTIGATE", &"IGNORE", &"ATTACK", &"CONTACT", &"DESTROY"],
 		"ENDINGS": [
-			&"MISSION_COMPLETE", &"DETECTED", &"RESOURCES_EXHAUSTED", &"UNIVERSE_COLLAPSE",
+			&"MISSION_COMPLETE", &"DETECTED", &"UNIVERSE_COLLAPSE",
 			&"FIRST_CONTACT", &"NEW_PATH",
 		],
 	})
@@ -291,12 +291,6 @@ func test_endings() -> String:
 			"log_line": "DISASTER! A powerful civilization has detected you!",
 			"victory": false,
 		},
-		&"RESOURCES_EXHAUSTED": {
-			"title": "Resources Exhausted",
-			"body": "Your empire can no longer fund the watch. The silence you kept breaks.",
-			"log_line": "GAME OVER! You have exhausted your resources.",
-			"victory": false,
-		},
 		&"UNIVERSE_COLLAPSE": {
 			"title": "Universe Collapse",
 			"body": "Too many dimensional wounds. Reality unraveled \u2014 everyone loses.",
@@ -318,13 +312,28 @@ func test_endings() -> String:
 	})
 
 
+## turn_and_endings.md T66. The words of each are checked in test_endings.
+func test_turn_t66_there_are_five_endings() -> String:
+	var expected := [&"MISSION_COMPLETE", &"DETECTED", &"UNIVERSE_COLLAPSE", &"FIRST_CONTACT", &"NEW_PATH"]
+	if IdsScript.ENDINGS != expected:
+		return "the ids are %s" % [IdsScript.ENDINGS]
+	if IdsScript.ENDING_DETAILS.keys() != expected:
+		return "the ids with words are %s" % [IdsScript.ENDING_DETAILS.keys()]
+	for id in expected:
+		var fields: Array = IdsScript.ENDING_DETAILS[id].keys()
+		fields.sort()
+		if fields != ["body", "log_line", "title", "victory"]:
+			return "%s has %s" % [id, fields]
+	return ""
+
+
 func test_no_text_contains_markup() -> String:
 	var texts: Array[String] = []
 	_collect_texts(_constants(), texts)
 	# 23 signal names, 7 confidence and estimate texts, 10 weapon and failure
-	# choice names, 8 anomaly names and labels, 12 readout parts, 18 ending texts.
-	if texts.size() != 78:
-		return "found %d texts, expected 78" % texts.size()
+	# choice names, 8 anomaly names and labels, 12 readout parts, 15 ending texts.
+	if texts.size() != 75:
+		return "found %d texts, expected 75" % texts.size()
 	for text in texts:
 		if text.contains("<") or text.contains("["):
 			return "markup in: %s" % text

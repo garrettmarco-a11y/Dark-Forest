@@ -43,7 +43,6 @@ const INITIAL_UNIVERSE_STABILITY := 100
 const INCOME_MESSAGE_FIRST_TURNS := 2  # Logged up to and including this turn,
 const INCOME_MESSAGE_INTERVAL := 10  # then on every multiple of this.
 const VICTORY_THREATS := 0  # At or below.
-const EXHAUSTED_RESOURCES := 0.0  # Below, not at.
 const COLLAPSE_UNIVERSE_STABILITY := 0  # At or below.
 
 # --- Signals (signals.md) ---
