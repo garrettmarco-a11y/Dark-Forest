@@ -18,6 +18,8 @@ const START := {
 	"failure_choice_pending": false,
 	"failed_weapon": &"",
 	"recon_states": {&"STEALTH_PROBE": &"UNUSED", &"QUANTUM_SPY": &"UNUSED"},
+	"analyzer_attempts_left": 2,
+	"analyzer_verified": false,
 	"hunter_active": false,
 	"hunter_signal": null,
 	"hunter_turns_remaining": 0,
@@ -189,6 +191,8 @@ func _change_everything(state) -> void:
 	state.failed_weapon = &"RELATIVISTIC_STRIKE"
 	state.recon_states[&"STEALTH_PROBE"] = &"SUCCEEDED"
 	state.recon_states[&"QUANTUM_SPY"] = &"FAILED"
+	state.analyzer_attempts_left = 0
+	state.analyzer_verified = true
 	state.hunter_active = true
 	state.hunter_signal = FakeSignal.new()
 	state.hunter_turns_remaining = 6
