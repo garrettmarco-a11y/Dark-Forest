@@ -110,9 +110,16 @@ noisier and can be misread. These two instruments are the game's signature look
 and feel, and the three sources of intelligence each tell a different thing:
 the analyzer what it is, the probe whether it is hostile, the spy its traits.
 
-### Presentation (Stage 4)
+### The title screen, the field manual and music (Stage 4)
 
-Title screen, music, the dark console styling, the game-over overlay.
+The game opens on a title screen with the scope alive behind the title and
+music playing. A field manual teaches the six trace shapes and what each
+source of intelligence reveals. A run has its own music.
+
+### Console styling (Stage 5)
+
+The dark console look across the main screen, and the game-over message as an
+overlay.
 
 ### Later
 

@@ -169,6 +169,11 @@ class WorkerTest(unittest.TestCase):
         o = self.order()
         self.assertEqual((o["stage"], o["failures"]), (1, 1))  # repaired and back with the verifier
 
+    def test_godot_import_files_beside_assets_do_not_break_the_file_rules(self):
+        w = self.worker("builder-1", "builder")
+        files = ["scripts/a.gd", "audio/music/title.mp3.import", "audio/music/title.mp3", "factory/state/x.import"]
+        self.assertEqual(w.file_rule_violations("code", files), ["audio/music/title.mp3", "factory/state/x.import"])
+
     def test_plan_adds_orders(self):
         self.c.submit("plan", "plan the next step")
         self.assertEqual(self.worker("planner-1", "planner").step(), "done")

@@ -165,6 +165,8 @@ class Worker:
             if any(f.startswith(b) for b in banned):
                 if not (order_type == "tool" and f.startswith("factory/") and not f.startswith("factory/state/")):
                     bad.append(f)
+            elif f.endswith(".import"):
+                continue  # Godot writes these beside every asset when it imports; no session chose to
             elif not any(f == a or f.startswith(a) for a in allowed):
                 bad.append(f)
         return bad
