@@ -8,7 +8,7 @@ spec and, where it says so, the prototype in `reference/`.
 - **Engine:** Godot 4.8, GDScript.
 - **The Python prototype is the authority for Stage 1** (owner, 2026-12-25). The copy in `reference/` is the PyQt6 game as of August 2026. Stage 1 rebuilds its rules exactly, apart from the corrections below. Changes of design wait for a later stage.
 - **The Python game is no longer developed** (owner, 2026-12-25). From Stage 1 on, the Godot game is where the design moves forward.
-- **Music stays out of the repository until Stage 3** (owner, 2026-12-25).
+- **Music stays out of the repository until the presentation stage** (owner, 2026-12-25; that stage is now Stage 4).
 - **Development style:** a small complete playable loop first, then systems added in stages.
 - **Rules and interface are separate.** Rules live in `scripts/sim/` as `RefCounted` classes and never need a scene. Interface code in `scripts/ui/` calls the rules and shows the result; it does not implement rules.
 - **Randomness is injected.** One `RandomNumberGenerator` is passed into the rules, so a test can fix the seed. The Godot build need not reproduce Python's random sequences; it must reproduce the rules and their probabilities.
@@ -35,9 +35,11 @@ which a successful probe or spy counts as a kill.
 
 - **The Stealth Probe and the Quantum Spy gather intelligence and nothing else.** They never neutralize a target, never change the number of threats remaining, and grant no salvage.
 - **Using one does not end the turn.** The same signal stays on the scope and the player may then use the other, strike, or take no action. Each of the two may be used once on a signal.
-- **Cost, effectiveness and detection are as in the prototype:** the resources are spent, the roll is made against effectiveness, and detection rises by the prototype's rules for that weapon.
+- **The Quantum Spy's cost, effectiveness and detection are as in the prototype:** the resources are spent, the roll is made against effectiveness, and detection rises by the prototype's rules for that weapon.
+- **The Stealth Probe is cheap and silent** (owner, 2026-12-26, after playing Stage 2). Its base cost is 30, half the prototype's 60. It never raises detection, whether it succeeds or fails and whatever the target. Its roll against effectiveness is unchanged. The Cloaked and Phantom upgrades keep their effectiveness bonuses and lose their detection reductions, which no longer do anything.
+- **Why.** Simulated over 600 games with the sensible policy, made to probe every civilization it could afford: never probing won 46.5%; probing under the old rules won 23.2% at full price and 14.0% at half price, because every probe raised detection (30 against a powerful target, 20 for a failure against a threat) and a cheaper probe was simply used more. Half price and silent won 43.3%, about level for a player who probes everything, so probing with judgement is a gain. About four civilizations in five are hostile, so the probe's answer changes the decision only now and then. A bonus to a strike that follows a successful probe (45.3% with +25) is held in reserve until the owner has played this version.
 - **On success, intel is added to the readout** and stays there for as long as that signal is on the scope. A Stealth Probe reveals the threat profile (hostile indicators or none). A Quantum Spy reveals the threat profile and the traits. Neither reveals the origin, the modulation or the technosignature. If both have been used, both blocks are shown. If only the probe has been used, the readout suggests the Quantum Spy for the traits. (Changed by the owner on 2026-12-26 for Stage 2; before that the probe revealed origin, modulation and technosignature, which the readout already showed.)
-- **On failure, nothing is learned** and that weapon is spent for this signal. If the target is a threat, detection rises by 20 as for any failed action in the prototype. There is no emergency-collapse choice; that follows a failed strike only.
+- **On failure, nothing is learned** and that weapon is spent for this signal. A failed Quantum Spy against a threat raises detection by 20, as for any failed action in the prototype. A failed Stealth Probe raises nothing. There is no emergency-collapse choice; that follows a failed strike only.
 - **Intel is cleared when the next signal arrives.**
 - **Signatures are catalogued by reconnaissance** as by any other action.
 - **Against anomalies and Hunters:** unchanged from the prototype. Anomalies cannot be targeted. A Hunter can be struck but reconnaissance does nothing to it beyond its cost.
@@ -74,12 +76,12 @@ nothing everything a Quantum Spy gives.
 - **Distant signals are noisier.** A = 12 + (distance × 3) ÷ 10, rounded down: 12 at distance 1, 42 at distance 100. The prototype used 12 everywhere. Tested with a reader that picks the nearest profile: 100% right at 12, about 99% at 20, 91% at 30, 82% at 40. Natural noise and complex beat are the pair that gets confused, which is the pair that separates a rock from a civilization.
 - **The analyzer and the scope use none of the game's random draws.** Their seeds are worked out from the signal's own values (and the attempt number, for the spectrum) by plain arithmetic and feed a generator of their own. Adding them must not change the outcome of any seeded game or test.
 - **Where it is closed:** on an anomaly, on a Hunter, while a failed-strike choice is pending, after the game is over, after a right answer, and after two wrong ones.
-- **Only the owner can judge the look.** Tests cover the rules, the spectrum and the trace maths. How the scope and the analyzer look and feel is settled by the owner's playtest before Stage 3 builds on them.
+- **Only the owner can judge the look.** Tests cover the rules, the spectrum and the trace maths. How the scope and the analyzer look and feel is settled by the owner's playtest before the presentation stage builds on them.
 
 ## Oddities kept for now
 
 Things in the prototype that look unintended. Stage 1 rebuilds them as they are;
-the owner decides after playing (Stage 4).
+the owner decides after playing (Stage 3).
 
 - A decoy "saves" the player only when a strike on the Hunter succeeds, and the Hunter then stays.
 - Stability decays every turn until the secret police are bought, and no longer decays by itself afterwards.

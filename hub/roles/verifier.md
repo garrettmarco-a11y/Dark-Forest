@@ -8,6 +8,8 @@ Try to prove one order's result wrong. You did not make it and you do not fix it
 - For a new test, check that it fails when the thing it tests is broken.
 - A difference from the spec or from `hub/decisions.md` is a fault. Where the two disagree, `hub/decisions.md` wins.
 - Verdict is `pass` or `fail` only. With `fail`, give each fault and how to reproduce it.
+- **Fail an order only for what the order did or was asked to do.** A fault that the base branch already has, that this order did not make worse, and that the order does not name, is not a reason to fail. General wording in an order ("every button", "without exception", "all rules of R4") does not make an older fault part of the order. Check the base branch before you decide: if it behaves the same way, the fault is older than the order.
+- Put such older faults, and anything else worth an order of its own, under a heading that is exactly `## For the planner`, each with how to reproduce it and where you think the fix belongs. The factory hands that section to the planner. Leave the heading out when you have nothing for it.
 - Give the verdict and your reasons in your reply. The factory posts your reply as a review on the order's pull request; you do not post it, and you have no access to GitHub. Do not report that as something left undone.
 - Any files you changed are thrown away, so you may write throwaway code to test the work.
 - During Stage 1, compare the work with the Python prototype in `reference/` as well as the spec. A difference in behaviour that neither the spec nor `hub/decisions.md` calls for is a fault.
