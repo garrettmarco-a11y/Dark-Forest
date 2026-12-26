@@ -1234,6 +1234,47 @@ func test_t34_buttons_in_each_mode() -> String:
 	return ""
 
 
+## `pressed` emitted by code on every button that is hidden or disabled, in each mode. The
+## hidden New Game would throw the run away.
+func test_hidden_and_disabled_buttons_do_nothing_in_each_mode() -> String:
+	var modes := _modes()
+	for mode: String in modes:
+		var problem := _on_screen(_rng(1), func(fixture: Fixture) -> String:
+			var found := _enter_mode(fixture, mode, modes[mode])
+			if found != "":
+				return found
+			var before := _picture(fixture)
+			var redraws: int = fixture.screen.redraws
+			var tried := 0
+			for button: BaseButton in fixture.buttons():
+				if button.is_visible_in_tree() and not button.disabled:
+					continue
+				tried += 1
+				button.pressed.emit()
+				if _picture(fixture) != before:
+					return "%s changed the run or the screen" % button.name
+				if fixture.screen.redraws != redraws:
+					return "%s redrew the screen" % button.name
+			return "no button was hidden or disabled" if tried == 0 else "", true)
+		if problem != "":
+			return "%s: %s" % [mode, problem]
+	return ""
+
+
+func test_hidden_new_game_keeps_a_run_in_progress() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		var problem := fixture.press_all(["DoNothing", "DoNothing", "DoNothing"])
+		if problem == "":
+			problem = fixture.compare_texts({"TurnLabel": "Turn: 4"})
+		if problem != "":
+			return problem
+		if fixture.state.game_over or fixture.screen.new_game_button.is_visible_in_tree():
+			return "New Game is offered during the run"
+		var before := _picture(fixture)
+		fixture.screen.new_game_button.pressed.emit()
+		return "" if _picture(fixture) == before else "the hidden New Game changed the run")
+
+
 ## Everything a redraw could change by mistake: the run, its generator, every text and bar.
 func _picture(fixture: Fixture) -> Array:
 	var screen := fixture.screen

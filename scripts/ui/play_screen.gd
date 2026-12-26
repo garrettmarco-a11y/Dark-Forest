@@ -69,6 +69,7 @@ func _connect_press(button: Button, action: Callable) -> void:
 
 
 func _press(button: Button, action: Callable) -> void:
-	# The signal can also be emitted by code, on a button that is disabled.
-	if not button.disabled:
+	# The signal can also be emitted by code, on a button that is disabled or hidden. New
+	# Game is never disabled, only hidden while a run goes on.
+	if not button.disabled and button.is_visible_in_tree():
 		_act(action)
