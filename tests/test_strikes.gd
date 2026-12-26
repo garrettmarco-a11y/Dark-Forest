@@ -50,7 +50,6 @@ const HOLD_FIRE := "You hold fire. The signal remains on scope — unresolved."
 const MATRIX := "The threat matrix worsens while you hesitate."
 const MOMENTUM := "An uncatalogued technosignature gains strategic momentum."
 const DESTROYED := "HUNTER DESTROYED! You are safe... for now."
-const DECOY_LOST := "A decoy was destroyed, saving you from the Hunter's attack!"
 const DISASTER := "DISASTER! A powerful civilization has detected you!"
 
 # Draws, for tests/helpers.gd.
@@ -917,45 +916,38 @@ func test_a_hit_without_a_decoy_destroys_the_hunter() -> String:
 	return _first(results)
 
 
-# H T23
-func test_a_decoy_absorbs_a_hunter() -> String:
+# H T23, T46, without the next turn. _act checks that nothing else changes, the decoys
+# included, and that each number of decoys has the same seed and makes the same draws.
+func test_a_hit_destroys_the_hunter_and_spends_no_decoy() -> String:
 	var results := []
 	for is_civilization in [false, true]:
-		results.append(_strike(_state(_hunter(is_civilization), {"decoys": 1}), RELATIVISTIC,
-				[_hit_roll(1)], &"NEXT_TURN",
-				{"resources": 4920, "detection": 90, "decoys": 0}, [DECOY_LOST]))
-		results.append(_strike(_state(_hunter(is_civilization), {"decoys": 1}), DIMENSIONAL,
-				[_damage_roll(10), _hit_roll(1)], &"NEXT_TURN",
-				{"resources": 4600, "detection": 90, "universe_stability": 90, "decoys": 0},
-				[_damaged(10), DECOY_LOST]))
-		results.append(_choose(_pending(_hunter(is_civilization), {"decoys": 1}), EMERGENCY,
-				[_damage_roll(10), _hit_roll(1)], &"NEXT_TURN",
-				{"resources": 4600, "detection": 90, "universe_stability": 90, "decoys": 0},
-				[AUTHORIZED, _damaged(10), DECOY_LOST]))
+		for decoys in [0, 1, 2]:
+			var fields := {"decoys": decoys}
+			results.append(_strike(_state(_hunter(is_civilization), fields), RELATIVISTIC,
+					[_hit_roll(1)], &"NEXT_TURN",
+					{"resources": 4920, "detection": 90}.merged(NO_HUNTER), [DESTROYED]))
+			results.append(_strike(_state(_hunter(is_civilization), fields), DIMENSIONAL,
+					[_damage_roll(10), _hit_roll(1)], &"NEXT_TURN",
+					{"resources": 4600, "detection": 90, "universe_stability": 90}.merged(NO_HUNTER),
+					[_damaged(10), DESTROYED]))
+			var missed := _state(_hunter(is_civilization), {"decoys": decoys, "detection": 30.0})
+			results.append(_miss(missed, RELATIVISTIC, [_hit_roll(41)],
+					{"resources": 4920, "detection": 50}))
+			results.append(_choose(missed, EMERGENCY, [_damage_roll(10), _hit_roll(1)], &"NEXT_TURN",
+					{"resources": 4520, "detection": 80, "universe_stability": 90}.merged(NO_HUNTER),
+					[AUTHORIZED, _damaged(10), DESTROYED]))
 	return _first(results)
 
 
-# H T24
-func test_two_decoys_waste_two_hits() -> String:
-	var state := _state(_hunter(), {"decoys": 2, "detection": 0.0})
-	return _first([
-		_strike(state, RELATIVISTIC, [_hit_roll(1)], &"NEXT_TURN",
-				{"resources": 4920, "detection": 30, "decoys": 1}, [DECOY_LOST]),
-		_strike(state, RELATIVISTIC, [_hit_roll(1)], &"NEXT_TURN",
-				{"resources": 4840, "detection": 60, "decoys": 0}, [DECOY_LOST]),
-		_strike(state, RELATIVISTIC, [_hit_roll(1)], &"NEXT_TURN",
-				{"resources": 4760, "detection": 90}.merged(NO_HUNTER), [DESTROYED]),
-	])
-
-
 # H T25
-func test_a_decoy_built_while_the_hunter_is_here_counts() -> String:
+func test_a_decoy_built_while_the_hunter_is_here_is_kept_after_a_hit() -> String:
 	var state := _state(_hunter(), {}, [ADVANCED_DECOYS])
 	InternalSecurity.build_decoy(state)
 	return _first([
 		_expect(state.decoys == 1, "no decoy was built"),
 		_strike(state, RELATIVISTIC, [_hit_roll(1)], &"NEXT_TURN",
-				{"resources": 4820, "detection": 90, "decoys": 0}, [DECOY_LOST]),
+				{"resources": 4820, "detection": 90}.merged(NO_HUNTER), [DESTROYED]),
+		_expect(state.decoys == 1, "the decoy was not kept"),
 	])
 
 
@@ -976,7 +968,7 @@ func test_an_emergency_collapse_on_a_hunter() -> String:
 	for case in [
 		# decoys, hit roll, changes, line
 		[0, 85, {"detection": 80}.merged(NO_HUNTER), DESTROYED],
-		[1, 85, {"detection": 80, "decoys": 0}, DECOY_LOST],
+		[1, 85, {"detection": 80}.merged(NO_HUNTER), DESTROYED],
 		[0, 86, {"detection": 75, "threats_remaining": 11}, COLLAPSE_FAILED],
 		[1, 86, {"detection": 75, "threats_remaining": 11}, COLLAPSE_FAILED],
 	]:
@@ -1089,7 +1081,8 @@ func test_no_answer_is_taken_while_a_choice_is_pending() -> String:
 # --- Messages ---
 
 # W T53, and H T40 for strikes. The tests named here log every message there is,
-# except that of an ineffective strike.
+# except that of an ineffective strike. No strike logs the decoy's line: that comes
+# from a turn, and test_hunters.gd and test_rules_together.gd check it.
 func test_every_message_is_plain_and_word_for_word() -> String:
 	_seen.clear()
 	var problem := _first([
@@ -1101,7 +1094,7 @@ func test_every_message_is_plain_and_word_for_word() -> String:
 		test_wait_it_out_for_each_kind_of_signal(),
 		test_a_missed_emergency_collapse_can_end_the_game(),
 		test_a_hit_without_a_decoy_destroys_the_hunter(),
-		test_a_decoy_absorbs_a_hunter(),
+		test_a_hit_destroys_the_hunter_and_spends_no_decoy(),
 	])
 	if problem != "":
 		return problem
@@ -1116,7 +1109,7 @@ func test_every_message_is_plain_and_word_for_word() -> String:
 		"Salvage from confirmed civilization: +N resources.",
 		NEUTRALIZED[RELATIVISTIC], NEUTRALIZED[DIMENSIONAL], LIMITED_VALUE, STABILITY_FELL,
 		NATURAL_SOURCE, FAILURE[RELATIVISTIC], FAILURE[DIMENSIONAL], DECISION, INSUFFICIENT,
-		AUTHORIZED, COLLAPSE_FAILED, HOLD_FIRE, MATRIX, MOMENTUM, DESTROYED, DECOY_LOST, DISASTER,
+		AUTHORIZED, COLLAPSE_FAILED, HOLD_FIRE, MATRIX, MOMENTUM, DESTROYED, DISASTER,
 	]
 	for text in expected:
 		if not texts.erase(text):

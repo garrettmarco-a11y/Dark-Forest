@@ -426,21 +426,16 @@ func _miss(problems: Array, state: GameState, draws: Array, cost := 80.0) -> voi
 	}, [MISSED, DECISION])
 
 
-## A strike without upgrades that hits the set Hunter with a roll of 1. A decoy, if
-## there is one, is used up. Every other field must stay: no salvage, no confirmed
-## strike, no change of the threats or of internal stability.
+## A strike without upgrades that hits the set Hunter with a roll of 1. Every other
+## field must stay: no decoy spent, no salvage, no confirmed strike, no change of the
+## threats or of internal stability.
 func _hit_hunter(problems: Array, state: GameState, weapon: StringName) -> StringName:
 	var changes := {
 		"resources": state.resources - (80 if weapon == RELATIVISTIC else 400),
 		"detection": minf(state.detection + 30, 100.0), "archive": _catalogued(state),
-	}
+	}.merged(NO_HUNTER)
 	var draws := [_roll(1)]
 	var lines := [DESTROYED]
-	if state.decoys > 0:
-		changes["decoys"] = state.decoys - 1
-		lines = [DECOY_LOST]
-	else:
-		changes.merge(NO_HUNTER)
 	if weapon == DIMENSIONAL:
 		changes["universe_stability"] = state.universe_stability - 10
 		draws.push_front(TEN_DAMAGE)
@@ -724,30 +719,33 @@ func test_a_destroyed_hunter_is_replaced_by_a_new_signal() -> String:
 	return _report(problems)
 
 
-# H T23. A decoy absorbs a Hunter, which is still there on the next turn. The turn
-# rolls only for the decay, so the seed does not matter.
-func test_a_decoy_absorbs_a_hunter_that_then_stays() -> String:
+# H T23
+func test_a_hit_destroys_a_hunter_although_there_is_a_decoy() -> String:
 	var problems := []
 	for weapon in STRIKES:
-		var state := _hunted_state({"decoys": 1})
-		var hunter := state.hunter_signal
-		var outcome := _hit_hunter(problems, state, weapon)
-		_fields(problems, "after %s" % weapon, state, {
-			"turn": 12, "decoys": 0, "detection": 90, "hunter_active": true, "hunter_turns_remaining": 5,
-			"threats_remaining": 10, "confirmed_strikes": 0,
-		})
-		_follow(state, outcome, _rng(1))
+		var found := _find_turn(func() -> GameState:
+			var state := _hunted_state({"decoys": 1})
+			_hit_hunter(problems, state, weapon)
+			_fields(problems, "after %s" % weapon, state, {
+				"turn": 12, "decoys": 1, "detection": 90, "hunter_active": false,
+				"threats_remaining": 10, "confirmed_strikes": 0,
+			})
+			return state, func(state: GameState) -> bool: return not state.hunter_active)
+		if found.is_empty():
+			return "no seed found for %s" % weapon
+		var state: GameState = found["state"]
 		_fields(problems, "the turn after %s" % weapon, state, {
-			"turn": 13, "decoys": 0, "detection": 90, "hunter_active": true, "hunter_turns_remaining": 4,
-			"threats_remaining": 10, "confirmed_strikes": 0,
-			"resources": 4927 if weapon == RELATIVISTIC else 4607, "game_over": false,
+			"turn": 13, "decoys": 1, "detection": 90, "hunter_signal": null, "threats_remaining": 10,
+			"confirmed_strikes": 0, "resources": 4927 if weapon == RELATIVISTIC else 4607,
+			"game_over": false,
 		})
-		_same(problems, "the same Hunter", [state.current_signal, state.hunter_signal] == [hunter, hunter], true)
-		_same(problems, "lines of turn 13", _lines(state, 13), [])
+		_same(problems, "something new is on the scope", state.current_signal != found["old"], true)
+		_same(problems, "a Hunter is on the scope", state.current_signal.is_hunter, false)
+		_same(problems, "the decoy's line", _lines(state, 13).has(DECOY_LOST), false)
 	return _report(problems)
 
 
-# H T27, after the miss of T26
+# H T26, and T27 after it
 func test_waiting_after_missing_a_hunter_costs_one_turn() -> String:
 	var problems := []
 	for case in [[THREAT_ADDED, 11, [HOLD_FIRE, MATRIX]], [NO_THREAT_ADDED, 10, [HOLD_FIRE]]]:
@@ -756,7 +754,11 @@ func test_waiting_after_missing_a_hunter_costs_one_turn() -> String:
 		_miss(problems, state, [_roll(41)])
 		_fields(problems, "after the miss", state, {
 			"turn": 12, "detection": 80, "decoys": 1, "hunter_turns_remaining": 5,
+			"failure_choice_pending": true,
 		})
+		_same(problems, "the pending title", ReadoutFormat.panel_title(state.failure_choice_pending,
+				state.hunter_active, state.hunter_turns_remaining)["text"],
+				"HUNTER — OPERATION FAILED — CHOOSE")
 		var outcome := _resolve(problems, "Wait It Out", state, _after_miss(WAIT), [case[0]], &"NEXT_TURN",
 				{"detection": 92, "threats_remaining": case[1]}.merged(NOT_PENDING), case[2])
 		var rng := _rng(1)
@@ -771,6 +773,35 @@ func test_waiting_after_missing_a_hunter_costs_one_turn() -> String:
 			"game_over": false,
 		})
 		_same(problems, "the same Hunter", [state.current_signal, state.hunter_signal] == [hunter, hunter], true)
+	return _report(problems)
+
+
+# H T49. A decoy is a way out after a miss.
+func test_waiting_a_hunter_out_after_a_miss() -> String:
+	var problems := []
+	for seed_value in range(1, ANY_SEEDS + 1):
+		var state := _hunted_state({"hunter_turns_remaining": 2, "decoys": 1})
+		_miss(problems, state, [_roll(41)])
+		var rng := _rng(seed_value)
+		_follow(state, Strikes.choose_after_failure(state, WAIT, rng), rng)
+		_fields(problems, "after Wait It Out", state, {
+			"turn": 13, "hunter_active": true, "hunter_turns_remaining": 1, "decoys": 1, "detection": 92,
+		})
+		_follow(state, Archive.take_no_action(state, rng), rng)
+		_fields(problems, "at the end", state, {
+			"turn": 14, "decoys": 0, "detection": 92, "game_over": false,
+		})
+		_same(problems, "first line of turn 14", _lines(state, 14).front(), DECOY_LOST)
+		_same(problems, "out of time", _lines(state, 14).has(OUT_OF_TIME), false)
+
+		# Edge case 2: with neither a decoy nor the teleport, the same way is lost.
+		var lost := _hunted_state({"hunter_turns_remaining": 2})
+		_miss(problems, lost, [_roll(41)])
+		rng = _rng(seed_value)
+		_follow(lost, Strikes.choose_after_failure(lost, WAIT, rng), rng)
+		_follow(lost, Archive.take_no_action(lost, rng), rng)
+		_same(problems, "no decoy: first line of turn 14", _lines(lost, 14).front(), OUT_OF_TIME)
+		_detected(problems, "no decoy", lost, 14)
 	return _report(problems)
 
 
@@ -879,20 +910,20 @@ func test_after_one_miss_on_a_hunter_every_way_ends_in_detection() -> String:
 	return _report(problems)
 
 
-# H T39
+# H T39. A hit on the last turn is in time, with and without a decoy.
 func test_the_last_turn_against_a_hunter() -> String:
 	var problems := []
 	for weapon in STRIKES:
-		for seed_value in range(1, ANY_SEEDS + 1):
-			var saved := _hunted_state({"hunter_turns_remaining": 1})
-			_follow(saved, _hit_hunter(problems, saved, weapon), _rng(seed_value))
-			_fields(problems, "no decoy", saved, {"turn": 13, "detection": 90, "game_over": false})
-			_same(problems, "no decoy: out of time", _lines(saved, 13).has(OUT_OF_TIME), false)
-			var lost := _hunted_state({"hunter_turns_remaining": 1, "decoys": 1})
-			_follow(lost, _hit_hunter(problems, lost, weapon), _rng(seed_value))
-			_same(problems, "one decoy: first line of turn 13", _lines(lost, 13)[0], OUT_OF_TIME)
-			_same(problems, "one decoy: decoys", lost.decoys, 0)
-			_detected(problems, "one decoy", lost, 13)
+		for decoys in [0, 1]:
+			for seed_value in range(1, ANY_SEEDS + 1):
+				var label := "%s, %d decoys" % [weapon, decoys]
+				var state := _hunted_state({"hunter_turns_remaining": 1, "decoys": decoys})
+				_follow(state, _hit_hunter(problems, state, weapon), _rng(seed_value))
+				_fields(problems, label, state, {
+					"turn": 13, "detection": 90, "game_over": false, "decoys": decoys,
+				})
+				for line in [OUT_OF_TIME, DECOY_LOST]:
+					_same(problems, "%s: '%s'" % [label, line], _lines(state, 13).has(line), false)
 	return _report(problems)
 
 
