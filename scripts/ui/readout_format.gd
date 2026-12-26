@@ -19,9 +19,10 @@ const HUNTER_TITLE_COLOR := Color.RED
 
 
 ## The readout of an ordinary signal or a Hunter. `readout` has the keys of
-## signals.md R12, the blocks those of reconnaissance.md R10. A block that is not
-## shown is empty.
-static func signal_bbcode(readout: Dictionary, probe_block: Dictionary, spy_block: Dictionary) -> String:
+## signals.md R12, the verified block those of analyzer.md R11, and the probe's and the
+## spy's those of reconnaissance.md R10. A block that is not shown is empty.
+static func signal_bbcode(readout: Dictionary, verified_block: Dictionary,
+		probe_block: Dictionary, spy_block: Dictionary) -> String:
 	var lines := PackedStringArray()
 	if readout["hunter_banner"] != "":
 		lines.append(_bold_colored(readout["hunter_banner"], BANNER_COLOR))
@@ -38,16 +39,20 @@ static func signal_bbcode(readout: Dictionary, probe_block: Dictionary, spy_bloc
 			_colored(readout["technosignature"], TECHNOSIGNATURE_INDEX_COLOR)))
 	lines.append("[i]%s[/i]" % _escape(readout["operator_note"]))
 
+	if not verified_block.is_empty():
+		lines.append("")
+		lines.append(_bold_colored(verified_block["heading"], HEADING_COLOR))
+		lines.append(_line("Verified modulation", _escape(verified_block["modulation"])))
+		lines.append(_line("Technosignature", _colored(verified_block["technosignature"],
+				CIVILIZATION_COLOR if verified_block["is_civilization"] else NATURAL_COLOR)))
 	if not probe_block.is_empty():
 		lines.append("")
 		lines.append_array(_common_block_lines(probe_block))
 		if probe_block["suggestion"] != "":
-			lines.append(_line("Threat profile", _escape(probe_block["suggestion"])))
+			lines.append(_line("Observed traits", _escape(probe_block["suggestion"])))
 	if not spy_block.is_empty():
 		lines.append("")
 		lines.append_array(_common_block_lines(spy_block))
-		lines.append(_line("Threat profile", _colored(spy_block["threat_profile"],
-				THREAT_COLOR if spy_block["is_threat"] else NO_THREAT_COLOR)))
 		lines.append(_line("Observed traits", _escape(spy_block["traits"])))
 	return "\n".join(lines)
 
@@ -74,14 +79,12 @@ static func panel_title(choice_pending: bool, hunter_active: bool, hunter_turns:
 	return {"text": "Signal Analysis", "color": null}
 
 
-## The lines that both intel blocks begin with.
+## The lines that the probe's and the spy's blocks begin with.
 static func _common_block_lines(block: Dictionary) -> PackedStringArray:
 	return PackedStringArray([
 		_bold_colored(block["heading"], HEADING_COLOR),
-		_line("Origin verified", _escape(block["origin"])),
-		_line("Verified modulation", _escape(block["modulation"])),
-		_line("Technosignature", _colored(block["technosignature"],
-				CIVILIZATION_COLOR if block["is_civilization"] else NATURAL_COLOR)),
+		_line("Threat profile", _colored(block["threat_profile"],
+				THREAT_COLOR if block["is_threat"] else NO_THREAT_COLOR)),
 	])
 
 
