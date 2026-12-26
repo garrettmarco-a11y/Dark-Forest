@@ -141,6 +141,12 @@ Stealth Probe never raises detection (`hub/decisions.md`, "Reconnaissance and th
 intel readout"). Their tooltips below are changed to match. Their prices,
 prerequisites and bonuses are the prototype's.
 
+**The tooltip of Advanced Decoys differs from the prototype's too.** The
+prototype's describes a decoy that is spent by a strike on a Hunter. Here a decoy
+is spent when a Hunter's countdown runs out: the Hunter takes it and leaves, and a
+strike on a Hunter spends none (`hub/decisions.md`, "The oddities, settled";
+`hunters.md` R7 and R8). Its price, prerequisite and effect are the prototype's.
+
 The tooltip text of each, word for word:
 
 | Group | Upgrade id | `tooltip` |
@@ -158,13 +164,14 @@ The tooltip text of each, word for word:
 | `DIMENSIONAL_COLLAPSE` | `VOID` | Void tuning: +12% effectiveness, −15% universe stability damage. |
 | `DIMENSIONAL_COLLAPSE` | `OBLIVION` | Oblivion yield: +18% effectiveness (stacks), −30% stability damage. |
 | `CORE_SYSTEMS` | `IMPROVED_CLOAKING` | Reduces detection gained from offensive actions by 10%. |
-| `CORE_SYSTEMS` | `ADVANCED_DECOYS` | Unlocks construction of high-energy decoys that can absorb Hunter strikes. |
+| `CORE_SYSTEMS` | `ADVANCED_DECOYS` | Unlocks construction of high-energy decoys. A decoy saves you when a Hunter's time runs out. |
 | `CORE_SYSTEMS` | `EMERGENCY_TELEPORT` | One-time emergency displacement — breaks Hunter lock at a loyalty cost. |
 | `UNIQUE_SIGNALS` | `DECODE_GHOST_SIGNAL` | Decode the repeating echo from the destroyed system. |
 
 The minus sign is "−" (U+2212), not a hyphen, and the dash is "—" (U+2014).
 "Pre-positioned", "Mass-driver", "high-energy" and "One-time" have ordinary
-hyphens.
+hyphens. The apostrophe in "Hunter's" is the ordinary "'" (U+0027), not a curly
+one.
 
 ### R4. What research costs and earns
 
@@ -681,6 +688,7 @@ revealed set and threats remaining.
 | T55 | Edge case 14 | As the first game of T38, the signal `MATHEMATICAL`, threats remaining 1, the ghost project's progress (a) 1, (b) 2, (c) 0; right answer, then strike, and let the turn start | (a) After the answer threats 1; turn 13, not over, threats 1, the Nemesis line on turn 13. (b) After the answer threats 2, the Nemesis line on turn 12; turn 13, not over, threats 1. (c) Over on turn 13, Mission Complete, the project not owned. |
 | T56 | R10, R12 (D) | **No upgrade gives the probe a detection increase.** Turn 6, detection 20, internal stability 80, resources 850, a hostile and powerful civilization without traits at distance 50. Use the Stealth Probe once with a seed that hits and once with one that fails, in fresh games, each with (a) nothing owned, (b) Improved Cloaking, (c) Cloaked and Phantom, (d) every upgrade except Decode Ghost Signal | Detection exactly 20 after each of the eight uses |
 | T57 | R3, R10, R11 | Read the data of the three Stealth Probe upgrades, and the probe's detection multiplier (D) with each set of them that the prerequisites allow | None has a `detection_multiplier`. No tooltip contains the word "detection", in any case. Cloaked's and Phantom's are the texts of R3. The multiplier is 1.0 every time. |
+| T58 | R3 | Read the tooltip of `CORE_SYSTEMS` with `ADVANCED_DECOYS` from the data | Exactly `Unlocks construction of high-energy decoys. A decoy saves you when a Hunter's time runs out.`, with U+0027 as the apostrophe and an ordinary hyphen in "high-energy" |
 
 The Stage 2 acceptance line of `hub/roadmap.md` on a right answer, as far as it
 concerns research:
@@ -706,6 +714,7 @@ concerns research:
 10. **Progress is 0 when nothing is in progress.** The prototype leaves it at 3 after the last item, where nothing reads it.
 11. **A right answer on the analyzer takes one turn off the project in progress** (R7), and an upgrade can become owned in the middle of a turn that way. The prototype's reward for a right answer belongs to the research economy that is gone, and moves no project on (`_on_decipher_guess`). (`hub/decisions.md`, "One resource" and "The scope and the frequency analyzer".)
 12. **The Stealth Probe's upgrades no longer reduce detection, and Improved Cloaking does not concern the probe** (R3, R10, R12). A probe never raises detection. In the prototype it can add 30, 10 or 8 on a success and 20 on a failure, Cloaked multiplies the rolled part by 0.75 and Phantom by 0.5, and their tooltips say so. Both keep their price, prerequisite and effectiveness, and their tooltips lose the words about detection. (`hub/decisions.md`, "Reconnaissance and the intel readout", changed by the owner on 2026-12-26.)
+13. **The tooltip of Advanced Decoys says what a decoy does now** (R3). The prototype's is `Unlocks construction of high-energy decoys that can absorb Hunter strikes.`, which describes its own rule: there a strike that hits a Hunter uses up a decoy. Here a decoy is spent when a Hunter's time runs out, and a strike spends none. The upgrade's price, prerequisite and effect are unchanged. (`hub/decisions.md`, "The oddities, settled".)
 
 ## Open questions
 
@@ -720,3 +729,4 @@ Each has a default, which is what this spec says and what gets built.
 7. **`hub/decisions.md` says the ghost project stays revealed in the prototype's next game**, while the copy in `reference/` resets it (Differences, 3). Default: build what the decision asks for. The result is the same either way.
 8. **Should a turn taken off a project be logged?** Default: no. The answer's own lines say it was right, and the turns left on the button and the status row show the rest. A project that finishes has its completion line as always.
 9. **Are Cloaked and Phantom still worth 100 and 300 resources** now that they give effectiveness only? Default: keep the prices, as Stage 2b changes no other number.
+10. **Are the new words of the Advanced Decoys tooltip right?** The decision gives none. Default: `Unlocks construction of high-energy decoys. A decoy saves you when a Hunter's time runs out.` (R3).
