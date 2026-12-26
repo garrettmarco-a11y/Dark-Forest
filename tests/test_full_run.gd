@@ -262,8 +262,8 @@ func test_policy_follows_each_line_of_r10() -> String:
 # --- The steps of the sensible policy ---
 
 ## The start the spec gives for the tests of the steps, with this many of the list owned.
-func _steps_state(resources: float, owned: int = SENSIBLE_UPGRADES.size()) -> GameState:
-	var state := GameState.new()
+func _steps_state(resources: float, owned: int = SENSIBLE_UPGRADES.size(),
+		state: GameState = GameState.new()) -> GameState:
 	state.turn = 12
 	state.current_signal = _signal(&"GAS_GIANT", &"NATURAL")
 	state.internal_stability = 100
@@ -414,17 +414,59 @@ func test_t48_each_step_reads_afresh() -> String:
 	])
 
 
-## Before the first New Game every action is refused, so each step that is attempted
-## must be reported.
+## Before the first New Game the game refuses every action. In each state only the step
+## named is attempted, so no other step can report the refusal in its place. The steps are
+## called alone, because the fixed policy's action would be refused too.
 func test_refused_step_is_reported() -> String:
-	var police := _bare_state(850.0, 100)
+	var police := _steps_state(850.0)
+	police.secret_police_active = false
 	var scramblers := _steps_state(850.0)
 	scramblers.internal_stability = 10
 	var states := {"police": police, "scramblers": scramblers, "research": _steps_state(850.0, 0)}
 	for step in states:
 		states[step].turn = 0
-		if _play(SENSIBLE, states[step], _rng(1)):
+		if _take_sensible_steps(states[step]):
 			return "%s: the refusal was not reported" % step
+	return ""
+
+
+## Takes back the first thing done to it, as soon as that is logged, by setting these
+## fields again. To the policy that step was refused, while the game goes on accepting
+## actions. No real state does this: what refuses a step there refuses every action.
+class UndoingState extends GameState:
+	var undo := {}
+
+	func add_log(message: String) -> void:
+		super(message)
+		for field in undo:
+			set(field, undo[field])
+		undo = {}
+
+
+## The fixed policy's action would be accepted here, so only the step can fail the game.
+func test_refused_step_fails_the_game() -> String:
+	var no_research: Array = []
+	var cases := {
+		"police": {"secret_police_active": false},
+		"scramblers": {"scrambler_level": 0},
+		"research": {"current_research": no_research},
+	}
+	for step in cases:
+		for refused in [false, true]:
+			var state := UndoingState.new()
+			_steps_state(850.0, 0 if step == "research" else SENSIBLE_UPGRADES.size(), state)
+			if step == "police":
+				state.secret_police_active = false
+			elif step == "scramblers":
+				state.internal_stability = 10
+			if refused:
+				state.undo = cases[step]
+			var accepted := _play(SENSIBLE, state, _rng(1))
+			if accepted == refused:
+				return "%s, refused %s: accepted %s" % [step, refused, accepted]
+			var acted := _lines_of_turn(state, 12).has(NO_ACTION)
+			if acted == refused:
+				return "%s, refused %s: the fixed policy acted %s" % [step, refused, acted]
 	return ""
 
 
