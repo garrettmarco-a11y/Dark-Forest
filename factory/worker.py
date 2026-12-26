@@ -101,8 +101,16 @@ class GitHub:
         return code == 0, out[-500:]
 
 
+def planner_section(text):
+    """What a verifier wrote under the heading "## For the planner", or "" if there is nothing."""
+    m = re.search(r"^##\s+For the planner\s*$(.*?)(?=^##\s|^VERDICT:|\Z)", text, flags=re.M | re.S | re.I)
+    body = m.group(1).strip() if m else ""
+    return "" if re.fullmatch(r"(none|nothing|n/a|-)\.?", body, flags=re.I) else body
+
+
 class Worker:
     _proc = None
+    _note_ids = ()
     _lease_lost = threading.Event()
 
     def __init__(self, name, role, clone, cfg, coordinator, github=None, hidden_checks=None, log=print, auth=None):
@@ -191,6 +199,14 @@ class Worker:
             parts.append("The work is on this branch; compare it with origin/%s. End your reply with a line that "
                          "is exactly `VERDICT: pass` or `VERDICT: fail`." % self.cfg["base_branch"])
         elif self.role == "planner":
+            notes = self.c.planner_notes()
+            self._note_ids = [n["id"] for n in notes]
+            if notes:
+                parts.append("# Faults reported for the planner\n\nVerifiers found these while reviewing "
+                             "other orders. They were already in the game, so they did not fail those "
+                             "orders. Your role file says what to do with them.\n\n" + "\n\n".join(
+                                 "## From the review of order #%d (%s)\n\n%s" % (n["order_id"], n["title"], n["text"])
+                                 for n in notes))
             parts.append('End your reply with one ```json block holding a list of at most 10 orders, each '
                          '{"type": "spec|code|tool|game_session", "title": "...", "body": "..."}. '
                          'If every acceptance line of the current stage is already met, give an empty list.')
@@ -269,7 +285,10 @@ class Worker:
                 return "retry", "usage limit: " + text, cost
             return "crash", text, cost
         if self.role == "planner":
-            return self.finish_plan(text, cost)
+            outcome = self.finish_plan(text, cost)
+            if outcome[0] == "pass":  # the plan has seen them; do not hand them over twice
+                self.c.mark_planner_notes(self._note_ids)
+            return outcome
         if self.role == "verifier":
             return self.finish_review(order, text, cost)
         return self.finish_make(order, text, cost)
@@ -315,6 +334,9 @@ class Worker:
             ok, why = self.run_checks()  # plain code has the last word
             if not ok:
                 verdict, text = "fail", "The verifier passed it, but the checks fail.\n\n" + why
+        for_planner = planner_section(text)
+        if for_planner:
+            self.c.add_planner_note(order["id"], for_planner)
         number = self.gh.find_pr(order["branch"])
         if number:
             self.gh.review(number, "Verifier %s: **%s**\n\n%s" % (self.name, verdict, text[-6000:]))

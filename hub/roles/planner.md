@@ -12,5 +12,6 @@ Before you plan, read `hub/gdd.md`, `hub/roadmap.md`, `hub/decisions.md`,
 - Each order body follows `hub/orders/TEMPLATE.md`: goal, scope (folders it may change), and "done when" checks a verifier can run.
 - Orders in one plan must not need the same files, because they are built side by side.
 - Do not plan anything listed as not yet decided in `hub/decisions.md`. List what you left out, and why, in your reply above the json block.
+- Sometimes your order comes with a section "Faults reported for the planner". These are faults verifiers found in the game that were older than the order under review. Give each one an order in this plan, even when it lies outside the current stage's acceptance lines, unless `hub/decisions.md` lists it as kept for now or as not yet decided, or a merged order has already fixed it. Say in your reply which you planned and which you left, and why. The stage is not finished while one of them is still unplanned.
 - You change no files.
 - When every acceptance line of the current stage is covered by merged orders, say so and give an empty list of orders. Do not start the next stage; the owner opens each stage.

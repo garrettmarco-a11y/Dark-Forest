@@ -81,7 +81,7 @@ Acceptance:
 Out of scope for Stage 1b: any other change to numbers, the oddities listed in
 `hub/decisions.md`, the scope, the analyzer, presentation.
 
-## Stage 2: the scope and the frequency analyzer (current)
+## Stage 2: the scope and the frequency analyzer (finished 2026-12-26)
 
 **Goal:** the modulation family becomes something the player reads from an
 animated scope and commits to on a frequency analyzer, and the analyzer, the
@@ -117,8 +117,31 @@ Acceptance:
 
 Out of scope for Stage 2: music, the title screen, console styling, any change to strikes, research prices or internal security, and the oddities listed in `hub/decisions.md`.
 
+## Stage 2b: a quiet, cheap probe (current)
+
+**Goal:** the Stealth Probe becomes worth using. It costs half as much and
+never raises detection. The rule and the reasons are in `hub/decisions.md`,
+"Reconnaissance and the intel readout".
+
+Order of work:
+
+1. **Specs.** Revise `reconnaissance.md` and `weapons.md`, and any other spec that states the probe's cost or its detection.
+2. **The rules.** The new base cost; no detection from a Stealth Probe on success or on failure; the constants that only served the probe's detection removed; the probe's two upgrade tooltips corrected.
+3. **The screen.** Nothing but the numbers it already shows.
+
+Acceptance:
+
+- `STEALTH_PROBE_BASE_COST` is 30, with a test. The cost still grows with distance and falls with Probe Logistics as before.
+- A Stealth Probe never changes detection: not on a success, not on a failure against a threat, not against a powerful target, with or without upgrades. Tests cover each case.
+- A Stealth Probe makes one random draw, for its hit. A test checks the draw count.
+- The Quantum Spy's cost, odds and detection are unchanged, on success and on failure.
+- The Cloaked and Phantom upgrades keep their effectiveness bonuses. Their tooltips no longer mention detection.
+- Both blocks of the balance check are still printed, and neither count changes, since neither policy probes.
+
+Out of scope for Stage 2b: any other number, a bonus to a strike that follows a probe, and the oddities listed in `hub/decisions.md`.
+
 ## Later stages
 
-- **Stage 3: presentation.** Title screen, music, console styling, game-over overlay.
-- **Stage 4: first changes after the playtest.** Whatever the owner's playtest of Stages 1 to 3 turns up, including the oddities listed in `hub/decisions.md`.
+- **Stage 3: the oddities.** The owner decides each item under "Oddities kept for now" in `hub/decisions.md`, and the rules change to match.
+- **Stage 4: presentation.** Title screen, music, console styling, game-over overlay.
 - **After that:** the galactic map; civilizations that develop and react; more technologies; diplomacy; crisis events; lore and endings.

@@ -110,7 +110,7 @@ noisier and can be misread. These two instruments are the game's signature look
 and feel, and the three sources of intelligence each tell a different thing:
 the analyzer what it is, the probe whether it is hostile, the spy its traits.
 
-### Presentation (Stage 3)
+### Presentation (Stage 4)
 
 Title screen, music, the dark console styling, the game-over overlay.
 

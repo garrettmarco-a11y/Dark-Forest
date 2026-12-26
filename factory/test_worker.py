@@ -21,8 +21,10 @@ prompt = sys.stdin.read()
 mode = os.environ.get("FAKE_MODE", "good")
 if "is exactly `VERDICT: pass`" in prompt:
     open("scratch.txt", "w").write("verifier scribble")
-    text = "Looked at it.\nVERDICT: " + ("fail" if mode == "reject" else "pass")
+    text = "Looked at it.\n" + ("## For the planner\n\nThe hidden button still acts.\n\n" if mode == "note" else "") \
+        + "VERDICT: " + ("fail" if mode == "reject" else "pass")
 elif "```json block" in prompt:
+    open(os.environ.get("FAKE_PROMPT_COPY", os.devnull), "w").write(prompt)
     text = "Plan.\n```json\n" + json.dumps([] if mode == "empty_plan" else [{"type": "code", "title": "planned", "body": "b"}]) + "\n```"
 else:
     os.makedirs("scripts", exist_ok=True)
@@ -171,6 +173,32 @@ class WorkerTest(unittest.TestCase):
         self.c.submit("plan", "plan the next step")
         self.assertEqual(self.worker("planner-1", "planner").step(), "done")
         self.assertEqual([o["title"] for o in self.c.list()], ["plan the next step", "planned"])
+
+    def test_a_fault_reported_for_the_planner_reaches_the_next_plan_once(self):
+        self.c.submit("code", "add feature")
+        self.worker("builder-1", "builder").step()
+        os.environ["FAKE_MODE"] = "note"
+        self.assertEqual(self.worker("verifier-1", "verifier").step(), "queued")  # it still passes
+        self.assertEqual(self.order()["stage"], 2)
+        os.environ["FAKE_MODE"] = "good"
+        seen = os.path.join(self.tmp, "prompt.txt")
+        os.environ["FAKE_PROMPT_COPY"] = seen
+        self.addCleanup(os.environ.pop, "FAKE_PROMPT_COPY", None)
+        self.c.submit("plan", "plan")
+        self.assertEqual(self.worker("planner-1", "planner").step(), "done")
+        prompt = open(seen).read()
+        self.assertIn("# Faults reported for the planner", prompt)
+        self.assertIn("From the review of order #1 (add feature)", prompt)
+        self.assertIn("The hidden button still acts.", prompt)
+        self.c.submit("plan", "plan again")
+        self.assertEqual(self.worker("planner-1", "planner").step(), "done")
+        self.assertNotIn("Faults reported for the planner", open(seen).read())
+
+    def test_the_planner_section_is_read_from_a_review(self):
+        from worker import planner_section
+        self.assertEqual(planner_section("x\n## For the planner\n\n- one\n- two\n\n## Checked\nok\nVERDICT: pass"), "- one\n- two")
+        self.assertEqual(planner_section("x\n## For the planner\nNone.\nVERDICT: pass"), "")
+        self.assertEqual(planner_section("no such heading\nVERDICT: fail"), "")
 
     def test_an_empty_plan_passes_and_says_nothing_is_left(self):
         os.environ["FAKE_MODE"] = "empty_plan"
