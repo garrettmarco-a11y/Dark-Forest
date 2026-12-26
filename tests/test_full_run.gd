@@ -36,7 +36,6 @@ const POLICIES := {
 const ENDINGS := {
 	&"MISSION_COMPLETE": ["Mission Complete", "VICTORY! All imminent threats neutralized."],
 	&"DETECTED": ["Detected", "DISASTER! A powerful civilization has detected you!"],
-	&"RESOURCES_EXHAUSTED": ["Resources Exhausted", "GAME OVER! You have exhausted your resources."],
 	&"UNIVERSE_COLLAPSE": ["Universe Collapse",
 		"UNIVERSE COLLAPSE TRIGGERED! Your actions have doomed everyone."],
 	&"FIRST_CONTACT": ["First Contact", "FIRST CONTACT! The probe responds with a message of peace."],

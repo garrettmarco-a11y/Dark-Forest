@@ -242,14 +242,13 @@ const ANOMALY_READOUTS: Dictionary[StringName, Array] = {
 
 const MISSION_COMPLETE := &"MISSION_COMPLETE"
 const DETECTED := &"DETECTED"
-const RESOURCES_EXHAUSTED := &"RESOURCES_EXHAUSTED"
 const UNIVERSE_COLLAPSE := &"UNIVERSE_COLLAPSE"
 const FIRST_CONTACT := &"FIRST_CONTACT"
 const NEW_PATH := &"NEW_PATH"
 
-## The first four are in the order the ending check tests them.
+## The first three are in the order the ending check tests them.
 const ENDINGS: Array[StringName] = [
-	MISSION_COMPLETE, DETECTED, RESOURCES_EXHAUSTED, UNIVERSE_COLLAPSE, FIRST_CONTACT, NEW_PATH,
+	MISSION_COMPLETE, DETECTED, UNIVERSE_COLLAPSE, FIRST_CONTACT, NEW_PATH,
 ]
 
 const ENDING_DETAILS: Dictionary[StringName, Dictionary] = {
@@ -263,12 +262,6 @@ const ENDING_DETAILS: Dictionary[StringName, Dictionary] = {
 		"title": "Detected",
 		"body": "A superior civilization has fixed your coordinates. There is no second chance in the dark.",
 		"log_line": "DISASTER! A powerful civilization has detected you!",
-		"victory": false,
-	},
-	RESOURCES_EXHAUSTED: {
-		"title": "Resources Exhausted",
-		"body": "Your empire can no longer fund the watch. The silence you kept breaks.",
-		"log_line": "GAME OVER! You have exhausted your resources.",
 		"victory": false,
 	},
 	UNIVERSE_COLLAPSE: {

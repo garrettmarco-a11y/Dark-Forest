@@ -1110,9 +1110,6 @@ const ENDINGS := {
 	&"DETECTED": ["Detected",
 		"A superior civilization has fixed your coordinates. There is no second chance in the dark.",
 		"DISASTER! A powerful civilization has detected you!"],
-	&"RESOURCES_EXHAUSTED": ["Resources Exhausted",
-		"Your empire can no longer fund the watch. The silence you kept breaks.",
-		"GAME OVER! You have exhausted your resources."],
 	&"UNIVERSE_COLLAPSE": ["Universe Collapse",
 		"Too many dimensional wounds. Reality unraveled — everyone loses.",
 		"UNIVERSE COLLAPSE TRIGGERED! Your actions have doomed everyone."],
@@ -1138,10 +1135,6 @@ func test_t32_each_ending() -> String:
 			_put_plain_signal(state)
 			state.detection = 90.0, "SIMPLE",
 			func(game: Game): game.submit_analyzer_answer(&"SIMPLE")],
-		&"RESOURCES_EXHAUSTED": [func(state: GameState):
-			_put_plain_signal(state)
-			state.resources = -7.5, "DoNothing",
-			func(game: Game): game.take_no_action()],
 		&"UNIVERSE_COLLAPSE": [func(state: GameState):
 			_put_plain_signal(state)
 			state.universe_stability = 5, "DimensionalCollapse",

@@ -988,9 +988,6 @@ func _ended_games() -> Array:
 	waited.choose_after_failure(&"WAIT_IT_OUT")
 	var misread := _turn_game(_m(), {"detection": 90.0})
 	misread.submit_analyzer_answer(WRONG)
-	# Resources below 0 are set directly, as play cannot reach them.
-	var poor := _turn_game(_g(), {"resources": -7.5})
-	Turn.start(poor.state, poor.rng)
 	var collapsed := _turn_game(_g(), {"universe_stability": 5})
 	collapsed.use_weapon(&"DIMENSIONAL_COLLAPSE")
 	var probe := _anomaly(&"SPY_PROBE")
@@ -1002,7 +999,7 @@ func _ended_games() -> Array:
 	entered.choose_anomaly(&"INVESTIGATE")
 	return [
 		[&"MISSION_COMPLETE", hit], [&"DETECTED", exposed], [&"DETECTED", waited],
-		[&"DETECTED", misread], [&"RESOURCES_EXHAUSTED", poor], [&"UNIVERSE_COLLAPSE", collapsed],
+		[&"DETECTED", misread], [&"UNIVERSE_COLLAPSE", collapsed],
 		[&"FIRST_CONTACT", contacted], [&"NEW_PATH", entered],
 	]
 

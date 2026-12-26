@@ -42,9 +42,6 @@ const ENDINGS := {
 	&"DETECTED": ["Detected", false,
 		"A superior civilization has fixed your coordinates. There is no second chance in the dark.",
 		"DISASTER! A powerful civilization has detected you!"],
-	&"RESOURCES_EXHAUSTED": ["Resources Exhausted", false,
-		"Your empire can no longer fund the watch. The silence you kept breaks.",
-		"GAME OVER! You have exhausted your resources."],
 	&"UNIVERSE_COLLAPSE": ["Universe Collapse", false,
 		"Too many dimensional wounds. Reality unraveled — everyone loses.",
 		"UNIVERSE COLLAPSE TRIGGERED! Your actions have doomed everyone."],
@@ -942,19 +939,18 @@ func test_rolls_of_taking_no_action() -> String:
 
 # --- Endings (R6, R7) ---
 
-# T19. The state is set directly, as ordinary play cannot reach it: every action is
-# refused when it cannot be afforded, so resources never fall below 0.
-func test_resources_exhausted() -> String:
+# T19 (d). The resources are set directly, as play cannot reach them: every purchase is
+# refused when it cannot be afforded, so resources never go below 0.
+func test_t19_a_turn_with_resources_below_0_goes_on() -> String:
 	var problems := []
-	for case in [[-7.5, -0.5, true], [-7.0, 0.0, false], [-8.0, -1.0, true]]:
+	for seed_value in range(1, 31):
+		var label := "seed %d" % seed_value
 		var state := _state()
-		state.resources = case[0]
-		_start(state, _rng(1))
-		_fields(problems, "from %s" % case[0], state, {
-			"resources": case[1], "game_over": case[2], "turn": 13,
+		state.resources = -8.0
+		_start(state, _rng(seed_value))
+		_fields(problems, label, state, {
+			"turn": 13, "resources": -1.0, "game_over": false, "ending": &"",
 		})
-		if case[2]:
-			_ended(problems, "from %s" % case[0], state, &"RESOURCES_EXHAUSTED")
 	return "; ".join(problems)
 
 
