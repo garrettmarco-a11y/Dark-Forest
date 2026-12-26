@@ -117,7 +117,7 @@ Acceptance:
 
 Out of scope for Stage 2: music, the title screen, console styling, any change to strikes, research prices or internal security, and the oddities listed in `hub/decisions.md`.
 
-## Stage 2b: a quiet, cheap probe (current)
+## Stage 2b: a quiet, cheap probe (finished 2026-12-26)
 
 **Goal:** the Stealth Probe becomes worth using. It costs half as much and
 never raises detection. The rule and the reasons are in `hub/decisions.md`,
@@ -140,8 +140,31 @@ Acceptance:
 
 Out of scope for Stage 2b: any other number, a bonus to a strike that follows a probe, and the oddities listed in `hub/decisions.md`.
 
+## Stage 3: the oddities (current)
+
+**Goal:** three things the prototype did by accident are put right. The rules
+are in `hub/decisions.md`, "The oddities, settled".
+
+Order of work:
+
+1. **Specs.** Revise `hunters.md` and `internal_security.md` (the decoy), `internal_security.md` (stability after the secret police), `turn_and_endings.md` and `main_screen.md` (five endings), and any other spec that mentions these.
+2. **The rules**, with the numbers in `scripts/sim/balance.gd`.
+3. **The screen:** only what follows from the rules (the game-over messages; the decoy's log lines).
+
+Acceptance:
+
+- **Decoy.** When a Hunter's countdown runs out and the player has a decoy, one decoy is spent, the Hunter is gone, detection does not change, the game goes on, and the log says so. With no decoy the game ends as Detected, as before.
+- A successful strike on a Hunter destroys the Hunter whether or not the player has decoys, and spends none.
+- A decoy still costs `DECOY_COST` and still needs Advanced Decoys.
+- **Stability.** With the secret police established, internal stability falls each turn by a whole number drawn evenly from `SECRET_POLICE_DECAY_MIN` (0) to `SECRET_POLICE_DECAY_MAX` (1). Without them it falls as before. Establishing them still gives its one-time bonus.
+- **Endings.** There are five: Mission Complete, Detected, Universe Collapse, First Contact, A New Path. "Resources Exhausted" is gone from the rules, the ids, the screen, the specs and the tests. A test checks that the scripts and scenes no longer name it.
+- Resources can still never go below zero; the test that shows every purchase is refused when it cannot be afforded stays.
+- The balance check still prints both blocks. The fixed policy's counts do not change. The sensible policy's may, because it establishes the secret police; the order that changes stability records the new counts in its ledger entry.
+- Every earlier test that does not concern these three rules still passes.
+
+Out of scope for Stage 3: the Quantum Spy (see "Not yet decided"), any other number, presentation.
+
 ## Later stages
 
-- **Stage 3: the oddities.** The owner decides each item under "Oddities kept for now" in `hub/decisions.md`, and the rules change to match.
 - **Stage 4: presentation.** Title screen, music, console styling, game-over overlay.
 - **After that:** the galactic map; civilizations that develop and react; more technologies; diplomacy; crisis events; lore and endings.
