@@ -3,8 +3,6 @@ extends RefCounted
 ## number, test_turn_t* those of hub/specs/turn_and_endings.md that concern an answer.
 ## Expected numbers and texts are literals copied from the specs.
 ##
-## Left out, for the order that changes the base readout and the intel: the base readout's
-## modulation line in T13, T15, T20, T31, T34 and T36, and all of T35 (probe and spy).
 ## Elsewhere: T39 in test_sources.gd, the constants of T1 also in test_balance.gd; of
 ## turn_and_endings.md T1, T2, T10 and T51 in test_turn.gd, T59 in test_sources.gd, T60 and
 ## the spectra of T58 in test_full_run.gd.
@@ -17,6 +15,8 @@ const Helpers := preload("res://tests/helpers.gd")
 const PRECISION := [&"RELATIVISTIC_STRIKE", &"PRECISION"]
 const LOGISTICS := [&"RELATIVISTIC_STRIKE", &"LOGISTICS"]
 const TELEPORT_UPGRADE := [&"CORE_SYSTEMS", &"EMERGENCY_TELEPORT"]
+const PROBE := &"STEALTH_PROBE"
+const SPY := &"QUANTUM_SPY"
 const GHOST_PROJECT := [&"UNIQUE_SIGNALS", &"DECODE_GHOST_SIGNAL"]
 
 const LABELS := {
@@ -51,6 +51,7 @@ const NEMESIS := "The signal is a plea from a dead world, revealing the location
 const DISASTER := "DISASTER! A powerful civilization has detected you!"
 const VICTORY := "VICTORY! All imminent threats neutralized."
 const HEADING := "── DECIPHERED INTELLIGENCE ──"
+const UNRESOLVED := "unresolved"
 
 ## What the ending Detected changes in the state, apart from the log.
 const DETECTED := {
@@ -127,6 +128,7 @@ func _game(target: SignalData, fields := {}, seed_value := 1) -> Game:
 	state.detection = 20.0
 	state.resources = 500.0
 	state.current_signal = target
+	state.current_estimate = &"MODERATE"
 	for field in fields:
 		state.set(field, fields[field])
 	return game
@@ -247,6 +249,21 @@ func _block(type_name: String, civilization: bool) -> Dictionary:
 		"technosignature": "CONFIRMED — artificial origin" if civilization \
 				else "NOT DETECTED — natural",
 	}
+
+
+## The base readout of the signal on the scope. Also collects its texts.
+func _readout(state: GameState) -> Dictionary:
+	var result := Signals.readout(state.current_signal,
+			Archive.is_catalogued(state, state.current_signal), state.current_estimate,
+			state.analyzer_verified)
+	for value in result.values():
+		_texts[str(value)] = true
+	return result
+
+
+## What the base readout gives as the modulation family.
+func _modulation(problems: Array, label: String, game: Game, expected: String) -> void:
+	_same(problems, label + ": modulation family", _readout(game.state)["modulation_family"], expected)
 
 
 func _is_ordinary(state: GameState) -> bool:
@@ -443,16 +460,20 @@ func test_t12_a_game_with_right_answers_goes_as_one_without() -> String:
 
 # --- A right answer (R8, R11) ---
 
-# T13, without the base readout's modulation line.
 func test_t13_right_answer() -> String:
 	var problems := []
 	var game := _game(_m())
 	_same(problems, "block before", AnalyzerScript.verified_block(game.state), {})
+	_modulation(problems, "before", game, UNRESOLVED)
+	var readout := _readout(game.state)
 	_answer(problems, "right", game, RIGHT, &"PLAYER_ACTS", {"analyzer_verified": true},
 			[SUCCESS % "Mathematical sequences", CIVILIZATION])
 	_same(problems, "attempts", game.state.analyzer_attempts_left, 2)
 	_same(problems, "block", AnalyzerScript.verified_block(game.state),
 			_block("Mathematical sequences", true))
+	# The modulation family is all that changes in the base readout.
+	readout["modulation_family"] = "Mathematical sequences"
+	_same(problems, "readout", _readout(game.state), readout)
 	return _result(problems)
 
 
@@ -466,17 +487,18 @@ func test_t14_right_answer_on_a_natural_source() -> String:
 	return _result(problems)
 
 
-# T15, without the base readout's modulation line.
 func test_t15_every_modulation() -> String:
 	var problems := []
 	for type: StringName in ORDINARY:
 		var target := _m(type)
 		target.is_civilization = true
 		var game := _game(target)
+		_modulation(problems, "%s, before" % type, game, UNRESOLVED)
 		_answer(problems, type, game, type, &"PLAYER_ACTS", {"analyzer_verified": true},
 				[SUCCESS % ORDINARY[type], CIVILIZATION])
 		_same(problems, "%s: block" % type, AnalyzerScript.verified_block(game.state),
 				_block(ORDINARY[type], true))
+		_modulation(problems, "%s, after" % type, game, ORDINARY[type])
 	return _result(problems)
 
 
@@ -551,13 +573,13 @@ func test_t19_right_answer_at_full_detection() -> String:
 
 # --- A wrong answer (R9) ---
 
-# T20, without the base readout's modulation line.
 func test_t20_wrong_answer() -> String:
 	var problems := []
 	var game := _game(_m())
 	_answer(problems, "wrong", game, WRONG, &"PLAYER_ACTS",
 			{"analyzer_attempts_left": 1, "detection": 30.0}, [MISMATCH])
 	_same(problems, "block", AnalyzerScript.verified_block(game.state), {})
+	_modulation(problems, "after", game, UNRESOLVED)
 	_open(problems, "after", game, 1)
 	_same(problems, "second spectrum", AnalyzerScript.view(game.state)["bands"],
 			AnalyzerScript.spectrum(_m(), 2))
@@ -727,7 +749,6 @@ func _teleport(game: Game) -> void:
 	game.emergency_teleport()
 
 
-# T31, without the base readout's modulation line.
 func test_t31_a_new_signal_opens_it_again() -> String:
 	var problems := []
 	for answers: Array in [[RIGHT], [WRONG, WRONG]]:
@@ -739,6 +760,8 @@ func test_t31_a_new_signal_opens_it_again() -> String:
 				for answer: StringName in answers:
 					game.submit_analyzer_answer(answer)
 				_same(problems, label + ": closed before", AnalyzerScript.view(game.state)["is_open"], false)
+				_modulation(problems, label + ", before", game,
+						"Mathematical sequences" if answers == [RIGHT] else UNRESOLVED)
 				go_on.call(game)
 				_same(problems, label + ": turn", game.state.turn, 1 if go_on == _new_game else 7)
 				if not _is_ordinary(game.state):
@@ -746,6 +769,7 @@ func test_t31_a_new_signal_opens_it_again() -> String:
 				seen += 1
 				_same(problems, label + ": verified", game.state.analyzer_verified, false)
 				_same(problems, label + ": block", AnalyzerScript.verified_block(game.state), {})
+				_modulation(problems, label + ", after", game, UNRESOLVED)
 				_open(problems, label, game, 2)
 			_same(problems, label + ": ordinary signals seen", seen > 0, true)
 	return _result(problems)
@@ -783,7 +807,6 @@ func test_t33_echo_decay_is_always_wrong() -> String:
 
 # --- What the interface is told (R10) ---
 
-# T34, without the base readout.
 func test_t34_nothing_names_the_modulation() -> String:
 	var problems := []
 	var all_answers := {}
@@ -794,8 +817,9 @@ func test_t34_nothing_names_the_modulation() -> String:
 			_same(problems, "keys", view.keys(),
 					["is_open", "refusal", "attempts_left", "bands", "answers"])
 			all_answers[str(view["answers"])] = true
-			var texts := [str(view), str(AnalyzerScript.verified_block(game.state)),
-					str(game.state.log_entries)]
+			_modulation(problems, "%s, %d attempts left" % [type, attempts], game, UNRESOLVED)
+			var texts := [str(view), str(_readout(game.state)),
+					str(AnalyzerScript.verified_block(game.state)), str(game.state.log_entries)]
 			for text: String in texts:
 				for display_name: String in ORDINARY.values() + ["Repeating Echo"]:
 					if text.containsn(display_name):
@@ -806,7 +830,53 @@ func test_t34_nothing_names_the_modulation() -> String:
 	return _result(problems)
 
 
-# T36, without the base readout.
+# Neither weapon changes the analyzer, nor it them, whichever comes first.
+func test_t35_probe_and_spy_do_not_mix_with_the_analyzer() -> String:
+	var problems := []
+	var probe := {
+		"heading": "── STEALTH PROBE INTEL ──", "is_threat": false,
+		"threat_profile": "no hostile indicators", "suggestion": "",
+	}
+	var spy := {
+		"heading": "── QUANTUM SPY INTEL ──", "is_threat": false,
+		"threat_profile": "no hostile indicators", "traits": "none observed",
+	}
+	var both := {PROBE: &"SUCCEEDED", SPY: &"SUCCEEDED"}
+	var verified := _block("Mathematical sequences", true)
+
+	var game := _game(_m(), {"recon_states": both.duplicate()})
+	for label in ["before the answer", "after the answer"]:
+		_same(problems, "probe " + label, Reconnaissance.probe_block(game.state), probe)
+		_same(problems, "spy " + label, Reconnaissance.spy_block(game.state), spy)
+		_same(problems, "states " + label, game.state.recon_states, both)
+		if label == "before the answer":
+			_answer(problems, "right", game, RIGHT, &"PLAYER_ACTS", {"analyzer_verified": true},
+					[SUCCESS % "Mathematical sequences", CIVILIZATION])
+	_same(problems, "verified block", AnalyzerScript.verified_block(game.state), verified)
+
+	# The answer first. Each weapon rolls its increase, then hits 60 and 80 or less.
+	var seed_value := Helpers.seed_for([
+		{"randf": [0.0, 0.3]}, {"randi": [1, 100], "in": [1, 60]},
+		{"randf": [0.0, 0.3]}, {"randi": [1, 100], "in": [1, 80]},
+	])
+	if seed_value == -1:
+		return "no seed for two successes"
+	var other := _game(_m(), {}, seed_value)
+	other.submit_analyzer_answer(RIGHT)
+	for weapon: StringName in [PROBE, SPY]:
+		_same(problems, "%s: refusal" % weapon, Reconnaissance.use_refusal(other.state, weapon), &"")
+		_same(problems, "%s: outcome" % weapon, other.use_weapon(weapon), &"PLAYER_ACTS")
+		_same(problems, "%s: state" % weapon, other.state.recon_states[weapon], &"SUCCEEDED")
+		_same(problems, "%s: verified" % weapon, other.state.analyzer_verified, true)
+		_same(problems, "%s: attempts" % weapon, other.state.analyzer_attempts_left, 2)
+		_same(problems, "%s: verified block" % weapon,
+				AnalyzerScript.verified_block(other.state), verified)
+		_modulation(problems, weapon, other, "Mathematical sequences")
+	_same(problems, "probe, answer first", Reconnaissance.probe_block(other.state), probe)
+	_same(problems, "spy, answer first", Reconnaissance.spy_block(other.state), spy)
+	return _result(problems)
+
+
 func test_t36_same_signature_different_spectrum() -> String:
 	var problems := []
 	var other := _m()
@@ -818,6 +888,8 @@ func test_t36_same_signature_different_spectrum() -> String:
 	var game := _game(_m())
 	Archive.catalogue(game.state, _m())
 	_same(problems, "block of a catalogued signature", AnalyzerScript.verified_block(game.state), {})
+	_same(problems, "catalogued in the readout", _readout(game.state)["catalogued"], true)
+	_modulation(problems, "catalogued", game, UNRESOLVED)
 	_open(problems, "catalogued", game, 2)
 	return _result(problems)
 
