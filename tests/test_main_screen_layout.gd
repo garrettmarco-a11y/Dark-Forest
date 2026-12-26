@@ -1,7 +1,7 @@
 extends RefCounted
 ## Each method starting with "test_" returns "" to pass, or a message to fail.
-## Names and texts are literals copied from hub/specs/. Only T39 adds the scene to
-## the scene tree. In the other tests _ready does not run and nothing is laid out.
+## Names and texts are literals copied from hub/specs/. Only T39 and
+## scope.md T20 add the scene to the scene tree. In the other tests _ready does not run and nothing is laid out.
 
 const SCENE := "res://scenes/main_screen.tscn"
 
@@ -16,7 +16,15 @@ const REGIONS := {
 	"Meters/UniverseMeter": ["Heading", "Bar", "ValueLabel"],
 	"Meters/InternalMeter": ["Heading", "Bar", "ValueLabel"],
 	"Centre": ["SignalPanel", "ActionsPanel", "LogPanel"],
-	"Centre/SignalPanel": ["SignalTitle", "Readout"],
+	"Centre/SignalPanel": ["TitleRow", "SignalBody"],
+	"Centre/SignalPanel/TitleRow": ["SignalTitle", "OpenAnalyzer"],
+	"Centre/SignalPanel/SignalBody": ["Scope", "Readout", "AnalyzerPanel"],
+	"Centre/SignalPanel/SignalBody/AnalyzerPanel": [
+		"AnalyzerTitle", "CloseAnalyzer", "AttemptsLabel", "Spectrum", "Answers",
+	],
+	"Centre/SignalPanel/SignalBody/AnalyzerPanel/Answers": [
+		"NATURAL", "SIMPLE", "COMPLEX", "MATHEMATICAL", "BROADCAST", "REPEATING_ECHO",
+	],
 	"Centre/ActionsPanel": ["Heading", "ActionButtons", "ChoiceButtons"],
 	"Centre/ActionsPanel/ActionButtons": [
 		"DoNothing", "DoNothingDetail", "QuantumSpy", "QuantumSpyDetail",
@@ -51,6 +59,15 @@ const TEXTS := {
 	"DetectionMeter/Heading": "Detection Level",
 	"UniverseMeter/Heading": "Universe Stability",
 	"InternalMeter/Heading": "Internal Stability",
+	"OpenAnalyzer": "Open Frequency Analyzer",
+	"AnalyzerTitle": "Frequency Analysis — match the peak pattern",
+	"CloseAnalyzer": "Close Analyzer",
+	"Answers/NATURAL": "Natural noise",
+	"Answers/SIMPLE": "Simple pulse",
+	"Answers/COMPLEX": "Complex beat",
+	"Answers/MATHEMATICAL": "Stepped math",
+	"Answers/BROADCAST": "Broadcast",
+	"Answers/REPEATING_ECHO": "Echo decay",
 	"ActionsPanel/Heading": "Operations",
 	"DoNothing": "Do Nothing",
 	"QuantumSpy": "Quantum Spy",
@@ -83,6 +100,7 @@ const STAND_INS := {
 	"UniverseMeter/ValueLabel": "Stability: —",
 	"InternalMeter/ValueLabel": "Loyalty: —",
 	"SignalTitle": "Signal: —",
+	"AttemptsLabel": "Attempts remaining: — · Wrong match raises detection",
 	"DoNothingDetail": "—",
 	"QuantumSpyDetail": "Cost: —\nEffectiveness: —",
 	"StealthProbeDetail": "Cost: —\nEffectiveness: —",
@@ -106,6 +124,8 @@ const EMPTY := ["Readout", "LogText", "GameOverTitle", "GameOverText"]
 
 ## Every button of the scene by itself, in tree order.
 const BUTTONS := [
+	"OpenAnalyzer", "CloseAnalyzer",
+	"NATURAL", "SIMPLE", "COMPLEX", "MATHEMATICAL", "BROADCAST", "REPEATING_ECHO",
 	"DoNothing", "QuantumSpy", "StealthProbe", "RelativisticStrike", "DimensionalCollapse",
 	"Scramblers", "SecretPolice", "RetrievalTeam", "BuildDecoy", "EmergencyTeleport",
 	"NewGameButton",
@@ -121,7 +141,7 @@ const GROUP_TITLES := {
 }
 
 const HIDDEN := [
-	"ChoiceButtons", "BuildDecoy", "BuildDecoyDetail", "EmergencyTeleport",
+	"OpenAnalyzer", "AnalyzerPanel", "ChoiceButtons", "BuildDecoy", "BuildDecoyDetail", "EmergencyTeleport",
 	"EmergencyTeleportDetail", "SpecialProjects", "GameOver",
 ]
 
@@ -192,6 +212,22 @@ func test_every_named_node_is_in_its_region() -> String:
 				if _nearest(parent, wanted) == null:
 					return "no %s in %s" % [wanted, region]
 		return "")
+
+
+## T2: the parts of the signal panel stand in the order of the tree of regions.
+func test_t2_order_in_the_signal_panel() -> String:
+	return _with_screen(func(screen: Control) -> String:
+		for region in REGIONS:
+			if not region.begins_with("Centre/SignalPanel"):
+				continue
+			var found := _all_nodes(_find(screen, region)).map(func(n): return String(n.name)).filter(
+					func(node_name): return node_name in REGIONS[region])
+			if found != REGIONS[region]:
+				return "%s has %s" % [region, found]
+		if not _find(screen, "Scope") is ScopeView or not _find(screen, "Spectrum") is SpectrumView:
+			return "Scope or Spectrum has the wrong script"
+		var answers := _find(screen, "Answers") as GridContainer
+		return "" if answers != null and answers.columns == 2 else "Answers is not a grid of two columns")
 
 
 func test_names_are_unique() -> String:
@@ -318,6 +354,14 @@ func test_sizes_and_overlay() -> String:
 	return _with_screen(func(screen: Control) -> String:
 		if screen.theme == null or screen.theme.default_font_size != 14:
 			return "the font size is not 14"
+		for small in ["CloseAnalyzer", "Answers"]:
+			var theme: Theme = _find(screen, small).theme
+			if theme == null or theme.default_font_size != 12:
+				return "%s does not have font size 12" % small
+		if _find(screen, "TitleRow").custom_minimum_size.y != 28.0:
+			return "TitleRow can be less than 28 high"
+		if _find(screen, "Spectrum").custom_minimum_size != Vector2(200, 60):
+			return "the smallest size of Spectrum is not 200x60"
 		if _find(screen, "LogPanel").custom_minimum_size.x < 300.0:
 			return "the log can be less than 300 wide"
 		if _find(screen, "QueueLabel").text_overrun_behavior != TextServer.OVERRUN_TRIM_ELLIPSIS:
@@ -349,18 +393,44 @@ func test_script_paths_exist() -> String:
 				return "upgrade_container(%s) is wrong" % id
 		if screen.detail_label(_find(screen, "StealthProbe")) != _find(screen, "StealthProbeDetail"):
 			return "detail_label is wrong"
+		for id in REGIONS["Centre/SignalPanel/SignalBody/AnalyzerPanel/Answers"]:
+			if screen.answer_button(id) != _find(screen, "Answers/" + id):
+				return "answer_button(%s) is wrong" % id
 		return "")
 
 
 func test_t39_scene_by_itself_shows_no_sample_values() -> String:
+	return await _in_the_tree(_check_neutral)
+
+
+## scope.md T20. Also after time has passed, as nobody stops the scope here.
+func test_scope_t20_standby_in_the_scene_by_itself() -> String:
+	return await _in_the_tree(func(screen: Control) -> String:
+		var scope: ScopeView = _find(screen, "Scope")
+		if not scope.is_visible_in_tree():
+			return "the scope is not shown"
+		scope.advance(1.0)
+		return "it moves" if scope.scroll_value() != 0.0 else _check_standby(scope))
+
+
+## Runs the check on the scene in the scene tree, two frames after it was added.
+func _in_the_tree(check: Callable) -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var screen: Control = load(SCENE).instantiate()
 	tree.root.add_child(screen)
 	await tree.process_frame
 	await tree.process_frame
-	var problem := _check_neutral(screen)
+	var problem: String = check.call(screen)
 	screen.free()
 	return problem
+
+
+func _check_standby(scope: ScopeView) -> String:
+	if scope.texts() != (["— STANDBY —", "NEAR", "FAR", "Awaiting signal…"] as Array[String]):
+		return "the scope says %s" % [scope.texts()]
+	if not scope.trace_points().is_empty() or not scope.marker().is_empty():
+		return "the scope has a trace or a marker"
+	return ""
 
 
 func _check_neutral(screen: Control) -> String:
@@ -371,13 +441,14 @@ func _check_neutral(screen: Control) -> String:
 			continue
 		if digit.search(node.text) != null:
 			return "%s has a digit: '%s'" % [screen.get_path_to(node), node.text]
-		if node.text.contains("—") or node.text.contains("…"):
+		# The dash in the analyzer's title is part of a fixed text.
+		if node.name != &"AnalyzerTitle" and (node.text.contains("—") or node.text.contains("…")):
 			stand_ins += 1
 	var problem := _check_texts(screen, STAND_INS)
 	if problem != "":
 		return problem
-	if STAND_INS.size() != 24 or stand_ins != 24:
-		return "%d texts are stand-ins, %d are expected, not 24" % [stand_ins, STAND_INS.size()]
+	if STAND_INS.size() != 25 or stand_ins != 25:
+		return "%d texts are stand-ins, %d are expected, not 25" % [stand_ins, STAND_INS.size()]
 	for wanted in EMPTY:
 		if _find(screen, wanted).text != "":
 			return "%s is not empty: '%s'" % [wanted, _find(screen, wanted).text]
@@ -388,4 +459,9 @@ func _check_neutral(screen: Control) -> String:
 	# So there are no upgrade buttons and no choice buttons.
 	if _button_names(screen) != BUTTONS:
 		return "buttons: %s, expected %s" % [_button_names(screen), BUTTONS]
-	return ""
+	for wanted in ["OpenAnalyzer", "AnalyzerPanel"]:
+		if _find(screen, wanted).visible:
+			return "%s is shown" % wanted
+	if not _find(screen, "Spectrum").get_levels().is_empty():
+		return "Spectrum has bars"
+	return _check_standby(_find(screen, "Scope"))

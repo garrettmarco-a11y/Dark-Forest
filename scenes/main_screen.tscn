@@ -1,11 +1,13 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_screen.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/ui/scope_view.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/ui/spectrum_view.gd" id="3"]
 
 [sub_resource type="Theme" id="ScreenTheme"]
 default_font_size = 14
 
-[sub_resource type="Theme" id="UpgradeTheme"]
+[sub_resource type="Theme" id="SmallTheme"]
 default_font_size = 12
 
 [sub_resource type="StyleBoxFlat" id="GameOverStyle"]
@@ -136,14 +138,102 @@ theme_override_constants/margin_bottom = 6
 
 [node name="Column" type="VBoxContainer" parent="Layout/Centre/LeftColumn/SignalPanel/Margin"]
 
-[node name="SignalTitle" type="Label" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column"]
+[node name="TitleRow" type="HBoxContainer" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+
+[node name="SignalTitle" type="Label" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/TitleRow"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
 text = "Signal: —"
 
-[node name="Readout" type="RichTextLabel" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column"]
+[node name="OpenAnalyzer" type="Button" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/TitleRow"]
+unique_name_in_owner = true
+visible = false
+text = "Open Frequency Analyzer"
+
+[node name="SignalBody" type="HBoxContainer" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column"]
 unique_name_in_owner = true
 size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="Scope" type="Control" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 2.0
+script = ExtResource("2")
+
+[node name="Readout" type="RichTextLabel" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 3.0
 bbcode_enabled = true
+
+[node name="AnalyzerPanel" type="VBoxContainer" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody"]
+unique_name_in_owner = true
+visible = false
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 3.0
+
+[node name="TopRow" type="HBoxContainer" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel"]
+
+[node name="AnalyzerTitle" type="Label" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel/TopRow"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "Frequency Analysis — match the peak pattern"
+
+[node name="CloseAnalyzer" type="Button" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel/TopRow"]
+unique_name_in_owner = true
+theme = SubResource("SmallTheme")
+text = "Close Analyzer"
+
+[node name="AttemptsLabel" type="Label" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel"]
+unique_name_in_owner = true
+text = "Attempts remaining: — · Wrong match raises detection"
+
+[node name="LastRow" type="HBoxContainer" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel"]
+size_flags_vertical = 3
+
+[node name="Spectrum" type="Control" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel/LastRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 60)
+size_flags_horizontal = 3
+script = ExtResource("3")
+
+[node name="Answers" type="GridContainer" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel/LastRow"]
+unique_name_in_owner = true
+theme = SubResource("SmallTheme")
+columns = 2
+
+[node name="NATURAL" type="Button" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel/LastRow/Answers"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "Natural noise"
+
+[node name="SIMPLE" type="Button" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel/LastRow/Answers"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "Simple pulse"
+
+[node name="COMPLEX" type="Button" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel/LastRow/Answers"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "Complex beat"
+
+[node name="MATHEMATICAL" type="Button" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel/LastRow/Answers"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "Stepped math"
+
+[node name="BROADCAST" type="Button" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel/LastRow/Answers"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "Broadcast"
+
+[node name="REPEATING_ECHO" type="Button" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel/LastRow/Answers"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "Echo decay"
 
 [node name="ActionsPanel" type="PanelContainer" parent="Layout/Centre/LeftColumn"]
 unique_name_in_owner = true
@@ -397,7 +487,7 @@ text = "Quantum"
 
 [node name="QUANTUM_SPY" type="VBoxContainer" parent="Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups/QuantumGroup"]
 unique_name_in_owner = true
-theme = SubResource("UpgradeTheme")
+theme = SubResource("SmallTheme")
 
 [node name="StealthGroup" type="VBoxContainer" parent="Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups"]
 size_flags_horizontal = 3
@@ -407,7 +497,7 @@ text = "Stealth"
 
 [node name="STEALTH_PROBE" type="VBoxContainer" parent="Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups/StealthGroup"]
 unique_name_in_owner = true
-theme = SubResource("UpgradeTheme")
+theme = SubResource("SmallTheme")
 
 [node name="RelativisticGroup" type="VBoxContainer" parent="Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups"]
 size_flags_horizontal = 3
@@ -417,7 +507,7 @@ text = "Relativistic"
 
 [node name="RELATIVISTIC_STRIKE" type="VBoxContainer" parent="Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups/RelativisticGroup"]
 unique_name_in_owner = true
-theme = SubResource("UpgradeTheme")
+theme = SubResource("SmallTheme")
 
 [node name="DimensionalGroup" type="VBoxContainer" parent="Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups"]
 size_flags_horizontal = 3
@@ -427,7 +517,7 @@ text = "Dimensional"
 
 [node name="DIMENSIONAL_COLLAPSE" type="VBoxContainer" parent="Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups/DimensionalGroup"]
 unique_name_in_owner = true
-theme = SubResource("UpgradeTheme")
+theme = SubResource("SmallTheme")
 
 [node name="OtherColumn" type="VBoxContainer" parent="Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees"]
 
@@ -448,7 +538,7 @@ text = "Core Systems"
 
 [node name="CORE_SYSTEMS" type="VBoxContainer" parent="Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/OtherColumn/Defensive/Groups/CoreSystemsGroup"]
 unique_name_in_owner = true
-theme = SubResource("UpgradeTheme")
+theme = SubResource("SmallTheme")
 
 [node name="SpecialProjects" type="VBoxContainer" parent="Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/OtherColumn"]
 unique_name_in_owner = true
@@ -468,7 +558,7 @@ text = "Unique Signals"
 
 [node name="UNIQUE_SIGNALS" type="VBoxContainer" parent="Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/OtherColumn/SpecialProjects/Groups/UniqueSignalsGroup"]
 unique_name_in_owner = true
-theme = SubResource("UpgradeTheme")
+theme = SubResource("SmallTheme")
 
 [node name="GameOver" type="CenterContainer" parent="."]
 unique_name_in_owner = true

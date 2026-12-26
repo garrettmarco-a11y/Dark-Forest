@@ -1,6 +1,6 @@
 extends RefCounted
 ## Tests of scripts/ui/signal_view.gd against hub/specs/main_screen.md (R1, R4, edge
-## cases 1, 2 and 11; T6 to T9, T11, T22, T38). Texts are written out here on purpose.
+## cases 1, 2, 11 and 21; T6 to T9, T11, T22, T38). Texts are written out here on purpose.
 
 const SCENE := "res://scenes/main_screen.tscn"
 const SOURCE := "res://scripts/ui/signal_view.gd"
@@ -31,6 +31,12 @@ const SPY_BLOCKS := {
 	"hostile": "── QUANTUM SPY INTEL ──\nThreat profile: HOSTILE indicators\nObserved traits: Naturally Stealthy, Aggressive",
 	"harmless": "── QUANTUM SPY INTEL ──\nThreat profile: no hostile indicators\nObserved traits: none observed",
 	"natural": "── QUANTUM SPY INTEL ──\nThreat profile: no hostile indicators\nObserved traits: Aggressive",
+}
+
+const VERIFIED_HEADING := "── DECIPHERED INTELLIGENCE ──"
+const VERIFIED_NAMES := {
+	"hostile": "Complex modulation", "harmless": "Mathematical sequences",
+	"natural": "Simple repeating pattern",
 }
 
 ## [type, stage, text]
@@ -85,11 +91,12 @@ class Fixture:
 		return bar.max_value > bar.page + 40
 
 	## Makes the readout so low that its text does not fit, by taking the height away
-	## from its panel.
+	## from its panel. The scope beside it needs 100.
 	func shrink() -> void:
 		var spacer := Control.new()
-		spacer.custom_minimum_size.y = maxf(screen.readout.size.y - 70, 0)
-		screen.readout.get_parent().add_child(spacer)
+		var body: Control = screen.get_node("%SignalBody")
+		spacer.custom_minimum_size.y = maxf(body.size.y - 100, 0)
+		body.get_parent().add_child(spacer)
 		await frames()
 
 	func check_title(expected: String, color: Color) -> String:
@@ -98,6 +105,25 @@ class Fixture:
 			return "the title is '%s', expected '%s'" % [title.text, expected]
 		var found := title.get_theme_color(&"font_color")
 		return "" if found == color else "'%s' has the colour %s" % [expected, found]
+
+
+## "" if the verified block is whole inside the readout, with its heading as the first line
+## or the readout at its end.
+static func verified_block_problem(readout: RichTextLabel) -> String:
+	var bar := readout.get_v_scroll_bar()
+	var text := readout.get_parsed_text()
+	if not VERIFIED_HEADING in text:
+		return "there is no verified block"
+	var heading := text.substr(0, text.find(VERIFIED_HEADING)).count("\n")
+	var top := readout.get_paragraph_offset(heading)
+	# Its three lines are not long enough to wrap.
+	var bottom := readout.get_paragraph_offset(heading + 2) + 20
+	if top < bar.value or bottom > bar.value + bar.page:
+		return "the verified block is at %s to %s, but %s to %s is seen" % [
+				top, bottom, bar.value, bar.value + bar.page]
+	if bar.value != top and bar.value + bar.page < bar.max_value:
+		return "the heading at %s is not the first line, at %s" % [top, bar.value]
+	return ""
 
 
 ## Runs the check, which may wait, and frees the window with the screen in it.
@@ -153,6 +179,14 @@ func _hunter(state: GameState, turns: int) -> void:
 	state.hunter_turns_remaining = turns
 
 
+## The base lines and the verified block.
+func _verified(kind: String) -> String:
+	return _base(kind).replace("family: unresolved", "family: " + VERIFIED_NAMES[kind]) \
+			+ "\n\n%s\nVerified modulation: %s\nTechnosignature: %s" % [VERIFIED_HEADING,
+			VERIFIED_NAMES[kind],
+			"NOT DETECTED — natural" if kind == "natural" else "CONFIRMED — artificial origin"]
+
+
 func _base(kind: String, archive_line := UNCATALOGUED_LINE) -> String:
 	return "\n".join([archive_line, BASE[kind], INDEX_LABEL + Ids.ESTIMATE_NAMES[&"LOW"], NOTE])
 
@@ -179,10 +213,20 @@ func test_t6_plain_signal() -> String:
 		f.catalogue()
 		f.redraw()
 		var raw := f.screen.readout.text
+		var catalogued := f.text()
+		f.state.analyzer_verified = true
+		f.redraw()
+		var verified := f.text().split("\n").slice(0, 7)
+		_hunter(f.state, 7)
+		f.redraw()
 		return _first_problem([
+			_same("verified", "\n".join(verified), catalogued.replace(
+					"Modulation family: unresolved", "Modulation family: Complex modulation")),
+			"" if f.text().contains("\nModulation family: unresolved\n") \
+					and not VERIFIED_HEADING in f.text() else "a Hunter's modulation is told",
 			_same("uncatalogued", first, _base("hostile")),
 			_same("lines", first.split("\n").size(), 7),
-			_same("catalogued", f.text(), _base("hostile", CATALOGUED_LINE)),
+			_same("catalogued", catalogued, _base("hostile", CATALOGUED_LINE)),
 			"" if "#FFAA44" in first_raw and not "#88AAFF" in first_raw else "wrong colour when uncatalogued",
 			"" if "#88AAFF" in raw and not "#FFAA44" in raw else "wrong colour when catalogued",
 		]))
@@ -212,14 +256,57 @@ func test_t7_intel_blocks() -> String:
 				[&"SUCCEEDED", &"FAILED", probe],
 				[&"FAILED", &"FAILED", ""],
 			]:
-				f.state.current_signal = _target(kind)
-				f.state.recon_states = {PROBE: case[0], SPY: case[1]}
-				f.redraw()
-				var problem := _same("%s, probe %s, spy %s" % [kind, case[0], case[1]],
-						f.text(), _base(kind) + case[2])
-				if problem != "":
-					return problem
+				for verified: bool in [false, true]:
+					f.state.current_signal = _target(kind)
+					f.state.recon_states = {PROBE: case[0], SPY: case[1]}
+					f.state.analyzer_verified = verified
+					f.redraw()
+					var problem := _same("%s, probe %s, spy %s, verified %s" % [
+							kind, case[0], case[1], verified], f.text(),
+							(_verified(kind) if verified else _base(kind)) + case[2])
+					if problem == "":
+						problem = _check_colors(f, kind, verified, case[2].count("Threat profile"))
+					if problem != "":
+						return problem
 		return "")
+
+
+## The colours of the threat profiles and of the verified technosignature.
+func _check_colors(f: Fixture, kind: String, verified: bool, profiles: int) -> String:
+	var raw := f.screen.readout.text
+	var profile := "[b]Threat profile:[/b] [color=red]HOSTILE indicators[/color]" if kind == "hostile" \
+			else "[b]Threat profile:[/b] [color=#8c8]no hostile indicators[/color]"
+	if raw.count(profile) != profiles:
+		return "%s: '%s' is there %d times, not %d" % [kind, profile, raw.count(profile), profiles]
+	var technosignature := "[b]Technosignature:[/b] [color=#888]NOT DETECTED — natural[/color]" \
+			if kind == "natural" \
+			else "[b]Technosignature:[/b] [color=lime]CONFIRMED — artificial origin[/color]"
+	if raw.contains(technosignature) != verified:
+		return "%s: '%s' is there: %s" % [kind, technosignature, not verified]
+	return ""
+
+
+## The two raw examples of R4.
+func test_t7_raw_examples() -> String:
+	return await _with_screen(func(f: Fixture) -> String:
+		var target := _target("hostile")
+		target.signal_type = &"MATHEMATICAL"
+		f.state.current_signal = target
+		f.redraw()
+		if f.screen.readout.text.get_slice("\n", 3) != "[b]Modulation family:[/b] unresolved":
+			return "the fourth line is '%s'" % f.screen.readout.text.get_slice("\n", 3)
+		f.state.analyzer_verified = true
+		f.state.recon_states[PROBE] = &"SUCCEEDED"
+		f.redraw()
+		return "" if f.screen.readout.text.ends_with("\n\n" + "\n".join([
+			"[color=#88ffcc][b]── DECIPHERED INTELLIGENCE ──[/b][/color]",
+			"[b]Verified modulation:[/b] Mathematical sequences",
+			"[b]Technosignature:[/b] [color=lime]CONFIRMED — artificial origin[/color]",
+			"",
+			"[color=#88ffcc][b]── STEALTH PROBE INTEL ──[/b][/color]",
+			"[b]Threat profile:[/b] [color=red]HOSTILE indicators[/color]",
+			"[b]Observed traits:[/b] unknown — Quantum Spy recommended",
+		])) else "the text ends otherwise: '%s'" % f.screen.readout.text)
 
 
 func test_t8_anomalies() -> String:
@@ -345,14 +432,100 @@ func test_t11_end_after_a_block_and_top_on_a_new_turn() -> String:
 				return "not at its end after the spy"
 			if low and not (f.overflows() and f.bar.value > 0):
 				return "the text fits, so scrolling is not tested"
+			f.state.analyzer_verified = true
+			await f.settle()
+			var found := verified_block_problem(f.screen.readout)
+			if found != "":
+				return "after the right answer " + found
+			if low and f.at_end():
+				return "after the right answer it is at its end"
 			f.state.turn += 1
 			f.state.current_signal = _target("natural")
+			f.state.analyzer_verified = false
 			f.state.recon_states = {PROBE: &"UNUSED", SPY: &"UNUSED"}
 			await f.settle()
 			return "" if f.bar.value == 0 else "not at its top on a new turn")
 		if problem != "":
 			return "%s (low panel: %s)" % [problem, low]
 	return ""
+
+
+## Rules 2 to 4 for a readout that is hidden, or hidden until just after the redraw. Once
+## in a window that has become narrower meanwhile, so that more lines wrap.
+func test_r4_scrolling_while_hidden() -> String:
+	for narrower: bool in [false, true]:
+		for wait: bool in [false, true]:
+			var problem := await _with_screen(func(f: Fixture) -> String:
+				return await _scroll_while_hidden(f, narrower, wait))
+			if problem != "":
+				return "%s (narrower: %s, waiting: %s)" % [problem, narrower, wait]
+	return ""
+
+
+func _scroll_while_hidden(f: Fixture, narrower: bool, wait: bool) -> String:
+	var readout := f.screen.readout
+	f.window.size.x = 1600
+	await f.shrink()
+	f.state.current_signal = _target("hostile")
+	f.state.recon_states[SPY] = &"FAILED"
+	await f.settle()
+
+	# Rule 4: neither hiding nor another text moves it.
+	f.bar.value = 20
+	await f.frames()
+	readout.hide()
+	f.catalogue()
+	f.redraw()
+	if wait:
+		await f.frames()
+	readout.show()
+	f.redraw()
+	await f.frames()
+	if f.bar.value != 20:
+		return "a new text moved the hidden readout to %s" % f.bar.value
+
+	# Rule 3, with a redraw in between that adds nothing.
+	readout.hide()
+	f.state.recon_states[PROBE] = &"SUCCEEDED"
+	f.redraw()
+	f.redraw()
+	if narrower:
+		f.window.size.x = 1280
+	if wait or narrower:
+		await f.frames()
+	readout.show()
+	f.redraw()
+	await f.frames()
+	if not (f.at_end() and f.bar.value > 0):
+		return "after a hidden probe it is not at its end"
+
+	# Rule 2 comes after rule 3 here, and wins.
+	f.window.size.x = 1600
+	await f.frames()
+	f.state.recon_states[PROBE] = &"UNUSED"
+	await f.settle()
+	readout.hide()
+	f.state.recon_states[PROBE] = &"SUCCEEDED"
+	f.redraw()
+	f.state.analyzer_verified = true
+	f.redraw()
+	if narrower:
+		f.window.size.x = 1280
+	if wait or narrower:
+		await f.frames()
+	readout.show()
+	await f.frames()
+	var problem := verified_block_problem(readout)
+	if problem != "":
+		return "after a hidden answer " + problem
+	# Seen once, the place is the player's again.
+	f.bar.value = 0
+	await f.frames()
+	readout.hide()
+	await f.frames()
+	readout.show()
+	await f.settle()
+	return "" if f.bar.value == 0 else "it was moved a second time, to %s" % f.bar.value
 
 
 ## The layout may change the size of the readout after the redraw.
@@ -450,11 +623,12 @@ func test_redraws_change_nothing() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
 		var plain := func() -> void: f.state.current_signal = _target("hostile")
 		var intel := func() -> void: f.state.recon_states = {PROBE: &"SUCCEEDED", SPY: &"SUCCEEDED"}
+		var verified := func() -> void: f.state.analyzer_verified = true
 		var hunter := func() -> void: _hunter(f.state, 3)
 		var anomaly := func() -> void:
 			f.state.current_signal = _anomaly(&"TOMB_WORLD")
 			f.state.active_event = f.state.current_signal
-		for change: Callable in [plain, intel, hunter, anomaly]:
+		for change: Callable in [plain, intel, verified, hunter, anomaly]:
 			change.call()
 			var before := f.state.snapshot()
 			f.redraw()

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Reads the game's source files for calls and mentions the design forbids:
-## hub/specs/main_screen.md T38 and T41 (R14) and hub/specs/turn_and_endings.md R9.
+## hub/specs/main_screen.md T38, T41 (R14) and T57 (R1) and hub/specs/turn_and_endings.md R9.
 ## Each check takes a text, and the path it is from, and returns what it found, as "line 3: randf(" and so on.
 
 const UI_FOLDER := "res://scripts/ui"
@@ -30,6 +30,12 @@ const ANALYZER_CALLS: Array[String] = [
 	"(?<!\\w)RandomNumberGenerator\\s*\\.\\s*new\\s*\\(",
 	"\\.\\s*seed\\s*=(?!=)",
 ]
+
+## T57: the only files of the interface that may mention a signal's modulation.
+const SCOPE_FILES: Array[String] = [
+	"res://scripts/ui/scope_trace.gd", "res://scripts/ui/scope_view.gd",
+]
+const MODULATION_FIELD := "signal_type"
 
 const HASH_CALL := "(?<!\\w)hash\\s*\\("
 
@@ -62,6 +68,11 @@ func _randomness_in_sim(text: String, path: String) -> Array[String]:
 	return result
 
 
+## In strings too, as in get("signal_type"), but not in comments.
+func _modulation_mentions(text: String, path := "") -> Array[String]:
+	return [] if SCOPE_FILES.has(path) else _matches(MODULATION_FIELD, _without_comments(text))
+
+
 func _hash_calls(text: String, _path := "") -> Array[String]:
 	return _matches(HASH_CALL, _code_only(text))
 
@@ -81,11 +92,23 @@ func _removed_currencies(text: String, _path := "") -> Array[String]:
 
 ## The text with its strings emptied and its comments removed, on the same lines.
 func _code_only(text: String) -> String:
+	return _strip(text, false)
+
+
+func _without_comments(text: String) -> String:
+	return _strip(text, true)
+
+
+func _strip(text: String, keep_strings: bool) -> String:
 	var result := ""
 	var end := 0
 	for found in RegEx.create_from_string(STRING_OR_COMMENT).search_all(text):
 		result += text.substr(end, found.get_start() - end)
 		if not found.get_string().begins_with("#"):
+			if keep_strings:
+				result += found.get_string()
+				end = found.get_end()
+				continue
 			result += "\"\""
 		result += "\n".repeat(found.get_string().count("\n"))
 		end = found.get_end()
@@ -133,6 +156,17 @@ func test_t38_ui_makes_no_random_calls() -> String:
 
 func test_t38_sim_does_not_mention_the_ui() -> String:
 	return _check_folder(SIM_FOLDER, _ui_mentions)
+
+
+func test_t57_only_the_scope_reads_the_modulation() -> String:
+	for path in SCOPE_FILES:
+		if not FileAccess.file_exists(path):
+			return "there is no %s" % path
+	var problem := _try_check(_modulation_mentions, [
+		"var a := target.signal_type", "var a = target.get(\"signal_type\")",
+		"if target.signal_type == &\"COMPLEX\": return", "var a := \"#\" + target.signal_type",
+	], ["# The signal_type is not read", "var a := 1  # not signal_type", "var signal_title := 1"])
+	return problem if problem != "" else _check_folder(UI_FOLDER, _modulation_mentions)
 
 
 # T59 of turn_and_endings.md and T39 of analyzer.md, for the real files.

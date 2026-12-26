@@ -11,7 +11,7 @@ const HIGH := "ffdc78"  # 255, 220, 120
 
 
 ## T44. Its last part, that the ten levels on the connected screen are the `bands` the
-## rules return, is left for the order that puts the view in the analyzer panel.
+## rules return, is in test_analyzer_on_screen.gd.
 func test_t44_layout_at_377x104() -> String:
 	var heights := [6, 6, 24, 40, 40, 60, 60, 72, 80, 16]
 	var colors := [LOW, LOW, LOW, LOW, MIDDLE, MIDDLE, HIGH, HIGH, HIGH, LOW]
