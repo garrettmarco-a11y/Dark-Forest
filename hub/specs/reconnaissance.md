@@ -8,10 +8,16 @@ readout" ("the decision" below). It replaces the prototype's behaviour, in which
 a successful probe or spy counts as a kill. `reference/darkforest.py` is used
 only for cost, effectiveness, detection and wording.
 
+What each weapon reveals follows the owner's change of 2026-12-26: the probe
+tells the threat profile, the spy the threat profile and the traits. The
+modulation and the technosignature are for the frequency analyzer to tell
+(`hub/decisions.md`, "The scope and the frequency analyzer").
+
 Owned by other specs, and only referred to here:
 
 - `weapons.md`: the formulas for cost, effectiveness and the rolled detection increase, with the effect of upgrades; strikes and the failed-strike choice.
 - `signals.md`: a signal's fields, display names, and the base readout.
+- `analyzer.md`: the frequency analyzer, its state, its answers, and its verified block in the readout.
 - `archive.md`: signatures, the archive, and taking no action after reconnaissance.
 - `hunters.md`: when a Hunter appears, how long it stays, how it ends.
 - `anomalies.md`: ghost signal, spy probe, tomb world. (The "spy probe" there is an anomaly and has nothing to do with the two weapons here.)
@@ -28,27 +34,24 @@ A success adds a block below the base readout. After a Stealth Probe:
 
 ```
 ── STEALTH PROBE INTEL ──
-Origin verified: Habitable planet
-Verified modulation: Complex modulation
-Technosignature: CONFIRMED — artificial origin
-Threat profile: unknown — Quantum Spy recommended
+Threat profile: HOSTILE indicators
+Observed traits: unknown — Quantum Spy recommended
 ```
 
 After a Quantum Spy on the same signal as well:
 
 ```
 ── STEALTH PROBE INTEL ──
-Origin verified: Habitable planet
-Verified modulation: Complex modulation
-Technosignature: CONFIRMED — artificial origin
+Threat profile: HOSTILE indicators
 
 ── QUANTUM SPY INTEL ──
-Origin verified: Habitable planet
-Verified modulation: Complex modulation
-Technosignature: CONFIRMED — artificial origin
 Threat profile: HOSTILE indicators
 Observed traits: Naturally Stealthy, Aggressive
 ```
+
+Neither weapon names the signal's origin, its modulation or whether there is a
+technosignature. The base readout shows the origin already; the other two are
+what the frequency analyzer is for.
 
 A failure adds a line to the log and nothing to the readout, and that weapon
 cannot be used on this signal again. The blocks disappear when the next signal
@@ -76,6 +79,7 @@ Reconnaissance never changes any of these, whatever the target and the result:
 - the research in progress and its progress, the research queue and the owned upgrades
 - decoys, the active Hunter and its countdown
 - the signal itself, or which signal is on the scope
+- the analyzer's state: `analyzer_attempts_left` and `analyzer_verified` (`analyzer.md`)
 
 It grants no salvage. The only things a use can change are: resources (the cost),
 detection, the archive, the use and intel records of R3, and the log.
@@ -93,7 +97,8 @@ For each of the two weapons, the game in progress keeps one of three states:
 | `SUCCEEDED` | used, its intel is in the readout |
 
 Both start as `UNUSED`. The two are independent: using one does not limit the
-other, and they may be used in either order.
+other, and they may be used in either order. Both are independent of the
+analyzer too: an answer on it, right or wrong, changes neither state.
 
 ### R4. Refusals
 
@@ -168,8 +173,8 @@ number is the same. Nothing that belongs to a new turn happens: no income, no
 research progress, no Hunter countdown, no Hunter arrival, no stability decay,
 no detection from low stability, no new technosignature estimate.
 
-The player may then use the other weapon, strike, take no action, queue
-research or use internal security, each by its own spec's rules. What taking no
+The player may then use the other weapon, strike, take no action, answer on the
+analyzer, queue research or use internal security, each by its own spec's rules. What taking no
 action costs after reconnaissance is in `archive.md` (R9).
 
 ### R7. Detection reaching 100
@@ -205,16 +210,28 @@ again.
 
 ### R9. Log lines
 
-(Source: `_log_weapon_intel` for the wording on success.)
+(Source: the decision, bullet 4, for what is told; `_log_weapon_intel` for the
+words `Intel confirm:`, `Threat profile:` and `Observed traits:`.)
 
 On success, in this order:
 
+| # | Line | Stealth Probe | Quantum Spy |
+|---|---|---|---|
+| 1 | `Intel confirm: Threat profile: {threat profile}` | yes | yes |
+| 2 | `Observed traits: {traits}` | no | yes, always |
+
+`{traits}` and `{threat profile}` are worded as in R10, so a target without
+traits gives `Observed traits: none observed`.
+
+The lines are the same for a civilization and for a natural source. Neither
+their number nor their wording depends on the origin, the modulation or the
+technosignature. For the examples of R10:
+
 | Target | Stealth Probe | Quantum Spy |
 |---|---|---|
-| a civilization | `Intel confirm: Technosignature verified — artificial origin.` | the same line; then, if it has any traits, `Observed traits: {traits}`; then `Threat profile: {threat profile}` |
-| not a civilization | `Intel sweep: No technosignature — likely natural source.` | the same line |
-
-`{traits}` and `{threat profile}` are worded as in R10.
+| Hostile | `Intel confirm: Threat profile: HOSTILE indicators` | the same line, then `Observed traits: Naturally Stealthy, Aggressive` |
+| Harmless | `Intel confirm: Threat profile: no hostile indicators` | the same line, then `Observed traits: none observed` |
+| Natural | `Intel confirm: Threat profile: no hostile indicators` | the same line, then `Observed traits: Aggressive` |
 
 On failure, for either weapon and any target except a Hunter:
 
@@ -226,12 +243,13 @@ history: these lines stay in it after the intel is cleared.
 
 The prototype's strike lines ("Strike confirmed technosignature. …", "Action
 completed. …", "… did not neutralize the signal.", "Command demands a decision:
-…") are never logged for reconnaissance.
+…") are never logged for reconnaissance. Nor are its two intel lines about the
+technosignature ("Intel confirm: Technosignature verified — artificial origin."
+and "Intel sweep: No technosignature — likely natural source.").
 
 The prototype's look, for the interface only: success lines cyan, with "Intel
-confirm:" bold; the "Intel sweep" line gray, with "Intel sweep:" bold; the
-refusals red. For the new lines: failure red with "Failure!" bold; the
-already-used and Hunter lines red and gray.
+confirm:" bold; the refusals red. For the new lines: failure red with "Failure!"
+bold; the already-used and Hunter lines red and gray.
 
 ### R10. The intel blocks
 
@@ -240,13 +258,17 @@ and `_build_decipher_intel` unless marked new.)
 
 The blocks come below the base readout, which is unchanged except that its
 archive status is looked up again and now says the signature is catalogued
-(`signals.md` R12). Working them out uses no chance and changes nothing.
+(`signals.md` R12). If the analyzer has verified the signal, its verified block
+(`analyzer.md`) comes after the base readout and before the blocks of this spec.
+Its presence changes nothing in them, and they change nothing in it.
+
+Working the blocks out uses no chance and changes nothing.
 
 **When each part is shown**
 
 - The Stealth Probe block is shown when the probe's state is `SUCCEEDED`.
 - The Quantum Spy block is shown when the spy's state is `SUCCEEDED`.
-- The probe block ends with the suggestion line when the spy's state is `UNUSED`.
+- The probe block ends with the suggestion line only when the spy's state is `UNUSED`.
 - With both blocks, the probe's is first, whichever was used first.
 
 | Probe | Spy `UNUSED` | Spy `FAILED` | Spy `SUCCEEDED` |
@@ -258,55 +280,47 @@ archive status is looked up again and now says the signature is catalogued
 **Plain values**
 
 The rules return two sets of values, each empty when its block is not shown.
-Suggested names:
+A block has exactly these keys and no others:
 
 | Key | Value | In probe block | In spy block |
 |---|---|---|---|
 | `heading` | text, below | yes | yes |
-| `origin` | the source's display name, always the true source | yes | yes |
-| `modulation` | the signal type's display name, always the true type | yes | yes |
-| `is_civilization` | bool | yes | yes |
-| `technosignature` | text, below | yes | yes |
-| `suggestion` | text, below, or `""` | yes | no |
-| `is_threat` | bool | **no** | yes |
-| `threat_profile` | text, below | **no** | yes |
+| `is_threat` | bool, for the interface's colour | yes | yes |
+| `threat_profile` | text, below | yes | yes |
+| `suggestion` | text, below, or `""` | yes | **no** |
 | `traits` | text, below | **no** | yes |
 
-The probe's values must not contain the threat profile or the traits in any form,
-so that the interface cannot show them by mistake.
+The probe's values must not contain the traits in any form, so that the
+interface cannot show them by mistake. Neither block's values contain the origin,
+the modulation, whether the target is a civilization, or the technosignature, in
+any form.
 
 **Lines, in order**
 
 | # | Line | Block | Wording from |
 |---|---|---|---|
 | 1 | `── STEALTH PROBE INTEL ──` or `── QUANTUM SPY INTEL ──` | both | new, on the pattern of `── DECIPHERED INTELLIGENCE ──` |
-| 2 | `Origin verified: {origin}` | both | prototype |
-| 3 | `Verified modulation: {modulation}` | both | prototype |
-| 4 | `Technosignature: {technosignature}` | both | prototype |
-| 5 | `Threat profile: unknown — Quantum Spy recommended` | probe, only with the suggestion | new; the label is the prototype's |
-| 6 | `Threat profile: {threat_profile}` | spy | prototype |
-| 7 | `Observed traits: {traits}` | spy | prototype |
+| 2 | `Threat profile: {threat_profile}` | both | prototype |
+| 3 | `Observed traits: {suggestion}` | probe, only while the spy is `UNUSED` | new; the label is the prototype's |
+| 4 | `Observed traits: {traits}` | spy | prototype |
 
 | Value | When | Text |
 |---|---|---|
-| `technosignature` | a civilization | CONFIRMED — artificial origin |
-| `technosignature` | not a civilization | NOT DETECTED — natural |
 | `threat_profile` | a threat | HOSTILE indicators |
 | `threat_profile` | not a threat | no hostile indicators |
 | `traits` | has traits | their display names in the order the signal holds them, joined by `, ` |
 | `traits` | has none | none observed |
-| `suggestion` | see above | unknown — Quantum Spy recommended |
+| `suggestion` | the spy is `UNUSED`; otherwise `""` | unknown — Quantum Spy recommended |
 
-The spy block always has lines 6 and 7, also when the target is not a
-civilization (Open question 1).
+The probe block always has line 2, and the spy block always has lines 2 and 4,
+also when the target is not a civilization (Open question 1).
 
 There is one empty line between the base readout and the first block, and one
-between the two blocks. "—" is an em dash (U+2014); the headings have two box
+between two blocks. "—" is an em dash (U+2014); the headings have two box
 drawing lines "─" (U+2500) at each end.
 
 The prototype's look, for the interface only: heading bold `#88ffcc`; labels
-bold; technosignature lime when confirmed and `#888` when not; threat profile
-red when hostile and `#8c8` when not.
+bold; threat profile red when hostile and `#8c8` when not.
 
 **Exact text for three targets**
 
@@ -316,49 +330,61 @@ red when hostile and `#8c8` when not.
 | Harmless | red shift | habitable planet | mathematical | 75 | no | none | a civilization, not a threat (score 40 + 12.5 = 52.5) |
 | Natural | neutral | gas giant | simple | 50 | no | Aggressive | neither |
 
-"Used" in the headings below means used with success. The other combinations are
-in the table above.
+The nine combinations of states give five different results. "Not `SUCCEEDED`"
+means `UNUSED` or `FAILED`. The texts below are the whole of what this spec adds.
 
-*Neither used:* no block and no extra line, for all three. The readout ends with
-the operator note.
+*Neither `SUCCEEDED`* (four combinations): no block and no extra line, for all
+three.
 
-*Probe only.* Hostile:
+*Probe `SUCCEEDED`, spy `UNUSED`.* Hostile:
 
 ```
 ── STEALTH PROBE INTEL ──
-Origin verified: Habitable planet
-Verified modulation: Complex modulation
-Technosignature: CONFIRMED — artificial origin
-Threat profile: unknown — Quantum Spy recommended
+Threat profile: HOSTILE indicators
+Observed traits: unknown — Quantum Spy recommended
 ```
 
 Harmless:
 
 ```
 ── STEALTH PROBE INTEL ──
-Origin verified: Habitable planet
-Verified modulation: Mathematical sequences
-Technosignature: CONFIRMED — artificial origin
-Threat profile: unknown — Quantum Spy recommended
+Threat profile: no hostile indicators
+Observed traits: unknown — Quantum Spy recommended
 ```
 
 Natural:
 
 ```
 ── STEALTH PROBE INTEL ──
-Origin verified: Gas giant
-Verified modulation: Simple repeating pattern
-Technosignature: NOT DETECTED — natural
-Threat profile: unknown — Quantum Spy recommended
+Threat profile: no hostile indicators
+Observed traits: unknown — Quantum Spy recommended
 ```
 
-*Spy only.* Hostile:
+*Probe `SUCCEEDED`, spy `FAILED`.* Hostile:
+
+```
+── STEALTH PROBE INTEL ──
+Threat profile: HOSTILE indicators
+```
+
+Harmless:
+
+```
+── STEALTH PROBE INTEL ──
+Threat profile: no hostile indicators
+```
+
+Natural:
+
+```
+── STEALTH PROBE INTEL ──
+Threat profile: no hostile indicators
+```
+
+*Spy `SUCCEEDED`, probe not `SUCCEEDED`* (two combinations). Hostile:
 
 ```
 ── QUANTUM SPY INTEL ──
-Origin verified: Habitable planet
-Verified modulation: Complex modulation
-Technosignature: CONFIRMED — artificial origin
 Threat profile: HOSTILE indicators
 Observed traits: Naturally Stealthy, Aggressive
 ```
@@ -367,9 +393,6 @@ Harmless:
 
 ```
 ── QUANTUM SPY INTEL ──
-Origin verified: Habitable planet
-Verified modulation: Mathematical sequences
-Technosignature: CONFIRMED — artificial origin
 Threat profile: no hostile indicators
 Observed traits: none observed
 ```
@@ -378,25 +401,17 @@ Natural:
 
 ```
 ── QUANTUM SPY INTEL ──
-Origin verified: Gas giant
-Verified modulation: Simple repeating pattern
-Technosignature: NOT DETECTED — natural
 Threat profile: no hostile indicators
 Observed traits: Aggressive
 ```
 
-*Both.* Hostile:
+*Both `SUCCEEDED`.* Hostile:
 
 ```
 ── STEALTH PROBE INTEL ──
-Origin verified: Habitable planet
-Verified modulation: Complex modulation
-Technosignature: CONFIRMED — artificial origin
+Threat profile: HOSTILE indicators
 
 ── QUANTUM SPY INTEL ──
-Origin verified: Habitable planet
-Verified modulation: Complex modulation
-Technosignature: CONFIRMED — artificial origin
 Threat profile: HOSTILE indicators
 Observed traits: Naturally Stealthy, Aggressive
 ```
@@ -405,14 +420,9 @@ Harmless:
 
 ```
 ── STEALTH PROBE INTEL ──
-Origin verified: Habitable planet
-Verified modulation: Mathematical sequences
-Technosignature: CONFIRMED — artificial origin
+Threat profile: no hostile indicators
 
 ── QUANTUM SPY INTEL ──
-Origin verified: Habitable planet
-Verified modulation: Mathematical sequences
-Technosignature: CONFIRMED — artificial origin
 Threat profile: no hostile indicators
 Observed traits: none observed
 ```
@@ -421,16 +431,30 @@ Natural:
 
 ```
 ── STEALTH PROBE INTEL ──
-Origin verified: Gas giant
-Verified modulation: Simple repeating pattern
-Technosignature: NOT DETECTED — natural
+Threat profile: no hostile indicators
 
 ── QUANTUM SPY INTEL ──
-Origin verified: Gas giant
-Verified modulation: Simple repeating pattern
-Technosignature: NOT DETECTED — natural
 Threat profile: no hostile indicators
 Observed traits: Aggressive
+```
+
+The probe's block for Harmless and for Natural is the same, as it should be: the
+probe does not tell a harmless civilization from a natural source.
+
+*With the analyzer.* Hostile, verified by a right answer, both `SUCCEEDED`. The
+first block is `analyzer.md`'s and is shown here only for its place:
+
+```
+── DECIPHERED INTELLIGENCE ──
+Verified modulation: Complex modulation
+Technosignature: CONFIRMED — artificial origin
+
+── STEALTH PROBE INTEL ──
+Threat profile: HOSTILE indicators
+
+── QUANTUM SPY INTEL ──
+Threat profile: HOSTILE indicators
+Observed traits: Naturally Stealthy, Aggressive
 ```
 
 ### R11. When intel and uses are cleared
@@ -444,8 +468,8 @@ Both states go back to `UNUSED`, which also removes both blocks:
 - on New Game
 
 Nothing else clears them. They stay through the other weapon's use, a refused
-action, queueing research, internal security, and a failed strike
-while its choice is pending.
+action, queueing research, internal security, an answer on the analyzer, right or
+wrong, and a failed strike while its choice is pending.
 
 Once the game is over no turn starts, so the last signal's intel stays until New
 Game.
@@ -467,16 +491,25 @@ the lowest, against a powerful and technologically advanced target, is
 
 | Decision bullet | Rules | Tests |
 |---|---|---|
-| 1. Gather intelligence and nothing else | R2 | T1, T2, T3 |
-| 2. Does not end the turn; each once on a signal | R3, R4, R6 | T1, T4, T5, T6 |
+| 1. Gather intelligence and nothing else | R2 | T1, T2, T3, T30 |
+| 2. Does not end the turn; each once on a signal | R3, R4, R6 | T1, T4, T5, T6, T32 |
 | 3. Cost, effectiveness and detection as in the prototype | R5, R12 | T7, T8, T9, T10, T17 |
-| 4. Success adds intel to the readout | R9, R10 | T11, T12, T13, T14 |
+| 4. Success adds intel to the readout: the probe the threat profile, the spy the threat profile and the traits, neither the origin, the modulation or the technosignature; the probe alone suggests the spy | R9, R10 | T11, T12, T13, T14, T27, T29, T31 |
 | 5. Failure: nothing learned, use gone, +20 for a threat, no choice | R5, R9 | T15, T16 |
 | 6. Cleared when the next signal arrives | R11 | T18, T19 |
 | 7. Signatures are catalogued | R5, R8 | T20, T22 |
 | 8. Anomalies cannot be targeted; a Hunter only costs | R4, R8 | T21, T22, T23 |
 
 (Bullets are counted in the order they stand in `hub/decisions.md`.)
+
+The acceptance line of Stage 2 in `hub/roadmap.md` on the two weapons:
+
+| Part | Tests |
+|---|---|
+| A successful probe adds the threat profile | T11, T12, T14 |
+| A successful spy adds the threat profile and the traits | T11, T14 |
+| Neither adds the origin, the modulation or the technosignature | T29 |
+| Costs, odds, detection and the once-per-signal rule are unchanged | T4, T5, T7, T8, T9, T10, T15, T26 |
 
 ## Numbers
 
@@ -525,6 +558,7 @@ New wording, all of it:
 | Hunter | {weapon} returned nothing from the Hunter. |
 | Headings | ── STEALTH PROBE INTEL ── and ── QUANTUM SPY INTEL ── |
 | Suggestion | unknown — Quantum Spy recommended |
+| Success, first line (the prototype's words in a new order) | Intel confirm: Threat profile: {threat profile} |
 
 ## Edge cases
 
@@ -534,22 +568,25 @@ New wording, all of it:
 4. **Detection near the limit.** It stops at 100: a failure on a threat at 95 gives 100.
 5. **Detection at 100 and the last threat.** Since R7 makes no check, the player can still strike. The ending checks look at threats before detection (`_check_game_over`), so destroying the last threat then wins the game. This is what the prototype's order gives too.
 6. **A failure tells the player something after all.** Nothing is learned from the weapon, but the detection meter rises by 20 only if the target is a threat. This follows from the decision. In the same way a rise of 30 on success shows that the target is powerful. The rules do not log or return either as intel.
-7. **Upgrades that change between two uses on one signal.** This cannot happen in play: research advances only when a turn starts, and a new turn resets both uses (R11). The rule is still that each use reads the upgrades owned at that moment, tested by setting the owned set directly (T5).
+7. **Upgrades that change between two uses on one signal.** This can happen in play: a right answer on the analyzer takes a turn off the project in progress, and if that was its last turn the upgrade is owned at once, in the middle of the turn (`research_and_upgrades.md`). Each use reads the upgrades owned at that moment, for its cost, effectiveness and detection. So a spy used after the answer can cost less than it would have before it, and one that was refused as ineffective against a hive mind can be accepted. A use already made is not worked out again and nothing is paid back (T5, T32).
 8. **Upgrade tooltips that promise "sharper intel", "improved survey intel" or "deep recon intel"** change nothing in the prototype beyond effectiveness and detection. The blocks are the same whatever is owned.
-9. **A natural source with traits.** Traits are given to every signal, so a gas giant can be Aggressive. The spy shows the trait and "no hostile indicators". Both are true (`signals.md` R7).
+9. **A natural source with traits.** Traits are given to every signal, so a gas giant can be Aggressive. The spy shows the trait and "no hostile indicators". Both are true (`signals.md` R7). An Aggressive civilization is always a threat, so a player who knows that rule can conclude that this source is natural. Kept (Open question 10).
 10. **The suggestion does not look at whether the spy would work.** It is shown even if the spy is unaffordable, or ineffective because the target is a hive mind.
 11. **After a failed strike** both weapons are refused until the choice is made, even if unused. Intel gained earlier stays in the readout.
 12. **A Hunter that arrives on the same turn as an anomaly.** The Hunter is on the scope but the anomaly's choice is waiting, so both weapons are refused by check 3, as taking no action is (`archive.md`, edge case 9).
 13. **A Hunter that is a hive mind.** The Quantum Spy is refused by check 6 and costs nothing. The Stealth Probe is accepted and does nothing.
 14. **A Hunter that replaces a signal** does so at the start of a turn, after R11, so no intel from another signal can appear on it.
 15. **A signature already in the archive** can still be probed and spied on; catalogued or not makes no difference to these rules.
+16. **"HOSTILE indicators" implies a civilization**, since only a civilization can be a threat (`signals.md` R7). The player may conclude it; no value, block or log line says it. "No hostile indicators" alone, which is all the probe gives, leaves it open (Open question 10).
+17. **A wrong answer on the analyzer after reconnaissance has taken detection to 100** ends the game, because that answer makes the ending check that reconnaissance does not (R7; `turn_and_endings.md` R6). The intel gained stays on the screen (R11).
 
 ## How to test
 
 Requirements this puts on the build: a test can start a game with its own `rng`;
 put a signal on the scope with every field set directly; set resources,
 detection, threats remaining and the pending failed-strike choice; set the owned
-upgrades and the research in progress; set a Hunter active; and read all state,
+upgrades, the research in progress and its progress; set the analyzer's state and
+submit an answer on it (`analyzer.md`); set a Hunter active; and read all state,
 the log lines with their turn numbers, and the readout's values. No scene is
 needed.
 
@@ -606,10 +643,10 @@ internal stability 80, no upgrades owned, an empty archive, both weapons `UNUSED
 | T8 | R5 | Hostile; probe with a seed for randf 0–0.29 then hit exactly 60, then in a fresh game exactly 61; spy with exactly 80 and 81 | 60 and 80 succeed; 61 and 81 fail |
 | T9 | R5 | Natural, detection 10; probe with WIN-10, WIN-8, WIN-0; spy with WIN-10, WIN-0; both on a powerful Natural with hit 1–10 | Detection 20, 18, 10; 20, 10; 40, 40 |
 | T10 | R5 | Two generators with the same seed, one used by the game. On the other make the draws R5 lists by hand | `rng.state` equal after a probe with each of WIN-10, WIN-8, WIN-0, a spy with WIN-10, WIN-0, and either on a powerful signal |
-| T11 | R10 | Hostile, Harmless, Natural; no use, probe only, spy only, both, each with WIN-0 | The exact text in R10 for all twelve cases |
-| T12 | R10 | Hostile; probe with WIN-0. Read the probe block's values | No key or text holds the threat status or the traits; the suggestion is present. The spy's values are empty. |
+| T11 | R10 | Hostile, Harmless, Natural; the nine combinations of states for each, reached with WIN-0 for a success and LOSE-10 for a failure | The exact text in R10 for all 27 cases |
+| T12 | R10 | Hostile; probe with WIN-0. Read the probe block's values | The keys are exactly `heading`, `is_threat`, `threat_profile` and `suggestion`. `is_threat` is true, the threat profile is "HOSTILE indicators" and the suggestion is present. No value holds the id or the display name of a trait. The spy's values are empty. After the spy with WIN-0, the suggestion is `""` and the spy's keys are exactly `heading`, `is_threat`, `threat_profile` and `traits`. |
 | T13 | R10 | Hostile; the nine combinations of states, reached with WIN-0 and LOSE-10; "both succeeded" in each order of use | What is shown matches the table of nine; the same result for both orders |
-| T14 | R9 | Hostile, Harmless, Natural; each weapon with WIN-0 | The lines in R9 in that order, stamped turn 6. The probe never logs traits or a threat profile. The spy on Harmless logs no traits line. No line contains `<` or `[`. |
+| T14 | R9 | Hostile, Harmless, Natural; each weapon with WIN-0 | Exactly the lines in R9's table of examples, in that order and no others, stamped turn 6: one for the probe, two for the spy, for every target. The probe never logs traits. The spy on Harmless logs `Observed traits: none observed`. No line contains `<` or `[`. |
 | T15 | R5 | LOSE-10, detection 10, each weapon: Hostile, then Harmless, then Natural | Hostile 30 (not 40: the rolled 10 is discarded); Harmless and Natural 10. State `FAILED`; no block; the failure line, identical for all three targets. |
 | T16 | R5 | Hostile; probe with LOSE-10 | No failed-strike choice pending; the spy, with WIN-0, is accepted at once; turn still 6. Fails on the prototype's behaviour. Also: with the Stealth Probe upgrade "Cloaked" owned (set directly), use a seed for randf 0–0.29 then hit 86–100: detection still rises by 20. |
 | T17 | R12 | Set a signal with `HIVE_MIND`; spy; then set resources to 0 and try the spy again; then with resources 850 the probe with WIN-0 | First: "Quantum spy device is ineffective against this target's traits.", nothing spent, archive empty, state `UNUSED`, `rng.state` unchanged. Second: the resources line. Third: accepted. |
@@ -624,6 +661,11 @@ internal stability 80, no upgrades owned, an empty archive, both weapons `UNUSED
 | T26 | R5 | Statistical: 20,000 fresh uses of each weapon on Hostile, one `rng` with a fixed seed | Successes 0.60 ± 0.015 for the probe and 0.80 ± 0.015 for the spy |
 | T27 | R10 | Hostile, both succeeded; read the readout 100 times | All the same; `rng.state` unchanged |
 | T28 | R1, Numbers | None needed; collect all texts returned in the tests above | Constants equal the tables; no text contains `<` or `[` |
+| T29 | R9, R10 | Each weapon with WIN-0 in fresh games, on a set signal, not powerful, distance 50, with every combination of: each of the six signal types of `signals.md` R3 (the anomaly-only one set directly); each of the five ordinary sources; `is_civilization` true and false; `is_threat` true and false; no traits, then all traits but `HIVE_MIND`. Read the values, the block's text and the log lines the use added, not the base readout | No key is `origin`, `modulation`, `is_civilization` or `technosignature`. No value, block text or new log line contains, in any letter case, "origin", "modulation", "technosignature" or "artificial", or the display name of any signal type or source. (Do not search for the ids or for "natural": "Naturally Stealthy" contains the id `NATURAL`.) For the same weapon, `is_threat` and traits, the values, the text and the new lines are equal for every signal type, source and `is_civilization`. |
+| T30 | R2 | Hostile; `analyzer_attempts_left` and `analyzer_verified` set to 2 and false, 1 and false, 0 and false, 2 and true; each weapon with WIN-0 and LOSE-10 in fresh games. The same on the Hunter of T22 with 2 and false | Both fields as set, after every use |
+| T31 | R3, R10, R11 | Hostile. First game: probe and spy with WIN-0, then the right answer (`COMPLEX`). Second: the right answer, then both weapons. Third: probe with WIN-0, then a wrong answer (`SIMPLE`), then the spy with WIN-0 | First and second: after the base readout, exactly the text of R10 "With the analyzer", in both games. Third: after the wrong answer the probe is still `SUCCEEDED` with its block and suggestion shown, and the spy still `UNUSED`; the spy is then accepted, and the blocks are those of "Both `SUCCEEDED`" with no verified block. |
+| T32 | R6, edge case 7 | Hostile, resources 850, the Quantum Spy's Logistics in progress with progress 2 and an empty queue; probe with WIN-0, the right answer, then spy with WIN-0. In a fresh game the same without the answer | Resources 730 after the probe and after the answer. The upgrade is then owned and the turn is still 6. The spy costs 167.28, leaving 562.72. Without the answer it costs 204, leaving 526. The probe's `is_threat` and `threat_profile` are the same throughout. |
+| T33 | R7, R11, edge case 17 | Hostile, detection 95; probe with WIN-10; then a wrong answer (`SIMPLE`) | After the probe: detection 100 and the game is not over. After the answer: the game is over, "Detected"; the probe's block is still shown; the spy is refused without a log line. |
 
 ## Differences from the prototype
 
@@ -636,18 +678,20 @@ prototype's function for each.
 4. **One use of each weapon per signal.** The prototype has no such limit, since the signal leaves after one success.
 5. **A failure offers no choice.** The prototype sets the failed-strike choice pending after any weapon.
 6. **Intel is in the readout.** The prototype only logs it, as the next signal arrives at once.
-7. **The Stealth Probe does not reveal the threat profile or the traits.** In the prototype both weapons log the same lines.
-8. **The spy's block shows the threat profile and traits for a natural source.** In the prototype `_log_weapon_intel` and `_format_signal_readout` leave them out unless the target is a civilization.
+7. **The Stealth Probe does not reveal the traits.** In the prototype both weapons log the same lines.
+8. **The threat profile and the traits are told for a natural source too**, in the blocks and in the log. In the prototype `_log_weapon_intel` and `_format_signal_readout` leave them out unless the target is a civilization.
 9. **Against a Hunter no rolls are made and detection does not change.** In the prototype the detection increase of 30 applies on success and 20 on failure.
 10. **An anomaly refuses the weapons by rule, silently.** In the prototype the buttons are hidden, and `use_weapon` itself would refuse on the impossible cost of 99999 with the resources line. No player can tell the difference.
 11. **Plain values instead of HTML** (`hub/decisions.md`, "Rules never return markup").
 12. **Random sequences need not match Python's** (`hub/decisions.md`, "Randomness is injected").
+13. **Neither weapon reveals the origin, the modulation or the technosignature** (the decision, bullet 4, as changed on 2026-12-26). The prototype logs whether there is a technosignature after either weapon. Until that change this spec put `Origin verified`, `Verified modulation` and `Technosignature` in both blocks.
+14. **The success lines are the same for every kind of target, and the threat profile comes first.** The prototype logs one line for a natural source and two or three for a civilization, with the traits before the threat profile and no traits line when there are none.
 
 ## Open questions
 
 Each has a default, which is what this spec says and what gets built.
 
-1. **What does the Quantum Spy's block show for a target that is not a civilization?** Default: the threat profile ("no hostile indicators") and the traits, as for any target. The decision lists them for the spy without exception. The prototype leaves them out.
+1. **What do the blocks and log lines tell for a target that is not a civilization?** Default: the same as for any target: the threat profile ("no hostile indicators"), and from the spy the traits. The decision lists them without exception, and leaving them out would reveal that there is no technosignature. The prototype leaves them out.
 2. **Does reconnaissance do anything at all to a Hunter?** Default: no. Resources are spent and its signature is catalogued; there is no intel, no detection change, no roll, and the turn does not advance. The alternative is to refuse it and save the player the cost.
 3. **Does the once-per-signal limit reset on the Hunter's next turn?** Default: yes. States are cleared at the start of every turn, with no special case, and each turn is treated as one signal (`hub/gdd.md`, "One turn is one signal"). It makes no practical difference, as nothing is gained.
 4. **Should detection reaching 100 through reconnaissance end the game at once?** Default: no; the ending is found at the next normal check, as after a successful action in the prototype. The player can therefore go on acting on that signal at 100.
@@ -656,3 +700,4 @@ Each has a default, which is what this spec says and what gets built.
 7. **Is it intended that the rise of 20 after a failure reveals a threat?** Default: yes, since the decision gives both the rise and "nothing is learned". It is visible on the detection meter only, and not logged.
 8. **Are the new words right?** Default: the lines in "New wording" under "Numbers".
 9. **Should the descriptions change?** The probe's "reveals more detail over time" and the spy's "tech suppression" describe nothing in the rules. Default: keep the prototype's words.
+10. **May the player conclude from the intel what the analyzer is there to tell?** "HOSTILE indicators" can only be a civilization, and `Aggressive` with "no hostile indicators" can only be a natural source (edge cases 9 and 16). Default: keep both. Each line is true and is what the decision says the weapon reveals; hiding the trait or changing the threat profile's words would make the intel wrong.
