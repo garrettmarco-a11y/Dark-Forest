@@ -12,7 +12,9 @@ Owned by other specs, and only referred to here:
 
 - `weapons.md`: weapon cost and effectiveness, including what traits and "powerful" do to them.
 - `archive.md`: when a signature is catalogued and what that changes.
-- `reconnaissance.md`: the intel blocks added below the base readout.
+- `scope.md`: the trace and the colours the player reads the modulation and the Doppler phase from.
+- `analyzer.md`: how the modulation is verified, `analyzer_verified`, and the block "DECIPHERED INTELLIGENCE" that comes after the base readout.
+- `reconnaissance.md`: the probe and spy blocks, which come after that one.
 - `anomalies.md`: ghost signal, spy probe, tomb world: their fields and their texts.
 - `hunters.md`: when a Hunter appears, how long it stays, what it does.
 
@@ -25,7 +27,7 @@ seven lines, in this order:
 Archive status: Uncatalogued — not in mission archive
 Radial readout: spectral energy biased toward the observer (closing geometry suspected)
 Origin class: Habitable planet (confidence: moderate)
-Modulation family: Mathematical sequences
+Modulation family: unresolved
 Range estimate: 40–50 ly (nominal 42 ly)
 Technosignature index (automated): elevated
 Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only.
@@ -37,9 +39,17 @@ A Hunter has the same seven lines with a banner line above them:
 TRACK CLASS: HOSTILE INTERCEPT — respond immediately
 ```
 
+The modulation line reads `unresolved` for every new signal, whatever its
+modulation. The player finds the modulation: the shape of the trace on the scope
+suggests it (`scope.md`), and a right answer on the frequency analyzer verifies
+it (`analyzer.md`). From then until the next signal the line names it, for
+example `Modulation family: Mathematical sequences`. A Hunter's stays
+`unresolved`, because the analyzer is closed on a Hunter.
+
 The base readout never shows whether the signal is a civilization, whether it is
-a threat, whether it is powerful, or its traits. Reading has no cost and takes
-no action. What the player can do about the signal is in the other specs.
+a threat, whether it is powerful, or its traits. The technosignature index is an
+automated estimate and can be wrong. Reading has no cost and takes no action.
+What the player can do about the signal is in the other specs.
 
 ## Rules
 
@@ -104,6 +114,10 @@ The base readout shows a phase by its hint text (R12), not its display name.
 | `COMPLEX` | Complex modulation |
 | `MATHEMATICAL` | Mathematical sequences |
 | `BROADCAST` | Directed broadcast |
+
+The readout shows a signal type's display name only after the analyzer has
+verified the signal (R12). Before that, no text about the signal on the scope
+names it. (`hub/decisions.md`, "The scope and the frequency analyzer".)
 
 | Trait id | Display name |
 |---|---|
@@ -305,8 +319,9 @@ calls `assess_technosignature` before `_process_turn_events`.)
 (Source: `Civilization.get_signal_description`, called from
 `DarkForestGame._format_signal_readout`.)
 
-The readout is worked out from three things: the signal, whether its signature is
-in the archive now, and the current turn's estimate. It uses no chance and
+The readout is worked out from four things: the signal, whether its signature is
+in the archive now, the current turn's estimate, and whether the analyzer has
+verified the signal (`analyzer_verified`, `analyzer.md`). It uses no chance and
 changes nothing. It applies to ordinary signals and Hunters; anomalies have their
 own texts (`anomalies.md`).
 
@@ -320,13 +335,30 @@ It returns plain values. Suggested names:
 | `radial_readout` | text, below |
 | `origin_class` | the source's display name (R3). Always the true source. |
 | `origin_confidence` | "high" or "moderate", from `confidence` |
-| `modulation_family` | the signal type's display name (R3). Always the true type. |
+| `modulation_family` | `unresolved`, or the signal type's display name (R3), below |
 | `range_low`, `range_high`, `range_nominal` | ints, below |
 | `technosignature` | the text of the current turn's estimate (R11) |
 | `operator_note` | text, below |
 
-The modulation family is named outright. `hub/decisions.md` ("Oddities kept for
-now") keeps this.
+Modulation family. Check in this order:
+
+1. A Hunter: `unresolved`, whatever `analyzer_verified` is.
+2. `analyzer_verified` is false: `unresolved`.
+3. Otherwise the display name of the signal's true type.
+
+This differs from the prototype, which always names the type (`hub/decisions.md`,
+"The scope and the frequency analyzer").
+
+**No other value holds the modulation in any form**, before or after
+verification: not as a name, an id, a number or a flag, and not under a further
+key. So the interface cannot show it by mistake. While unverified, two signals
+that differ only in `signal_type` give equal readouts if they are given the same
+archive answer and the same estimate.
+
+`analyzer_verified` changes `modulation_family` and nothing else here. In
+particular `technosignature` stays the turn's estimate, right or wrong. The
+verified technosignature is in the analyzer's own block (`analyzer.md`), which is
+not part of these values.
 
 Texts:
 
@@ -418,6 +450,10 @@ merged values from R11.
 8. **The nominal distance can lie outside the estimated range**, whenever the error is 6 or more either way (6 in 17). Keep it.
 9. **Archive status can change while the signal is on the scope**, because acting on it can catalogue it (`archive.md`, `reconnaissance.md`). It is looked up at each reading, never stored on the signal.
 10. **No signal yet.** There is no readout. The prototype's placeholder estimates "awaiting" and "unknown" are never shown.
+11. **Two wrong answers.** The analyzer is closed for this signal, so its modulation stays `unresolved` until it leaves.
+12. **A new signal with a modulation, or a whole signature, verified earlier.** It is `unresolved` again. `analyzer_verified` is about the signal on the scope only and is false at the start of each turn; the archive does not record what was verified.
+13. **Other actions after a right answer.** The modulation stays named while the same signal is on the scope, for example after a Stealth Probe or a failed strike.
+14. **The estimate and the verified technosignature disagree.** Both are shown: the index can read "low" above a block that confirms an artificial origin. Keep it; the index is only an estimate.
 
 ## How to test
 
@@ -452,12 +488,19 @@ every run. Tolerances are at least about four standard errors.
 | T18 | R11 | Statistical, 20,000 estimates of one set signal that is not a civilization | low 0.7105, moderate 0.2760, elevated 0.0135 ± 0.004 |
 | T19 | R11 | Set `is_hunter`; set `is_event`; compare `rng.state` before and after | The two fixed texts exactly; `rng.state` unchanged |
 | T20 | R11 | Set the turn's estimate to low, then put a Hunter on the scope as `hunters.md` describes for its first turn; then start the next turn | First "low", then "anomalous — priority track" |
-| T21 | R12 | Set: blue shift, habitable planet, mathematical, distance 42, `range_error` 3, `confidence` moderate, not catalogued, estimate elevated | The seven values that make the example at the top of this spec, word for word; `hunter_banner` empty |
-| T22 | R12 | As T21, with each other phase, source and signal type, catalogued, confidence high, and `is_hunter` true | The texts in R12 and R3; the banner for the Hunter |
+| T21 | R12 | Set: blue shift, habitable planet, mathematical, distance 42, `range_error` 3, `confidence` moderate, not catalogued, not verified, estimate elevated | The seven values that make the example at the top of this spec, word for word, with `modulation_family` `unresolved`; `hunter_banner` empty |
+| T22 | R12 | As T21, with each other phase, source and signal type, catalogued, confidence high, and `is_hunter` true; still not verified | The texts in R12, and the source names in R3; `modulation_family` is `unresolved` every time; the banner for the Hunter |
 | T23 | R12 | Set `distance` and `range_error`: (50, 0), (3, 0), (1, −8), (100, 8), (118, 0) | 45–55; 1–8; 1–-2; 103–113; 113–120. The last distance is never generated and is set only to reach the clamp. |
-| T24 | R4, R12 | Generate a signal and make its estimate, note `rng.state`, read the readout 100 times | All 100 the same; `rng.state` unchanged. This fails on the prototype's behaviour. |
-| T25 | R12 | Read an uncatalogued signal, add its signature to the archive, read again | Archive status changes to the catalogued text; nothing else changes |
+| T24 | R4, R12 | Generate a signal and make its estimate, note `rng.state`, read the readout 100 times not verified, then 100 times verified | Within each hundred all the same; `rng.state` unchanged. This fails on the prototype's behaviour. |
+| T25 | R12 | Read an uncatalogued, unverified signal, add its signature to the archive, read again | `catalogued` and `archive_status` change to the catalogued values; nothing else changes, and `modulation_family` is `unresolved` both times |
 | T26 | Numbers | None needed | A test reads each constant and compares it with the table |
+| T27 | R3, R12 | Not verified. Set a signal of each of the six types: the five of R3, and `REPEATING_ECHO`, which is never generated here and is set only to cover every type. Read each one catalogued and not, with each of the estimates low, moderate and elevated | `modulation_family` is exactly `unresolved`. Every value of the readout, turned into text and compared without regard to case, contains none of the six display names ("Repeating Echo" is the sixth) and none of the six ids. For the same archive answer and estimate, the six readouts are equal. |
+| T28 | R3, R12 | Set a signal of each of the five types of R3; read it with `analyzer_verified` false, then true | Verified, `modulation_family` is that type's display name in R3; every other value is the same as before, and none contains a display name or id of a type |
+| T29 | R12 | Set a Hunter of each of the five types; read it with `analyzer_verified` false, then true (set by hand; play cannot reach it), with the estimates low and `HUNTER` | `modulation_family` is `unresolved` every time, and no value contains a display name or id of a type |
+
+T27 is the test asked for by the first acceptance line of Stage 2 in
+`hub/roadmap.md`: the readout names no modulation before it is verified, checked
+for every modulation.
 
 ## Differences from the prototype
 
@@ -465,7 +508,8 @@ every run. Tolerances are at least about four standard errors.
 2. **Plain values instead of HTML.** The words are the prototype's; the formatting moves to the interface (`hub/decisions.md`, "Rules never return markup").
 3. **Signals carry ids**, and display names are looked up from them (`hub/decisions.md`, "Display names and internal ids are distinct"). The prototype uses the enum's value as the display name.
 4. **Random sequences need not match Python's**, only the rules and probabilities (`hub/decisions.md`, "Randomness is injected").
-5. **The analyzer's "DECIPHERED INTELLIGENCE" block** in `_format_signal_readout` is not part of the base readout. The analyzer is Stage 2; the Stage 1 intel blocks are in `reconnaissance.md`.
+5. **The analyzer's "DECIPHERED INTELLIGENCE" block**, which `_format_signal_readout` adds to the same text, is not part of the base readout. It is in `analyzer.md`; the probe and spy blocks are in `reconnaissance.md`.
+6. **The modulation is not named until the analyzer has verified it**, and never for a Hunter. `Civilization.get_signal_description` always prints it. (`hub/decisions.md`, "The scope and the frequency analyzer": "The modulation is read, not told.")
 
 ## Open questions
 
@@ -475,5 +519,5 @@ Each has a default, which is what this spec says and what gets built.
 2. **Should a Hunter's first turn show the replaced signal's estimate (R11)?** Default: yes, as in the prototype, although it looks unintended. The banner still marks the Hunter.
 3. **Should the range at distances 1 to 3 be allowed to read backwards, such as "1–-2 ly"?** Default: yes, as in the prototype. Holding the high end at 1 or more would fix it.
 4. **Should the readout give the exact distance as "nominal"?** Default: yes, as in the prototype, although it makes the estimated range beside it pointless.
-5. **The operator note mentions "the scope above", which does not exist until Stage 2.** Default: keep the words.
-6. **`threat_level` is generated but nothing reads it.** Default: keep the field, so the generated signal matches the prototype's.
+5. **`threat_level` is generated but nothing reads it.** Default: keep the field, so the generated signal matches the prototype's.
+6. **Should the archive status be allowed to hint at the modulation?** A signature includes the modulation (R10), so "Catalogued" tells a player who kept notes that it is one met before with this phase and origin. Default: yes, unchanged; it names nothing, and the interface has no list of signatures.
