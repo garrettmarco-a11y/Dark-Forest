@@ -191,7 +191,8 @@ signature is catalogued. From then on every ignored turn has a 0.35 chance of a
 new threat, whichever kind it is.
 
 The Hunter's line comes after the threat line, if there is one. The Hunter stays
-and its countdown goes on (`hunters.md`).
+and its countdown goes on. What happens when the countdown runs out, with and
+without a decoy, is in `hunters.md` (R7).
 
 ### R9. Taking no action after reconnaissance
 
@@ -223,8 +224,8 @@ The header shows, with both numbers as plain integers:
 - **Confirmed strikes** starts at 0 and goes up by 1 when a strike succeeds against a civilization that is not a Hunter, threat or not. An emergency Dimensional Collapse that succeeds counts too.
 
 These do not raise the confirmed strikes: a failed strike, a strike on a natural
-source, a strike on a Hunter (even one that is a civilization, and whether it is
-destroyed or a decoy is lost), reconnaissance, and taking no action.
+source, a strike on a Hunter (even one that is a civilization, and whether or not
+the player has decoys), reconnaissance, and taking no action.
 `weapons.md` says when in a strike the count goes up.
 
 The rules return the two integers; the interface builds the text. The dot is a
