@@ -1,16 +1,16 @@
 extends RefCounted
 ## ReadoutFormat against literals from hub/specs/: main_screen.md R4,
-## signals.md R12, reconnaissance.md R10 and anomalies.md R5.
+## signals.md R12, analyzer.md R11, reconnaissance.md R10 and anomalies.md R5.
 
 const ReadoutFormatScript := preload("res://scripts/ui/readout_format.gd")
 
 const BANNER := "TRACK CLASS: HOSTILE INTERCEPT — respond immediately"
 
-## The example at the top of signals.md.
+## The example at the top of signals.md. The bases are those of unverified signals.
 const BASE_TEXT := """Archive status: Uncatalogued — not in mission archive
 Radial readout: spectral energy biased toward the observer (closing geometry suspected)
 Origin class: Habitable planet (confidence: moderate)
-Modulation family: Mathematical sequences
+Modulation family: unresolved
 Range estimate: 40–50 ly (nominal 42 ly)
 Technosignature index (automated): elevated
 Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only."""
@@ -18,7 +18,7 @@ Operator note: classify from waveform + Doppler in the scope above. Automated in
 const HOSTILE_BASE := """Archive status: Catalogued — prior encounter on record
 Radial readout: spectral energy biased toward the observer (closing geometry suspected)
 Origin class: Habitable planet (confidence: high)
-Modulation family: Complex modulation
+Modulation family: unresolved
 Range estimate: 45–55 ly (nominal 50 ly)
 Technosignature index (automated): elevated
 Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only."""
@@ -26,7 +26,7 @@ Operator note: classify from waveform + Doppler in the scope above. Automated in
 const HARMLESS_BASE := """Archive status: Catalogued — prior encounter on record
 Radial readout: spectral energy biased away from the observer (receding geometry suspected)
 Origin class: Habitable planet (confidence: high)
-Modulation family: Mathematical sequences
+Modulation family: unresolved
 Range estimate: 70–80 ly (nominal 75 ly)
 Technosignature index (automated): moderate
 Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only."""
@@ -34,46 +34,43 @@ Operator note: classify from waveform + Doppler in the scope above. Automated in
 const NATURAL_BASE := """Archive status: Catalogued — prior encounter on record
 Radial readout: no decisive radial component in this integration window
 Origin class: Gas giant (confidence: high)
-Modulation family: Simple repeating pattern
+Modulation family: unresolved
 Range estimate: 45–55 ly (nominal 50 ly)
 Technosignature index (automated): low
 Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only."""
 
-const HOSTILE_PROBE := """── STEALTH PROBE INTEL ──
-Origin verified: Habitable planet
+const HOSTILE_VERIFIED := """── DECIPHERED INTELLIGENCE ──
 Verified modulation: Complex modulation
 Technosignature: CONFIRMED — artificial origin"""
 
-const HARMLESS_PROBE := """── STEALTH PROBE INTEL ──
-Origin verified: Habitable planet
+const HARMLESS_VERIFIED := """── DECIPHERED INTELLIGENCE ──
 Verified modulation: Mathematical sequences
 Technosignature: CONFIRMED — artificial origin"""
 
-const NATURAL_PROBE := """── STEALTH PROBE INTEL ──
-Origin verified: Gas giant
+const NATURAL_VERIFIED := """── DECIPHERED INTELLIGENCE ──
 Verified modulation: Simple repeating pattern
 Technosignature: NOT DETECTED — natural"""
 
-const SUGGESTION_LINE := "\nThreat profile: unknown — Quantum Spy recommended"
+const HOSTILE_PROBE := """── STEALTH PROBE INTEL ──
+Threat profile: HOSTILE indicators"""
+
+const HARMLESS_PROBE := """── STEALTH PROBE INTEL ──
+Threat profile: no hostile indicators"""
+
+const NATURAL_PROBE := """── STEALTH PROBE INTEL ──
+Threat profile: no hostile indicators"""
+
+const SUGGESTION_LINE := "\nObserved traits: unknown — Quantum Spy recommended"
 
 const HOSTILE_SPY := """── QUANTUM SPY INTEL ──
-Origin verified: Habitable planet
-Verified modulation: Complex modulation
-Technosignature: CONFIRMED — artificial origin
 Threat profile: HOSTILE indicators
 Observed traits: Naturally Stealthy, Aggressive"""
 
 const HARMLESS_SPY := """── QUANTUM SPY INTEL ──
-Origin verified: Habitable planet
-Verified modulation: Mathematical sequences
-Technosignature: CONFIRMED — artificial origin
 Threat profile: no hostile indicators
 Observed traits: none observed"""
 
 const NATURAL_SPY := """── QUANTUM SPY INTEL ──
-Origin verified: Gas giant
-Verified modulation: Simple repeating pattern
-Technosignature: NOT DETECTED — natural
 Threat profile: no hostile indicators
 Observed traits: Aggressive"""
 
@@ -88,7 +85,7 @@ func _readout(changes := {}) -> Dictionary:
 		"radial_readout": "spectral energy biased toward the observer (closing geometry suspected)",
 		"origin_class": "Habitable planet",
 		"origin_confidence": "moderate",
-		"modulation_family": "Mathematical sequences",
+		"modulation_family": "unresolved",
 		"range_low": 40,
 		"range_high": 50,
 		"range_nominal": 42,
@@ -104,7 +101,6 @@ func _hostile() -> Dictionary:
 		"catalogued": true,
 		"archive_status": "Catalogued — prior encounter on record",
 		"origin_confidence": "high",
-		"modulation_family": "Complex modulation",
 		"range_low": 45, "range_high": 55, "range_nominal": 50,
 	})
 
@@ -127,42 +123,48 @@ func _natural() -> Dictionary:
 		"radial_readout": "no decisive radial component in this integration window",
 		"origin_class": "Gas giant",
 		"origin_confidence": "high",
-		"modulation_family": "Simple repeating pattern",
 		"range_low": 45, "range_high": 55, "range_nominal": 50,
 		"technosignature": "low",
 	})
 
 
-func _probe(origin: String, modulation: String, is_civilization: bool, suggested: bool) -> Dictionary:
+func _verified(modulation: String, is_civilization: bool) -> Dictionary:
 	return {
-		"heading": "── STEALTH PROBE INTEL ──",
-		"origin": origin,
+		"heading": "── DECIPHERED INTELLIGENCE ──",
 		"modulation": modulation,
 		"is_civilization": is_civilization,
 		"technosignature": "CONFIRMED — artificial origin" if is_civilization else "NOT DETECTED — natural",
+	}
+
+
+func _probe(is_threat: bool, suggested: bool) -> Dictionary:
+	return {
+		"heading": "── STEALTH PROBE INTEL ──",
+		"is_threat": is_threat,
+		"threat_profile": "HOSTILE indicators" if is_threat else "no hostile indicators",
 		"suggestion": "unknown — Quantum Spy recommended" if suggested else "",
 	}
 
 
-func _spy(origin: String, modulation: String, is_civilization: bool, is_threat: bool, traits: String) -> Dictionary:
+func _spy(is_threat: bool, traits: String) -> Dictionary:
 	return {
 		"heading": "── QUANTUM SPY INTEL ──",
-		"origin": origin,
-		"modulation": modulation,
-		"is_civilization": is_civilization,
-		"technosignature": "CONFIRMED — artificial origin" if is_civilization else "NOT DETECTED — natural",
 		"is_threat": is_threat,
 		"threat_profile": "HOSTILE indicators" if is_threat else "no hostile indicators",
 		"traits": traits,
 	}
 
 
+func _hostile_verified() -> Dictionary:
+	return _verified("Complex modulation", true)
+
+
 func _hostile_probe(suggested: bool) -> Dictionary:
-	return _probe("Habitable planet", "Complex modulation", true, suggested)
+	return _probe(true, suggested)
 
 
 func _hostile_spy() -> Dictionary:
-	return _spy("Habitable planet", "Complex modulation", true, true, "Naturally Stealthy, Aggressive")
+	return _spy(true, "Naturally Stealthy, Aggressive")
 
 
 # Checks. Each returns "" or what is wrong.
@@ -190,29 +192,43 @@ func _report(problems: Array) -> String:
 	return "; ".join(PackedStringArray(problems.filter(func(p): return p != "")))
 
 
-## A target with no block, probe only, spy only, both, and a probe whose spy failed.
-func _check_target(name: String, readout: Dictionary, probe: Dictionary, spy: Dictionary,
-		base_text: String, probe_text: String, spy_text: String) -> String:
-	var unsuggested := probe.duplicate()
-	unsuggested["suggestion"] = ""
-	var cases := [
-		["no block", {}, {}, base_text],
-		["probe", probe, {}, base_text + "\n\n" + probe_text + SUGGESTION_LINE],
-		["spy", {}, spy, base_text + "\n\n" + spy_text],
-		["both", unsuggested, spy, base_text + "\n\n" + probe_text + "\n\n" + spy_text],
-		["probe, no suggestion", unsuggested, {}, base_text + "\n\n" + probe_text],
-	]
+## A target in the nine combinations of the weapons' states, each not verified and
+## verified.
+func _check_target(name: String, readout: Dictionary, verified: Dictionary, is_threat: bool,
+		traits: String, base_text: String, verified_text: String, probe_text: String,
+		spy_text: String) -> String:
 	var problems := []
-	for case in cases:
-		var bbcode := ReadoutFormatScript.signal_bbcode(readout, case[1], case[2])
-		problems.append(_equal("%s, %s" % [name, case[0]], _parsed(bbcode), case[3]))
+	for is_verified in [false, true]:
+		var values := readout.duplicate()
+		var base := base_text
+		if is_verified:
+			values["modulation_family"] = verified["modulation"]
+			base = base_text.replace("Modulation family: unresolved",
+					"Modulation family: " + verified["modulation"]) + "\n\n" + verified_text
+		for probe_state in ["UNUSED", "FAILED", "SUCCEEDED"]:
+			for spy_state in ["UNUSED", "FAILED", "SUCCEEDED"]:
+				var probe := {}
+				var spy := {}
+				var expected := base
+				if probe_state == "SUCCEEDED":
+					probe = _probe(is_threat, spy_state == "UNUSED")
+					expected += "\n\n" + probe_text
+					if spy_state == "UNUSED":
+						expected += SUGGESTION_LINE
+				if spy_state == "SUCCEEDED":
+					spy = _spy(is_threat, traits)
+					expected += "\n\n" + spy_text
+				var bbcode := ReadoutFormatScript.signal_bbcode(
+						values, verified if is_verified else {}, probe, spy)
+				problems.append(_equal("%s, verified %s, probe %s, spy %s" % [
+						name, is_verified, probe_state, spy_state], _parsed(bbcode), expected))
 	return _report(problems)
 
 
 # The base readout.
 
 func test_example_uncatalogued() -> String:
-	var bbcode := ReadoutFormatScript.signal_bbcode(_readout(), {}, {})
+	var bbcode := ReadoutFormatScript.signal_bbcode(_readout(), {}, {}, {})
 	return _report([
 		_equal("text", _parsed(bbcode), BASE_TEXT),
 		_has_line(bbcode, "[b]Archive status:[/b] [color=#FFAA44]Uncatalogued — not in mission archive[/color]"),
@@ -223,7 +239,7 @@ func test_example_uncatalogued() -> String:
 
 func test_example_catalogued() -> String:
 	var bbcode := ReadoutFormatScript.signal_bbcode(_readout({
-		"catalogued": true, "archive_status": "Catalogued — prior encounter on record"}), {}, {})
+		"catalogued": true, "archive_status": "Catalogued — prior encounter on record"}), {}, {}, {})
 	return _report([
 		_equal("text", _parsed(bbcode), BASE_TEXT.replace(
 				"Uncatalogued — not in mission archive", "Catalogued — prior encounter on record")),
@@ -233,7 +249,7 @@ func test_example_catalogued() -> String:
 
 
 func test_hunter_banner_is_the_first_line() -> String:
-	var bbcode := ReadoutFormatScript.signal_bbcode(_readout({"hunter_banner": BANNER}), {}, {})
+	var bbcode := ReadoutFormatScript.signal_bbcode(_readout({"hunter_banner": BANNER}), {}, {}, {})
 	return _report([
 		_equal("text", _parsed(bbcode), BANNER + "\n" + BASE_TEXT),
 		_equal("raw", bbcode.get_slice("\n", 0),
@@ -242,7 +258,7 @@ func test_hunter_banner_is_the_first_line() -> String:
 
 
 func test_no_banner_leaves_no_empty_line() -> String:
-	var bbcode := ReadoutFormatScript.signal_bbcode(_readout(), {}, {})
+	var bbcode := ReadoutFormatScript.signal_bbcode(_readout(), {}, {}, {})
 	return _report([
 		_equal("begins with the archive status", bbcode.begins_with("[b]Archive status:[/b]"), true),
 		_equal("lines", bbcode.split("\n").size(), 7),
@@ -252,35 +268,55 @@ func test_no_banner_leaves_no_empty_line() -> String:
 ## signals.md, edge case 6: the range may read backwards.
 func test_negative_range() -> String:
 	var bbcode := ReadoutFormatScript.signal_bbcode(
-			_readout({"range_low": 1, "range_high": -2, "range_nominal": 1}), {}, {})
+			_readout({"range_low": 1, "range_high": -2, "range_nominal": 1}), {}, {}, {})
 	return _has_line(bbcode, "[b]Range estimate:[/b] 1–-2 ly (nominal 1 ly)")
 
 
 # The intel blocks.
 
 func test_hostile_target() -> String:
-	return _check_target("hostile", _hostile(), _hostile_probe(true), _hostile_spy(),
-			HOSTILE_BASE, HOSTILE_PROBE, HOSTILE_SPY)
+	return _check_target("hostile", _hostile(), _hostile_verified(), true,
+			"Naturally Stealthy, Aggressive",
+			HOSTILE_BASE, HOSTILE_VERIFIED, HOSTILE_PROBE, HOSTILE_SPY)
 
 
 func test_harmless_target() -> String:
-	return _check_target("harmless", _harmless(),
-			_probe("Habitable planet", "Mathematical sequences", true, true),
-			_spy("Habitable planet", "Mathematical sequences", true, false, "none observed"),
-			HARMLESS_BASE, HARMLESS_PROBE, HARMLESS_SPY)
+	return _check_target("harmless", _harmless(), _verified("Mathematical sequences", true), false,
+			"none observed", HARMLESS_BASE, HARMLESS_VERIFIED, HARMLESS_PROBE, HARMLESS_SPY)
 
 
 func test_natural_target() -> String:
-	return _check_target("natural", _natural(),
-			_probe("Gas giant", "Simple repeating pattern", false, true),
-			_spy("Gas giant", "Simple repeating pattern", false, false, "Aggressive"),
-			NATURAL_BASE, NATURAL_PROBE, NATURAL_SPY)
+	return _check_target("natural", _natural(), _verified("Simple repeating pattern", false), false,
+			"Aggressive", NATURAL_BASE, NATURAL_VERIFIED, NATURAL_PROBE, NATURAL_SPY)
+
+
+## The two raw examples of main_screen.md R4.
+func test_raw_examples() -> String:
+	var plain := ReadoutFormatScript.signal_bbcode(_readout(), {}, {}, {})
+	var blocks := ReadoutFormatScript.signal_bbcode(_readout({"modulation_family": "Mathematical sequences"}),
+			_verified("Mathematical sequences", true), _hostile_probe(true), {})
+	return _report([
+		_equal("first line", plain.get_slice("\n", 0),
+				"[b]Archive status:[/b] [color=#FFAA44]Uncatalogued — not in mission archive[/color]"),
+		_equal("fourth line", plain.get_slice("\n", 3), "[b]Modulation family:[/b] unresolved"),
+		_equal("fifth line", plain.get_slice("\n", 4), "[b]Range estimate:[/b] 40–50 ly (nominal 42 ly)"),
+		_equal("blocks", blocks.substr(blocks.find("[/i]") + 4), """
+
+[color=#88ffcc][b]── DECIPHERED INTELLIGENCE ──[/b][/color]
+[b]Verified modulation:[/b] Mathematical sequences
+[b]Technosignature:[/b] [color=lime]CONFIRMED — artificial origin[/color]
+
+[color=#88ffcc][b]── STEALTH PROBE INTEL ──[/b][/color]
+[b]Threat profile:[/b] [color=red]HOSTILE indicators[/color]
+[b]Observed traits:[/b] unknown — Quantum Spy recommended"""),
+	])
 
 
 ## Every tag of the table in main_screen.md R4, and nothing else.
 func test_whole_raw_text() -> String:
 	var readout := _hostile()
 	readout["hunter_banner"] = BANNER
+	readout["modulation_family"] = "Complex modulation"
 	var expected := """[color=#FF4444][b]TRACK CLASS: HOSTILE INTERCEPT — respond immediately[/b][/color]
 [b]Archive status:[/b] [color=#88AAFF]Catalogued — prior encounter on record[/color]
 [b]Radial readout:[/b] spectral energy biased toward the observer (closing geometry suspected)
@@ -290,19 +326,19 @@ func test_whole_raw_text() -> String:
 [b]Technosignature index (automated):[/b] [color=#CCCCFF]elevated[/color]
 [i]Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only.[/i]
 
-[color=#88ffcc][b]── STEALTH PROBE INTEL ──[/b][/color]
-[b]Origin verified:[/b] Habitable planet
+[color=#88ffcc][b]── DECIPHERED INTELLIGENCE ──[/b][/color]
 [b]Verified modulation:[/b] Complex modulation
 [b]Technosignature:[/b] [color=lime]CONFIRMED — artificial origin[/color]
-[b]Threat profile:[/b] unknown — Quantum Spy recommended
+
+[color=#88ffcc][b]── STEALTH PROBE INTEL ──[/b][/color]
+[b]Threat profile:[/b] [color=red]HOSTILE indicators[/color]
+[b]Observed traits:[/b] unknown — Quantum Spy recommended
 
 [color=#88ffcc][b]── QUANTUM SPY INTEL ──[/b][/color]
-[b]Origin verified:[/b] Habitable planet
-[b]Verified modulation:[/b] Complex modulation
-[b]Technosignature:[/b] [color=lime]CONFIRMED — artificial origin[/color]
 [b]Threat profile:[/b] [color=red]HOSTILE indicators[/color]
 [b]Observed traits:[/b] Naturally Stealthy, Aggressive"""
-	return _equal("raw", ReadoutFormatScript.signal_bbcode(readout, _hostile_probe(true), _hostile_spy()), expected)
+	return _equal("raw", ReadoutFormatScript.signal_bbcode(
+			readout, _hostile_verified(), _hostile_probe(true), _hostile_spy()), expected)
 
 
 ## The texts stay the same while each boolean changes, so only it can choose the colour.
@@ -311,22 +347,23 @@ func test_colours_follow_the_booleans() -> String:
 	for flag in [true, false]:
 		var status_color := "#88AAFF" if flag else "#FFAA44"
 		problems.append(_has_line(ReadoutFormatScript.signal_bbcode(
-				_readout({"catalogued": flag, "archive_status": "same"}), {}, {}),
+				_readout({"catalogued": flag, "archive_status": "same"}), {}, {}, {}),
 				"[b]Archive status:[/b] [color=%s]same[/color]" % status_color))
 
-		var signature_line := "[b]Technosignature:[/b] [color=%s]CONFIRMED — artificial origin[/color]" % [
-				"lime" if flag else "#888"]
-		var probe := _hostile_probe(true)
-		probe["is_civilization"] = flag
-		problems.append(_has_line(ReadoutFormatScript.signal_bbcode(_readout(), probe, {}), signature_line))
-		var spy := _hostile_spy()
-		spy["is_civilization"] = flag
-		problems.append(_has_line(ReadoutFormatScript.signal_bbcode(_readout(), {}, spy), signature_line))
+		var verified := _hostile_verified()
+		verified["is_civilization"] = flag
+		problems.append(_has_line(ReadoutFormatScript.signal_bbcode(_readout(), verified, {}, {}),
+				"[b]Technosignature:[/b] [color=%s]CONFIRMED — artificial origin[/color]" % [
+				"lime" if flag else "#888"]))
 
-		spy = _hostile_spy()
+		var threat_line := "[b]Threat profile:[/b] [color=%s]HOSTILE indicators[/color]" % [
+				"red" if flag else "#8c8"]
+		var probe := _hostile_probe(true)
+		probe["is_threat"] = flag
+		problems.append(_has_line(ReadoutFormatScript.signal_bbcode(_readout(), {}, probe, {}), threat_line))
+		var spy := _hostile_spy()
 		spy["is_threat"] = flag
-		problems.append(_has_line(ReadoutFormatScript.signal_bbcode(_readout(), {}, spy),
-				"[b]Threat profile:[/b] [color=%s]HOSTILE indicators[/color]" % ["red" if flag else "#8c8"]))
+		problems.append(_has_line(ReadoutFormatScript.signal_bbcode(_readout(), {}, {}, spy), threat_line))
 	return _report(problems)
 
 
@@ -369,16 +406,16 @@ A rare subspace fold has been detected. Inside is a 'tomb world' - a planet enca
 
 func test_no_value_acts_as_markup() -> String:
 	var problems := []
-	var plain := [_readout({"hunter_banner": BANNER}), _hostile_probe(true), _hostile_spy()]
+	var plain := [_readout({"hunter_banner": BANNER}), _hostile_verified(), _hostile_probe(true), _hostile_spy()]
 	for index in plain.size():
 		for key in plain[index]:
 			if not plain[index][key] is String:
 				continue
 			var values := plain.duplicate(true)
 			values[index][key] = "[b]x"
-			var bbcode := ReadoutFormatScript.signal_bbcode(values[0], values[1], values[2])
-			problems.append(_equal("%s shown" % key, _parsed(bbcode).count("[b]x"), 1))
-			problems.append(_equal("%s raw" % key, bbcode.count("[lb]b]x"), 1))
+			var bbcode := ReadoutFormatScript.signal_bbcode(values[0], values[1], values[2], values[3])
+			problems.append(_equal("%d %s shown" % [index, key], _parsed(bbcode).count("[b]x"), 1))
+			problems.append(_equal("%d %s raw" % [index, key], bbcode.count("[lb]b]x"), 1))
 	for key in ["source", "type", "paragraph"]:
 		var parts := {"source": "s", "type": "t", "paragraph": "p"}
 		parts[key] = "[b]x"
@@ -407,9 +444,9 @@ func test_titles() -> String:
 
 
 func test_arguments_are_not_changed() -> String:
-	var given := [_readout({"hunter_banner": "[b]x"}), _hostile_probe(true), _hostile_spy(),
+	var given := [_readout({"hunter_banner": "[b]x"}), _hostile_verified(), _hostile_probe(true), _hostile_spy(),
 			{"source": "[b]x", "type": "t", "paragraph": "p"}]
 	var before := given.duplicate(true)
-	ReadoutFormatScript.signal_bbcode(given[0], given[1], given[2])
-	ReadoutFormatScript.anomaly_bbcode(given[3])
+	ReadoutFormatScript.signal_bbcode(given[0], given[1], given[2], given[3])
+	ReadoutFormatScript.anomaly_bbcode(given[4])
 	return _equal("arguments", given, before)

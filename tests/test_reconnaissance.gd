@@ -2,7 +2,8 @@ extends RefCounted
 ## Checks the Stealth Probe, the Quantum Spy and their intel against
 ## hub/specs/reconnaissance.md. T-numbers are that spec's tests unless another spec
 ## is named. Nothing here starts a turn or makes a strike, so T18 and the parts of
-## T6, T19, T22 and T24 that need one are not covered.
+## T6, T19, T22 and T24 that need one are not covered. T30 to T33 need the frequency
+## analyzer and are left for a later order.
 
 const Recon := preload("res://scripts/sim/reconnaissance.gd")
 const ArchiveScript := preload("res://scripts/sim/archive.gd")
@@ -22,8 +23,8 @@ const LOG_NAMES := {PROBE: "Stealth probe", SPY: "Quantum spy device"}
 ## At distance 50, without upgrades.
 const COSTS := {PROBE: 120.0, SPY: 204.0}
 
-const CONFIRM := "Intel confirm: Technosignature verified — artificial origin."
-const SWEEP := "Intel sweep: No technosignature — likely natural source."
+const CONFIRM_THREAT := "Intel confirm: Threat profile: HOSTILE indicators"
+const CONFIRM_NO_THREAT := "Intel confirm: Threat profile: no hostile indicators"
 const FAILURE := "Failure! %s returned no usable intelligence."
 const USED := "%s has already been used on this signal."
 const POOR := "Not enough resources for %s."
@@ -31,77 +32,59 @@ const INEFFECTIVE := "%s is ineffective against this target's traits."
 const FROM_HUNTER := "%s returned nothing from the Hunter."
 
 const SUGGESTION := "unknown — Quantum Spy recommended"
-const SUGGESTION_LINE := "Threat profile: unknown — Quantum Spy recommended"
+const SUGGESTION_LINE := "Observed traits: unknown — Quantum Spy recommended"
 const CATALOGUED := "Catalogued — prior encounter on record"
 
 const TARGETS := ["hostile", "harmless", "natural"]
 
 ## The texts of R10 for the three targets. The probe's is without the suggestion.
 const PROBE_TEXTS := {
-	"hostile": "── STEALTH PROBE INTEL ──\nOrigin verified: Habitable planet\nVerified modulation: Complex modulation\nTechnosignature: CONFIRMED — artificial origin",
-	"harmless": "── STEALTH PROBE INTEL ──\nOrigin verified: Habitable planet\nVerified modulation: Mathematical sequences\nTechnosignature: CONFIRMED — artificial origin",
-	"natural": "── STEALTH PROBE INTEL ──\nOrigin verified: Gas giant\nVerified modulation: Simple repeating pattern\nTechnosignature: NOT DETECTED — natural",
+	"hostile": "── STEALTH PROBE INTEL ──\nThreat profile: HOSTILE indicators",
+	"harmless": "── STEALTH PROBE INTEL ──\nThreat profile: no hostile indicators",
+	"natural": "── STEALTH PROBE INTEL ──\nThreat profile: no hostile indicators",
 }
 const SPY_TEXTS := {
-	"hostile": "── QUANTUM SPY INTEL ──\nOrigin verified: Habitable planet\nVerified modulation: Complex modulation\nTechnosignature: CONFIRMED — artificial origin\nThreat profile: HOSTILE indicators\nObserved traits: Naturally Stealthy, Aggressive",
-	"harmless": "── QUANTUM SPY INTEL ──\nOrigin verified: Habitable planet\nVerified modulation: Mathematical sequences\nTechnosignature: CONFIRMED — artificial origin\nThreat profile: no hostile indicators\nObserved traits: none observed",
-	"natural": "── QUANTUM SPY INTEL ──\nOrigin verified: Gas giant\nVerified modulation: Simple repeating pattern\nTechnosignature: NOT DETECTED — natural\nThreat profile: no hostile indicators\nObserved traits: Aggressive",
+	"hostile": "── QUANTUM SPY INTEL ──\nThreat profile: HOSTILE indicators\nObserved traits: Naturally Stealthy, Aggressive",
+	"harmless": "── QUANTUM SPY INTEL ──\nThreat profile: no hostile indicators\nObserved traits: none observed",
+	"natural": "── QUANTUM SPY INTEL ──\nThreat profile: no hostile indicators\nObserved traits: Aggressive",
 }
 
-## The values of R10 for a probe alone.
+## The values of R10. The probe's are those of a probe alone.
 const PROBE_VALUES := {
 	"hostile": {
 		"heading": "── STEALTH PROBE INTEL ──",
-		"origin": "Habitable planet",
-		"modulation": "Complex modulation",
-		"is_civilization": true,
-		"technosignature": "CONFIRMED — artificial origin",
+		"is_threat": true,
+		"threat_profile": "HOSTILE indicators",
 		"suggestion": SUGGESTION,
 	},
 	"harmless": {
 		"heading": "── STEALTH PROBE INTEL ──",
-		"origin": "Habitable planet",
-		"modulation": "Mathematical sequences",
-		"is_civilization": true,
-		"technosignature": "CONFIRMED — artificial origin",
+		"is_threat": false,
+		"threat_profile": "no hostile indicators",
 		"suggestion": SUGGESTION,
 	},
 	"natural": {
 		"heading": "── STEALTH PROBE INTEL ──",
-		"origin": "Gas giant",
-		"modulation": "Simple repeating pattern",
-		"is_civilization": false,
-		"technosignature": "NOT DETECTED — natural",
+		"is_threat": false,
+		"threat_profile": "no hostile indicators",
 		"suggestion": SUGGESTION,
 	},
 }
 const SPY_VALUES := {
 	"hostile": {
 		"heading": "── QUANTUM SPY INTEL ──",
-		"origin": "Habitable planet",
-		"modulation": "Complex modulation",
-		"is_civilization": true,
-		"technosignature": "CONFIRMED — artificial origin",
 		"is_threat": true,
 		"threat_profile": "HOSTILE indicators",
 		"traits": "Naturally Stealthy, Aggressive",
 	},
 	"harmless": {
 		"heading": "── QUANTUM SPY INTEL ──",
-		"origin": "Habitable planet",
-		"modulation": "Mathematical sequences",
-		"is_civilization": true,
-		"technosignature": "CONFIRMED — artificial origin",
 		"is_threat": false,
 		"threat_profile": "no hostile indicators",
 		"traits": "none observed",
 	},
 	"natural": {
 		"heading": "── QUANTUM SPY INTEL ──",
-		"origin": "Gas giant",
-		"modulation": "Simple repeating pattern",
-		"is_civilization": false,
-		"technosignature": "NOT DETECTED — natural",
 		"is_threat": false,
 		"threat_profile": "no hostile indicators",
 		"traits": "Aggressive",
@@ -272,10 +255,10 @@ func _messages(state: GameState) -> Array:
 func _shown(state: GameState, probe: Dictionary, spy: Dictionary) -> String:
 	var target: SignalData = state.current_signal
 	var readout := SignalsScript.readout(
-			target, ArchiveScript.is_catalogued(state, target), &"MODERATE")
+			target, ArchiveScript.is_catalogued(state, target), &"MODERATE", false)
 	var label := RichTextLabel.new()
 	label.bbcode_enabled = true
-	label.text = ReadoutFormatScript.signal_bbcode(readout, probe, spy)
+	label.text = ReadoutFormatScript.signal_bbcode(readout, {}, probe, spy)
 	var text := label.get_parsed_text()
 	label.free()
 	return text
@@ -655,13 +638,14 @@ func test_hive_mind_hunter() -> String:
 
 # T14
 func test_success_lines() -> String:
-	var spy_lines := {
-		"hostile": [CONFIRM, "Observed traits: Naturally Stealthy, Aggressive",
-				"Threat profile: HOSTILE indicators"],
-		"harmless": [CONFIRM, "Threat profile: no hostile indicators"],
-		"natural": [SWEEP],
+	var probe_lines := {
+		"hostile": [CONFIRM_THREAT], "harmless": [CONFIRM_NO_THREAT], "natural": [CONFIRM_NO_THREAT],
 	}
-	var probe_lines := {"hostile": [CONFIRM], "harmless": [CONFIRM], "natural": [SWEEP]}
+	var spy_lines := {
+		"hostile": [CONFIRM_THREAT, "Observed traits: Naturally Stealthy, Aggressive"],
+		"harmless": [CONFIRM_NO_THREAT, "Observed traits: none observed"],
+		"natural": [CONFIRM_NO_THREAT, "Observed traits: Aggressive"],
+	}
 	var problems := []
 	for kind in TARGETS:
 		for case in [[PROBE, probe_lines[kind]], [SPY, spy_lines[kind]]]:
@@ -676,53 +660,141 @@ func test_success_lines() -> String:
 
 # --- The intel blocks ---
 
+## Uses the weapons so that they end in the given states, the given one first.
+func _reach(state: GameState, wanted: Dictionary, first := PROBE) -> String:
+	var problems := []
+	for weapon in [first, SPY if first == PROBE else PROBE]:
+		match wanted[weapon]:
+			&"FAILED":
+				problems.append(_lose(state, weapon))
+			&"SUCCEEDED":
+				problems.append(_win(state, weapon))
+	return _report(problems)
+
+
 # T11
-func test_blocks_of_the_twelve_cases() -> String:
+func test_blocks_of_the_27_cases() -> String:
 	var problems := []
 	for kind in TARGETS:
-		var probe_values: Dictionary = PROBE_VALUES[kind]
-		var probe_with_spy := probe_values.duplicate()
-		probe_with_spy["suggestion"] = ""
-		var probe_text: String = PROBE_TEXTS[kind]
-		var spy_text: String = SPY_TEXTS[kind]
-		for case in [
-			[[], {}, {}, ""],
-			[[PROBE], probe_values, {}, "\n\n" + probe_text + "\n" + SUGGESTION_LINE],
-			[[SPY], {}, SPY_VALUES[kind], "\n\n" + spy_text],
-			[BOTH, probe_with_spy, SPY_VALUES[kind], "\n\n" + probe_text + "\n\n" + spy_text],
-		]:
-			var state := _state(kind)
-			for weapon in case[0]:
-				problems.append(_win(state, weapon))
-			var what := "%s %s" % [kind, case[0]]
-			var probe := Recon.probe_block(state)
-			var spy := Recon.spy_block(state)
-			var base := _shown(state, {}, {})
-			problems.append_array([
-				_equal(what + " probe values", probe, case[1]),
-				_equal(what + " spy values", spy, case[2]),
-				_equal(what + " text", _shown(state, probe, spy), base + case[3]),
-				"" if base.ends_with("Automated indices are advisory only.") \
-						else "the base readout does not end with the operator note",
-			])
+		for probe_state in [&"UNUSED", &"FAILED", &"SUCCEEDED"]:
+			for spy_state in [&"UNUSED", &"FAILED", &"SUCCEEDED"]:
+				var probe_values := {}
+				var spy_values := {}
+				var added := ""
+				if probe_state == &"SUCCEEDED":
+					probe_values = PROBE_VALUES[kind].duplicate()
+					added += "\n\n" + PROBE_TEXTS[kind]
+					if spy_state == &"UNUSED":
+						added += "\n" + SUGGESTION_LINE
+					else:
+						probe_values["suggestion"] = ""
+				if spy_state == &"SUCCEEDED":
+					spy_values = SPY_VALUES[kind]
+					added += "\n\n" + SPY_TEXTS[kind]
+				var state := _state(kind)
+				var what := "%s, probe %s, spy %s" % [kind, probe_state, spy_state]
+				problems.append(_reach(state, {PROBE: probe_state, SPY: spy_state}))
+				var probe := Recon.probe_block(state)
+				var spy := Recon.spy_block(state)
+				var base := _shown(state, {}, {})
+				problems.append_array([
+					_equal(what + ", probe values", probe, probe_values),
+					_equal(what + ", spy values", spy, spy_values),
+					_equal(what + ", text", _shown(state, probe, spy), base + added),
+					"" if base.ends_with("Automated indices are advisory only.") \
+							else "the base readout does not end with the operator note",
+				])
 	return _report(problems)
 
 
 # T12
-func test_probe_tells_nothing_of_threat_or_traits() -> String:
+func test_probe_tells_the_threat_profile_and_no_traits() -> String:
+	const TRAIT_WORDS := [
+		"TECHNOLOGICALLY_ADVANCED", "HIVE_MIND", "NATURALLY_STEALTHY", "AGGRESSIVE", "FRAGILE",
+		"Technologically Advanced", "Hive Mind", "Naturally Stealthy",
+	]
 	var state := _state("hostile")
 	var problems := [_win(state, PROBE)]
 	var block := Recon.probe_block(state)
 	problems.append_array([
-		_equal("keys", block.keys(), ["heading", "origin", "modulation", "is_civilization",
-				"technosignature", "suggestion"]),
+		_equal("keys", block.keys(), ["heading", "is_threat", "threat_profile", "suggestion"]),
+		_equal("is_threat", block.get("is_threat"), true),
+		_equal("threat profile", block.get("threat_profile"), "HOSTILE indicators"),
 		_equal("suggestion", block.get("suggestion"), SUGGESTION),
 		_equal("spy block", Recon.spy_block(state), {}),
 	])
-	for word in ["hostile", "indicators", "stealthy", "aggressive", "traits"]:
-		if word in str(block).to_lower():
+	for word: String in TRAIT_WORDS:
+		if str(block.values()).containsn(word):
 			problems.append("the probe's values contain '%s'" % word)
+	problems.append_array([
+		_win(state, SPY),
+		_equal("suggestion after the spy", Recon.probe_block(state).get("suggestion"), ""),
+		_equal("keys of the spy", Recon.spy_block(state).keys(),
+				["heading", "is_threat", "threat_profile", "traits"]),
+	])
 	return _report(problems)
+
+
+# T29. Neither weapon tells the origin, the modulation or the technosignature.
+func test_neither_weapon_tells_more_than_it_learned() -> String:
+	const TYPES: Array[StringName] = [
+		&"NATURAL", &"SIMPLE", &"COMPLEX", &"MATHEMATICAL", &"BROADCAST", &"REPEATING_ECHO",
+	]
+	const SOURCES: Array[StringName] = [
+		&"HABITABLE_PLANET", &"GAS_GIANT", &"NEUTRON_STAR", &"ROGUE_PLANET", &"BINARY_SYSTEM",
+	]
+	const ALL_BUT_HIVE_MIND: Array[StringName] = [
+		&"TECHNOLOGICALLY_ADVANCED", &"NATURALLY_STEALTHY", &"AGGRESSIVE", &"FRAGILE",
+	]
+	const FORBIDDEN_KEYS := ["origin", "modulation", "is_civilization", "technosignature"]
+	const FORBIDDEN_WORDS := [
+		"origin", "modulation", "technosignature", "artificial",
+		"Natural phenomena", "Simple repeating pattern", "Complex modulation",
+		"Mathematical sequences", "Directed broadcast", "Repeating Echo",
+		"Habitable planet", "Gas giant", "Neutron star", "Rogue planet", "Binary star system",
+	]
+	var rolls := RandomNumberGenerator.new()
+	for weapon in BOTH:
+		var win_seed := Helpers.seed_for(_draws(weapon, "WIN-0"))
+		if win_seed == -1:
+			return "no seed for %s" % weapon
+		for is_threat in [true, false]:
+			for traits: Array[StringName] in [[] as Array[StringName], ALL_BUT_HIVE_MIND]:
+				var first := []
+				for type in TYPES:
+					for source in SOURCES:
+						for is_civilization in [true, false]:
+							var state := _state("natural")
+							var target: SignalData = state.current_signal
+							target.signal_type = type
+							target.source = source
+							target.is_civilization = is_civilization
+							target.is_threat = is_threat
+							target.traits.assign(traits)
+							rolls.seed = win_seed
+							Recon.use(state, weapon, rolls)
+							var what := "%s on %s, %s, civilization %s, threat %s, traits %s" % [
+									weapon, type, source, is_civilization, is_threat, traits]
+							if state.recon_states[weapon] != &"SUCCEEDED":
+								return what + ": it did not succeed"
+							var probe := Recon.probe_block(state)
+							var spy := Recon.spy_block(state)
+							var block := probe if weapon == PROBE else spy
+							var text := _shown(state, probe, spy).trim_prefix(_shown(state, {}, {}))
+							if block.is_empty() or not text.begins_with("\n\n── "):
+								return what + ": no block is shown"
+							for key in FORBIDDEN_KEYS:
+								if block.has(key):
+									return "%s: the block has the key %s" % [what, key]
+							var told := [block, text, _messages(state)]
+							for word: String in FORBIDDEN_WORDS:
+								if str([block.values(), text, _messages(state)]).containsn(word):
+									return "%s: '%s' is in %s" % [what, word, told]
+							if first.is_empty():
+								first = told
+							elif told != first:
+								return "%s: %s differs from %s" % [what, told, first]
+	return ""
 
 
 # T13
@@ -733,12 +805,7 @@ func test_what_is_shown_for_the_nine_combinations() -> String:
 			for spy_state in [&"UNUSED", &"FAILED", &"SUCCEEDED"]:
 				var wanted := {PROBE: probe_state, SPY: spy_state}
 				var state := _state("hostile")
-				for weapon in [first, SPY if first == PROBE else PROBE]:
-					match wanted[weapon]:
-						&"FAILED":
-							problems.append(_lose(state, weapon))
-						&"SUCCEEDED":
-							problems.append(_win(state, weapon))
+				problems.append(_reach(state, wanted, first))
 				var probe := {}
 				if probe_state == &"SUCCEEDED":
 					probe = PROBE_VALUES["hostile"].duplicate()
@@ -810,7 +877,7 @@ func test_every_use_catalogues_the_signature() -> String:
 				_win(state, weapon) if wins else _lose(state, weapon),
 				_equal("archive", state.archive, {[&"NEUTRAL", &"GAS_GIANT", &"SIMPLE"]: true}),
 				_equal("archive status", SignalsScript.readout(target,
-						ArchiveScript.is_catalogued(state, target), &"LOW")["archive_status"], CATALOGUED),
+						ArchiveScript.is_catalogued(state, target), &"LOW", false)["archive_status"], CATALOGUED),
 				"" if state.current_signal == target else "another signal is on the scope",
 			])
 	return _report(problems)

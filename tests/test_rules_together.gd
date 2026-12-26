@@ -44,9 +44,8 @@ const ANOMALY_LINES := {
 	&"TOMB_WORLD": "Anomalous signal detected: Tomb World",
 }
 
-const CONFIRM := "Intel confirm: Technosignature verified — artificial origin."
+const CONFIRM := "Intel confirm: Threat profile: HOSTILE indicators"
 const TRAITS := "Observed traits: Naturally Stealthy, Aggressive"
-const PROFILE := "Threat profile: HOSTILE indicators"
 const RECON_FAILURE := "Failure! Stealth probe returned no usable intelligence."
 const RECON_USED := "Stealth probe has already been used on this signal."
 const FROM_HUNTER := {
@@ -86,10 +85,8 @@ const NOT_PENDING := {"failure_choice_pending": false, "failed_weapon": &""}
 ## The probe's intel on the "Hostile" example of R R10, the spy not used.
 const PROBE_INTEL := {
 	"heading": "── STEALTH PROBE INTEL ──",
-	"origin": "Habitable planet",
-	"modulation": "Complex modulation",
-	"is_civilization": true,
-	"technosignature": "CONFIRMED — artificial origin",
+	"is_threat": true,
+	"threat_profile": "HOSTILE indicators",
 	"suggestion": "unknown — Quantum Spy recommended",
 }
 
@@ -399,7 +396,7 @@ func _spy_hostile(problems: Array, state: GameState, detection_roll := QUIET) ->
 	_resolve(problems, "spy", state, _use(SPY), [detection_roll, GOOD_HIT], &"PLAYER_ACTS", {
 		"resources": state.resources - 204, "recon_states": states, "archive": _catalogued(state),
 		"detection": minf(state.detection + rise, 100.0),
-	}, [CONFIRM, TRAITS, PROFILE])
+	}, [CONFIRM, TRAITS])
 
 
 ## A Relativistic Strike that destroys "Hostile".

@@ -21,8 +21,6 @@ const WEAPONS: Array[StringName] = [Ids.STEALTH_PROBE, Ids.QUANTUM_SPY]
 
 const PROBE_HEADING := "── STEALTH PROBE INTEL ──"
 const SPY_HEADING := "── QUANTUM SPY INTEL ──"
-const TECHNOSIGNATURE_CONFIRMED := "CONFIRMED — artificial origin"
-const TECHNOSIGNATURE_NOT_DETECTED := "NOT DETECTED — natural"
 const THREAT_HOSTILE := "HOSTILE indicators"
 const THREAT_NONE := "no hostile indicators"
 const TRAITS_NONE := "none observed"
@@ -30,10 +28,8 @@ const SPY_SUGGESTION := "unknown — Quantum Spy recommended"
 
 # --- Log lines (R4, R8, R9) ---
 
-const CIVILIZATION_MESSAGE := "Intel confirm: Technosignature verified — artificial origin."
-const NATURAL_MESSAGE := "Intel sweep: No technosignature — likely natural source."
+const THREAT_PROFILE_MESSAGE := "Intel confirm: Threat profile: %s"
 const TRAITS_MESSAGE := "Observed traits: %s"
-const THREAT_PROFILE_MESSAGE := "Threat profile: %s"
 const FAILURE_MESSAGE := "Failure! %s returned no usable intelligence."
 const HUNTER_MESSAGE := "%s returned nothing from the Hunter."
 
@@ -102,7 +98,7 @@ static func use(state: GameState, weapon: StringName, rng: RandomNumberGenerator
 
 
 ## The Stealth Probe's intel as plain values, or empty if it is not shown. Never
-## holds the threat status or the traits.
+## holds the traits.
 static func probe_block(state: GameState) -> Dictionary:
 	if not _is_shown(state, Ids.STEALTH_PROBE):
 		return {}
@@ -116,11 +112,8 @@ static func probe_block(state: GameState) -> Dictionary:
 static func spy_block(state: GameState) -> Dictionary:
 	if not _is_shown(state, Ids.QUANTUM_SPY):
 		return {}
-	var target: SignalData = state.current_signal
-	var block := _common_values(SPY_HEADING, target)
-	block["is_threat"] = target.is_threat
-	block["threat_profile"] = _threat_profile(target)
-	block["traits"] = _traits_text(target)
+	var block := _common_values(SPY_HEADING, state.current_signal)
+	block["traits"] = _traits_text(state.current_signal)
 	return block
 
 
@@ -128,28 +121,21 @@ static func _is_shown(state: GameState, weapon: StringName) -> bool:
 	return state.current_signal != null and state.recon_states[weapon] == Ids.SUCCEEDED
 
 
+## What both blocks hold. Neither may hold the origin, the modulation or whether there
+## is a technosignature: the last two are for the analyzer to tell.
 static func _common_values(heading: String, target: SignalData) -> Dictionary:
 	return {
 		"heading": heading,
-		"origin": Ids.SOURCE_NAMES[target.source],
-		"modulation": Ids.SIGNAL_TYPE_NAMES[target.signal_type],
-		"is_civilization": target.is_civilization,
-		"technosignature": TECHNOSIGNATURE_CONFIRMED if target.is_civilization \
-				else TECHNOSIGNATURE_NOT_DETECTED,
+		"is_threat": target.is_threat,
+		"threat_profile": _threat_profile(target),
 	}
 
 
-## The lines of R9. Only the spy tells of traits and threat, and in the log only
-## for a civilization.
+## The lines of R9, the same for every kind of target. Only the spy tells the traits.
 static func _log_success(state: GameState, weapon: StringName, target: SignalData) -> void:
-	if not target.is_civilization:
-		state.add_log(NATURAL_MESSAGE)
-		return
-	state.add_log(CIVILIZATION_MESSAGE)
+	state.add_log(THREAT_PROFILE_MESSAGE % _threat_profile(target))
 	if weapon == Ids.QUANTUM_SPY:
-		if not target.traits.is_empty():
-			state.add_log(TRAITS_MESSAGE % _traits_text(target))
-		state.add_log(THREAT_PROFILE_MESSAGE % _threat_profile(target))
+		state.add_log(TRAITS_MESSAGE % _traits_text(target))
 
 
 static func _threat_profile(target: SignalData) -> String:

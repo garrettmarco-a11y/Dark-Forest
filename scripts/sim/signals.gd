@@ -13,6 +13,7 @@ const RADIAL_READOUTS: Dictionary[StringName, String] = {
 	Ids.RED_SHIFT: "spectral energy biased away from the observer (receding geometry suspected)",
 	Ids.NEUTRAL: "no decisive radial component in this integration window",
 }
+const MODULATION_UNRESOLVED := "unresolved"
 const OPERATOR_NOTE := "Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only."
 
 ## What the entries of Balance.ASSESSMENT_CIV_WEIGHTS and
@@ -75,10 +76,16 @@ static func estimate(signal_data: SignalData, rng: RandomNumberGenerator) -> Str
 
 
 ## The base readout of an ordinary signal or a Hunter as plain values (R12).
-## Uses no chance and changes nothing. The high end of the range may be below the
-## low end for a signal at distance 1 to 3; that is intended.
-static func readout(signal_data: SignalData, catalogued: bool, estimate_id: StringName) -> Dictionary:
+## `verified` is whether the analyzer has verified the signal. Only then does
+## modulation_family name the modulation, and never for a Hunter. No other value may
+## hold it in any form. Uses no chance and changes nothing. The high end of the range
+## may be below the low end for a signal at distance 1 to 3; that is intended.
+static func readout(signal_data: SignalData, catalogued: bool, estimate_id: StringName,
+		verified: bool) -> Dictionary:
 	var measured := signal_data.distance + signal_data.range_error
+	var modulation := MODULATION_UNRESOLVED
+	if verified and not signal_data.is_hunter:
+		modulation = Ids.SIGNAL_TYPE_NAMES[signal_data.signal_type]
 	return {
 		"hunter_banner": HUNTER_BANNER if signal_data.is_hunter else "",
 		"catalogued": catalogued,
@@ -86,7 +93,7 @@ static func readout(signal_data: SignalData, catalogued: bool, estimate_id: Stri
 		"radial_readout": RADIAL_READOUTS[signal_data.phase],
 		"origin_class": Ids.SOURCE_NAMES[signal_data.source],
 		"origin_confidence": Ids.CONFIDENCE_NAMES[signal_data.confidence],
-		"modulation_family": Ids.SIGNAL_TYPE_NAMES[signal_data.signal_type],
+		"modulation_family": modulation,
 		"range_low": maxi(Balance.RANGE_ESTIMATE_MIN, measured - Balance.RANGE_HALF_WIDTH),
 		"range_high": mini(Balance.RANGE_ESTIMATE_MAX, measured + Balance.RANGE_HALF_WIDTH),
 		"range_nominal": signal_data.distance,
