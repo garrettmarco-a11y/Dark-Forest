@@ -1,10 +1,12 @@
 extends RefCounted
 ## Reads the game's source files for calls and mentions the design forbids:
-## hub/specs/main_screen.md T38 and hub/specs/turn_and_endings.md R9.
+## hub/specs/main_screen.md T38 and T41 (R14) and hub/specs/turn_and_endings.md R9.
 ## Each check takes a text and returns what it found, as "line 3: randf(" and so on.
 
 const UI_FOLDER := "res://scripts/ui"
 const SIM_FOLDER := "res://scripts/sim"
+const SCRIPTS_FOLDER := "res://scripts"
+const SCENES_FOLDER := "res://scenes"
 
 ## A string or a comment. Strings come first, so that a # in one starts no comment.
 const STRING_OR_COMMENT := "(?s)\"\"\".*?\"\"\"|'''.*?'''" \
@@ -23,6 +25,15 @@ const SIM_CALLS := "(?<![\\w.])(?:randf|randi|randf_range|randi_range|randfn|see
 
 const UI_MENTION := "scripts/ui"
 
+## T41: the four patterns of R14, in its order. They must not become one that ignores
+## case: "up" and "Up" are ordinary words.
+const REMOVED_CURRENCIES: Array[String] = [
+	"(?i:(?:research|upgrade)[ _-]?points?)(?![a-z])",
+	"(?<![A-Za-z0-9])(?:RP|UP)(?![A-Za-z0-9])",
+	"(?<![A-Za-z0-9])rp(?![A-Za-z0-9])|(?<![A-Z])Rp(?![a-z])",
+	"(?<![A-Za-z0-9])[Uu]p_?(?i:point|bonus|cost|label)",
+]
+
 
 # --- The checks ---
 
@@ -37,6 +48,14 @@ func _randomness_in_sim(text: String) -> Array[String]:
 ## A mention counts anywhere, also in a string, as in preload, or in a comment.
 func _ui_mentions(text: String) -> Array[String]:
 	return _matches(UI_MENTION, text)
+
+
+## Counts anywhere too: in code, texts, node names and comments.
+func _removed_currencies(text: String) -> Array[String]:
+	var result: Array[String] = []
+	for pattern in REMOVED_CURRENCIES:
+		result.append_array(_matches(pattern, text))
+	return result
 
 
 ## The text with its strings emptied and its comments removed, on the same lines.
@@ -62,21 +81,21 @@ func _matches(pattern: String, text: String) -> Array[String]:
 
 # --- The files ---
 
-## Every .gd file in the folder and the folders in it.
-func _scripts_in(folder: String) -> Array[String]:
+## Every file with this ending in the folder and the folders in it.
+func _files_in(folder: String, ending: String) -> Array[String]:
 	var result: Array[String] = []
 	for file in DirAccess.get_files_at(folder):
-		if file.ends_with(".gd"):
+		if file.ends_with(ending):
 			result.append(folder.path_join(file))
 	for inner in DirAccess.get_directories_at(folder):
-		result.append_array(_scripts_in(folder.path_join(inner)))
+		result.append_array(_files_in(folder.path_join(inner), ending))
 	return result
 
 
-func _check_folder(folder: String, check: Callable) -> String:
-	var paths := _scripts_in(folder)
+func _check_folder(folder: String, check: Callable, ending := ".gd") -> String:
+	var paths := _files_in(folder, ending)
 	if paths.is_empty():
-		return "no .gd files found in %s" % folder
+		return "no %s files found in %s" % [ending, folder]
 	var problems: Array[String] = []
 	for path in paths:
 		var text := FileAccess.get_file_as_string(path)
@@ -97,6 +116,14 @@ func test_t38_sim_does_not_mention_the_ui() -> String:
 
 func test_r9_sim_uses_only_the_injected_generator() -> String:
 	return _check_folder(SIM_FOLDER, _randomness_in_sim)
+
+
+func test_t41_scripts_mention_no_removed_currency() -> String:
+	return _check_folder(SCRIPTS_FOLDER, _removed_currencies)
+
+
+func test_t41_scenes_mention_no_removed_currency() -> String:
+	return _check_folder(SCENES_FOLDER, _removed_currencies, ".tscn")
 
 
 # --- The checks find what they should ---
@@ -146,3 +173,73 @@ func test_sim_random_check_finds_violations() -> String:
 		"# randf(), list.shuffle(), rng.seed = 7", "var a := \"randomize()\"",
 		"var a: RandomNumberGenerator = rng",
 	])
+
+
+## Bad samples for each pattern of REMOVED_CURRENCIES, in its order.
+func test_t41_check_finds_each_pattern() -> String:
+	var samples := [
+		[
+			"const START_RESEARCH_POINTS := 5", "var research_points := 0", "var upgradepoint := 1",
+			"[node name=\"UpgradePointsLabel\" type=\"Label\" parent=\".\"]",
+			"text = \"Research Points: 0\"", "# Costs one upgrade-point", "var a := researchPoint2",
+		], [
+			"const RP_PER_KILL := 5", "const BASE_UP := 1", "const KILL_UP_BONUS := 1",
+			"[node name=\"UP\" type=\"Label\" parent=\".\"]", "text = \"RP: 0\"", "# Pays in UP.",
+		], [
+			"var rp := 0", "state.rp_income += 1", "var kill_rp := 2", "# No rp for this",
+			"[node name=\"RpLabel\" type=\"Label\" parent=\".\"]", "var totalRp := 0", "var a := Rp2",
+		], [
+			"var up_cost := 1", "var uppoints := 0", "var _up_bonus := 1", "# See up_points",
+			"[node name=\"UpLabel\" type=\"Label\" parent=\".\"]", "var upCost := 1",
+		],
+	]
+	if samples.size() != REMOVED_CURRENCIES.size():
+		return "there are samples for %d patterns, not %d" % [samples.size(), REMOVED_CURRENCIES.size()]
+	for i in samples.size():
+		var pattern := REMOVED_CURRENCIES[i]
+		var problem := _try_check(func(text: String): return _matches(pattern, text), samples[i], [])
+		if problem == "":
+			problem = _try_check(_removed_currencies, samples[i], [])
+		if problem != "":
+			return "pattern %d: %s" % [i + 1, problem]
+	return ""
+
+
+func test_t41_check_allows_ordinary_words() -> String:
+	return _try_check(_removed_currencies, [], [
+		# Those R14 lists.
+		"# The bar goes up", "up", "# This is set up once", "setup", "scrolled_up", "upgrade",
+		"upgrade_state", "text = \"Upgrade Scramblers\"", "# The research pointer", "corpse",
+		# Near misses of the conditions about what stands before and after.
+		"Up", "GROUP", "SETUP_DONE", "UPGRADE_COST", "group_label", "Rpm", "HTTPRp", "sharp",
+		"upgrade_label", "# research and points",
+	])
+
+
+## With files of its own, in a folder that is deleted when this ends.
+func test_t41_folder_check_reports_file_line_and_match() -> String:
+	var dir := DirAccess.create_temp("test_sources")
+	if dir == null:
+		return "cannot make a temporary folder"
+	var folder := dir.get_current_dir()
+	var expected := "no .tscn files found in %s" % folder
+	var result := _check_folder(folder, _removed_currencies, ".tscn")
+	if result != expected:
+		return "without files it says '%s', not '%s'" % [result, expected]
+	dir.make_dir_recursive("a/b")
+	var scene := folder.path_join("a/b/bad.tscn")
+	var empty := folder.path_join("empty.tscn")
+	_write(scene, "[gd_scene format=3]\n\n[node name=\"RpLabel\" type=\"Label\"]\n")
+	_write(empty, "")
+	_write(folder.path_join("other.gd"), "var rp := 0\n")
+	expected = "%s is empty or cannot be read; %s, line 3: Rp" % [empty, scene]
+	result = _check_folder(folder, _removed_currencies, ".tscn")
+	DirAccess.remove_absolute(scene)
+	DirAccess.remove_absolute(empty)
+	return "" if result == expected else "it says '%s', not '%s'" % [result, expected]
+
+
+func _write(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
