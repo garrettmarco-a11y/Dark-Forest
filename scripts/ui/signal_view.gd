@@ -33,8 +33,13 @@ func redraw(state: GameState) -> void:
 	elif target != null:
 		probe = Reconnaissance.probe_block(state)
 		spy = Reconnaissance.spy_block(state)
-		bbcode = ReadoutFormat.signal_bbcode(Signals.readout(
-				target, Archive.is_catalogued(state, target), state.current_estimate), probe, spy)
+		# The analyzer supplies both once the screen is connected to it: whether the
+		# signal is verified, and the verified block.
+		var verified := false
+		var verified_block := {}
+		var readout := Signals.readout(target, Archive.is_catalogued(state, target),
+				state.current_estimate, verified)
+		bbcode = ReadoutFormat.signal_bbcode(readout, verified_block, probe, spy)
 
 	var is_new := state.turn != _turn or target != _signal
 	var block_added := (not probe.is_empty() and not _probe_shown) \

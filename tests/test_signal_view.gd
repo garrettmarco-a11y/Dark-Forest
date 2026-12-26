@@ -16,21 +16,21 @@ const INDEX_LABEL := "Technosignature index (automated): "
 
 ## The base lines after the archive status, for the three targets of reconnaissance.md R10.
 const BASE := {
-	"hostile": "Radial readout: spectral energy biased toward the observer (closing geometry suspected)\nOrigin class: Habitable planet (confidence: high)\nModulation family: Complex modulation\nRange estimate: 48–58 ly (nominal 50 ly)",
-	"harmless": "Radial readout: spectral energy biased away from the observer (receding geometry suspected)\nOrigin class: Habitable planet (confidence: high)\nModulation family: Mathematical sequences\nRange estimate: 73–83 ly (nominal 75 ly)",
-	"natural": "Radial readout: no decisive radial component in this integration window\nOrigin class: Gas giant (confidence: high)\nModulation family: Simple repeating pattern\nRange estimate: 48–58 ly (nominal 50 ly)",
+	"hostile": "Radial readout: spectral energy biased toward the observer (closing geometry suspected)\nOrigin class: Habitable planet (confidence: high)\nModulation family: unresolved\nRange estimate: 48–58 ly (nominal 50 ly)",
+	"harmless": "Radial readout: spectral energy biased away from the observer (receding geometry suspected)\nOrigin class: Habitable planet (confidence: high)\nModulation family: unresolved\nRange estimate: 73–83 ly (nominal 75 ly)",
+	"natural": "Radial readout: no decisive radial component in this integration window\nOrigin class: Gas giant (confidence: high)\nModulation family: unresolved\nRange estimate: 48–58 ly (nominal 50 ly)",
 }
 ## Without the suggestion.
 const PROBE_BLOCKS := {
-	"hostile": "── STEALTH PROBE INTEL ──\nOrigin verified: Habitable planet\nVerified modulation: Complex modulation\nTechnosignature: CONFIRMED — artificial origin",
-	"harmless": "── STEALTH PROBE INTEL ──\nOrigin verified: Habitable planet\nVerified modulation: Mathematical sequences\nTechnosignature: CONFIRMED — artificial origin",
-	"natural": "── STEALTH PROBE INTEL ──\nOrigin verified: Gas giant\nVerified modulation: Simple repeating pattern\nTechnosignature: NOT DETECTED — natural",
+	"hostile": "── STEALTH PROBE INTEL ──\nThreat profile: HOSTILE indicators",
+	"harmless": "── STEALTH PROBE INTEL ──\nThreat profile: no hostile indicators",
+	"natural": "── STEALTH PROBE INTEL ──\nThreat profile: no hostile indicators",
 }
-const SUGGESTION := "\nThreat profile: unknown — Quantum Spy recommended"
+const SUGGESTION := "\nObserved traits: unknown — Quantum Spy recommended"
 const SPY_BLOCKS := {
-	"hostile": "── QUANTUM SPY INTEL ──\nOrigin verified: Habitable planet\nVerified modulation: Complex modulation\nTechnosignature: CONFIRMED — artificial origin\nThreat profile: HOSTILE indicators\nObserved traits: Naturally Stealthy, Aggressive",
-	"harmless": "── QUANTUM SPY INTEL ──\nOrigin verified: Habitable planet\nVerified modulation: Mathematical sequences\nTechnosignature: CONFIRMED — artificial origin\nThreat profile: no hostile indicators\nObserved traits: none observed",
-	"natural": "── QUANTUM SPY INTEL ──\nOrigin verified: Gas giant\nVerified modulation: Simple repeating pattern\nTechnosignature: NOT DETECTED — natural\nThreat profile: no hostile indicators\nObserved traits: Aggressive",
+	"hostile": "── QUANTUM SPY INTEL ──\nThreat profile: HOSTILE indicators\nObserved traits: Naturally Stealthy, Aggressive",
+	"harmless": "── QUANTUM SPY INTEL ──\nThreat profile: no hostile indicators\nObserved traits: none observed",
+	"natural": "── QUANTUM SPY INTEL ──\nThreat profile: no hostile indicators\nObserved traits: Aggressive",
 }
 
 ## [type, stage, text]

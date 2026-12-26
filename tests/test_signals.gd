@@ -468,11 +468,12 @@ func test_t2_no_markup() -> String:
 			s.is_hunter = hunter
 			for catalogued in [false, true]:
 				for id in Ids.ESTIMATES:
-					var values := Signals.readout(s, catalogued, id)
-					for key in values:
-						var text := str(values[key])
-						if text.contains("<") or text.contains("["):
-							return "%s contains markup: %s" % [key, text]
+					for verified in [false, true]:
+						var values := Signals.readout(s, catalogued, id, verified)
+						for key in values:
+							var text := str(values[key])
+							if text.contains("<") or text.contains("["):
+								return "%s contains markup: %s" % [key, text]
 	return ""
 
 
@@ -486,7 +487,7 @@ func _every_signature() -> Array[SignalData]:
 
 
 func test_t21_the_example_of_the_spec() -> String:
-	var values := Signals.readout(_top_signal(), false, &"ELEVATED")
+	var values := Signals.readout(_top_signal(), false, &"ELEVATED", false)
 	var expected := {
 		"hunter_banner": "",
 		"catalogued": false,
@@ -494,7 +495,7 @@ func test_t21_the_example_of_the_spec() -> String:
 		"radial_readout": "spectral energy biased toward the observer (closing geometry suspected)",
 		"origin_class": "Habitable planet",
 		"origin_confidence": "moderate",
-		"modulation_family": "Mathematical sequences",
+		"modulation_family": "unresolved",
 		"range_low": 40,
 		"range_high": 50,
 		"range_nominal": 42,
@@ -517,13 +518,6 @@ func test_t22_every_text() -> String:
 		&"ROGUE_PLANET": "Rogue planet",
 		&"BINARY_SYSTEM": "Binary star system",
 	}
-	var modulations := {
-		&"NATURAL": "Natural phenomena",
-		&"SIMPLE": "Simple repeating pattern",
-		&"COMPLEX": "Complex modulation",
-		&"MATHEMATICAL": "Mathematical sequences",
-		&"BROADCAST": "Directed broadcast",
-	}
 	var estimates := {
 		&"LOW": "low",
 		&"MODERATE": "moderate",
@@ -532,22 +526,23 @@ func test_t22_every_text() -> String:
 		&"EVENT": "non-standard — manual review advised",
 	}
 	for s in _every_signature():
-		s.is_hunter = true
-		for id in estimates:
-			var values := Signals.readout(s, true, id)
-			var expected := {
-				"hunter_banner": "TRACK CLASS: HOSTILE INTERCEPT — respond immediately",
-				"catalogued": true,
-				"archive_status": "Catalogued — prior encounter on record",
-				"radial_readout": radial[s.phase],
-				"origin_class": origins[s.source],
-				"origin_confidence": "high",
-				"modulation_family": modulations[s.signal_type],
-				"technosignature": estimates[id],
-			}
-			for key in expected:
-				if values[key] != expected[key]:
-					return "%s of %s is '%s'" % [key, s.signature(), values[key]]
+		for hunter in [false, true]:
+			s.is_hunter = hunter
+			for id in estimates:
+				var values := Signals.readout(s, true, id, false)
+				var expected := {
+					"hunter_banner": "TRACK CLASS: HOSTILE INTERCEPT — respond immediately" if hunter else "",
+					"catalogued": true,
+					"archive_status": "Catalogued — prior encounter on record",
+					"radial_readout": radial[s.phase],
+					"origin_class": origins[s.source],
+					"origin_confidence": "high",
+					"modulation_family": "unresolved",
+					"technosignature": estimates[id],
+				}
+				for key in expected:
+					if values[key] != expected[key]:
+						return "%s of %s is '%s'" % [key, s.signature(), values[key]]
 	return ""
 
 
@@ -560,7 +555,7 @@ func test_t23_range_estimate() -> String:
 		var s := _top_signal()
 		s.distance = row[0]
 		s.range_error = row[1]
-		var values := Signals.readout(s, false, &"LOW")
+		var values := Signals.readout(s, false, &"LOW", false)
 		var actual := [values["range_nominal"], row[1], values["range_low"], values["range_high"]]
 		if actual != row:
 			return "expected %s, got %s" % [row, actual]
@@ -573,10 +568,11 @@ func test_t24_reading_uses_no_chance() -> String:
 	var id := Signals.estimate(s, rng)
 	var state := rng.state
 	var before := s.to_dict()
-	var first := Signals.readout(s, false, id)
-	for i in 100:
-		if Signals.readout(s, false, id) != first:
-			return "reading %d differs" % i
+	for verified in [false, true]:
+		var first := Signals.readout(s, false, id, verified)
+		for i in 100:
+			if Signals.readout(s, false, id, verified) != first:
+				return "reading %d differs (verified: %s)" % [i, verified]
 	if s.to_dict() != before:
 		return "reading changed the signal"
 	return "" if rng.state == state else "reading made a roll"
@@ -584,8 +580,84 @@ func test_t24_reading_uses_no_chance() -> String:
 
 func test_t25_catalogued_between_two_readings() -> String:
 	var s := _top_signal()
-	var expected := Signals.readout(s, false, &"ELEVATED")
+	var expected := Signals.readout(s, false, &"ELEVATED", false)
 	expected["catalogued"] = true
 	expected["archive_status"] = "Catalogued — prior encounter on record"
-	var second := Signals.readout(s, true, &"ELEVATED")
+	var second := Signals.readout(s, true, &"ELEVATED", false)
+	if second["modulation_family"] != "unresolved":
+		return "the second reading names the modulation %s" % second["modulation_family"]
 	return "" if second == expected else "the second reading is %s" % second
+
+
+## Every signal type with its display name, the anomaly-only one included.
+const MODULATIONS := {
+	&"NATURAL": "Natural phenomena",
+	&"SIMPLE": "Simple repeating pattern",
+	&"COMPLEX": "Complex modulation",
+	&"MATHEMATICAL": "Mathematical sequences",
+	&"BROADCAST": "Directed broadcast",
+	&"REPEATING_ECHO": "Repeating Echo",
+}
+
+
+## Returns "" if no value but the skipped one holds the name or the id of any type.
+func _check_names_no_modulation(values: Dictionary, skipped := "") -> String:
+	for key in values:
+		if key == skipped:
+			continue
+		var text := str(values[key]).to_lower()
+		for type: StringName in MODULATIONS:
+			if text.contains(MODULATIONS[type].to_lower()) or text.contains(String(type).to_lower()):
+				return "%s tells the modulation %s: %s" % [key, type, values[key]]
+	return ""
+
+
+func test_t27_unverified_readout_names_no_modulation() -> String:
+	for catalogued in [false, true]:
+		for id in [&"LOW", &"MODERATE", &"ELEVATED"]:
+			var first := {}
+			for type: StringName in MODULATIONS:
+				var s := _top_signal()
+				s.signal_type = type
+				var values := Signals.readout(s, catalogued, id, false)
+				if values["modulation_family"] != "unresolved":
+					return "%s reads '%s'" % [type, values["modulation_family"]]
+				var problem := _check_names_no_modulation(values)
+				if problem != "":
+					return "%s: %s" % [type, problem]
+				if first.is_empty():
+					first = values
+				elif values != first:
+					return "%s can be told from the others: %s" % [type, values]
+	return ""
+
+
+func test_t28_verified_readout_names_the_modulation() -> String:
+	for type in SIGNAL_TYPES:
+		var s := _top_signal()
+		s.signal_type = type
+		var expected := Signals.readout(s, false, &"LOW", false)
+		expected["modulation_family"] = MODULATIONS[type]
+		var values := Signals.readout(s, false, &"LOW", true)
+		if values != expected:
+			return "%s reads %s" % [type, values]
+		var problem := _check_names_no_modulation(values, "modulation_family")
+		if problem != "":
+			return "%s: %s" % [type, problem]
+	return ""
+
+
+func test_t29_modulation_of_a_hunter_stays_unresolved() -> String:
+	for type in SIGNAL_TYPES:
+		var s := _top_signal()
+		s.signal_type = type
+		s.is_hunter = true
+		for verified in [false, true]:
+			for id in [&"LOW", &"HUNTER"]:
+				var values := Signals.readout(s, false, id, verified)
+				if values["modulation_family"] != "unresolved":
+					return "%s reads '%s'" % [type, values["modulation_family"]]
+				var problem := _check_names_no_modulation(values)
+				if problem != "":
+					return "%s: %s" % [type, problem]
+	return ""
