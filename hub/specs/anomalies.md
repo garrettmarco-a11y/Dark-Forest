@@ -59,7 +59,7 @@ No choice costs resources, so every choice offered is always available.
 When a turn starts, after the turn number has gone up and the previous anomaly
 has been cleared, what goes on the scope is decided in this order:
 
-1. If a Hunter is active, the Hunter. No anomaly is drawn and **no roll is made**.
+1. If a Hunter is active, the Hunter. No anomaly is drawn and **no roll is made**. A Hunter whose countdown has just run out and that takes a decoy is no longer active here, so the turn goes on with item 2 (`hunters.md` R7).
 2. Otherwise, chance 0.12 (`SPECIAL_EVENT_CHANCE`). If true, an anomaly:
    1. choose the type by weight (R3), one call;
    2. create it, which for two of the three types rolls its distance (R4), one call;
@@ -74,7 +74,8 @@ The technosignature estimate is then set to its fixed text for an anomaly, with 
 roll (`signals.md`, R11); no anomaly text shows it. The rest of the turn follows:
 income, research, Hunter arrival, stability and the ending check
 (`turn_and_endings.md`). The arrival message is therefore logged before any other
-message of that turn.
+message of that turn, except the line for a decoy a Hunter has just taken
+(`hunters.md` R7).
 
 ### R3. Which type
 
