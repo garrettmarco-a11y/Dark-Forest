@@ -20,6 +20,8 @@ Owned by other specs, and only given their place in the order here:
 - `internal_security.md`: internal stability, the detection penalty, scramblers, secret police, retrieval teams, decoys, the emergency teleport.
 - `hunters.md`: arrival, countdown and end of a Hunter.
 - `anomalies.md`: ghost signal, spy probe, tomb world and their choices.
+- `analyzer.md`: the frequency analyzer: its spectrum, answers, rewards, refusals and log lines.
+- `scope.md`: the animated scope. It has no state in the rules.
 - `main_screen.md`: layout, buttons, the game-over message.
 
 ## What the player sees and does
@@ -31,9 +33,11 @@ the first income has arrived, and the log has its first line:
 Turn 1: Income: +7.0 res.
 ```
 
-The player may queue research, use internal security and use reconnaissance, all
-without ending the turn. Taking no action, a strike, or a choice about a failed
-strike or an anomaly ends it, and the next signal follows at once.
+The player may queue research, use internal security, use reconnaissance and
+answer on the frequency analyzer, all without ending the turn. Taking no action, a
+strike, or a choice about a failed strike or an anomaly ends it, and the next
+signal follows at once. A wrong answer on the analyzer raises detection by 10, and
+ends the game on the spot if that brings it to 100.
 
 A run goes on until one of six endings. The player then sees a title and a short
 text, and the log gets one last line. Nothing more can be done until New Game:
@@ -51,7 +55,7 @@ text, and the log gets one last line. Nothing more can be done until New Game:
 
 ### R1. Conventions
 
-- All chance goes through one injected `RandomNumberGenerator` (`rng` below). "Chance p" is one call, `rng.randf() < p`.
+- All chance goes through one injected `RandomNumberGenerator` (`rng` below), but for the analyzer's spectrum (R9). "Chance p" is one call, `rng.randf() < p`.
 - Rules return plain values and plain text, never markup.
 - **No timers.** Everything an action causes, the next turn included, has happened when the call returns. (`hub/decisions.md`)
 - "Start the next turn" means R4, all of it, unless the game is over.
@@ -82,6 +86,8 @@ player first sees, where it differs.
 | Failed-strike choice pending | `pending_failure_resolution` | false | | `weapons.md` |
 | Weapon that failed | `failed_weapon_label` | none | | `weapons.md` |
 | Reconnaissance state, for each of two weapons (this is the intel too) | new | `UNUSED` | | `reconnaissance.md` |
+| Analyzer attempts left: `analyzer_attempts_left` (integer) | `decipher_attempts_remaining` | 2 (`DECIPHER_ATTEMPTS_PER_SIGNAL`) | | `analyzer.md` |
+| Signal verified by the analyzer: `analyzer_verified` | `decipher_solved` | false | | `analyzer.md` |
 | Hunter active | `hunter_active` | false | | `hunters.md` |
 | The Hunter | `hunter_civ` | none | | `hunters.md` |
 | Hunter turns remaining | `hunter_turns_remaining` | 0 | | `hunters.md` |
@@ -101,8 +107,10 @@ player first sees, where it differs.
 | Ending title, body, victory | `game_over_title`, `game_over_reason`, `game_over_victory` | `""`, `""`, false | | here |
 | Event log | `log_display` | empty | R8 | here |
 
-The prototype's `decipher_attempts_remaining`, `decipher_solved` and
-`decipher_reveals` belong to the frequency analyzer (Stage 2) and are left out.
+The prototype's `decipher_reveals` has no row: what a right answer reveals is read
+from the signal on the scope while `analyzer_verified` is true (`analyzer.md`).
+Whether the analyzer's panel is open is interface state and is not in the table.
+Opening or closing it changes nothing here and logs nothing.
 
 Resources are the only currency in it. The prototype's research economy is
 replaced (`hub/decisions.md`, "One resource").
@@ -115,7 +123,7 @@ and changes nothing.
 (Source: `start_new_game`, `_init_game_state`; `hub/decisions.md`, "Special
 projects are per game".)
 
-1. Every row of R2 goes back to its "Start" value, whatever the state was. Nothing carries over: not the archive, revealed projects, a pending failed-strike choice, a waiting anomaly, intel, a Hunter, decoys, a used teleport or the log.
+1. Every row of R2 goes back to its "Start" value, whatever the state was. Nothing carries over: not the archive, revealed projects, a pending failed-strike choice, a waiting anomaly, intel, a Hunter, decoys, a used teleport or the log. `analyzer_attempts_left` is 2 and `analyzer_verified` is false again.
 2. Turn 1 starts at once (R4). The player does nothing to start it.
 
 New Game does **not** touch the generator. It neither seeds it nor replaces it, so
@@ -135,7 +143,7 @@ signal, and every action is refused as in R7.
 If the game is over, nothing happens. Otherwise:
 
 1. **Turn number** rises by 1.
-2. **Clearing.** An anomaly left from the last turn is dropped, and its choice with it. Both reconnaissance states go back to `UNUSED`, which removes the intel (`hub/decisions.md`, "Intel is cleared when the next signal arrives").
+2. **Clearing.** An anomaly left from the last turn is dropped, and its choice with it. Both reconnaissance states go back to `UNUSED`, which removes the intel (`hub/decisions.md`, "Intel is cleared when the next signal arrives"). `analyzer_attempts_left` goes back to 2 (`DECIPHER_ATTEMPTS_PER_SIGNAL`) and `analyzer_verified` to false. All this happens on every turn, whatever step 3 or 9 then puts on the scope: also when the same Hunter stays, and with an anomaly.
 3. **The signal is chosen.** The first case that applies:
    - *A Hunter is active:* it is put on the scope and its countdown falls by 1. No roll is made.
    - *Chance 0.12 (`SPECIAL_EVENT_CHANCE`):* an anomaly. Which one, and its fields, are in `anomalies.md`. It is on the scope and its choice is waiting. Message: `Anomalous signal detected: {anomaly name}`
@@ -160,7 +168,8 @@ What follows from the order:
 - **Turn 1 is a full turn.** It brings income and its message. The penalty is 0 as stability starts at 80, there is no decay, and no Hunter can come as detection is 0.
 - Decay starts on turn 2, so the first penalty comes on turn 3, unless something else has lowered stability.
 - Income arrives before the ending check. So a new turn saves resources that are below zero by 7 or less (R6).
-- **Research advances only in step 7.** So an upgrade can never become owned in the middle of a turn, for example while a failed-strike choice is pending, unless the emergency teleport starts a turn.
+- **Research advances in step 7, and by a right answer on the analyzer**, which takes one turn off the project in progress (`analyzer.md`, `research_and_upgrades.md`). So an upgrade can become owned in the middle of a turn, in one way only: a right answer when its project had one turn left. It works from then on, for the signal on the scope too.
+- **No upgrade becomes owned while a failed-strike choice is pending**, unless the emergency teleport starts a turn. The analyzer is closed while the choice is pending.
 - Step 7 comes before the ending check. So Decode Ghost Signal can add a threat after the last one was destroyed and before that is judged (R5).
 - Whatever brings a turn, the turn is the same: there is no smaller turn after a teleport or an anomaly.
 - **A pending failed-strike choice is not cleared by a turn.** Only the emergency teleport can start a turn with one pending; it then applies to the new signal (`weapons.md`, edge case 16).
@@ -175,6 +184,9 @@ The rolls of one turn, in order:
 | 4 | the Hunter arrival chance | no Hunter is active and detection is 55 or more at step 9 |
 | 5 | the Hunter's fields | the Hunter arrives |
 | 6 | the decay | no secret police, and the turn number is above 1 |
+
+Resetting the analyzer in step 2 makes no roll, and neither does anything the
+analyzer does later in the turn (R9).
 
 So a turn with a Hunter that is not out of time makes one roll, the decay, or none
 with the secret police active.
@@ -213,6 +225,8 @@ starts. For an action that ends the turn, that is within the same call.
 | Emergency collapse that misses | yes, unless the check ended the game | **yes** |
 | Wait It Out | yes, unless the check ended the game | **yes** |
 | Stealth Probe or Quantum Spy, any result | **no** (`hub/decisions.md`) | no |
+| Analyzer, right answer | no | no |
+| Analyzer, wrong answer, the first or the second | no | **yes** |
 | Ghost signal: Investigate, Ignore | yes | no |
 | Spy probe: Attack | yes | no |
 | Spy probe: Ignore, nothing comes of it | yes | no |
@@ -232,7 +246,22 @@ A direct check looks at all four conditions, not only the one the action changed
 An action must be resolvable without the next turn starting, so that its effects
 can be tested alone. `weapons.md` R13 suggests that it reports `PLAYER_ACTS`,
 `CHOICE_PENDING`, `NEXT_TURN` or `GAME_OVER`, and that the turn code acts on it.
-Use this for every action in the table.
+Use this for every action in the table. An answer on the analyzer reports
+`PLAYER_ACTS`, or `GAME_OVER` if its check ended the game, and never `NEXT_TURN`.
+
+**A wrong answer can end the game** (`_on_decipher_guess`; `hub/decisions.md`, "The
+scope and the frequency analyzer"). In order: the attempt is taken, detection rises
+by 10 to at most 100, the lines of `analyzer.md` are logged, and the ending check is
+made.
+
+- If detection is now 100, the game ends as Detected on the same turn. No new turn starts: no income, no new signal, and the ending's line has the turn number of the answer.
+- That is so from a detection of 90 upwards. If detection was already at 100, after reconnaissance on the same signal, a wrong answer ends the game too.
+- If detection is below 100, the player goes on with the same signal.
+
+**A right answer can finish Decode Ghost Signal in the middle of a turn.** Threats
+remaining then rise by 1 at once, as part of the answer and so before any later
+check. No check is made. If one threat was left, there are now two, and destroying
+one of them on this turn does not win the run.
 
 **The delay after a strike.** A strike that hits may bring threats remaining to
 0, detection to 100 or universe stability to 0 or below. The game is not over at
@@ -250,9 +279,14 @@ The turn's processing can take the result back in two cases only:
 Nothing else in it lowers detection or raises universe stability or threats
 remaining. The turn can add to the result, though: if a strike brings universe
 stability to 0 and the penalty then brings detection to 100, the ending is
-Detected (R6). In the same way, ordinary actions that bring detection to 100 (a
-spy probe attacked, reconnaissance, a first miss) do not end the game by
-themselves.
+Detected (R6).
+
+**Detection at 100 without an ending.** A spy probe attacked, reconnaissance and a
+first miss can bring detection to 100 too, and do not end the game by themselves.
+The player may still act on that turn where the action allows it; the state is
+judged at the next check. The actions that make that check at once are the rows
+with "yes" above: Wait It Out, an emergency collapse that misses, the spy probe's
+broadcast, and a wrong answer on the analyzer.
 
 ### R6. The endings
 
@@ -360,10 +394,36 @@ The prototype's look, for the interface only:
 
 (Source: `hub/decisions.md`, "Randomness is injected".)
 
-- One `RandomNumberGenerator` is passed in when the game object is made. Every roll in every rule uses it, and no rule uses Godot's global random functions, `Array.pick_random()` or `Array.shuffle()`.
-- No rule seeds it, calls `randomize()`, or makes a generator of its own.
+- One `RandomNumberGenerator` is passed in when the game object is made. Every roll in every rule uses it, with the one exception below, and no rule uses Godot's global random functions, `Array.pick_random()` or `Array.shuffle()`.
+- No rule seeds it or calls `randomize()`, and none makes a generator of its own, with the one exception below.
 - **Two runs with the same seed and the same actions are identical**: the same state and the same log after every action. This holds for two game objects each with its own generator, seeded alike before New Game.
 - Reading state, a refused action, and asking whether an action is available make no roll.
+
+**The one exception: `scripts/sim/analyzer.gd`** (`hub/decisions.md`, "The analyzer
+and the scope use none of the game's random draws"). This file, and no other under
+`scripts/sim/`, may make a `RandomNumberGenerator` of its own and seed it, to draw
+the noise of the spectrum. The seed is plain arithmetic on the signal's values and
+the attempt number (`analyzer.md`), so a spectrum is the same each time it is asked
+for. The file never reads or changes the game's generator, which is never passed to
+it. So no use of the analyzer, its answers included, moves `rng.state`. The scope
+needs no generator (`scope.md`).
+
+**The source check** in `tests/test_sources.gd` reads every `.gd` file under
+`scripts/sim/`, without its comments and the contents of its strings, and fails on
+any call in this table:
+
+| Call | In `analyzer.gd` | In every other file |
+|---|---|---|
+| `RandomNumberGenerator.new(` | **allowed** | found |
+| plain assignment to a generator's seed: `x.seed = ...` | **allowed** | found |
+| any other assignment to it: `x.seed += ...` and so on | found | found |
+| `set_seed(`, `randomize(`, `pick_random(`, `shuffle(`, on an object or not | found | found |
+| the global `randf(`, `randi(`, `randf_range(`, `randi_range(`, `randfn(`, `seed(`, `rand_from_seed(` | found | found |
+
+- A roll on a generator, such as `x.randi_range(1, 6)`, and a comparison, `x.seed == 7`, are allowed everywhere, as before.
+- The exempt file is recognised by its whole path, `res://scripts/sim/analyzer.gd`. A file of that name in another folder, or one whose name only begins or ends like it, is not exempt.
+- The check must therefore be given the path as well as the text. Suggested: one function that takes both, so that a test can try samples under any path. The two allowed calls are left out of the pattern for this one path; the file is not skipped.
+- A text cannot show whose generator `x` is. That the game's is left alone is tested by what the analyzer does (T58).
 
 The Godot build need not give the runs the Python prototype gives for a seed.
 
@@ -399,7 +459,7 @@ else:
 ```
 
 The costs are those of `weapons.md`. The fixed policy never uses reconnaissance,
-research or internal security, so it never owns an upgrade. All three anomalies have the choice
+the analyzer, research or internal security, so it never owns an upgrade. All three anomalies have the choice
 Ignore.
 
 **The sensible policy.** Also without chance of its own. Once on each turn, before
@@ -427,7 +487,7 @@ then, for every action of the turn:
 - **Step 3 never skips.** If the first upgrade that is neither owned, in progress nor queued cannot be queued now, for its price or its prerequisite, nothing is queued on that turn. A later, cheaper entry is not tried.
 - A step whose condition does not hold does nothing. It does not attempt the action, so nothing is refused and nothing is logged.
 - "Each turn" includes a turn with an anomaly or a Hunter on the scope. The steps are not repeated before the choice after a miss, which is the turn's second action.
-- It never uses reconnaissance, retrieval teams, decoys or the teleport. It ignores every anomaly, so Decode Ghost Signal stays hidden from it.
+- It never uses reconnaissance, the analyzer, retrieval teams, decoys or the teleport. It ignores every anomaly, so Decode Ghost Signal stays hidden from it.
 
 The list, in order, with the prices of `research_and_upgrades.md`:
 
@@ -521,6 +581,19 @@ balance, sensible policy: 200 games, seeds 1-200
   ...
 ```
 
+**Stage 2 changes neither block.** Neither policy uses the analyzer, and the
+analyzer and the scope use none of the game's draws. So for the same seeds every
+game goes as it did before Stage 2, and both blocks must be the same as then:
+
+| Policy | Mission Complete | Detected | The other four endings | Not ended | Average | Lowest | Highest |
+|---|---|---|---|---|---|---|---|
+| fixed | 5 | 195 | 0 each | 0 | 22.5 | 1 | 41 |
+| sensible | 90 | 110 | 0 each | 0 | 39.5 | 1 | 98 |
+
+These are the printed results of the build before Stage 2. The test does not assert
+them, as later stages may change the balance. Whoever builds or reviews a Stage 2
+order compares the printed blocks with this table; a difference is a fault.
+
 For orientation only: the fixed policy on the prototype itself, 20,000 games, gave
 98.5% Detected and 1.5% Mission Complete, 23.3 turns on average and 50 at most.
 For the sensible policy, `hub/decisions.md` gives 45.0% of games won and 3.1
@@ -541,7 +614,7 @@ values. The other five belong to the prototype's research economy and are droppe
 the first is the main one. A pair is the lowest and highest value of a roll, both
 included.
 
-| Name | Value | Spec | Used by the Stage 1 rules |
+| Name | Value | Spec | Used by the rules |
 |---|---|---|---|
 | `INITIAL_RESOURCES` | 850.0 | `turn_and_endings.md` | yes |
 | `RESOURCES_PER_TURN` | 7.0 | `turn_and_endings.md` | yes |
@@ -553,8 +626,8 @@ included.
 | `TOOLTIP_DURATION_MS` | 12000 | `main_screen.md` | **unused** (interface) |
 | `DESPERATION_COLLAPSE_BONUS` | 35 | `weapons.md` | yes |
 | `FAILURE_WAIT_DETECTION_BONUS` | 12 | `weapons.md` | yes |
-| `DECIPHER_ATTEMPTS_PER_SIGNAL` | 2 | none until Stage 2 (analyzer) | **unused** |
-| `DECIPHER_FAIL_DETECTION` | 10 | none until Stage 2 (analyzer) | **unused** |
+| `DECIPHER_ATTEMPTS_PER_SIGNAL` | 2 | `analyzer.md`; also `turn_and_endings.md` | yes |
+| `DECIPHER_FAIL_DETECTION` | 10 | `analyzer.md` | yes |
 | `INITIAL_INTERNAL_STABILITY` | 80 | `internal_security.md`; also `turn_and_endings.md` | yes |
 | `HUNTER_SPAWN_THRESHOLD` | 55 | `hunters.md` | yes |
 | `HUNTER_SPAWN_CHANCE` | 0.2 | `hunters.md` | yes |
@@ -569,7 +642,7 @@ included.
 | `MIN_WINDOW_WIDTH` | 1280 | `main_screen.md` | **unused** (interface) |
 | `MIN_WINDOW_HEIGHT` | 720 | `main_screen.md` | **unused** (interface) |
 
-The seven unused entries keep their constant: the Stage 1 acceptance list asks for
+The five unused entries keep their constant: the Stage 1 acceptance list asks for
 every number in `GameConstants`, with a test that reads it, and "One resource"
 drops only the five.
 `TOMB_WORLD_CHANCE` is a weight among the anomalies, not a chance per turn
@@ -614,7 +687,7 @@ New; not from the prototype. They belong in the test, not in `balance.gd`.
 ## Edge cases
 
 1. **A run can end on turn 1.** If turn 1 brings a spy probe and the player ignores it, it may broadcast the location, and the direct check ends the game.
-2. **The last threat and full detection together** are a victory (R6). The last threat can be destroyed even with detection already at 100, after a first miss or reconnaissance, since neither checks for an ending.
+2. **The last threat and full detection together** are a victory (R6). The last threat can be destroyed even with detection already at 100, after a first miss or reconnaissance, since neither checks for an ending. A wrong answer on the analyzer does check, so it leaves no such chance.
 3. **A Hunter's warning, an anomaly's line or a research line just before an ending.** Steps 3 to 11 run in full before the check, so a turn that ends the game can log any of them first.
 4. **Two checks close together.** After Wait It Out or a missed emergency collapse that does not end the game, the next turn starts and makes its own check. The penalty in that turn can still end the game, on turn N+1.
 5. **Detection just below 100**, such as 99.95, is not an ending, though a screen that shows no fraction or rounds it may suggest otherwise. Detection has a fraction because the penalty has one.
@@ -626,6 +699,9 @@ New; not from the prototype. They belong in the test, not in `balance.gd`.
 11. **The disaster of the tomb world** lowers internal stability by 50 and then starts a turn, so the higher penalty applies at once, in that turn's step 10.
 12. **There is no limit on the number of turns.** With the secret police active and stability at 80 or more, a run can go on as long as the player likes.
 13. **Decode Ghost Signal completes on the turn after the last threat was destroyed.** Threats remaining go from 0 to 1 in step 7, so step 12 finds no victory and the run goes on. With detection at 100, or universe stability at 0 or below, that turn ends in the defeat instead. If the project completes one turn later or more, the run has already been won.
+14. **A right answer at detection 100**, reached by reconnaissance on the same signal. No check is made, so the game goes on and the project gains its turn. Unless the player destroys the last threat with this turn's action, the run ends as Detected on the next turn.
+15. **A right answer just before the last strike.** If it takes Decode Ghost Signal from two turns left to one, the project completes in step 7 of the next turn, and edge case 13 applies: without the answer the run would have been won. If it finishes the project, the threat is added before the strike (R5).
+16. **A game ended by a wrong answer** keeps the signal on the scope and the attempts left as they are after that answer: 1 or 0. `analyzer_verified` stays false.
 
 ## How to test
 
@@ -634,7 +710,8 @@ set every row of R2 directly; put a signal or an anomaly on the scope; start a
 turn directly; make the ending check alone; resolve an action without the next
 turn (R5); and read all of R2. A function that returns the whole state of R2 as
 plain values makes the comparisons below simple; "snapshot" means that, together
-with `rng.state`. No scene is needed.
+with `rng.state`. It includes `analyzer_attempts_left` and `analyzer_verified`. No
+scene is needed.
 
 **Fixing the rolls.** *By draws*: search for a seed whose first draws are the ones
 wanted, with the helper in `weapons.md`, "How to test". *By result*, for whole
@@ -645,12 +722,14 @@ the rolls.
 
 Unless stated, a test starts from: turn 12, a set ordinary signal on the scope,
 detection 0, threats remaining 10, resources 850, universe stability 100, internal
-stability 100 with the secret police active, no research, no Hunter.
+stability 100 with the secret police active, no research, no Hunter,
+`analyzer_attempts_left` 2, `analyzer_verified` false. "A right answer" is the
+signal's own type id, "a wrong answer" the id of another of the analyzer's answers.
 
 | Test | Rule | How the outcome is fixed | Expect |
 |---|---|---|---|
-| T1 | R2, R3 | A new game object and New Game, for seeds 1 to 50 | Turn 1; the "Turn 1" column of R2 each time, with resources 857.0, no upgrade owned, internal stability 80; a signal on the scope; not over; the line `Income: +7.0 res.` in the log |
-| T2 | R3 | Make every row of R2 differ from its start value, by setting it: archive, revealed project, pending choice, waiting anomaly, intel for both weapons, Hunter, all research and upgrade state, all internal security state, log. Seed 7, New Game. Beside it, a new game object with seed 7 and New Game. | The two snapshots are equal |
+| T1 | R2, R3 | A new game object and New Game, for seeds 1 to 50 | Turn 1; the "Turn 1" column of R2 each time, with resources 857.0, no upgrade owned, internal stability 80, `analyzer_attempts_left` 2, `analyzer_verified` false; a signal on the scope; not over; the line `Income: +7.0 res.` in the log |
+| T2 | R3 | Make every row of R2 differ from its start value, by setting it: archive, revealed project, pending choice, waiting anomaly, intel for both weapons, `analyzer_attempts_left` 0, `analyzer_verified` true, Hunter, all research and upgrade state, all internal security state, log. Seed 7, New Game. Beside it, a new game object with seed 7 and New Game. | The two snapshots are equal, `analyzer_attempts_left` 2 and `analyzer_verified` false in both |
 | T3 | R3 | As T2, starting from a game that has ended, for a victory and a defeat | Equal; not over; ending none, title and body `""`, victory false; actions are accepted again |
 | T4 | R3 | New Game twice on one object with a generator seeded once with 1 | `rng.state` before the second New Game is what the first left, not the state after seeding; the two first signals differ in at least one field (choose another seed if they do not) |
 | T5 | R4 | By result: an anomaly and a Hunter on one turn. Turn 9, detection 99, internal stability 40, no secret police, an upgrade other than Decode Ghost Signal in progress with progress 2. Start the turn. | Turn 10. The log lines, in this order, all of turn 10: anomaly, income, research complete, Hunter warning, low stability +2.0, `DISASTER! ...`. Internal stability 37 to 39. |
@@ -658,12 +737,12 @@ stability 100 with the secret police active, no research, no Hunter.
 | T7 | R4 | Any seed: internal stability 80, no secret police; start turn 13, then turn 14 | Detection 0 and stability 77 to 79 after turn 13: the penalty came before the decay. After turn 14, detection is (80 − the stability after turn 13) / 20. |
 | T8 | R4 | New Game with seeds 1 to 50, then start turn 2 directly | Internal stability 80 on turn 1 each time; 77 to 79 on turn 2; detection 0 on both |
 | T9 | R4 | Any seed: start turns 1 to 30, threats remaining 10, detection set to 0 before each | The income line on turns 1, 2, 10, 20 and 30 only, word for word with one decimal. Income on all 30: resources 850 + 210. |
-| T10 | R4 | Intel recorded for both weapons, both states `SUCCEEDED`, a spy probe waiting; start a turn, by result: an ordinary signal | Both states `UNUSED`, no intel, no anomaly waiting |
+| T10 | R4 | Intel recorded for both weapons, both states `SUCCEEDED`, `analyzer_attempts_left` 1, `analyzer_verified` true, a spy probe waiting; start a turn, by result: an ordinary signal | Both states `UNUSED`, no intel, no anomaly waiting, `analyzer_attempts_left` 2, `analyzer_verified` false |
 | T11 | R4 | A failed-strike choice pending, any seed; start a turn directly | Still pending |
 | T12 | R4 | Compare `rng.state` over a whole turn: a Hunter active with 5 remaining, secret police active; then without the police | Unchanged; then equal to a second generator that made the one decay roll |
-| T13 | R5 | Each row of the R5 table, resolved without the next turn, rolls fixed as in the action's own spec; resources and owned upgrades set so that it is accepted | It reports the next turn, or not, as the table says. Then made in full: the turn number rises by 1, or not at all. |
+| T13 | R5 | Each row of the R5 table, a right answer and a wrong first and second answer on the analyzer included, resolved without the next turn, rolls fixed as in the action's own spec; resources and owned upgrades set so that it is accepted | It reports the next turn, or not, as the table says. Then made in full: the turn number rises by 1, or not at all. The three answers report `PLAYER_ACTS`. |
 | T14 | R5 | The rows that end the turn with no direct check: detection set to 100 first, then the action resolved without the next turn | Not over. After the next turn starts: over. |
-| T15 | R5 | Detection 100, threats remaining 5; in fresh games: each reconnaissance weapon, queue an upgrade for research, scramblers, secret police, retrieval team, decoy; resources and owned upgrades set so that each is accepted; any seed | Not over after any of them; still turn 12 |
+| T15 | R5 | Detection 100, threats remaining 5; in fresh games: each reconnaissance weapon, queue an upgrade for research, scramblers, secret police, retrieval team, decoy, a right answer on the analyzer; resources and owned upgrades set so that each is accepted; any seed | Not over after any of them; still turn 12 |
 | T16 | R5, R6 | **Mission Complete.** Threats remaining 1; a hostile civilization, fragile, not powerful, distance 50, so that a Relativistic Strike hits at 100%. Any seed. Resolve the strike without the next turn, then start it. | After the strike: threats 0, not over, turn 12. Then: over, victory, turn 13; resources include one income; a new signal on the scope; the last line is `VICTORY! ...`, on turn 13. Title and body word for word. |
 | T17 | R5, R6 | **Detected**, by a strike. Detection 75, threats remaining 5; a hostile civilization, powerful and fragile; seed by draws: hit roll 85 or less. As T16. | After the strike: detection 100, threats 4, not over, turn 12. Then: over, defeat, turn 13, `DISASTER! ...` last. |
 | T18 | R5, R6 | **Detected**, by a direct check. Detection 90, a choice pending on a natural source; Wait It Out; any seed | Over in the same call, still turn 12, detection 100, resources unchanged as no turn started |
@@ -675,7 +754,7 @@ stability 100 with the secret police active, no research, no Hunter.
 | T24 | R6 | Set the state so that each of the 15 non-empty combinations of the four conditions holds, make the check alone | The ending is the lowest number that holds; exactly one ending line |
 | T25 | R6 | The check alone: threats 1 and 0 and −1; detection 99.95 and 100; resources 0.0 and −0.01; universe stability 1, 0 and −3 | Not over, over, over; not over, over; not over, over; not over, over, over |
 | T26 | R5, R6 | **Last threat and detection together.** As T17 with threats remaining 1 | After the strike: threats 0, detection 100, not over. Then: Mission Complete. |
-| T27 | R7 | **Nothing changes after an ending.** Reach each of the six endings as in T16 to T23. Then set resources to 10,000 and make every upgrade owned except the Relativistic Strike's Logistics, take a snapshot, and try every action of R5 except New Game: all four weapons, no action, both failed-strike choices, every choice of every anomaly, queueing that Logistics, every internal security action, and starting a turn directly | Every one refused; the snapshot after each equals the one before, log and `rng.state` included. **This fails on the prototype's behaviour**, where raising the scramblers after an ending takes 75 resources. |
+| T27 | R7 | **Nothing changes after an ending.** Reach each of the six endings as in T16 to T23. Then set resources to 10,000 and make every upgrade owned except the Relativistic Strike's Logistics, set `analyzer_attempts_left` to 2 and `analyzer_verified` to false, take a snapshot, and try every action of R5 except New Game: all four weapons, no action, both failed-strike choices, every choice of every anomaly, queueing that Logistics, every internal security action, every answer of the analyzer, and starting a turn directly | Every one refused; the snapshot after each equals the one before, log and `rng.state` included. **This fails on the prototype's behaviour**, where raising the scramblers after an ending takes 75 resources. |
 | T28 | R7 | After T22, choose Attack; after T23, choose Destroy; after a defeat with the spy probe on the scope, Contact with a seed for an answer | Detection, internal stability, ending, title and log unchanged. Fails on the prototype, whose choices do not check for an ending. |
 | T29 | R6, edge case 8 | A choice pending and threats remaining 0, set directly; start a turn | Over; no choice pending |
 | T30 | R7, R3 | A game object before its first New Game: every action of R5 except New Game | Refused; the snapshot unchanged; turn 0 |
@@ -712,6 +791,34 @@ that the snapshot is unchanged, the log included.
 | T49 | R10, once per turn | The whole sensible policy. Stability 10, police active, no upgrade owned, resources 850; a habitable planet with a complex pattern, distance 40, not powerful, no traits; seed by draws: the strike misses. Let the policy act until the turn number changes. | Turn 12 has one `Signal scramblers upgraded.` line and one `Queued research: Precision` line, both before the strike's first line, although the policy acted twice |
 | T50 | R10, anomalies and Hunters | The whole policy for one action. Police not active, all seven owned, resources 850; a spy probe waiting; in a fresh game a Hunter active and on the scope. Any seed. | The police are established on turn 12, before the first line of Ignore, or of the strike |
 
+**The analyzer in the turn.** What an answer does by itself is tested in
+`analyzer.md`.
+
+| Test | Rule | How the outcome is fixed | Expect |
+|---|---|---|---|
+| T51 | R4, step 2 | **The reset on each kind of turn.** `analyzer_attempts_left` 0 and `analyzer_verified` true, then in fresh games 1 and false; start a turn directly. By result: an ordinary signal; an anomaly; with detection 60, a Hunter that arrives after an ordinary signal, and one that arrives after an anomaly. Any seed: a Hunter active with 5 turns remaining. Beside each, a game with the same seed whose fields were 2 and false before the turn. | `analyzer_attempts_left` 2 and `analyzer_verified` false every time; the snapshots of the two games are equal, `rng.state` and log included, so the reset makes no roll and logs nothing |
+| T52 | R5, R6 | **Detected, by a wrong answer.** Threats remaining 5; detection 89.9, 90 and 100, in fresh games; one wrong answer; any seed. The same three with `analyzer_attempts_left` 1. | 89.9: detection 99.9, `PLAYER_ACTS`, not over. 90 and 100: detection 100, `GAME_OVER`, over, defeat, Detected; the last line is `DISASTER! ...`, on turn 12, straight after the answer's own lines. All six: still turn 12, the same signal, resources and `rng.state` unchanged, one attempt fewer, `analyzer_verified` false. |
+| T53 | R5 | **Detection at 100 from reconnaissance.** Detection 95, threats remaining 5, a hostile and powerful civilization at distance 50, no upgrades; Stealth Probe, any seed (a success adds 30, a failure 20); then a wrong answer | After the probe: detection 100, not over. After the answer: over, Detected, still turn 12. |
+| T54 | R5 | A wrong answer looks at all four conditions. Threats remaining 0, set directly as play cannot reach it; detection 90 | Over, Mission Complete, turn 12 |
+| T55 | R4, R5 | **The ghost project in the middle of a turn.** The signal of T16, threats remaining 1; Decode Ghost Signal revealed and in progress with progress 2. A right answer; then the strike of T16, in full. Any seed. | After the answer: `PLAYER_ACTS`, turn 12, the project owned, threats 2, not over; the last two lines are `Research complete: Decode Ghost Signal.` and the Nemesis line, on turn 12. After the strike: turn 13, threats 1, not over. |
+| T56 | R5, edge case 15 | As T55 with progress 1; in a fresh game the same without the answer | With the answer: progress 2 after it; after the strike turn 13, the project owned, threats 1, not over. Without it: Mission Complete on turn 13. |
+| T57 | R4 | An upgrade other than Decode Ghost Signal in progress with progress 2. (a) A right answer. (b) In a fresh game a failed-strike choice is pending; the same answer. | (a) Owned, still turn 12. (b) Refused; the snapshot is unchanged and the upgrade not owned. |
+| T58 | R9 | **The game's generator is left alone.** Two games as in T33, with the fixed policy. On the second, before each action with an ordinary signal on the scope, ask for the spectra of both attempts. Then, on an ordinary signal: a right answer; in a fresh game two wrong ones; a refused answer. | Snapshots equal after every action, to the end. `rng.state` unchanged by every spectrum and every answer. |
+| T59 | R9 | **The source check and its exception.** No chance. Give the check each sample below under each path named. | As the table below says; and the check of the real files under `scripts/sim/` finds nothing |
+| T60 | R10 | During T36, look at both fields after every action | `analyzer_attempts_left` 2 and `analyzer_verified` false every time, for both policies |
+
+The samples of T59. "Exempt" is `res://scripts/sim/analyzer.gd`. "Other" is each of
+`res://scripts/sim/signals.gd`, `res://scripts/sim/analyzer_data.gd`,
+`res://scripts/sim/my_analyzer.gd` and `res://scripts/sim/old/analyzer.gd`. Each
+sample is one line of a small script; "found" is exactly one find, on that line.
+
+| Samples | Exempt | Other |
+|---|---|---|
+| `var own := RandomNumberGenerator.new()`; `own.seed = 7`; `own.seed=seed_value` | nothing | found |
+| `own.seed += 1`; `own.set_seed(7)`; `own.randomize()`; `randomize()`; `seed(7)`; `rand_from_seed(7)` | found | found |
+| `var a := randf()`; `var a := randi() % 6`; `var a := randf_range(0.0, 1.0)`; `var a := randi_range(1, 6)`; `var a := randfn(0.0, 1.0)`; `var a = list.pick_random()`; `list.shuffle()` | found | found |
+| `var a := own.randi_range(-12, 12)`; `if own.seed == 7: return`; `# randomize()`; `var a := "own.seed = 7"` | nothing | nothing |
+
 T14 leaves out the emergency teleport's own effects (`internal_security.md`); its
 turn is like any other.
 
@@ -722,15 +829,15 @@ The colours in R8 are appearance only and are checked by looking at the interfac
 1. **Every action is refused after an ending.** In the prototype `next_turn`, `use_weapon` and `handle_failure_choice` check for this; `handle_event_choice`, `queue_research_action`, `upgrade_scramblers`, `establish_secret_police`, `deploy_retrieval_team`, `build_decoy` and `emergency_teleport` do not, and only the game-over overlay covers their buttons. (`hub/decisions.md`, "An ending stops the game".)
 2. **First Contact and A New Path are followed by nothing.** The prototype calls `_advance_after_action()` after them. (The copy in `reference/` finds the game over there and stops, so no player could tell.) (The same correction.)
 3. **Destroying a tomb world always starts the next turn.** (`hub/decisions.md`, "Destroying a tomb world always moves the game on".)
-4. **Reconnaissance does not end the turn, and the turn clears its intel and uses.** (`hub/decisions.md`, "Reconnaissance and the intel readout".) The prototype clears the analyzer's state at that point, just after the estimate; nothing depends on the exact place.
+4. **Reconnaissance does not end the turn, and the turn clears its intel and uses.** (`hub/decisions.md`, "Reconnaissance and the intel readout".)
 5. **What is revealed is part of the run's state**, not of shared data. (`hub/decisions.md`, "Special projects are per game".)
 6. **No one-second pause after a hit.** (`hub/decisions.md`, "No timers in the rules".) In the prototype the player could use that second to act again before the result was judged. That is no longer possible. Decode Ghost Signal can still add a threat in between, but only by completing in step 7 of the next turn (R5).
 7. **The log is a list of plain values** instead of HTML in a text box, with the same words. (`hub/decisions.md`, "Rules never return markup".)
 8. **Endings have ids**, so that no rule or test has to compare titles. (`hub/decisions.md`, "Display names and internal ids are distinct".)
 9. **Random sequences need not match Python's.** (`hub/decisions.md`, "Randomness is injected".)
-10. **The analyzer's state and its direct ending check** (`_on_decipher_guess`) are left out until Stage 2. (`hub/roadmap.md`.)
+10. **The analyzer's state is reset in step 2 of the turn**, with the intel. The prototype does it just after the estimate; nothing depends on the exact place. Its `decipher_reveals` is not kept (R2). A right answer takes a turn off the project in progress, so it can finish one in the middle of a turn. (`hub/decisions.md`, "One resource" and "The scope and the frequency analyzer".) The direct ending check after a wrong answer is the prototype's.
 11. **Resources are the only currency**, in the state, the income and the income line. This replaces the prototype's research economy; resources themselves start and grow as before. (`hub/decisions.md`, "One resource".)
-12. **An upgrade is owned when its research completes**, in step 7 of a turn, so Decode Ghost Signal adds its threat there and not by an action of the player. (The same decision.)
+12. **An upgrade is owned when its research completes**, in step 7 of a turn or by a right answer on the analyzer, so Decode Ghost Signal adds its threat there and not by a purchase. (The same decision.)
 13. **Five entries of the prototype's `GameConstants` are dropped.** (The same decision.)
 
 ## Open questions
@@ -746,3 +853,4 @@ Each has a default, which is what this spec says and what gets built.
 7. **Is the policy of the balance check the one the owner wants to see?** Answered by `hub/decisions.md`, "One resource": the fixed policy stays, and a second, sensible policy is played beside it, so that each stage shows how a player who uses the systems fares (R10).
 8. **Should Decode Ghost Signal be able to take back a victory (R5, edge case 13)?** If it completes on the turn after the last threat was destroyed, the run is not won, and may even end in a defeat on that turn. Default: yes; it follows from the order of the turn. The player can avoid it by not queueing the project so late. The alternative is to judge the last threat before research advances.
 9. **Is 300 turns the right limit for the sensible policy?** Default: yes. It is a safeguard found by simulation and not a proof (R10). If a later change makes games longer, raise it.
+10. **Should a wrong answer end the game at once when reconnaissance or a strike does not?** Default: yes, as in the prototype. A probe that brings detection to 100 leaves the player one more action on that turn, while a wrong answer that does so ends the run on the spot.
