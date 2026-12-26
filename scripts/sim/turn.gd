@@ -40,11 +40,13 @@ static func start(state: GameState, rng: RandomNumberGenerator) -> void:
 	Endings.check(state)
 
 
-## Step 3: the active Hunter, or else an anomaly by chance, or else an ordinary signal.
+## Step 3: the active Hunter unless a decoy sends it away now, or else an anomaly by
+## chance, or else an ordinary signal.
 static func _choose_signal(state: GameState, rng: RandomNumberGenerator) -> void:
+	Hunters.continue_tracking(state)
 	if state.hunter_active:
-		Hunters.continue_tracking(state)
-	elif rng.randf() < Balance.SPECIAL_EVENT_CHANCE:
+		return
+	if rng.randf() < Balance.SPECIAL_EVENT_CHANCE:
 		Anomalies.arrive(state, Anomalies.create(Anomalies.roll_type(rng), rng))
 	else:
 		state.current_signal = Signals.generate(rng)

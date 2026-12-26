@@ -26,6 +26,7 @@ const ANOMALY_NAMES := {
 const RESEARCHED := "Research complete: Logistics."
 const WARNING := "WARNING! Your activity has attracted a HUNTER! It will track you for 10 turns."
 const FAILURE := "FAILURE! The Hunter tracked you down!"
+const DECOY_LOST := "A decoy was destroyed, saving you from the Hunter's attack!"
 const PENALTY := "Low internal stability increased detection level by %s!"
 const NO_ACTION := "No action taken. Signal logged to archive."
 const TELEPORTED := "Emergency Teleport Activated! The Hunter has lost your trail, but the massive energy expenditure has destabilized your society."
@@ -573,28 +574,128 @@ func test_rolls_with_a_hunter_active() -> String:
 	return "; ".join(problems)
 
 
-# T65, the part with 5 turns remaining and no decoys
+# T65
 func test_a_tracked_turn_with_the_secret_police() -> String:
 	var problems := []
-	var falls := {}
-	for seed_value in range(1, 51):
-		var state := _state()
-		state.detection = 60.0
-		_add_hunter(state, 5)
-		var hunter := state.hunter_signal
-		var rng := _rng(seed_value)
-		var second := _rng(seed_value)
-		var fall := second.randi_range(0, 1)
-		falls[fall] = true
-		_start(state, rng)
-		_same(problems, "seed %d: rng.state" % seed_value, rng.state, second.state)
-		_fields(problems, "seed %d" % seed_value, state, {
-			"internal_stability": 100 - fall, "detection": 60.0, "hunter_active": true,
-			"hunter_turns_remaining": 4, "decoys": 0, "log_entries": [],
+	# Turns remaining, decoys.
+	for case in [[5, 0], [2, 1]]:
+		var falls := {}
+		for seed_value in range(1, 51):
+			var label := "%s, seed %d" % [case, seed_value]
+			var state := _state()
+			state.detection = 60.0
+			state.decoys = case[1]
+			_add_hunter(state, case[0])
+			var hunter := state.hunter_signal
+			var rng := _rng(seed_value)
+			var second := _rng(seed_value)
+			var fall := second.randi_range(0, 1)
+			falls[fall] = true
+			_start(state, rng)
+			_same(problems, label + ": rng.state", rng.state, second.state)
+			_fields(problems, label, state, {
+				"internal_stability": 100 - fall, "detection": 60.0, "hunter_active": true,
+				"hunter_turns_remaining": case[0] - 1, "decoys": case[1], "log_entries": [],
+			})
+			_same(problems, label + ": the same Hunter",
+					state.hunter_signal == hunter and state.current_signal == hunter, true)
+		_same(problems, "%s: both falls are drawn" % [case], falls.size(), 2)
+	return "; ".join(problems)
+
+
+## The state of T62: turn 19, and a Hunter whose time runs out on the next turn.
+func _last_chance(decoys: int, detection := 40.0) -> GameState:
+	var state := _state()
+	state.turn = 19
+	state.detection = detection
+	state.decoys = decoys
+	_add_hunter(state, 1)
+	return state
+
+
+# T62
+func test_time_runs_out_with_a_decoy() -> String:
+	var problems := []
+	for anomaly in [false, true]:
+		var label := "anomaly" if anomaly else "ordinary signal"
+		var state := _last_chance(2)
+		_start(state, _rolls(0.0, 0.12) if anomaly else _rolls(0.12, 1.0))
+		_fields(problems, label, state, {
+			"turn": 20, "decoys": 1, "hunter_active": false, "hunter_signal": null,
+			"hunter_turns_remaining": 0, "detection": 40.0, "threats_remaining": 10,
+			"resources": 857.0, "game_over": false,
 		})
-		_same(problems, "the same Hunter",
-				state.hunter_signal == hunter and state.current_signal == hunter, true)
-	_same(problems, "both falls are drawn", falls.size(), 2)
+		_between(problems, label + ": internal stability", state.internal_stability, 99, 100)
+		_same(problems, label + ": an anomaly waits", state.active_event != null, anomaly)
+		_same(problems, label + ": ordinary", _is_ordinary(state), not anomaly)
+		if anomaly and state.active_event != null:
+			_same(problems, "it is on the scope", state.current_signal == state.active_event, true)
+			_same(problems, "its lines", _lines(state),
+					[DECOY_LOST, ARRIVAL % ANOMALY_NAMES[state.active_event.anomaly_type], INCOME])
+		else:
+			_same(problems, label + ": lines", _lines(state), [DECOY_LOST, INCOME])
+	return "; ".join(problems)
+
+
+# T63
+func test_a_decoy_makes_no_roll() -> String:
+	var problems := []
+	var arrived := 0
+	for seed_value in range(1, 101):
+		var label := "seed %d" % seed_value
+		var state := _last_chance(2, 60.0)
+		var other := _state()
+		other.turn = 19
+		other.detection = 60.0
+		other.decoys = 1
+		var rng := _rng(seed_value)
+		var other_rng := _rng(seed_value)
+		_start(state, rng)
+		_start(other, other_rng)
+		_same(problems, label + ": rng.state", rng.state, other_rng.state)
+		var expected := other.snapshot()
+		expected["log_entries"].push_front({"turn": 20, "message": DECOY_LOST})
+		_same(problems, label + ": state", state.snapshot(), expected)
+		if state.hunter_active:
+			arrived += 1
+			_fields(problems, label, state, {"hunter_turns_remaining": 10, "decoys": 1})
+	_same(problems, "some seeds bring a new Hunter", arrived > 0, true)
+	return "; ".join(problems)
+
+
+# T64
+func test_time_runs_out_without_a_decoy() -> String:
+	var problems := []
+	var state := _last_chance(0)
+	var hunter := state.hunter_signal
+	var rng := _rolls(0.2, 1.0)
+	var second := _rng(rng.seed)
+	second.randf()
+	second.randi_range(0, 1)
+	_start(state, rng)
+	_fields(problems, "after", state, {
+		"turn": 20, "decoys": 0, "detection": 100.0, "hunter_active": false, "resources": 857.0,
+		"game_over": true, "ending": &"DETECTED", "ending_title": "Detected", "ending_victory": false,
+	})
+	_same(problems, "the old Hunter is on the scope", state.current_signal == hunter, true)
+	_same(problems, "lines", _lines(state), [INCOME, FAILURE, ENDINGS[&"DETECTED"][3]])
+	_same(problems, "rng.state", rng.state, second.state)
+	return "; ".join(problems)
+
+
+# T67
+func test_a_decoy_is_spent_on_a_turn_that_ends_the_game() -> String:
+	var problems := []
+	for seed_value in range(1, 21):
+		var label := "seed %d" % seed_value
+		var state := _last_chance(1, 100.0)
+		_start(state, _rng(seed_value))
+		_fields(problems, label, state, {
+			"decoys": 0, "game_over": true, "ending": &"DETECTED", "turn": 20,
+		})
+		_same(problems, label + ": first line", _lines(state).front(), DECOY_LOST)
+		_same(problems, label + ": last line", _lines(state).back(), ENDINGS[&"DETECTED"][3])
+		_same(problems, label + ": failure lines", _lines(state).count(FAILURE), 0)
 	return "; ".join(problems)
 
 
@@ -1253,7 +1354,7 @@ func test_estimate_when_a_hunter_arrives() -> String:
 
 ## Must stay last: it reads what the tests above collected.
 func test_texts_are_plain() -> String:
-	for expected in [INCOME, WARNING, FAILURE, RESEARCHED, TELEPORTED, ENDINGS[&"NEW_PATH"][2]]:
+	for expected in [INCOME, WARNING, FAILURE, DECOY_LOST, RESEARCHED, TELEPORTED, ENDINGS[&"NEW_PATH"][2]]:
 		if not _texts.has(expected):
 			return "never seen: %s" % expected
 	for text: String in _texts:

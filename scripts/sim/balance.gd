@@ -146,7 +146,7 @@ const EMERGENCY_TELEPORT_STABILITY_COST := 20
 
 const HUNTER_COUNTDOWN_STEP := 1
 const HUNTER_EXPIRED_TURNS := 0  # Out of time at or below this.
-const HUNTER_DECOYS_PER_HIT := 1
+const HUNTER_DECOYS_PER_ARRIVAL := 1  # Spent when a Hunter's time runs out.
 
 # --- Anomalies (anomalies.md) ---
 
