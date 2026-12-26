@@ -65,6 +65,13 @@ CREATE TABLE IF NOT EXISTS events (
     kind TEXT NOT NULL,
     detail TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS planner_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL,
+    at REAL NOT NULL,
+    text TEXT NOT NULL,
+    delivered INTEGER NOT NULL DEFAULT 0
+);
 """
 
 
@@ -283,6 +290,21 @@ class Coordinator:
             (self.now(), order_id),
         )
         self._event(order_id, None, "cancelled")
+
+    def add_planner_note(self, order_id, text):
+        """Keep something a verifier found that is not this order's fault, for the next plan."""
+        self.db.execute("INSERT INTO planner_notes (order_id, at, text) VALUES (?,?,?)",
+                        (order_id, self.now(), text))
+
+    def planner_notes(self):
+        """Notes no plan has acted on yet, oldest first, each with its order's title."""
+        return [dict(r) for r in self.db.execute(
+            "SELECT n.id, n.order_id, n.text, o.title FROM planner_notes n "
+            "LEFT JOIN orders o ON o.id = n.order_id WHERE n.delivered = 0 ORDER BY n.id")]
+
+    def mark_planner_notes(self, ids):
+        for note_id in ids:
+            self.db.execute("UPDATE planner_notes SET delivered = 1 WHERE id = ?", (note_id,))
 
     def list(self):
         self._expire_leases()
