@@ -42,19 +42,19 @@ theme_override_constants/separation = 24
 
 [node name="TurnLabel" type="Label" parent="Layout/Header"]
 unique_name_in_owner = true
-text = "Turn: 1"
+text = "Turn: —"
 
 [node name="ResourcesLabel" type="Label" parent="Layout/Header"]
 unique_name_in_owner = true
-text = "Resources: 857.0"
+text = "Resources: —"
 
 [node name="ThreatsLabel" type="Label" parent="Layout/Header"]
 unique_name_in_owner = true
-text = "Latent threats: 10"
+text = "Latent threats: —"
 
 [node name="ArchiveLabel" type="Label" parent="Layout/Header"]
 unique_name_in_owner = true
-text = "Catalogued: 0 · Confirmed strikes: 0"
+text = "Catalogued: — · Confirmed strikes: —"
 
 [node name="Meters" type="HBoxContainer" parent="Layout"]
 unique_name_in_owner = true
@@ -76,7 +76,7 @@ value = 0.0
 show_percentage = false
 
 [node name="ValueLabel" type="Label" parent="Layout/Meters/DetectionMeter"]
-text = "0%"
+text = "—"
 
 [node name="UniverseMeter" type="HBoxContainer" parent="Layout/Meters"]
 unique_name_in_owner = true
@@ -90,11 +90,11 @@ text = "Universe Stability"
 custom_minimum_size = Vector2(80, 14)
 size_flags_horizontal = 3
 size_flags_vertical = 4
-value = 100.0
+value = 0.0
 show_percentage = false
 
 [node name="ValueLabel" type="Label" parent="Layout/Meters/UniverseMeter"]
-text = "Stability: 100%"
+text = "Stability: —"
 
 [node name="InternalMeter" type="HBoxContainer" parent="Layout/Meters"]
 unique_name_in_owner = true
@@ -108,11 +108,11 @@ text = "Internal Stability"
 custom_minimum_size = Vector2(80, 14)
 size_flags_horizontal = 3
 size_flags_vertical = 4
-value = 80.0
+value = 0.0
 show_percentage = false
 
 [node name="ValueLabel" type="Label" parent="Layout/Meters/InternalMeter"]
-text = "Loyalty: 80%"
+text = "Loyalty: —"
 
 [node name="Centre" type="HBoxContainer" parent="Layout"]
 unique_name_in_owner = true
@@ -138,7 +138,7 @@ theme_override_constants/margin_bottom = 6
 
 [node name="SignalTitle" type="Label" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column"]
 unique_name_in_owner = true
-text = "Signal Analysis"
+text = "Signal: —"
 
 [node name="Readout" type="RichTextLabel" parent="Layout/Centre/LeftColumn/SignalPanel/Margin/Column"]
 unique_name_in_owner = true
@@ -172,7 +172,7 @@ text = "Do Nothing"
 
 [node name="DoNothingDetail" type="Label" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/DoNothingColumn"]
 unique_name_in_owner = true
-text = "No cost"
+text = "—"
 horizontal_alignment = 1
 
 [node name="QuantumSpyColumn" type="VBoxContainer" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons"]
@@ -184,7 +184,7 @@ text = "Quantum Spy"
 
 [node name="QuantumSpyDetail" type="Label" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/QuantumSpyColumn"]
 unique_name_in_owner = true
-text = "Cost: 204.0 resources\nEffectiveness: 80%"
+text = "Cost: —\nEffectiveness: —"
 horizontal_alignment = 1
 
 [node name="StealthProbeColumn" type="VBoxContainer" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons"]
@@ -196,7 +196,7 @@ text = "Stealth Probe"
 
 [node name="StealthProbeDetail" type="Label" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/StealthProbeColumn"]
 unique_name_in_owner = true
-text = "Cost: 120.0 resources\nEffectiveness: 60%"
+text = "Cost: —\nEffectiveness: —"
 horizontal_alignment = 1
 
 [node name="RelativisticStrikeColumn" type="VBoxContainer" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons"]
@@ -208,7 +208,7 @@ text = "Relativistic Strike"
 
 [node name="RelativisticStrikeDetail" type="Label" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/RelativisticStrikeColumn"]
 unique_name_in_owner = true
-text = "Cost: 80.0 resources\nEffectiveness: 90%"
+text = "Cost: —\nEffectiveness: —"
 horizontal_alignment = 1
 
 [node name="DimensionalCollapseColumn" type="VBoxContainer" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons"]
@@ -220,7 +220,7 @@ text = "Dimensional Collapse"
 
 [node name="DimensionalCollapseDetail" type="Label" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/DimensionalCollapseColumn"]
 unique_name_in_owner = true
-text = "Cost: 400.0 resources\nEffectiveness: 100%"
+text = "Cost: —\nEffectiveness: —"
 horizontal_alignment = 1
 
 [node name="ChoiceButtons" type="HBoxContainer" parent="Layout/Centre/LeftColumn/ActionsPanel/Margin/Column"]
@@ -286,7 +286,7 @@ text = "Upgrade Scramblers"
 
 [node name="ScramblersDetail" type="Label" parent="Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
 unique_name_in_owner = true
-text = "75 resources"
+text = "— resources"
 
 [node name="SecretPolice" type="Button" parent="Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
 unique_name_in_owner = true
@@ -294,7 +294,7 @@ text = "Secret Police"
 
 [node name="SecretPoliceDetail" type="Label" parent="Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
 unique_name_in_owner = true
-text = "150 resources"
+text = "— resources"
 
 [node name="RetrievalTeam" type="Button" parent="Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
 unique_name_in_owner = true
@@ -302,7 +302,7 @@ text = "Retrieval Team"
 
 [node name="RetrievalTeamDetail" type="Label" parent="Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
 unique_name_in_owner = true
-text = "50 resources"
+text = "— resources"
 
 [node name="BuildDecoy" type="Button" parent="Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
 unique_name_in_owner = true
@@ -312,7 +312,7 @@ text = "Build Decoy"
 [node name="BuildDecoyDetail" type="Label" parent="Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
 unique_name_in_owner = true
 visible = false
-text = "100 resources"
+text = "— resources"
 
 [node name="EmergencyTeleport" type="Button" parent="Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
 unique_name_in_owner = true
@@ -322,7 +322,7 @@ text = "Emergency Teleport"
 [node name="EmergencyTeleportDetail" type="Label" parent="Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
 unique_name_in_owner = true
 visible = false
-text = "250 resources"
+text = "— resources"
 
 [node name="DefenseStatus" type="VBoxContainer" parent="Layout/Bottom/SecurityPanel/Margin/Column/Row"]
 unique_name_in_owner = true
@@ -332,19 +332,19 @@ text = "Defense Status"
 
 [node name="ScramblerStatus" type="Label" parent="Layout/Bottom/SecurityPanel/Margin/Column/Row/DefenseStatus"]
 unique_name_in_owner = true
-text = "Signal Scrambler Level: 0 / 3"
+text = "Signal Scrambler Level: —"
 
 [node name="PoliceStatus" type="Label" parent="Layout/Bottom/SecurityPanel/Margin/Column/Row/DefenseStatus"]
 unique_name_in_owner = true
-text = "Secret Police: Inactive"
+text = "Secret Police: —"
 
 [node name="RetrievalStatus" type="Label" parent="Layout/Bottom/SecurityPanel/Margin/Column/Row/DefenseStatus"]
 unique_name_in_owner = true
-text = "Retrieval Teams: 1"
+text = "Retrieval Teams: —"
 
 [node name="DecoyStatus" type="Label" parent="Layout/Bottom/SecurityPanel/Margin/Column/Row/DefenseStatus"]
 unique_name_in_owner = true
-text = "Decoys Available: 0"
+text = "Decoys Available: —"
 
 [node name="ResearchPanel" type="PanelContainer" parent="Layout/Bottom"]
 unique_name_in_owner = true
@@ -367,12 +367,12 @@ theme_override_constants/separation = 24
 
 [node name="CurrentLabel" type="Label" parent="Layout/Bottom/ResearchPanel/Margin/Column/ResearchStatus"]
 unique_name_in_owner = true
-text = "Idle"
+text = "Researching: —"
 
 [node name="QueueLabel" type="Label" parent="Layout/Bottom/ResearchPanel/Margin/Column/ResearchStatus"]
 unique_name_in_owner = true
 size_flags_horizontal = 3
-text = "Queue: —"
+text = "Queue: …"
 text_overrun_behavior = 3
 
 [node name="UpgradeTrees" type="HBoxContainer" parent="Layout/Bottom/ResearchPanel/Margin/Column"]

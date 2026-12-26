@@ -1,7 +1,7 @@
 extends RefCounted
 ## Each method starting with "test_" returns "" to pass, or a message to fail.
-## Names and texts are literals copied from hub/specs/. The scene is never added
-## to the scene tree, so _ready does not run and nothing is laid out here.
+## Names and texts are literals copied from hub/specs/. Only T39 adds the scene to
+## the scene tree. In the other tests _ready does not run and nothing is laid out.
 
 const SCENE := "res://scenes/main_screen.tscn"
 
@@ -46,22 +46,13 @@ const REGIONS := {
 	"GameOver/GameOverPanel": ["GameOverTitle", "GameOverText", "NewGameButton"],
 }
 
-## The text of each fixed heading, label and button, and the turn 1 stand-ins.
+## The text of each fixed heading, label and button.
 const TEXTS := {
-	"TurnLabel": "Turn: 1",
-	"ResourcesLabel": "Resources: 857.0",
-	"ThreatsLabel": "Latent threats: 10",
-	"ArchiveLabel": "Catalogued: 0 · Confirmed strikes: 0",
 	"DetectionMeter/Heading": "Detection Level",
-	"DetectionMeter/ValueLabel": "0%",
 	"UniverseMeter/Heading": "Universe Stability",
-	"UniverseMeter/ValueLabel": "Stability: 100%",
 	"InternalMeter/Heading": "Internal Stability",
-	"InternalMeter/ValueLabel": "Loyalty: 80%",
-	"SignalTitle": "Signal Analysis",
 	"ActionsPanel/Heading": "Operations",
 	"DoNothing": "Do Nothing",
-	"DoNothingDetail": "No cost",
 	"QuantumSpy": "Quantum Spy",
 	"StealthProbe": "Stealth Probe",
 	"RelativisticStrike": "Relativistic Strike",
@@ -70,28 +61,55 @@ const TEXTS := {
 	"SecurityPanel/Heading": "Internal Security",
 	"SecurityActions/Heading": "Actions",
 	"Scramblers": "Upgrade Scramblers",
-	"ScramblersDetail": "75 resources",
 	"SecretPolice": "Secret Police",
-	"SecretPoliceDetail": "150 resources",
 	"RetrievalTeam": "Retrieval Team",
-	"RetrievalTeamDetail": "50 resources",
 	"BuildDecoy": "Build Decoy",
-	"BuildDecoyDetail": "100 resources",
 	"EmergencyTeleport": "Emergency Teleport",
-	"EmergencyTeleportDetail": "250 resources",
 	"DefenseStatus/Heading": "Defense Status",
-	"ScramblerStatus": "Signal Scrambler Level: 0 / 3",
-	"PoliceStatus": "Secret Police: Inactive",
-	"RetrievalStatus": "Retrieval Teams: 1",
-	"DecoyStatus": "Decoys Available: 0",
 	"ResearchPanel/Heading": "Research & Development",
-	"CurrentLabel": "Idle",
-	"QueueLabel": "Queue: —",
 	"Weapons/Heading": "Weapons",
 	"Defensive/Heading": "Defensive",
 	"SpecialProjects/Heading": "Special Projects",
 	"NewGameButton": "New Game",
 }
+
+## What each label that a redraw sets says in the scene by itself (R13).
+const STAND_INS := {
+	"TurnLabel": "Turn: —",
+	"ResourcesLabel": "Resources: —",
+	"ThreatsLabel": "Latent threats: —",
+	"ArchiveLabel": "Catalogued: — · Confirmed strikes: —",
+	"DetectionMeter/ValueLabel": "—",
+	"UniverseMeter/ValueLabel": "Stability: —",
+	"InternalMeter/ValueLabel": "Loyalty: —",
+	"SignalTitle": "Signal: —",
+	"DoNothingDetail": "—",
+	"QuantumSpyDetail": "Cost: —\nEffectiveness: —",
+	"StealthProbeDetail": "Cost: —\nEffectiveness: —",
+	"RelativisticStrikeDetail": "Cost: —\nEffectiveness: —",
+	"DimensionalCollapseDetail": "Cost: —\nEffectiveness: —",
+	"ScramblersDetail": "— resources",
+	"SecretPoliceDetail": "— resources",
+	"RetrievalTeamDetail": "— resources",
+	"BuildDecoyDetail": "— resources",
+	"EmergencyTeleportDetail": "— resources",
+	"ScramblerStatus": "Signal Scrambler Level: —",
+	"PoliceStatus": "Secret Police: —",
+	"RetrievalStatus": "Retrieval Teams: —",
+	"DecoyStatus": "Decoys Available: —",
+	"CurrentLabel": "Researching: —",
+	"QueueLabel": "Queue: …",
+}
+
+## Empty in the scene by itself (R13).
+const EMPTY := ["Readout", "LogText", "GameOverTitle", "GameOverText"]
+
+## Every button of the scene by itself, in tree order.
+const BUTTONS := [
+	"DoNothing", "QuantumSpy", "StealthProbe", "RelativisticStrike", "DimensionalCollapse",
+	"Scramblers", "SecretPolice", "RetrievalTeam", "BuildDecoy", "EmergencyTeleport",
+	"NewGameButton",
+]
 
 const GROUP_TITLES := {
 	"QUANTUM_SPY": "Quantum",
@@ -151,6 +169,17 @@ func _button_names(region: Node) -> Array:
 	return _all_nodes(region).filter(func(n): return n is Button).map(func(n): return String(n.name))
 
 
+## Compares the texts of nodes. Returns "" or the first that differs.
+func _check_texts(screen: Node, expected: Dictionary) -> String:
+	for path in expected:
+		var node := _find(screen, path)
+		if node == null:
+			return "no %s" % path
+		if node.text != expected[path]:
+			return "%s is '%s', expected '%s'" % [path, node.text, expected[path]]
+	return ""
+
+
 func test_every_named_node_is_in_its_region() -> String:
 	return _with_screen(func(screen: Control) -> String:
 		if screen.name != &"MainScreen":
@@ -180,18 +209,13 @@ func test_names_are_unique() -> String:
 
 func test_texts() -> String:
 	return _with_screen(func(screen: Control) -> String:
-		for path in TEXTS:
-			var node := _find(screen, path)
-			if node == null:
-				return "no %s" % path
-			if node.text != TEXTS[path]:
-				return "%s is '%s', expected '%s'" % [path, node.text, TEXTS[path]]
-		return "")
+		var problem := _check_texts(screen, TEXTS)
+		return problem if problem != "" else _check_texts(screen, STAND_INS))
 
 
 func test_weapon_details_have_two_lines() -> String:
 	return _with_screen(func(screen: Control) -> String:
-		var form := RegEx.create_from_string("^Cost: \\d+\\.\\d resources\\nEffectiveness: \\d+%$")
+		var form := RegEx.create_from_string("^Cost: —\\nEffectiveness: —$")
 		for weapon in ["QuantumSpy", "StealthProbe", "RelativisticStrike", "DimensionalCollapse"]:
 			var text: String = _find(screen, weapon + "Detail").text
 			if form.search(text) == null:
@@ -260,7 +284,7 @@ func test_text_areas() -> String:
 
 func test_bars() -> String:
 	return _with_screen(func(screen: Control) -> String:
-		var values := {"DetectionMeter": 0.0, "UniverseMeter": 100.0, "InternalMeter": 80.0}
+		var values := {"DetectionMeter": 0.0, "UniverseMeter": 0.0, "InternalMeter": 0.0}
 		for meter in values:
 			var bar := _find(screen, meter + "/Bar") as ProgressBar
 			if bar == null:
@@ -326,3 +350,42 @@ func test_script_paths_exist() -> String:
 		if screen.detail_label(_find(screen, "StealthProbe")) != _find(screen, "StealthProbeDetail"):
 			return "detail_label is wrong"
 		return "")
+
+
+func test_t39_scene_by_itself_shows_no_sample_values() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var screen: Control = load(SCENE).instantiate()
+	tree.root.add_child(screen)
+	await tree.process_frame
+	await tree.process_frame
+	var problem := _check_neutral(screen)
+	screen.free()
+	return problem
+
+
+func _check_neutral(screen: Control) -> String:
+	var digit := RegEx.create_from_string("[0-9]")
+	var stand_ins := 0
+	for node in _all_nodes(screen):
+		if not (node is Label or node is Button or node is RichTextLabel):
+			continue
+		if digit.search(node.text) != null:
+			return "%s has a digit: '%s'" % [screen.get_path_to(node), node.text]
+		if node.text.contains("—") or node.text.contains("…"):
+			stand_ins += 1
+	var problem := _check_texts(screen, STAND_INS)
+	if problem != "":
+		return problem
+	if STAND_INS.size() != 24 or stand_ins != 24:
+		return "%d texts are stand-ins, %d are expected, not 24" % [stand_ins, STAND_INS.size()]
+	for wanted in EMPTY:
+		if _find(screen, wanted).text != "":
+			return "%s is not empty: '%s'" % [wanted, _find(screen, wanted).text]
+	for meter in ["DetectionMeter", "UniverseMeter", "InternalMeter"]:
+		var bar: ProgressBar = _find(screen, meter + "/Bar")
+		if bar.value != 0.0:
+			return "the bar of %s stands at %s" % [meter, bar.value]
+	# So there are no upgrade buttons and no choice buttons.
+	if _button_names(screen) != BUTTONS:
+		return "buttons: %s, expected %s" % [_button_names(screen), BUTTONS]
+	return ""
