@@ -22,6 +22,9 @@ var failure_choice_pending: bool
 var failed_weapon: StringName  ## A weapon id, not a label.
 ## Weapon id to &"UNUSED", &"FAILED" or &"SUCCEEDED".
 var recon_states: Dictionary
+# About the signal on the scope.
+var analyzer_attempts_left: int
+var analyzer_verified: bool
 
 var hunter_active: bool
 var hunter_signal: RefCounted
@@ -72,6 +75,8 @@ func reset() -> void:
 	failure_choice_pending = false
 	failed_weapon = &""
 	recon_states = {&"STEALTH_PROBE": &"UNUSED", &"QUANTUM_SPY": &"UNUSED"}
+	analyzer_attempts_left = Balance.DECIPHER_ATTEMPTS_PER_SIGNAL
+	analyzer_verified = false
 
 	hunter_active = false
 	hunter_signal = null
