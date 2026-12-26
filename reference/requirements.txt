@@ -1,0 +1,2 @@
+PyQt6>=6.6.0
+# Qt Multimedia (included with PyQt6 on most platforms) is required for background music.

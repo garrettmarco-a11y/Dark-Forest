@@ -1,0 +1,935 @@
+# The main screen
+
+The one screen of the game: Godot `Control` nodes, text and buttons, an animated
+scope and a frequency analyzer, on which a run can be played from the first
+signal to an ending and started again.
+
+Labels are from `reference/darkforest.py` unless marked **new** or **changed**.
+"Source" lines name the function a label or behaviour was read from.
+`hub/decisions.md` overrides the prototype, and research follows
+`research_and_upgrades.md` and not the prototype.
+
+The rules, and the words of every message, belong to other specs. This one says
+where they appear and which buttons can be pressed:
+
+- `signals.md`: the base readout. `reconnaissance.md`: the probe and spy blocks.
+- `scope.md`: the trace, its themes, its movement, and all drawing inside the scope.
+- `analyzer.md`: the spectrum, the answers, what they do, when the analyzer is closed, and the verified block.
+- `archive.md`: Do Nothing, and the archive counts.
+- `weapons.md`: cost, effectiveness, strikes, the failed-strike choice.
+- `research_and_upgrades.md`: upgrade ids, states, prices, turns left, and when queueing is refused. The labels are here (R9).
+- `internal_security.md`: the five security actions and their status texts.
+- `hunters.md`: Hunters and the signal panel's title. `anomalies.md`: anomalies and their choices.
+- `turn_and_endings.md`: the turn, the log's entries, the endings and their words.
+
+## What the player sees and does
+
+The game opens on this screen with a run already started: turn 1, a signal on the
+scope. There is no title screen.
+
+From top to bottom the player sees the figures of the run, three meters, the
+signal with the event log beside it, the actions, and at the bottom internal
+security and research. The signal is shown twice: as a moving trace on the scope,
+and beside it as text in the readout. Everything is on one screen. Only one part
+opens and closes: the frequency analyzer, which takes the readout's place while
+the scope stays in view beside it.
+
+The player reads the signal and presses a button. The screen shows the result at
+once. Most actions bring the next signal; reconnaissance, the analyzer, research
+and most of internal security do not. Research is paid for in resources when it is queued,
+and works by itself once it is finished. A failed strike or an anomaly replaces the five
+action buttons with choices. When the run ends, a message with a title, a text
+and a **New Game** button appears, and nothing else can be pressed.
+
+## Layout
+
+### The tree of regions
+
+(Source: `create_dashboard`, `create_header`, `create_status_bars`,
+`create_signal_display`, `create_operations_panel`,
+`create_internal_security_panel`, `create_research_panel`, `create_log`,
+`_create_game_over_overlay`; `DecipherPanel` in `reference/decipher_minigame.py`.)
+
+The names are node names, so that tests can find the nodes. "Heading" is a label
+at the top of a panel. Containers used only for spacing may be added.
+
+```
+MainScreen                    fills the window
+├─ Header                     one row of labels
+│  └─ TurnLabel  ResourcesLabel  ThreatsLabel  ArchiveLabel
+├─ Meters                     one row, three equal parts
+│  ├─ DetectionMeter          heading, Bar, ValueLabel
+│  ├─ UniverseMeter           heading, Bar, ValueLabel
+│  └─ InternalMeter           heading, Bar, ValueLabel
+├─ Centre                     one row; takes all spare height
+│  ├─ (left column)
+│  │  ├─ SignalPanel          takes the column's spare height
+│  │  │  ├─ TitleRow          one row: SignalTitle, and OpenAnalyzer at its right end
+│  │  │  └─ SignalBody        one row; takes the panel's spare height
+│  │  │     ├─ Scope          at the left, directly under the title
+│  │  │     ├─ Readout        at the right, while the analyzer panel is closed
+│  │  │     └─ AnalyzerPanel  in the readout's place, while it is open
+│  │  │        ├─ (top row)   AnalyzerTitle, and CloseAnalyzer at its right end
+│  │  │        ├─ AttemptsLabel
+│  │  │        └─ (last row)  Spectrum; Answers: NATURAL, SIMPLE, COMPLEX, MATHEMATICAL, BROADCAST, REPEATING_ECHO
+│  │  └─ ActionsPanel         heading "Operations"
+│  │     ├─ ActionButtons     DoNothing, QuantumSpy, StealthProbe, RelativisticStrike, DimensionalCollapse
+│  │     └─ ChoiceButtons     the failed-strike or anomaly choices
+│  └─ LogPanel                heading "Event Log", LogText
+├─ Bottom                     one row
+│  ├─ SecurityPanel           heading "Internal Security"
+│  │  ├─ SecurityActions      heading "Actions"; Scramblers, SecretPolice, RetrievalTeam, BuildDecoy, EmergencyTeleport
+│  │  └─ DefenseStatus        heading "Defense Status"; ScramblerStatus, PoliceStatus, RetrievalStatus, DecoyStatus
+│  └─ ResearchPanel           heading "Research & Development"
+│     ├─ ResearchStatus       CurrentLabel, QueueLabel
+│     └─ UpgradeTrees         Weapons, Defensive, SpecialProjects
+└─ GameOver                   lies over the rest; hidden during a run
+   └─ GameOverPanel           GameOverTitle, GameOverText, NewGameButton
+```
+
+- `Readout` is a `RichTextLabel` with BBCode on. `LogText` is a `RichTextLabel` with BBCode off. Both scroll.
+- Each action, choice and security action is a `Button` with a **detail label** beside or under it, named after the button with `Detail` added: `StealthProbe` and `StealthProbeDetail`.
+- `Scope` is the view of `scope.md` R9. `Spectrum` is a `Control` that draws the ten bars (R16). `OpenAnalyzer`, `CloseAnalyzer` and the six in `Answers` are `Button`s. An answer's node is named by its id (`analyzer.md` R3), and `Answers` is a grid of two columns, filled row by row in that order.
+- An upgrade's button is named by its two ids (`research_and_upgrades.md` R2), as in `RELATIVISTIC_STRIKE_PRECISION`.
+
+### Sizes
+
+- The window opens at 1280×720, can be resized and maximized, and cannot be made smaller than 1280×720 (`MIN_WINDOW_WIDTH`, `MIN_WINDOW_HEIGHT`). Nothing is scaled: a larger window gives larger regions and the same size of text.
+- At 1280×720 and at every larger size all regions are fully inside the window and none overlaps another, except `GameOver`.
+- Extra height goes to `Centre`, and in it to `SignalBody` and the log. `Scope`, `Readout` and `AnalyzerPanel` are always as high as `SignalBody`, so each gets all of it. Extra width is shared by the left column and the log, about 17 to 5 (source: `create_dashboard`), and in `Bottom` goes to research. The log is at least 300 wide.
+- **Width of `SignalBody`:** two parts for the scope, three for the readout or the analyzer panel, with 8 between them. The scope is at least 300×100 (`scope.md` R9).
+- `TitleRow` is at least 28 high, the height of its button, so that nothing moves when the button comes or goes.
+- The font size is 14, and 12 on the upgrade buttons, `CloseAnalyzer` and the answers. Godot's default of 16 does not fit.
+- **Measured** in a trial of this tree in Godot 4.8, with every upgrade button shown and carrying the longest of its labels (R9), and all five security buttons. That is wider than play can get, as only one upgrade is in progress at a time. The minimum size of the whole screen:
+
+| Analyzer panel | Special Projects shown | Special Projects hidden |
+|---|---|---|
+| closed | 1263×663 | 1263×569 |
+| open | **1263×699** | 1263×605 |
+
+- What the parts get, width × height. The analyzer panel has exactly the readout's place, and the scope is the same size with the panel open or closed:
+
+| Window | Special Projects | Scope | Readout, panel closed | Analyzer panel, open | `Spectrum` in it |
+|---|---|---|---|---|---|
+| 1280×720 | shown | 375×**157** | 563×**157** | 563×157 (readout hidden) | 377×104 |
+| 1280×720 | hidden | 375×251 | 563×251 | 563×251 (readout hidden) | 377×198 |
+| 1920×1080 | shown | 578×517 | 868×517 | 868×517 (readout hidden) | 682×464 |
+
+- The analyzer panel needs 408×136: `Spectrum` is at least 200×60, an answer button is 25 high, `CloseAnalyzer` too.
+- **Why the scope is beside the readout and not above it.** With the scope above, full width and 100 high, the same trial left the readout 53 pixels at 1280×720, less than three lines. An analyzer panel in that place needs 142, so the screen needed 1263×809 with the panel open, and did not fit. Side by side, the scope still starts at the top of the Signal Analysis panel, is 157 high instead of 100, and stays in view next to the spectrum.
+- The labels of R9 have two lines because one line does not fit: with price and state behind the name, the same trial needed 1668 pixels of width. An upgrade button is 42 high.
+- A line of the readout is 20 high, so 157 shows seven whole lines and most of an eighth. At 1280×720 the seven lines of a signal wrap to eight or nine, so the end of the operator note has to be scrolled to while Special Projects is shown. At 251 all of it is visible.
+- No text may widen the window. Long lines in the readout and the log wrap. `QueueLabel` is cut with an ellipsis if it is too long; its `text` is still the whole queue.
+- `GameOverPanel` is centred, at most 560 wide, with an opaque background. Its text wraps.
+
+Apart from the colours named below and in `scope.md`, everything uses Godot's
+default theme.
+
+## Rules for each region
+
+### R1. The boundary
+
+(Source: `hub/decisions.md`, "Rules and interface are separate".)
+
+Code for this screen is in `scripts/ui/`. It calls the rules in `scripts/sim/`
+and shows what they return. It works out no cost, chance, condition or effect.
+`scripts/sim/` never refers to `scripts/ui/`.
+
+**What the screen reads**
+
+| For | Values |
+|---|---|
+| Header | turn number, resources, threats remaining, the two archive counts |
+| Meters | detection, universe stability, internal stability |
+| Mode | whether the game is over; whether a failed-strike choice is pending; whether an anomaly is waiting for a choice; whether a Hunter is active, and its turns remaining |
+| Scope | the signal on the scope, and whether the game is over (R17) |
+| Readout | the values of the base readout; the values of the analyzer's verified block and of the probe's and the spy's block; or the three parts of an anomaly's readout |
+| Analyzer | the values of `analyzer.md` R10: whether it is open for answers, the attempts left, the ten bands, the six answers |
+| Actions | for each weapon, its cost and effectiveness against the signal on the scope |
+| Failed-strike choice | the cost and effectiveness of the emergency collapse |
+| Anomaly choices | the choices the anomaly offers: id and label, in order |
+| Security | scrambler level, secret police active, retrieval teams, decoys, teleport used, whether Advanced Decoys and Emergency Teleport are owned, and the costs |
+| Research | each upgrade's ids, name, state, price, prerequisite name and turns left; the item in progress, its progress and the number of turns it takes; the queue |
+| Log | the entries: turn number and message |
+| Game over | the ending's title, text, and whether it is a victory |
+| Every button | **whether pressing it would be refused now, and why**, asked without attempting it, logging anything or making a roll |
+
+**What the screen calls**
+
+New Game; take no action; use one of the four weapons; emergency collapse; wait
+it out; make one of the anomaly's choices; submit an answer to the analyzer;
+queue research; and the five security actions. Nothing else changes the game.
+Opening and closing the analyzer panel is not among them: it calls no action.
+
+**The modulation.** Only the scope reads a signal's `signal_type`, to draw the
+shape of the trace. No other part of the screen reads it, and no part works out
+whether an answer is right.
+
+**The rule for every action button:** it is enabled exactly when the rules say
+the action would not be refused, with the exceptions in R5 (a 0% weapon) and R15
+(the analyzer's buttons are off while its panel is closed). The screen never
+compares resources with a cost or a price itself, and never uses a number after
+formatting it for display.
+
+### R2. Starting, redrawing and pressing
+
+1. **Launch.** The project's main scene is this screen, `scenes/play.tscn`. When it enters the scene tree it makes a game with a `RandomNumberGenerator`, calls New Game, and redraws. In the shipped game the generator is randomized once, at launch.
+2. **For tests**, a generator can be handed to the screen before it enters the tree. It then uses that one and does not seed or randomize it. The game object can be read from the screen, and a redraw can be asked for.
+3. **A press** calls one action of the rules and then redraws the whole screen, once, also if the action was refused. There is no pause and no timer (`hub/decisions.md`, "No timers in the rules"), and nothing but the scope moves without a press (R17). A press on `OpenAnalyzer` or `CloseAnalyzer` calls no action: it opens or closes the panel and redraws.
+4. **A redraw** makes every region match the present state. It may be repeated any number of times: it never uses the rules' generator, never changes the game, and gives the same screen each time, apart from how far the scope's trace has moved.
+5. **What the interface keeps** between redraws is only this: whether the analyzer panel is open (R15), and how far the scope has scrolled (`scope.md` R6). To know when to close the panel and where to scroll, it also remembers which turn, signal and blocks the last redraw showed. A redraw that finds another turn number or another signal than the last one is a **new signal**: it closes the panel. A New Game is always a new signal, also from turn 1 to turn 1. Nothing else on the screen comes from an earlier signal or run.
+
+### R3. Header and meters
+
+(Source: `_update_ui`, `create_status_bars`.)
+
+| Node | Text | On turn 1 |
+|---|---|---|
+| `TurnLabel` | `Turn: {turn}` | `Turn: 1` |
+| `ResourcesLabel` | `Resources: {1 decimal}` | `Resources: 857.0` |
+| `ThreatsLabel` | `Latent threats: {threats remaining}` | `Latent threats: 10` |
+| `ArchiveLabel` | `Catalogued: {n} · Confirmed strikes: {n}` | `Catalogued: 0 · Confirmed strikes: 0` |
+
+"1 decimal" means `"%.1f" % value`, here and everywhere below. All other numbers
+are whole. "·" is U+00B7.
+
+| Meter | Heading | `ValueLabel` | On turn 1 |
+|---|---|---|---|
+| `DetectionMeter` | Detection Level | `{n}%` | `0%` |
+| `UniverseMeter` | Universe Stability | `Stability: {n}%` | `Stability: 100%` |
+| `InternalMeter` | Internal Stability | `Loyalty: {n}%` | `Loyalty: 80%` |
+
+- Each bar runs from 0 to 100 and stands at `{n}`. The bar's own percentage text is off.
+- Detection drops its fraction: 99.95 is `99%`. So `100%` is shown only when detection is 100.
+- `{n}` is held at 0 to 100. Universe stability can go below 0 while a failed-strike choice is pending; it is shown as `Stability: 0%`.
+
+### R4. The signal panel
+
+**`SignalTitle`** is the first line that applies (source: `_update_ui`,
+`_update_failure_buttons`; `hunters.md` R14):
+
+| When | Title | Colour |
+|---|---|---|
+| a failed-strike choice is pending and a Hunter is active | `HUNTER — OPERATION FAILED — CHOOSE` | `#ff8844` |
+| a failed-strike choice is pending | `Signal Unresolved — Command Decision Required` | `#ff8844` |
+| a Hunter is active | `HUNTER ANALYSIS ({n} turns remaining)` | red |
+| otherwise | `Signal Analysis` | default |
+
+**`Readout`** shows what is on the scope. For an ordinary signal or a Hunter it
+is these parts, with one empty line before each block:
+
+1. the lines of `signals.md` R12 in that order, one per line. The modulation line is `Modulation family: unresolved` until the analyzer has verified the signal, and names the modulation from then on. For a Hunter it is always `unresolved`. The screen shows the value it is given and decides nothing here;
+2. the analyzer's verified block (`analyzer.md` R11), if there is one;
+3. the Stealth Probe's block, if there is one (`reconnaissance.md` R10);
+4. the Quantum Spy's block, if there is one (the same).
+
+A block whose values are empty is not shown, and neither is its empty line. For
+an anomaly the readout is the two labelled lines, an empty line and the paragraph
+of `anomalies.md` R5, and nothing else.
+
+While the analyzer panel is open the readout is hidden (R15). It is still kept up
+to date by every redraw.
+
+The interface builds the BBCode; the rules supply values only:
+
+| Part | BBCode |
+|---|---|
+| Hunter banner | `[color=#FF4444][b]{banner}[/b][/color]` |
+| A label, up to and including its colon | `[b]{label}:[/b]` |
+| Archive status | `[color=#88AAFF]` when catalogued, `[color=#FFAA44]` when not |
+| Technosignature index | `[color=#CCCCFF]` |
+| Operator note, the whole line | `[i]…[/i]` |
+| Heading of any of the three blocks | `[color=#88ffcc][b]{heading}[/b][/color]` |
+| `Technosignature` in the verified block | `[color=lime]` when a civilization, `[color=#888]` when not |
+| `Threat profile` in the probe's and in the spy's block | `[color=red]` when a threat, `[color=#8c8]` when not |
+| Everything else | plain |
+
+For example, the first and fifth lines of an ordinary signal:
+
+```
+[b]Archive status:[/b] [color=#FFAA44]Uncatalogued — not in mission archive[/color]
+[b]Range estimate:[/b] 40–50 ly (nominal 42 ly)
+```
+
+The fourth line of a signal that is not verified, and the verified block and the
+probe's block of one that is, a civilization and a threat:
+
+```
+[b]Modulation family:[/b] unresolved
+```
+
+```
+[color=#88ffcc][b]── DECIPHERED INTELLIGENCE ──[/b][/color]
+[b]Verified modulation:[/b] Mathematical sequences
+[b]Technosignature:[/b] [color=lime]CONFIRMED — artificial origin[/color]
+
+[color=#88ffcc][b]── STEALTH PROBE INTEL ──[/b][/color]
+[b]Threat profile:[/b] [color=red]HOSTILE indicators[/color]
+[b]Observed traits:[/b] unknown — Quantum Spy recommended
+```
+
+The colours follow the booleans the rules return (`is_civilization`,
+`is_threat`), never the texts.
+
+Every value from the rules has `[` replaced by `[lb]` before it is put in the
+BBCode, so a text can never act as markup.
+
+**Scrolling.** The first of these that applies:
+
+1. After a redraw with a new signal (R2) the readout is at its top.
+2. When a redraw adds the verified block, the readout is scrolled so that the block's heading is its first visible line, or to its end if less than a readout's height follows the heading. So the whole block is visible at 1280×720, also with the probe's and the spy's block below it.
+3. When a redraw adds a probe or spy block, the readout is at its end, so that the new block is visible at 1280×720.
+4. Any other redraw leaves the position alone, and so does opening or closing the panel by hand.
+
+Rules 2 and 3 also hold when the readout is hidden, or was hidden until this
+redraw: when it is next seen, it is at that place. In a trial in Godot 4.8 it was
+enough to turn `scroll_following` off, set the text, show the readout and call
+`scroll_to_paragraph` with the heading's paragraph.
+
+### R5. The actions
+
+(Source: `create_operations_panel`, `_update_weapon_buttons`; `weapons.md` R14.)
+
+Five buttons, left to right, all shown or all hidden together:
+
+| Node | Label | Detail label | Calls |
+|---|---|---|---|
+| `DoNothing` | `Do Nothing` | `No cost` (**new**) | take no action |
+| `QuantumSpy` | `Quantum Spy` | cost and effectiveness | use the Quantum Spy |
+| `StealthProbe` | `Stealth Probe` | cost and effectiveness | use the Stealth Probe |
+| `RelativisticStrike` | `Relativistic Strike` | cost and effectiveness | use the Relativistic Strike |
+| `DimensionalCollapse` | `Dimensional Collapse` | cost and effectiveness | use the Dimensional Collapse |
+
+"Cost and effectiveness" is two lines, always visible, without hovering:
+
+```
+Cost: {1 decimal} resources
+Effectiveness: {n}%
+```
+
+Both are for the signal on the scope now, with every owned upgrade counted. So
+they change with each signal, and an upgrade counts from the moment its research
+finishes, also for a Hunter that was on the scope before.
+
+**Research can finish in the middle of a turn**, by a right answer on the
+analyzer (`analyzer.md` R8). The redraw after that press already shows the new
+cost and effectiveness for the same signal, enables a weapon that has become
+affordable, and shows the upgrade as `Owned` and everything that depends on it
+(R8, R9).
+
+A button is disabled when the rules would refuse the action (R1). For a player
+that means:
+
+| Disabled | When |
+|---|---|
+| all five | the game is over |
+| any weapon | resources are less than its cost |
+| Stealth Probe or Quantum Spy | **that one has already been used on this signal**, whether it succeeded or failed. The other four stay as they were, and the turn stays open. It is enabled again when the next turn starts. |
+
+Do Nothing is never disabled while it is shown, except after the game is over.
+
+**The exception:** a weapon whose only refusal is that it is ineffective (0%
+effectiveness) stays **enabled**, as in the prototype (`weapons.md` R14). The
+button shows `Effectiveness: 0%`, and pressing it only logs the refusal. At
+present this is the Quantum Spy against a hive mind, without upgrades.
+
+Against a Hunter the same five buttons are shown by the same rules.
+
+### R6. The failed-strike choice
+
+(Source: `_update_failure_buttons`, `_update_ui`; `weapons.md` R11, R14.)
+
+While the choice is pending, `ActionButtons` is hidden and `ChoiceButtons` shows,
+left to right:
+
+| Node | Label | Detail label | Disabled when |
+|---|---|---|---|
+| `EmergencyCollapse` | `Emergency Dimensional Collapse` | `Cost: {1 decimal} resources` and `Effectiveness: {n}%`, on two lines | the rules would refuse it: resources are less than its cost, or an anomaly is on the scope (edge case 4) |
+| `WaitItOut` | `Wait It Out` | empty | never |
+
+The effectiveness is the emergency one, with its bonus, as the rules return it.
+If resources change while the choice is pending, the button follows. Queueing
+research can therefore make the emergency collapse unaffordable. An upgrade can become
+owned while the choice is pending only when the emergency teleport starts a turn;
+the detail then counts it. A right answer cannot do it, because the analyzer is
+closed while the choice is pending.
+
+### R7. The anomaly choices
+
+(Source: `_update_event_buttons`; `anomalies.md` R6.)
+
+While an anomaly waits for a choice and no failed-strike choice is pending,
+`ActionButtons` is hidden and `ChoiceButtons` shows the choices the rules return,
+in their order:
+
+| Anomaly | Nodes and labels, left to right |
+|---|---|
+| Ghost Signal | `Investigate`, `Ignore` |
+| Spy Probe | `Attack`, `Ignore`, `Contact` |
+| Tomb World | `Destroy`, `Ignore`, `Investigate` |
+
+Node name and label are the same. All are enabled and their detail labels are
+empty. The buttons are made anew at each redraw, so that none is left over from
+an earlier anomaly. A button cannot be freed inside its own `pressed` signal:
+take the old ones out of the tree, then `queue_free` them.
+
+### R8. Internal security
+
+(Source: `create_internal_security_panel`, `_update_internal_security_ui`;
+`internal_security.md` R14.)
+
+| Node | Label | Detail label | Shown | Enabled |
+|---|---|---|---|---|
+| `Scramblers` | `Upgrade Scramblers` | `75 resources` | always | when the rules would not refuse it |
+| `SecretPolice` | `Secret Police` | `150 resources` | always | the same |
+| `RetrievalTeam` | `Retrieval Team` | `50 resources` | always | the same |
+| `BuildDecoy` | `Build Decoy` | `100 resources` | once Advanced Decoys is owned in this run | the same |
+| `EmergencyTeleport` | `Emergency Teleport` | `250 resources` | while its upgrade is owned, it has not been used, and a Hunter is active | the same |
+
+The costs are values from the rules, shown as whole numbers. The prototype has
+these words in its tooltips; showing them beside the button is **new**. A detail
+label is hidden with its button.
+
+These buttons work in every mode except game over, also while a choice is
+waiting.
+
+| Node | Text |
+|---|---|
+| `ScramblerStatus` | `Signal Scrambler Level: {level} / 3` |
+| `PoliceStatus` | `Secret Police: Active` or `Secret Police: Inactive` |
+| `RetrievalStatus` | `Retrieval Teams: {n}` |
+| `DecoyStatus` | `Decoys Available: {n}` |
+
+### R9. Research
+
+(Source: `create_research_panel`, `_update_research_ui`;
+`research_and_upgrades.md` R2, R6, R11; `hub/decisions.md`, "One resource".)
+
+**The status row**
+
+| Node | Text |
+|---|---|
+| `CurrentLabel` | `Researching: {name} ({progress}/3)`, or `Idle` |
+| `QueueLabel` | `Queue: {name}, {name}`, without the item in progress, or `Queue: —` |
+
+**The upgrades.** One button for each upgrade that is not hidden, in the order of
+the tree, under the category's name and the group's title: Weapons (Quantum,
+Stealth, Relativistic, Dimensional), Defensive (Core Systems), Special Projects
+(Unique Signals). The group titles are always shown, because four upgrades are
+called Logistics.
+
+The button's label has two lines, separated by `\n`. The first is the same in
+every state, and the second tells the state:
+
+```
+{name} · {price} res
+{state}
+```
+
+| State from the rules | Second line | Example | Enabled | Pressing it |
+|---|---|---|---|---|
+| `OWNED` | `Owned` | `Silent · 200 res` / `Owned` | no | nothing |
+| `IN_PROGRESS` | `In progress: {n} turns left`, and `In progress: 1 turn left` for 1 | `Silent · 200 res` / `In progress: 3 turns left` | no | nothing |
+| `QUEUED` | `Queued` | `Silent · 200 res` / `Queued` | no | nothing |
+| `NEEDS_PREREQUISITE` | `Needs {prerequisite name}` | `Silent · 200 res` / `Needs Precision` | no | nothing |
+| `CANNOT_AFFORD` | `Cannot afford` | `Silent · 200 res` / `Cannot afford` | no | nothing |
+| `AVAILABLE` | `Available` | `Silent · 200 res` / `Available` | yes, except after the game is over | queues it |
+
+"/" stands for the line break. A seventh state, `HIDDEN`, has no label: the
+button is not shown.
+
+- `{price}` is a whole number, and "res" is the word of the income line. `{n}` is the turns left that the rules return: 3, 2 or 1.
+- **Only an `AVAILABLE` upgrade can be pressed.** The press queues it, which takes its price from resources at once, and the redraw shows it as `IN_PROGRESS` or `QUEUED`. There is nothing more to press: when the research finishes, the redraw of that turn shows `OWNED`.
+- After the game is over the labels still show the states, and every button is disabled (R11).
+- The label is the only thing that tells the state. There is no tooltip and no colour of its own.
+
+**Hidden projects are not shown.** While no upgrade of a category is visible, the
+whole category is hidden, name and group title too. At present that is Special
+Projects, until a ghost signal is investigated. (**Changed:** the prototype draws
+the empty boxes.)
+
+Research works in every mode except game over, also while a choice is waiting.
+
+### R10. The event log
+
+(Source: `create_log`, `log_message`.)
+
+`LogText` shows every entry of the run, oldest at the top, one per line:
+
+`Turn {turn}: {message}`
+
+After a redraw that added entries, the log is scrolled to its end, wherever the
+player had scrolled it, so the newest entry is visible. A redraw that added none
+leaves the position alone. After New Game only the new run's entries are there.
+
+The text is plain, in one colour. In Godot, `scroll_following` alone is not
+enough: it stops following once the player has scrolled up. Scroll to the last
+line explicitly.
+
+### R11. Game over
+
+(Source: `_create_game_over_overlay`, `_show_game_over_overlay`,
+`start_new_game`; words in `turn_and_endings.md`.)
+
+When the game is over, `GameOver` is shown:
+
+- `GameOverTitle`: the ending's title, `#88ff88` for a victory and `#ff8888` for a defeat.
+- `GameOverText`: the ending's text.
+- `NewGameButton`: `New Game` (**changed**; the prototype has `New Mission`).
+
+**Every other button on the screen is disabled.** `ChoiceButtons` is empty.
+`OpenAnalyzer` and the analyzer panel are hidden, the readout is back, and the
+scope has stopped (R17). A wrong answer can end the run in the middle of a turn;
+the message then appears in the redraw of that press, on the same turn number.
+`ActionButtons` is shown again with its five buttons disabled and their detail
+labels empty. The rest of the screen shows the final state, the ending's log line
+last. The area around `GameOverPanel` does not catch the mouse, so the log and
+the readout can still be scrolled.
+
+Pressing `NewGameButton` calls New Game on the same generator and redraws. The
+message disappears, turn 1 of a new run is on the screen, and nothing of the old
+run is left. New Game is offered nowhere else.
+
+### R12. Which controls are shown and enabled
+
+The mode is the first of these that holds:
+
+1. **game over**
+2. **failed-strike choice** pending
+3. **anomaly** waiting for a choice
+4. **Hunter** active
+5. **ordinary signal**
+
+"If allowed" means shown, and enabled unless the rules would refuse it. "Off"
+means shown and disabled. "—" means not shown.
+
+| Control | Ordinary signal | Hunter | Anomaly | Failed-strike choice | Game over |
+|---|---|---|---|---|---|
+| Do Nothing | enabled | enabled | — | — | off |
+| Quantum Spy | if allowed (R5) | if allowed (R5) | — | — | off |
+| Stealth Probe | if allowed (R5) | if allowed (R5) | — | — | off |
+| Relativistic Strike | if allowed (R5) | if allowed (R5) | — | — | off |
+| Dimensional Collapse | if allowed (R5) | if allowed (R5) | — | — | off |
+| Emergency Dimensional Collapse | — | — | — | if allowed | — |
+| Wait It Out | — | — | — | enabled | — |
+| The anomaly's choices (Investigate, Ignore, Attack, Contact, Destroy, as offered) | — | — | enabled | — | — |
+| Upgrade Scramblers | if allowed | if allowed | if allowed | if allowed | off |
+| Secret Police | if allowed | if allowed | if allowed | if allowed | off |
+| Retrieval Team | if allowed | if allowed | if allowed | if allowed | off |
+| Build Decoy, once its upgrade is owned; otherwise — | if allowed | if allowed | if allowed | if allowed | off |
+| Emergency Teleport, once its upgrade is owned and it is not used; otherwise — | — | if allowed | — (a) | — (a) | — (b) |
+| Open Frequency Analyzer | shown while the analyzer is open for answers; enabled while the panel is closed, off while it is open (R15) | — | — | — | — |
+| The six answers, Close Analyzer | enabled while the panel is open; otherwise — | — | — | — | — |
+| Upgrade buttons, not hidden | if `AVAILABLE` (R9) | if `AVAILABLE` (R9) | if `AVAILABLE` (R9) | if `AVAILABLE` (R9) | off |
+| New Game | — | — | — | — | enabled |
+
+**The open analyzer panel is not a mode.** It covers the readout and nothing
+else. Every other control keeps the rule in its row while the panel is open.
+
+(a) "If allowed" when a Hunter is active as well: it arrived on the anomaly's
+turn, or it is the target of the failed strike.
+(b) "Off" if a Hunter is still active when the game ends.
+
+### R13. The layout scene by itself
+
+(**New.** Source: `hub/roadmap.md`, Stage 1b, "The layout scene".)
+
+`scenes/main_screen.tscn` holds the layout only. `scenes/play.tscn` is the same
+scene with a game connected to it, and is the one that is played. The layout
+scene, run or opened in the editor by itself, must not look like a game in
+progress: **no label, button or text area in it contains a digit.**
+
+Every label whose text a redraw sets holds a neutral stand-in in the scene:
+
+| Region | Node | Stand-in |
+|---|---|---|
+| Header | `TurnLabel` | `Turn: —` |
+| | `ResourcesLabel` | `Resources: —` |
+| | `ThreatsLabel` | `Latent threats: —` |
+| | `ArchiveLabel` | `Catalogued: — · Confirmed strikes: —` |
+| Meters | `ValueLabel` of `DetectionMeter` | `—` |
+| | `ValueLabel` of `UniverseMeter` | `Stability: —` |
+| | `ValueLabel` of `InternalMeter` | `Loyalty: —` |
+| Signal | `SignalTitle` | `Signal: —` |
+| | `AttemptsLabel` | `Attempts remaining: — · Wrong match raises detection` |
+| Actions | `DoNothingDetail` | `—` |
+| | `QuantumSpyDetail`, `StealthProbeDetail`, `RelativisticStrikeDetail`, `DimensionalCollapseDetail` | `Cost: —` and `Effectiveness: —`, on two lines |
+| Internal security | `ScramblersDetail`, `SecretPoliceDetail`, `RetrievalTeamDetail`, `BuildDecoyDetail`, `EmergencyTeleportDetail` | `— resources` |
+| | `ScramblerStatus` | `Signal Scrambler Level: —` |
+| | `PoliceStatus` | `Secret Police: —` |
+| | `RetrievalStatus` | `Retrieval Teams: —` |
+| | `DecoyStatus` | `Decoys Available: —` |
+| Research | `CurrentLabel` | `Researching: —` |
+| | `QueueLabel` | `Queue: …` |
+
+- These are 25 labels. "—" is U+2014 and "…" is U+2026. `QueueLabel` differs from the others because `Queue: —` is a real text, that of an empty queue (R9).
+- `Readout`, `LogText`, `GameOverTitle` and `GameOverText` are empty.
+- The three bars of the meters stand at 0.
+- `Scope` is on standby (`scope.md` R8), and `Spectrum` has no bars (R16).
+- The headings, the group titles, `AnalyzerTitle` and the labels of the buttons are fixed and stay as they are. That includes `OpenAnalyzer`, `CloseAnalyzer` and the six answers.
+- There are no upgrade buttons and no choice buttons: the connected screen makes them. `ChoiceButtons`, `BuildDecoy`, `EmergencyTeleport`, their detail labels, `OpenAnalyzer`, `AnalyzerPanel`, `SpecialProjects` and `GameOver` are hidden.
+
+The first redraw of the connected screen, at launch, replaces every stand-in,
+those of hidden labels too, such as `AttemptsLabel` in the closed panel. So a
+player never sees one.
+
+### R14. Names that may not come back
+
+(**New.** Source: `hub/decisions.md`, "One resource"; `hub/roadmap.md`, Stage 1b,
+Acceptance.)
+
+Resources are the only currency, so no `.gd` file under `scripts/` and no `.tscn`
+file under `scenes/`, in any folder below them, mentions one of the currencies
+that were removed. That covers words, identifiers, node names, texts and comments
+alike. A file fails if any of these is found in it:
+
+| # | Pattern |
+|---|---|
+| 1 | The word research or upgrade followed by point or points, with a space, an underscore, a hyphen or nothing between, in any case, and with no small letter after it. This also finds the words inside a longer identifier or node name. |
+| 2 | The two-letter abbreviation of either (its two initials), both letters capital, with no letter or digit directly before or after it. An underscore does not count as a letter, so this finds it as a whole word and as a part of a constant's name. |
+| 3 | The abbreviation that begins with R, also in small letters under the same condition, and with a capital and a small letter where a part of a name begins: no capital directly before it, no small letter directly after it. |
+| 4 | The abbreviation that begins with U, with a small second letter, as the start of a name: no letter or digit before it, and after it, with an underscore or nothing between, point, points, bonus, cost or label. |
+
+Ordinary words must not trigger it: "up" as a word, "set up", `setup`,
+`scrolled_up`, `upgrade`, `upgrade_state`, "Upgrade Scramblers", "research
+pointer", `corpse`.
+
+Pattern 2 also finds the engine's own constants for the upward direction and for
+keys such as "page up". Nothing uses them now. If a later stage needs one, the
+test names that constant as an exception.
+
+### R15. The analyzer button and the analyzer panel
+
+(Source: `create_signal_display`, `_update_ui`, `_open_decipher`,
+`_close_decipher_panel`, `_on_decipher_guess`; `DecipherPanel`. The rules are in
+`analyzer.md`.)
+
+"Open for answers" is `is_open` of `analyzer.md` R10: the rules would accept an
+answer now. The screen reads it at every redraw and works out none of it.
+
+| Node | Text | Shown | Enabled |
+|---|---|---|---|
+| `OpenAnalyzer` | `Open Frequency Analyzer` | exactly while the analyzer is open for answers | while the panel is closed |
+| `AnalyzerPanel` | – | while it is open; `Readout` is shown exactly when it is not | – |
+| `AnalyzerTitle` | `Frequency Analysis — match the peak pattern` | with the panel | – |
+| `AttemptsLabel` | `Attempts remaining: {n} · Wrong match raises detection`, with the attempts left that the rules return | with the panel | – |
+| `Spectrum` | the ten bars (R16) | with the panel | – |
+| The six in `Answers` | the labels of `analyzer.md` R3, in its order: `Natural noise`, `Simple pulse`, `Complex beat`, `Stepped math`, `Broadcast`, `Echo decay` | with the panel | while the panel is open |
+| `CloseAnalyzer` | `Close Analyzer` | with the panel | while the panel is open |
+
+- While the panel is open, `OpenAnalyzer` stays where it is, **shown and disabled**. The panel is closed with `CloseAnalyzer`.
+- While the panel is closed, its seven buttons are disabled as well as hidden, so that a `pressed` signal sent to them by code does nothing.
+- **The six answers look alike** in every way but their label, before and after any answer. They have no colour of their own. Nothing marks one as right, wrong or already tried.
+- None of these controls has a tooltip.
+- `AttemptsLabel` is set at every redraw, also while the panel is hidden. It says `2` on a new signal, a Hunter or an anomaly included, `1` after one wrong answer and `0` after two.
+
+**Opening.** The panel opens only by a press on `OpenAnalyzer`. It never opens by
+itself, and is closed at launch.
+
+**An answer.** A press on one of the six submits its id at once. There is no
+second step to confirm it. The redraw then shows what `analyzer.md` R8 or R9 did:
+
+| After | The panel | The rest |
+|---|---|---|
+| a right answer | closes | `OpenAnalyzer` is gone; the readout is back, names the modulation, and is scrolled to the verified block (R4) |
+| the first wrong answer | **stays open**, with `Attempts remaining: 1` and the bars of the second spectrum | detection 10 higher, the log line |
+| the second wrong answer | closes | `OpenAnalyzer` is gone; the readout is back, still `unresolved`, with no new block |
+| a wrong answer that ends the run | closes | the game-over message (R11) |
+
+**Closing.** The panel is closed by a press on `CloseAnalyzer`, and by any redraw
+that finds
+
+1. a new signal (R2), which covers a new turn and New Game; or
+2. that the analyzer is not open for answers: after a right answer, after the second wrong one, at an ending, while a failed-strike choice is pending, and on an anomaly or a Hunter.
+
+A panel closed in this way does not open again when the analyzer does.
+
+Everything else leaves it open: using the Stealth Probe or the Quantum Spy,
+queueing research, the security actions other than the teleport, and refused
+presses. A block gained from the probe or the spy meanwhile is in the readout
+when the panel is closed (R4).
+
+**Opening and closing by hand change nothing in the game** and log nothing. The
+attempts and the bars are the same when the panel is opened again, because both
+come from the rules at every redraw.
+
+### R16. The spectrum
+
+(Source: `SpectrumDisplay.paintEvent`. Its margins are made a little smaller, as
+the prototype was never less than 110 high.)
+
+`Spectrum` is given `bands` of `analyzer.md` R10 at every redraw: ten levels from
+low to high frequency, or an empty array while the analyzer is closed. It draws
+inside its own rectangle, `w` wide and `h` high, in pixels, with clipping on:
+
+1. The background, all of the rectangle: (8, 8, 14).
+2. The base line: 1 pixel, (60, 62, 80), at y = h − 18, from x = 12 to w − 12.
+3. Ten bars standing on the base line. A bar is the larger of 8 and (w − 78) ÷ 10, rounded down, wide. Bar i, from 0, starts at x = 12 + i × (width + 6). Its height is (h − 24) × the level, with the level held to **0.08** to 1, rounded down. So the lowest band is still seen as a bar.
+4. `low Hz` at the left end, x = 12, and `high Hz` at the right end, ending at x = w − 12. Font size 11, base of the letters at y = h − 5, colour (120, 122, 140).
+
+| Level | Colour of the bar |
+|---|---|
+| above 0.75 | (255, 220, 120) |
+| above 0.5, up to 0.75 | (140, 200, 255) |
+| 0.5 or less | (100, 180, 255) |
+
+The colour comes from the level the rules return, before it is held or rounded,
+and from nothing else. With an empty array parts 1, 2 and 4 are drawn and there
+are no bars. No number is written on the bars.
+
+At 377×104 a bar is 29 wide, and the heights run from 6 to 80.
+
+A static function `layout(size: Vector2, bands: Array)` returns the rectangle and
+the colour of each bar, so that tests can read them without drawing. These
+numbers are not balance numbers and live beside the code that uses them, in
+`scripts/ui/`.
+
+### R17. The scope on this screen
+
+(Source: `_refresh_scope`. What the scope shows and how it moves is in
+`scope.md`.)
+
+At every redraw the screen gives the scope two things: the signal on the scope
+now, and whether the game is over. It gives them in every mode and decides nothing.
+What follows, by `scope.md` R8 and R12:
+
+| On the scope | Shown | Moves |
+|---|---|---|
+| an ordinary signal | the theme of its Doppler phase, the trace of its own shape | yes |
+| a Hunter, also on an anomaly's turn | the red alert, with a trace | yes |
+| an anomaly | standby | no |
+| any of these with a failed-strike choice pending | the same as without it | as without it |
+| any of these after the game is over | what was there last | no |
+| no game (the layout scene by itself) | standby | no |
+
+- The scope is always shown and has no controls. The analyzer panel does not cover it, change it or stop it.
+- **The scope is the only thing on the screen that moves without a press.** Its movement calls no rule, asks for no redraw of the screen, writes no log line and draws no random number.
+- **A redraw does not disturb it.** The scroll value goes on from where it is, also when the signal is new, by `scope.md` R6. What belongs to the old signal, the shape, the colours and the distance, is replaced at once.
+- **For tests**, everything the scope does in a frame is in one method that takes the frame's length in seconds; `_process` only calls it. A test stops the animation with `set_process(false)` and steps it by calling the method. A redraw never calls `set_process`, so a stopped scope stays stopped. Whether a step moves the trace is decided inside the method, by `scope.md` R12. The scroll value can be read.
+
+## Edge cases
+
+1. **A Hunter that arrives on an anomaly's turn.** The title and the readout are the Hunter's; the buttons are the anomaly's choices; the teleport is shown if its upgrade is owned. (`hunters.md` R4.) No special code is needed: title, readout and buttons each follow their own rule.
+2. **A failed-strike choice and an anomaly together**, after a teleport. The failed-strike choice is shown and the anomaly's is not. The readout is that of whatever is on the scope. (`internal_security.md` R13.)
+3. **A failed-strike choice carried to a new signal** by the teleport. Cost and effectiveness in the detail label are for the new signal.
+4. **The emergency collapse with an anomaly on the scope** is always disabled. Its detail label shows the values the rules return, such as `Cost: 99999.0 resources`.
+5. **The emergency collapse is unaffordable.** It is disabled; Wait It Out and the security buttons are not. If a retrieval team brings in enough, the next redraw enables it.
+6. **The cost shown equals the resources shown, and the button is disabled.** Costs are not rounded in the rules (`weapons.md`, edge case 2). The same can happen with the price of an upgrade, which then says `Cannot afford`. Do not work around it.
+7. **Reconnaissance takes detection to 100.** The meter says `100%`, no message appears, and the player goes on (`reconnaissance.md` R7).
+8. **A strike that ends the run.** The next turn has already started, so a new signal and the new turn number are behind the message (`turn_and_endings.md`).
+9. **The game ends on turn 1**, when an ignored spy probe gives the post away. The message is shown as at any other time.
+10. **A double click on an action** presses the button twice. If the first press brought the next signal, the second acts on that signal if the button is still there and enabled. See Open question 1.
+11. **After a strike has failed** the readout says the signature is catalogued, because the status is looked up at each redraw (`signals.md` R12). Intel gained earlier stays.
+12. **A refused press.** Only a 0% weapon can be refused by pressing an enabled button. The log gets its line and nothing else changes.
+13. **Queueing the last affordable project.** Its price leaves resources at once, also when the project has to wait. The same redraw disables every button that can no longer be paid for, in all regions, and upgrades that have become too dear change from `Available` to `Cannot afford`.
+14. **New Game after a run with everything owned.** Build Decoy, the teleport and Special Projects are gone again, and no upgrade says `Owned`. In the prototype Build Decoy stays (`internal_security.md`, Differences).
+15. **A double click on an available upgrade** queues it once and pays once. After the first press the button is disabled.
+16. **Research finishes on the turn the game ends.** The upgrade says `Owned` behind the message (`research_and_upgrades.md`, edge case 10).
+17. **A double click on an answer** submits it twice. If it was wrong, the panel is still open after the first, and the second uses up the last attempt: 20 detection in all. If it was right, or that ended the run, the second does nothing. See Open question 13.
+18. **A double click on `Open Frequency Analyzer`** opens the panel. The second press finds the button disabled.
+19. **A strike with the panel open.** If it succeeds, the next signal closes the panel. If it misses, the failed-strike choice does, and the readout is back while the player chooses. The attempts left do not matter any more.
+20. **A probe or spy with the panel open.** The log tells what was learned. The readout has the block, and is scrolled to it when the panel is closed. Its button goes dead as always.
+21. **A right answer when the probe and the spy have been used.** The verified block appears above theirs (R4), and the readout goes to it and not to its end.
+22. **A right answer that finishes research** can change costs, enable buttons, bring out Build Decoy, or end the wait of the next project, all in the one redraw.
+23. **The teleport that brings a new signal while a failed-strike choice is pending.** The analyzer is closed on the new signal too (`analyzer.md`, edge case 12), so `OpenAnalyzer` is not shown until the choice is made and the next ordinary signal arrives.
+24. **A wrong answer at detection 90 or more** ends the run at once. The message lies over the screen, the turn number is unchanged, and the readout still says `unresolved`.
+25. **The log keeps names of earlier signals.** `Decipher success. Pattern matches …` stays in the log after its signal is gone. It tells nothing about the signal on the scope.
+
+## How to test
+
+### Headless
+
+Tests load the real scene, set the state through the screen's game object, ask
+for a redraw, press buttons by code, and check text and enabled state.
+
+**What the runner needs.** `tests/run_tests.gd` calls the tests inside
+`_initialize`, where the root is not yet in the scene tree: a scene added there
+never gets `_ready`, and nothing is laid out. Two changes, both tried in Godot
+4.8, are enough, and leave the existing tests as they are:
+
+- `await process_frame` as the first line of `_initialize`. After it, `root.add_child(scene)` runs `_ready` before it returns.
+- `var result = await instance.call(method_name)`, so that a test may itself wait for frames. Awaiting a plain `String` returns it at once.
+
+**Setting up.** The headless window is only 100×100. Add a plain `Control` with
+the size to be tested to the root, and the screen inside it. Hand the screen a
+generator with a fixed seed. Free both at the end of the test.
+
+**Pressing.** `button.pressed.emit()` also works on a disabled or hidden button,
+so it proves nothing by itself. Use a helper that fails the test unless the
+button `is_visible_in_tree()` and is not `disabled`, and then emits.
+
+**Reading.** `Readout.get_parsed_text()` gives the text without BBCode. Text,
+visibility and enabled state are right as soon as the redraw returns. Sizes and
+scroll positions need `await process_frame`, twice after adding the scene.
+"At its end" means `value + page >= max_value` on the vertical scroll bar. Where a
+paragraph starts is `get_paragraph_offset`. The texts drawn by the scope are
+collected as in `scope.md` T19; `Spectrum` draws only its two fixed ones.
+
+**The scope in tests.** Unless a test is about its movement, stop it (R17).
+
+A **snapshot** is the whole state of the run, log included, and the generator's
+`state`. The outcome of a roll is fixed as in the spec that owns it, by searching
+for a seed, set just before the press.
+
+"Plain signal" below is an ordinary one at distance 50, not powerful, without
+traits, on a habitable planet with complex modulation. So `COMPLEX` is its right
+answer, and the tests use `SIMPLE` for a wrong one. No answer needs a seed. "Open
+the panel" means to press `OpenAnalyzer`. The "analyzer's buttons" are the seven
+inside the panel.
+
+"Owned" in the "Do" column means put directly into the owned set
+(`research_and_upgrades.md`, "How to test"), unless the test plays the turns.
+"Start a turn" means to start the next turn directly in the rules, and to redraw.
+In the texts of upgrade buttons "/" stands for the line break.
+
+| Test | Rule | Do | Expect |
+|---|---|---|---|
+| **Start** | | | |
+| T1 | R2 | Load the scene named as the project's main scene, with seed 1 | It is this screen; `Turn: 1`; the readout is not empty; `GameOver` hidden; nothing was pressed |
+| T2 | Layout | Load it; look up every name in the tree of regions | All found, with the headings given; `Readout` has BBCode on, `LogText` off |
+| T3 | Layout | At 1280×720 and 1920×1080, with Advanced Decoys and Emergency Teleport owned, the ghost project revealed and a Hunter on the scope; redraw, then set the text of each of the 16 upgrade buttons to the longest of its labels in R9, `In progress: 3 turns left` included; again with the failed-strike choice, again after an ending, and again with a plain signal with the panel closed and open | Every visible region, button and label lies inside the screen; no two of `Header`, `Meters`, `SignalPanel`, `ActionsPanel`, `LogPanel`, `SecurityPanel`, `ResearchPanel` overlap; the screen's combined minimum size is at most 1280×720. `Scope` is at least 300×100, starts directly under `TitleRow`, and overlaps neither the readout nor the panel; everything in the panel lies inside it |
+| **Header and meters** | | | |
+| T4 | R3 | A new run | The seven texts in the "On turn 1" columns (choose a seed whose first signal is ordinary) |
+| T5 | R3 | Set turn 37, resources 123.44, threats 11, detection 99.95, universe stability −3, internal stability 41; redraw | `Turn: 37`, `Resources: 123.4`, `Latent threats: 11`, `99%`, `Stability: 0%`, `Loyalty: 41%`; bars at 99, 0 and 41 |
+| **Signal** | | | |
+| T6 | R4 | A plain signal, uncatalogued, then catalogued; then verified (set `analyzer_verified`); a Hunter | The parsed text is the seven lines of `signals.md` R12 for it, the fourth `Modulation family: unresolved`; the raw text has `#FFAA44`, then `#88AAFF`. Verified, the fourth line is `Modulation family: Complex modulation`, and the other six are the same. The Hunter's says `unresolved` |
+| T7 | R4 | The three example targets of `reconnaissance.md` R10, each with no, probe, spy and both intel, and each of these not verified and verified | The parsed text is the base lines, then the verified block of `analyzer.md` R11 if verified, then exactly the probe and spy blocks given there, one empty line before each. In the raw text the threat profile is `red` or `#8c8` in the probe's block and in the spy's, by `is_threat`, and the verified technosignature `lime` or `#888`, by `is_civilization`. The two raw examples of R4 are matched |
+| T8 | R4 | Each anomaly | The parsed text is that of `anomalies.md` R5 and nothing more |
+| T9 | R4 | Hunter with 7 turns; Hunter with 1; failed strike on a plain signal; failed strike on a Hunter; plain signal | The titles of R4, `HUNTER ANALYSIS (1 turns remaining)` included; the banner is the readout's first line for a Hunter only |
+| T10 | R4 | Hand the function that builds the BBCode a value containing `[b]x` | The parsed text contains `[b]x` |
+| T11 | R4 | At 1280×720 with Special Projects shown, press Stealth Probe and then Quantum Spy, both succeeding; open the panel and press the right answer; then Do Nothing with an ordinary signal following. Again with the right answer first, then the probe | The readout is at its end after the probe and after the spy. After the right answer the heading and both lines of the verified block are whole inside the readout, each time. It is at its top on the new turn |
+| **Actions** | | | |
+| T12 | R5 | Plain signal, resources 850 | Five buttons shown and enabled, labels in order; details `No cost`; `Cost: 204.0 resources` and `Effectiveness: 80%`; 120.0 and 60%; 80.0 and 90%; 400.0 and 100% |
+| T13 | R5 | The same with Logistics and Precision of the Relativistic Strike owned | `Cost: 65.6 resources`, `Effectiveness: 100%` |
+| T14 | R5 | Plain signal; resources 80, then 79 | Only Do Nothing and Relativistic Strike enabled; then only Do Nothing |
+| T15 | R5 | Resources 850; press Stealth Probe, once with a seed that hits and once with one that misses | Turn unchanged; Stealth Probe disabled, the other four enabled; no choice buttons. Then press Quantum Spy: it is disabled as well. Then press Do Nothing: if the next signal is ordinary, both are enabled again |
+| T16 | R5 | Hive mind, resources 850; press Quantum Spy | It was enabled and showed `Effectiveness: 0%`; afterwards the log has the refusal of `reconnaissance.md` R4, resources are 850, and the button is still enabled |
+| **Choices** | | | |
+| T17 | R6 | Plain signal, resources 850; press Relativistic Strike with a seed that misses | `ActionButtons` hidden; exactly the two choices, with the labels of R6; `Cost: 400.0 resources` and `Effectiveness: 100%`; both enabled; turn unchanged |
+| T18 | R6 | As T17 with resources set to 399, redraw; then to 400, redraw | The emergency collapse disabled, then enabled; Wait It Out enabled both times |
+| T19 | R6 | As T17; press Wait It Out. Again; press Emergency Dimensional Collapse | The turn number rises by 1 and those two buttons are gone, or the game-over message is shown |
+| T20 | R7 | Each anomaly | `ActionButtons` hidden; exactly its choices, in order, all enabled |
+| T21 | R7 | Press each choice of each anomaly, each in a fresh run, the tomb world's Destroy once with and once without the disaster | The turn number rises by 1 and the buttons are those of the new signal's mode (R12), or the game-over message is shown |
+| T22 | R12, edge cases 1, 2 | An anomaly waiting and a Hunter active, with 10 turns; then also a failed-strike choice pending | The Hunter's title and readout with the anomaly's choices; then the title `HUNTER — OPERATION FAILED — CHOOSE` with only the failed-strike choices |
+| **Internal security** | | | |
+| T23 | R8 | A new run; then Advanced Decoys owned; then Emergency Teleport owned as well; then a Hunter active; then the teleport used | Three buttons; four; four; five; four. Labels, costs and the four status lines as in R8 |
+| T24 | R8 | Resources 74, 75, 49, 50, 149, 150, and scrambler level 3 | Each button enabled exactly from its own cost up; Scramblers disabled at level 3 |
+| T25 | R8 | Press each button once, with enough resources | The status line, the header and the log follow at once; the turn changes only for the teleport |
+| T26 | R8 | Press Retrieval Team during an anomaly and during a failed-strike choice | It works, and the choices are still there |
+| **Research** | | | |
+| T27 | R9 | A new run | 15 upgrade buttons, no Special Projects. Nine are `Available` and enabled: the four Logistics, Advanced, Cloaked, Precision, Void and Improved Cloaking. The other six say `Needs …` with the name of their prerequisite and are disabled. `Idle`; `Queue: —` |
+| T28 | R9 | Put the Relativistic Strike's Silent in each visible state and redraw each time: owned; in progress with progress 0, 1 and 2; in the queue; Precision not owned; Precision owned with resources 199.9, then 200. Then, with the ghost project revealed, each of the 16 upgrades in each visible state it can have | For Silent the examples of R9, with `3 turns left`, `2 turns left` and `1 turn left`; its labels in the six states all differ; it is enabled only when `Available`. Every label of every upgrade has the first line `{name} · {price} res` with the price of `research_and_upgrades.md` R3 |
+| T29 | R9 | A new run, resources 370, redraw; press Precision, then Relativistic Logistics; start three turns. Set resources to 199, redraw; to 200, redraw; press Silent | `Resources: 290.0`, then `Resources: 220.0`; `Researching: Precision (0/3)` and `Queue: Logistics`; Precision says `In progress: 3 turns left`, Logistics `Queued`, Silent `Needs Precision`, all disabled. After one and two turns `(1/3)` and `2 turns left`, `(2/3)` and `1 turn left`. After the third, with no other press: `Precision · 80 res` / `Owned`, `Researching: Logistics (0/3)`, `Queue: —`, `Resources: 241.0`. Silent is then disabled with `Cannot afford` at 199, and enabled with `Available` at 200. After the press `Resources: 0.0`, `Queued` and `Queue: Silent` |
+| T30 | R9 | Reveal the ghost project; then New Game | Special Projects appears with `Decode Ghost Signal · 50 res` / `Available`; then it is gone |
+| T42 | R9, edge cases 13, 15 | Plain signal, resources 150; redraw; press Precision; then emit `pressed` on it once more | Before: Stealth Probe, Relativistic Strike, Scramblers, Secret Police, Retrieval Team and Stealth's Logistics (85) are enabled. After the first press: `Resources: 70.0`, the turn unchanged, the log's last line `Queued research: Precision`; of those six only Retrieval Team is still enabled; Stealth's Logistics says `Cannot afford`; Relativistic Logistics (70) is still `Available`. The second changes nothing |
+| **Log** | | | |
+| T31 | R10 | 60 entries, one of them containing `[b]`; redraw. Scroll to the top; redraw; then add one entry and redraw | 60 lines, each `Turn {n}: …`, `[b]` shown as it is; at its end; then still at the top; then at its end again |
+| **Game over** | | | |
+| T32 | R11 | Reach each of the six endings through the rules, setting the state where play cannot | The analyzer panel was open before, where the signal allows it. Title and text of `turn_and_endings.md`; `NewGameButton` is the only enabled button on the whole screen (walk the tree); the last log line is the ending's |
+| T33 | R11 | After an ending with every upgrade owned, press New Game | As T4, with `GameOver` hidden, only turn 1 in the log, 15 upgrade buttons, none of them `Owned`, three security buttons |
+| **All modes** | | | |
+| T34 | R12 | Put the run in each of the five modes, resources ample; the ordinary signal four times: panel closed, panel open, verified, and with no attempts left | The set of shown buttons and the set of enabled ones match the table's column. A mode that shows any other button fails. The panel adds exactly the analyzer's seven buttons to those shown, and takes only `OpenAnalyzer` from those enabled |
+| T35 | R2, R17 | In each mode, and for an ordinary signal also with the panel open, stop the scope and take a snapshot; redraw 20 times, take another; then step the scope 20 times with a redraw after each, and take a third | The snapshots are equal, and so is every text on the screen and every bar. The panel is still open where it was. The 20 redraws alone leave the scope's scroll value as it was |
+| T36 | R2, R15, R17 | Two games with seed 42. On the first, press the policy of T37 up to 30 times. After each press redraw five extra times, step the scope, and, if `OpenAnalyzer` can be pressed, open the panel and close it. On the second, without a scene, call the matching actions of the rules. | Equal snapshots after every action |
+| T37 | R2, R11 | Seed 1; until the game is over, press the first enabled one of Relativistic Strike, Wait It Out, Ignore, Do Nothing; then New Game. The policy never touches the analyzer. Once with the panel left closed, and once opening it whenever that is possible | Each time it ends within 500 presses, with the message shown and the panel closed; both runs have equal snapshots at the end; after New Game, `Turn: 1`, and the panel is closed |
+| T38 | R1 | Read the source files | No file in `scripts/ui/` calls `randf`, `randi`, `randf_range`, `randi_range`, `randfn`, `rand_weighted`, `pick_random` or `shuffle`; no file in `scripts/sim/` mentions `scripts/ui` |
+| T41 | R14 | Read every `.gd` file under `scripts/` and every `.tscn` file under `scenes/`, with all folders below them, as plain text, comments and strings included. Also run the check on short samples written in the test: at least two for each of the four patterns (a constant's name, a variable, a node name, a text shown, a comment), and all the ordinary words of R14 | No file has a match, and the test fails if it finds no `.gd` or no `.tscn` file to read. The message names the file, the line and the match. Every bad sample is found and no ordinary one is |
+| **The layout scene** | | | |
+| T39 | R13 | Load `scenes/main_screen.tscn` without a game, add it to the tree and wait two frames. Walk every `Label`, `Button` and `RichTextLabel`, hidden ones included | No text contains a digit 0 to 9; the 25 stand-ins are exactly those of R13; the four empty nodes are empty; the three bars stand at 0; the scope is on standby and `Spectrum` has no bars; `OpenAnalyzer` and `AnalyzerPanel` are hidden; no upgrade and no choice buttons |
+| T40 | R13 | Load `scenes/play.tscn` with seed 1 and add it to the tree; press nothing | Each of the 25 labels, hidden ones included, has a text other than its stand-in |
+| **The analyzer and the scope** | | | |
+| T43 | R15 | Plain signal, redraw; take a snapshot; open the panel; press `CloseAnalyzer`; open it again | Before: `OpenAnalyzer` shown and enabled, the panel hidden, the readout shown. Open: the panel shown, the readout hidden, `OpenAnalyzer` shown and disabled; title, `Attempts remaining: 2 · Wrong match raises detection`, the six labels in order and equal to those the rules return, all enabled, `Close Analyzer`. Closed: as before. The second time the bars are the same as the first. The snapshot never changes, so no log line was added |
+| T44 | R16 | `layout` at 377×104 with the levels 0.05, 0.08, 0.3, 0.5, 0.51, 0.75, 0.76, 0.9, 1.0, 0.2; then with an empty array. Then a plain signal with the panel open | Heights 6, 6, 24, 40, 40, 60, 60, 72, 80, 16, give or take 1; all 29 wide, the first at x = 12 and the last ending at 356; the colours change between 0.5 and 0.51 and between 0.75 and 0.76. No bars for the empty array. On the screen, the ten levels are the `bands` the rules return |
+| T45 | R15, R4, R11 | Plain signal, probe and spy unused; open the panel and press `COMPLEX` | The panel and `OpenAnalyzer` are hidden and the readout is shown. It says `Modulation family: Complex modulation` and has the verified block, `CONFIRMED — artificial origin` in `lime`. The log ends with the two lines of `analyzer.md` R8. Turn, resources and detection on the screen are unchanged, and the five actions as they were. With a gas giant that is not a civilization: `NOT DETECTED — natural` in `#888`, one log line |
+| T46 | R5, R9, edge case 22 | Plain signal, resources 70, Relativistic Logistics in progress with progress 2, Precision queued; redraw; open the panel; press the right answer. Again with Advanced Decoys in progress with progress 2 and resources 100 | Before: `Cost: 80.0 resources`, the strike disabled. After that one press, on the same turn: `Cost: 65.6 resources`, the strike enabled, Logistics `Owned`, `Researching: Precision (0/3)`. In the second case Build Decoy appears, enabled |
+| T47 | R15 | Plain signal, detection 20; open the panel; press `SIMPLE`; then close the panel and open it again | The panel is still open; `Attempts remaining: 1 · Wrong match raises detection`; `30%`; the turn number unchanged; the bars are those of the second spectrum and differ from the first; the six answers look and are enabled as before; the readout, hidden, is unchanged. After closing and opening the same attempts and bars |
+| T48 | R15, edge case 17 | As T47, without closing; press `SIMPLE` again; then emit `pressed` on it once more | `40%`; the panel and `OpenAnalyzer` are hidden; the readout is shown, says `unresolved` and has no block; the log ends with the mismatch line and `Analyzer exhausted on this signature.` The last changes nothing |
+| T49 | R11, R15, edge case 24 | Plain signal, detection 90; open the panel; press `SIMPLE`; then New Game. Again with one attempt left | The message `Detected`; the panel hidden; `NewGameButton` is the only enabled button; the turn number unchanged; the log's last line is the ending's; the readout says `unresolved`; the scope still shows the signal and a step does not move it. After New Game the panel is closed, `AttemptsLabel` says `2`, and `OpenAnalyzer` is shown if the signal is ordinary |
+| T50 | R2, R15 | Plain signal, one wrong answer given, the panel open. Press Do Nothing, with seeds after which the next is an ordinary signal, an anomaly, a Hunter (detection set to 60 before it). Also, on turn 1 with the panel open, start a New Game directly in the rules, and redraw | Each time the panel is closed, the readout is shown and at its top, and `AttemptsLabel` says `2`. `OpenAnalyzer` is shown and enabled on an ordinary signal, hidden on the other two. Opened on the new ordinary signal, the bars are its own first spectrum |
+| T51 | R12, R15, edge case 20 | Plain signal, resources ample, 1280×720 with Special Projects shown; open the panel; press Stealth Probe, succeeding, then Upgrade Scramblers, then an available upgrade; then `CloseAnalyzer` | Each press works as with the panel closed, and the panel stays open with the same attempts and bars. After closing, the readout has the probe's block and is at its end |
+| T52 | R12, R15, edge case 19 | Plain signal, resources ample; open the panel; press Relativistic Strike with a seed that misses; then Wait It Out | The panel and `OpenAnalyzer` are hidden, the readout is shown, and the two choices are there. On the next turn the panel is still closed |
+| T53 | R15 | Open the panel on a plain signal; then set in turn: each of the three anomalies, a Hunter, a failed-strike choice pending, `analyzer_verified`, attempts 0, the game over; redraw. Then emit `pressed` on `OpenAnalyzer` and on each of the analyzer's buttons | Each time `OpenAnalyzer` and the panel are hidden, the readout is shown, and all eight buttons cannot be pressed. The emitted signals open nothing and leave the snapshot unchanged |
+| T54 | R1, R15, R4, `hub/decisions.md` | A new run with no answer given. Put on the scope, by hand and with the same estimate, signals that are alike in every field, `is_civilization` and `is_threat` included, and differ only in `signal_type`: the five ordinary ones, then five Hunters. For the ordinary ones do it with the panel closed, open, after one wrong answer, after two (always `REPEATING_ECHO`, which is wrong for all five), and with the probe's and the spy's block shown. Collect every text on the whole screen, hidden ones too: labels, buttons, the parsed readout, the log, the texts the scope and `Spectrum` draw, every tooltip and every accessible name | **For each situation all five give the same texts**, the six answer labels included. Leaving out those six buttons, no text contains a signal type's display name, its id or its answer label. The six buttons have the same theme, colours and tooltip (none) as one another |
+| T55 | R17 | Redraw with: an ordinary signal of each phase; a Hunter; each anomaly; an anomaly's choice waiting with a Hunter on the scope; a failed-strike choice pending; each of an ordinary signal, a Hunter and an anomaly after the game is over. In each, step the scope by 1 second | Theme and standby as in the table of R17 and `scope.md` R7, right after the redraw, without a step. The scroll value moves exactly where the table says so |
+| T56 | R17, R2 | Plain signal; stop the scope; note the scroll value, a snapshot, all texts and the number of redraws; step it 100 times by 0.05 seconds. Then redraw. Then press Do Nothing with an ordinary signal following | The scroll value has changed, and nothing else. A redraw leaves the value alone, and does not start the scope again: after two more frames of the tree the value is the same. The new signal's theme and seed are there at once, and the value goes on from where it was |
+| T57 | R1 | Read the files in `scripts/ui/`, without comments | `signal_type` is mentioned only in the scope's files (`scope_trace.gd`, `scope_view.gd`) |
+| T58 | Sizes | At 1280×720 and 1920×1080, Special Projects shown: note the rectangle of `Scope` with a plain signal; open the panel; press the right answer. Again with two wrong ones | The rectangle never changes. The panel's rectangle is the one the readout had. At 1280×720 the scope and the readout are at least 150 high |
+
+The Stage 2 acceptance lines of `hub/roadmap.md` that concern the screen:
+
+| Acceptance | Tests |
+|---|---|
+| The readout does not name the modulation until it is verified | T6, T7, T54 |
+| Trace colour, wash and label depend on the phase only, or on the Hunter alert | T55, and `scope.md` T8, T19 |
+| The spectrum is the same every time, differs between attempts, and uses none of the game's draws | T35, T36, T43, T47 |
+| A right answer: the readout, and the project in progress | T11, T45, T46 |
+| A wrong answer, Detected, closed after the second | T47, T48, T49 |
+| Closed on an anomaly, a Hunter, a pending choice, after the game; no new turn; reset by each signal | T34, T50, T52, T53 |
+| The probe adds the threat profile, the spy the threat profile and the traits | T7 |
+| Launches into `scenes/play.tscn`; the layout scene shows no sample values | T1, T39, T40 |
+
+The look of the colours and the window's smallest size are checked by a person.
+
+### By a person
+
+1. Start the game. A signal, the moving scope, the figures and the log are there, and no title screen.
+2. Drag the window smaller, then maximize it. It stops at 1280×720; nothing is cut off or overlaps.
+3. Press Stealth Probe, then Quantum Spy. The turn stays, each used button goes dead, and any intel is visible without scrolling by hand.
+4. Press Do Nothing. A new signal arrives and both buttons are back.
+5. Press Precision under Relativistic. 80 resources go at once and the button counts the turns left. Play three turns: it says `Owned` without another press, and the strike's effectiveness is 12 higher from then on, unless that would pass 100%.
+6. Raise the scramblers, establish the secret police, and send a retrieval team. Figures, status lines and log agree. Queue research until little is left: everything that costs more goes dead at once.
+7. Strike until one misses. Read the choice; take Wait It Out once and, in another case, the emergency collapse.
+8. When an anomaly comes (about one turn in eight), read it and choose.
+9. Keep striking. Past 55 detection a Hunter may come: check the red title and its countdown.
+10. Play to the end. Read the message, scroll the log behind it, try some other buttons, and press New Game.
+11. In the editor, open `scenes/main_screen.tscn` and run it by itself ("Run Current Scene"). It shows headings, buttons, dashes and a scope on standby, and no number anywhere.
+12. Open the frequency analyzer and compare the bars with the scope. Close it and open it again: nothing has changed. Answer until one is right and, on another signal, until two are wrong. Panel, readout, log and detection agree, and nothing jumps when the panel comes and goes.
+
+**For the owner to judge by playing** (`hub/roadmap.md`, Stage 2):
+
+1. Can the six shapes be told apart at a glance? (Five of them occur in play; `scope.md` R8.)
+2. Does the scope read well at the window's smallest size, 1280×720?
+3. Do far signals feel uncertain and not unfair?
+4. Is the analyzer worth opening?
+
+## Differences from the prototype
+
+1. **No title screen, trace key, music, styled buttons or Main Menu button.** Out of scope so far (`hub/roadmap.md`). The line under the header ("Protocol: read waveform + Doppler …") is left out too. The prototype's key explains the trace by colours that no longer mean the modulation (Open question 11).
+2. **Cost and effectiveness are on the screen** instead of in tooltips. There are no tooltips. The notes in brackets about discounts and bonuses, and the line about detection on use, are left out with them.
+3. **Costs of internal security are shown** beside the buttons.
+4. **Research is paid for once, in resources**, and each button shows the price and one of six states in words (R9). This replaces the labels, the status text and the second press of the prototype's research economy. (`hub/decisions.md`, "One resource".)
+5. **A used Stealth Probe or Quantum Spy is disabled** and the turn stays open (`hub/decisions.md`, "Reconnaissance and the intel readout").
+6. **No one-second pause** after a successful action, and no floating number when resources are spent (`_advance_after_action`, `animate_resource_change`).
+7. **After an ending every button but New Game is disabled**, the research buttons included. The prototype disables only some and covers the rest with an overlay (`_show_game_over_overlay`). (`hub/decisions.md`, "An ending stops the game".)
+8. **The game-over message is a panel, not a cover** over the whole window, so the final state can be read.
+9. **`New Game`** instead of `New Mission`.
+10. **An empty Special Projects category is hidden.**
+11. **Universe stability below 0 is shown as 0%.** The prototype's bar ignores a value outside its range and goes on showing the old one.
+12. **The log is in one colour**, and the bars do not change colour when low.
+13. **The window opens at 1280×720**, not 1920×1080 (`WINDOW_WIDTH`, `WINDOW_HEIGHT`, which stay in `balance.gd` unused).
+14. **Redrawing uses no chance.** The prototype rolls the range error and the confidence again at each redraw (`signals.md`, Differences).
+15. **The scope is beside the readout**, and the analyzer panel takes the readout's place. In the prototype the scope, the button's row, the panel and the readout are one above the other (`create_signal_display`), which does not fit in 720 (Sizes).
+16. **The panel closes on every new signal**, the button is disabled while the panel is open, and opening logs nothing (`analyzer.md`, Differences). In the prototype the button stays enabled.
+17. **The answer buttons are all alike**, in two columns. The prototype gives each the colour of its modulation. (`hub/decisions.md`, "The scope and the frequency analyzer".) The analyzer's button has no tooltip.
+18. **The bars are drawn with smaller margins** above and below than the prototype's.
+
+## Open questions
+
+Each has a default, which is what this spec says and what gets built.
+
+1. **Should there be a pause after an action?** The prototype waits one second before the next signal after a successful action, with the buttons dead. Default: no pause. It makes results easy to miss, since the next signal is there at once and only the log tells what happened; and a double click can act on two signals (edge case 10). If a pause is wanted, it belongs to this screen.
+2. **Should a weapon at 0% effectiveness be disabled?** Default: no, as in the prototype and `weapons.md`. The player sees `Effectiveness: 0%`, and pressing costs nothing.
+3. **Should the choices explain themselves?** The prototype's tooltips (`_event_choice_tooltip`, `_update_failure_buttons`) say, for example, that Attack raises detection by 15 and Wait It Out by 12. Default: not shown, since tooltips beyond cost and effectiveness have been out of scope so far. The words are kept in `anomalies.md` and `weapons.md`.
+4. **Should the log be coloured?** The other specs record the prototype's colours, but the rules return only a turn number and a message. Default: one colour. Colouring would need the rules to return a kind for each entry as well.
+5. **Should New Game be offered during a run?** Default: no, as in the prototype.
+6. **Should the window open larger, or maximized?** Default: 1280×720, which fits on any monitor the game supports. The prototype's 1920×1080 window does not fit on a 1920×1080 monitor together with its title bar.
+7. **Should a used Stealth Probe or Quantum Spy say why it is disabled?** Default: no. The log and the readout show that it was used.
+8. **The queue and `Researching:` do not say which weapon a Logistics belongs to** (`research_and_upgrades.md`, Open question 1). Default: keep the prototype's words. `Queued` or `In progress` on the button itself shows it.
+9. **Are the words on the upgrade buttons right?** The decision gives the states but no words. Default: those of R9, with the price as `80 res`, in the short form of the income line, and not `80 resources`, which is wider.
+10. **Is the readout high enough while Special Projects is shown?** At 1280×720 it shows almost eight lines, where a signal takes eight or nine and each block two to four more. Default: yes, since it scrolls to a new block (R4), and what is out of sight at first is the end of the operator note.
+11. **Should the screen have a key to the trace?** The prototype has one (`create_signal_display`). Default: no. It works by the colours that are no longer used, and a key of shapes would give away what the player is to learn (`scope.md`, Open question 2).
+12. **The operator note says "in the scope above", and the scope is now beside the readout.** The words belong to `signals.md`. Default: keep them there and here. If the owner prefers, "in the scope above" could become "on the scope".
+13. **Should an answer need a second press, or should a double click count once?** Default: no; a press submits, as in the prototype. An accidental double click on a wrong answer costs both attempts (edge case 17).
+14. **Should the panel make way when a probe or spy succeeds while it is open?** Default: no. The player is busy with the bars, the log tells the result, and the block is there when the panel is closed.
+15. **Should a new signal set the scope's scroll value back to 0?** Order #60 asked for it, and `scope.md` R6 and its T13 say that the value goes on. Default: as `scope.md` says, as it owns the movement. Either way nothing of the old signal is seen.
+16. **Should the panel say that a right answer moves research on, or that nothing is in progress?** (`analyzer.md`, Open question 4.) Default: no; `Idle` in the research panel shows it.
