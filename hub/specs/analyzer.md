@@ -306,7 +306,7 @@ Nothing else changes: no resources, no research, no catalogued signature, no new
 turn, no roll. Nothing says what the right answer was. A detection that reaches
 55 brings no Hunter now; the next turn rolls for one as usual.
 
-The check looks at all four conditions, but in play only Detected can come of it:
+The check looks at all three conditions, but in play only Detected can come of it:
 the others would have ended the game before the player could act.
 
 ### R10. What the rules return for the interface

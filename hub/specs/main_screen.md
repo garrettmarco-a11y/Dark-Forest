@@ -471,7 +471,9 @@ line explicitly.
 (Source: `_create_game_over_overlay`, `_show_game_over_overlay`,
 `start_new_game`; words in `turn_and_endings.md`.)
 
-When the game is over, `GameOver` is shown:
+There are five endings: Mission Complete, Detected, Universe Collapse, First
+Contact and A New Path (`hub/decisions.md`, "The oddities, settled"). The screen
+shows whichever the rules return. When the game is over, `GameOver` is shown:
 
 - `GameOverTitle`: the ending's title, `#88ff88` for a victory and `#ff8888` for a defeat.
 - `GameOverText`: the ending's text.
@@ -734,6 +736,7 @@ What follows, by `scope.md` R8 and R12:
 23. **The teleport that brings a new signal while a failed-strike choice is pending.** The analyzer is closed on the new signal too (`analyzer.md`, edge case 12), so `OpenAnalyzer` is not shown until the choice is made and the next ordinary signal arrives.
 24. **A wrong answer at detection 90 or more** ends the run at once. The message lies over the screen, the turn number is unchanged, and the readout still says `unresolved`.
 25. **The log keeps names of earlier signals.** `Decipher success. Pattern matches …` stays in the log after its signal is gone. It tells nothing about the signal on the scope.
+26. **A Hunter's time runs out** as a turn starts (`hunters.md` R7). With a decoy, the redraw after that press shows a turn like any other: the new signal or anomaly with its own title, readout, theme and buttons, `Decoys Available` one lower, the emergency teleport gone, and the decoy's line in the log as the first of the new turn. If a new Hunter arrives on the same turn, the title says `HUNTER ANALYSIS (10 turns remaining)` and the teleport stays. With no decoy the game-over message `Detected` appears. No special code is needed.
 
 ## How to test
 
@@ -814,7 +817,7 @@ In the texts of upgrade buttons "/" stands for the line break.
 | **Internal security** | | | |
 | T23 | R8 | A new run; then Advanced Decoys owned; then Emergency Teleport owned as well; then a Hunter active; then the teleport used | Three buttons; four; four; five; four. Labels, costs and the four status lines as in R8 |
 | T24 | R8 | Resources 74, 75, 49, 50, 149, 150, and scrambler level 3 | Each button enabled exactly from its own cost up; Scramblers disabled at level 3 |
-| T25 | R8 | Press each button once, with enough resources | The status line, the header and the log follow at once; the turn changes only for the teleport |
+| T25 | R8 | Press each button once, with enough resources | The status line, the header and the log follow at once; the turn changes only for the teleport. With the secret police established first, from internal stability 80 and with a Hunter active: `Loyalty: 100%` after the police, and after the teleport `Loyalty: 80%` or `Loyalty: 79%`, as the new turn takes 0 or 1 (`rng.randi_range(0, 1)`, `internal_security.md`). A test that needs one of the two finds the seed by result. A decoy built before the teleport is still there after it |
 | T26 | R8 | Press Retrieval Team during an anomaly and during a failed-strike choice | It works, and the choices are still there |
 | **Research** | | | |
 | T27 | R9 | A new run | 15 upgrade buttons, no Special Projects. Nine are `Available` and enabled: the four Logistics, Advanced, Cloaked, Precision, Void and Improved Cloaking. The other six say `Needs …` with the name of their prerequisite and are disabled. `Idle`; `Queue: —` |
@@ -825,7 +828,7 @@ In the texts of upgrade buttons "/" stands for the line break.
 | **Log** | | | |
 | T31 | R10 | 60 entries, one of them containing `[b]`; redraw. Scroll to the top; redraw; then add one entry and redraw | 60 lines, each `Turn {n}: …`, `[b]` shown as it is; at its end; then still at the top; then at its end again |
 | **Game over** | | | |
-| T32 | R11 | Reach each of the six endings through the rules, setting the state where play cannot | The analyzer panel was open before, where the signal allows it. Title and text of `turn_and_endings.md`; `NewGameButton` is the only enabled button on the whole screen (walk the tree); the last log line is the ending's |
+| T32 | R11 | Reach each of the five endings, Mission Complete, Detected, Universe Collapse, First Contact and A New Path, through the rules, setting the state where play cannot | The analyzer panel was open before, where the signal allows it. Title and text of `turn_and_endings.md`; `NewGameButton` is the only enabled button on the whole screen (walk the tree); the last log line is the ending's |
 | T33 | R11 | After an ending with every upgrade owned, press New Game | As T4, with `GameOver` hidden, only turn 1 in the log, 15 upgrade buttons, none of them `Owned`, three security buttons |
 | **All modes** | | | |
 | T34 | R12 | Put the run in each of the five modes, resources ample; the ordinary signal four times: panel closed, panel open, verified, and with no attempts left | The set of shown buttons and the set of enabled ones match the table's column. A mode that shows any other button fails. The panel adds exactly the analyzer's seven buttons to those shown, and takes only `OpenAnalyzer` from those enabled |
@@ -854,6 +857,36 @@ In the texts of upgrade buttons "/" stands for the line break.
 | T56 | R17, R2 | Plain signal; stop the scope; note the scroll value, a snapshot, all texts and the number of redraws; step it 100 times by 0.05 seconds. Then redraw. Then press Do Nothing with an ordinary signal following | The scroll value has changed, and nothing else. A redraw leaves the value alone, and does not start the scope again: after two more frames of the tree the value is the same. The new signal's theme and seed are there at once, and the value goes on from where it was |
 | T57 | R1 | Read the files in `scripts/ui/`, without comments | `signal_type` is mentioned only in the scope's files (`scope_trace.gd`, `scope_view.gd`) |
 | T58 | Sizes | At 1280×720 and 1920×1080, Special Projects shown: note the rectangle of `Scope` with a plain signal; open the panel; press the right answer. Again with two wrong ones | The rectangle never changes. The panel's rectangle is the one the readout had. At 1280×720 the scope and the readout are at least 150 high |
+| **The decoy** | | | |
+| T59 | R4, R8, R17, edge case 26 | **A decoy saves the player.** The set Hunter with 1 turn remaining, 1 decoy; redraw; press Do Nothing. The seed by result: no anomaly and no new Hunter on turn 13 | Before: the title `HUNTER ANALYSIS (1 turns remaining)`, `Decoys Available: 1`, the red alert theme. After: `Turn: 13`; the title is that of an ordinary signal, `Signal Analysis`, in the default colour; `Decoys Available: 0`; `60%`; `Loyalty: 99%` or `Loyalty: 100%`; `Resources: 857.0`. The log has the line `Turn 13: A decoy was destroyed, saving you from the Hunter's attack!` exactly once, as the only line of turn 13, and no line with `FAILURE!`. `GameOver` is hidden. The readout has no banner. The scope has the theme of the new signal's Doppler phase and not the red alert, and a step moves it. Do Nothing and `OpenAnalyzer` are shown and enabled |
+| T60 | R11, edge case 26 | **No decoy.** The same with 0 decoys; press Do Nothing. Seed 1; any other gives the same | `GameOver` is shown, with the title `Detected` and its text; `100%`; `Turn: 13`; `Decoys Available: 0`. The log has `Turn 13: FAILURE! The Hunter tracked you down!` once and no line with `A decoy was destroyed`; its last line is `Turn 13: DISASTER! A powerful civilization has detected you!`. The scope still has the red alert theme, and a step does not move it. `NewGameButton` is the only enabled button |
+| T61 | R4, R8 | **A strike spends no decoy.** The set Hunter with 5 turns remaining, 2 decoys, detection 20; redraw; press Relativistic Strike. The seed by result: the strike hits, and turn 13 brings no anomaly. Again with 0 decoys and the same seed | Before: `Decoys Available: 2`, and the strike's detail says `Cost: 80.0 resources` and `Effectiveness: 40%`. After: `Decoys Available: 2`; `Turn: 13`; the title `Signal Analysis`; `50%`; `Resources: 777.0`; `Latent threats: 10`; `Confirmed strikes: 0` in `ArchiveLabel`. The log has `Turn 12: HUNTER DESTROYED! You are safe... for now.` once and no line with `A decoy was destroyed`. No choice buttons; `GameOver` is hidden; the scope no longer has the red alert theme. With 0 decoys everything is the same but `Decoys Available: 0`, before and after |
+
+**The state for T59 to T61**, set through the screen's game object after launch:
+turn 12, detection 60 unless stated, threats remaining 10, resources 850,
+universe stability 100, internal stability 100 with the secret police active,
+scrambler level 0, no research in progress or queued, Advanced Decoys the only
+upgrade owned, no anomaly waiting, no failed-strike choice pending, an empty
+archive and an empty log. "The set Hunter" is that of `hunters.md`, "How to test":
+neutral phase, gas giant, simple pattern, distance 50, powerful, Aggressive and
+Technologically Advanced, not a civilization, active and on the scope.
+
+**No other rule changes detection in them.** The penalty for low internal
+stability is 0 at 80 or more, and it is worked out before the turn's decay, from
+100. The decay with the secret police is 0 or 1. Do Nothing does not raise
+detection, and no strike is made in T59 and T60. A new Hunter's arrival does not
+change detection either. In T61 the only change is the strike's own: a Hunter is
+always powerful, so a hit adds 30 with no upgrade for it owned. From 20 that gives
+50, which is below 55, so there is no arrival roll and no new Hunter can come.
+
+**The seeds by result:** for seed 1, 2, 3 and so on, set up that state in a game
+without a scene, take the same action, and stop at the first seed after which the
+signal on the scope is neither an anomaly nor a Hunter; for T61 the log must also
+have the line `HUNTER DESTROYED! You are safe... for now.` Then set up the screen,
+set its generator to that seed just before the press, and check everything. Fail
+if none is found up to 1,000. About 7 seeds in 10 fit in T59, and about 1 in 3 in
+T61. With the prototype's rules none fits in T59, nor in T61 with 2 decoys, so
+these tests fail there.
 
 The Stage 2 acceptance lines of `hub/roadmap.md` that concern the screen:
 
@@ -868,6 +901,15 @@ The Stage 2 acceptance lines of `hub/roadmap.md` that concern the screen:
 | The probe adds the threat profile, the spy the threat profile and the traits | T7 |
 | Launches into `scenes/play.tscn`; the layout scene shows no sample values | T1, T39, T40 |
 
+Those of Stage 3:
+
+| Acceptance | Tests |
+|---|---|
+| A decoy is spent when a Hunter's time runs out, and the game goes on; with none, Detected | T59, T60 |
+| A strike that hits destroys the Hunter and spends no decoy | T61 |
+| Stability goes on falling by 0 or 1 with the secret police | T25, T59 |
+| Five endings | T32 |
+
 The look of the colours and the window's smallest size are checked by a person.
 
 ### By a person
@@ -877,10 +919,10 @@ The look of the colours and the window's smallest size are checked by a person.
 3. Press Stealth Probe, then Quantum Spy. The turn stays, the probe leaves the detection meter where it was, each used button goes dead, and any intel is visible without scrolling by hand.
 4. Press Do Nothing. A new signal arrives and both buttons are back.
 5. Press Precision under Relativistic. 80 resources go at once and the button counts the turns left. Play three turns: it says `Owned` without another press, and the strike's effectiveness is 12 higher from then on, unless that would pass 100%.
-6. Raise the scramblers, establish the secret police, and send a retrieval team. Figures, status lines and log agree. Queue research until little is left: everything that costs more goes dead at once.
+6. Raise the scramblers, establish the secret police, and send a retrieval team. Figures, status lines and log agree. From then on the turns by themselves lower Loyalty by at most 1 each, and some not at all. Queue research until little is left: everything that costs more goes dead at once.
 7. Strike until one misses. Read the choice; take Wait It Out once and, in another case, the emergency collapse.
 8. When an anomaly comes (about one turn in eight), read it and choose.
-9. Keep striking. Past 55 detection a Hunter may come: check the red title and its countdown.
+9. Keep striking. Past 55 detection a Hunter may come: check the red title and its countdown. With Advanced Decoys researched, build a decoy. A strike that hits destroys the Hunter and leaves `Decoys Available` as it was. If instead the countdown runs out, one decoy is gone, the log says so, and a new signal is there.
 10. Play to the end. Read the message, scroll the log behind it, try some other buttons, and press New Game.
 11. In the editor, open `scenes/main_screen.tscn` and run it by itself ("Run Current Scene"). It shows headings, buttons, dashes and a scope on standby, and no number anywhere.
 12. Open the frequency analyzer and compare the bars with the scope. Close it and open it again: nothing has changed. Answer until one is right and, on another signal, until two are wrong. Panel, readout, log and detection agree, and nothing jumps when the panel comes and goes.
