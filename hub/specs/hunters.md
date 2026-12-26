@@ -16,6 +16,8 @@ Owned by other specs, and only referred to here:
 - `internal_security.md`: cost and conditions of decoys and the emergency teleport.
 - `anomalies.md`: the anomalies and what their choices do.
 - `turn_and_endings.md`: the full order of a turn, and the endings.
+- `scope.md`: the red alert theme and the trace.
+- `analyzer.md`: the frequency analyzer and its refusals.
 
 ## What the player sees and does
 
@@ -27,13 +29,17 @@ WARNING! Your activity has attracted a HUNTER! It will track you for 10 turns.
 ```
 
 The panel title becomes `HUNTER ANALYSIS (10 turns remaining)`, and the readout
-has a banner above it (`signals.md`). The Hunter stays on the scope every turn,
-and no other signal arrives until it is gone. The player can:
+has a banner above it (`signals.md`). The scope turns to its red alert theme
+(`scope.md`). The Hunter stays on the scope every turn, and no other signal
+arrives until it is gone. The player can:
 
 - **strike it.** A hit destroys it, unless the player owns a decoy. Then the decoy is used up and the Hunter stays.
 - **use the emergency teleport**, if the Emergency Teleport upgrade is owned and the teleport has not been used. The Hunter loses the trail.
 - **take no action**, which uses up a turn.
 - queue research and use internal security, which use no turn, and use reconnaissance, which uses no turn and achieves nothing.
+
+The frequency analyzer is closed on a Hunter, so the readout's modulation line
+always says `unresolved`.
 
 The player has 10 turns, counting the one on which the Hunter arrives. After
 that the Hunter finds the post and the game is lost.
@@ -97,7 +103,9 @@ internal stability comes later in the turn (step 7), so if that rise is what
 takes detection to 55, the first roll is on the next turn.
 
 The replaced signal is lost. It was generated and estimated, with all its rolls,
-but it is never catalogued and cannot be acted on. No message mentions it.
+but it is never catalogued and cannot be acted on. The analyzer cannot have been
+used on it either: the Hunter takes its place while the turn is still starting,
+before the player can act. No message mentions it.
 
 **The estimate is not made again.** For the rest of the arrival turn the
 Hunter's readout shows the replaced signal's estimate: "low", "moderate" or
@@ -118,18 +126,20 @@ that turn. Then, until the turn ends:
 |---|---|
 | Log | `Anomalous signal detected: {anomaly}`, then the Hunter's warning |
 | Signal on the scope, readout, banner | the Hunter's |
+| Scope | the Hunter: the red alert theme with the Hunter's own trace, not the anomaly's standby (`scope.md` R8) |
 | Estimate | non-standard — manual review advised |
 | Panel title | `HUNTER ANALYSIS (10 turns remaining)` |
 | Buttons | the anomaly's choices, with their own labels and descriptions |
 | The anomaly's own description | not shown |
 | Strikes, reconnaissance, Do Nothing | not offered; if tried, refused with no message, no roll and no change |
+| Frequency analyzer | closed; any answer is refused with `ANOMALY_WAITING`, not `HUNTER`, with no message, no roll and no change (`analyzer.md` R7) |
 | Queueing research, internal security, the teleport | available as usual |
 
 The choices act on the anomaly exactly as without a Hunter (`anomalies.md`).
 None of them touches the Hunter. Then:
 
 - If the choice ends the game, that ending stands, even a victory.
-- Otherwise the next turn starts: the anomaly is gone, the Hunter is on the scope, 9 turns remain, and all actions are offered.
+- Otherwise the next turn starts: the anomaly is gone, the Hunter is on the scope, 9 turns remain, and all actions are offered. The analyzer stays closed, now with `HUNTER`.
 
 So the player loses one of the 10 turns in which the Hunter could be struck.
 
@@ -178,9 +188,20 @@ traits, range error and confidence, and whether it is a civilization. So the
 costs and effectiveness of the weapons against it change only when an upgrade
 becomes owned. Turns pass while the Hunter is on the scope, so a project can
 finish then, in step 4 of R2, and its effect applies against this same Hunter
-from that moment (`research_and_upgrades.md` R8). Only three things about it
-change from turn to turn: the countdown, the estimate (once, R3), and the
+from that moment (`research_and_upgrades.md` R8). It cannot finish in the middle
+of such a turn: that takes a right answer on the analyzer, which is closed. Only
+three things about it change from turn to turn: the countdown, the estimate (once, R3), and the
 archive status, once it is catalogued.
+
+**On the scope** a Hunter has the red alert theme, with the trace shape of its own
+modulation. Theme and shape are the same on every turn, since the fields they are
+made from do not change (`scope.md` R5, R8).
+
+**The analyzer is closed for as long as a Hunter is on the scope.** Any answer is
+refused with `HUNTER`, with no message, no roll and no change. Two other reasons
+are tested before it (`analyzer.md` R7): `CHOICE_PENDING` after a missed strike,
+and `ANOMALY_WAITING` in the case of R4. So the readout's modulation line says
+`unresolved` on every turn.
 
 ### R7. Running out of time
 
@@ -413,7 +434,7 @@ or less, or 85 or less as an emergency collapse.
 | T2 | R3 | Step 6 alone; seed: first `randf() < 0.2`; detection 55, then in fresh games 54.9 and 100 | Arrives at 55 and 100. At 54.9 no Hunter, and `rng.state` unchanged. |
 | T3 | R3 | Step 6 alone, detection 55; seed: first `randf() >= 0.2` | No Hunter, no message; exactly one draw (compare with a second generator) |
 | T4 | R3 | Statistical: step 6 alone 20,000 times at detection 60, no Hunter active before each, one fixed seed | A Hunter in 0.20 ± 0.015 |
-| T5 | R3 | By result: a turn on which a Hunter replaces an ordinary signal | Turn 13; active; countdown 10; the Hunter is the signal on the scope, and `is_hunter`, `is_threat` and `is_powerful` are true; the warning word for word, once; the archive empty; all actions accepted |
+| T5 | R3 | By result: a turn on which a Hunter replaces an ordinary signal | Turn 13; active; countdown 10; the Hunter is the signal on the scope, and `is_hunter`, `is_threat` and `is_powerful` are true; the warning word for word, once; the archive empty; all actions accepted, apart from the analyzer (T41) |
 | T6 | R3 | As T5, with a second game on the same seed and `HUNTER_SPAWN_CHANCE` replaced by 0, or the step skipped, to learn the replaced signal's estimate; then take no action | On the arrival turn the estimate is the replaced signal's; on the next "anomalous — priority track" |
 | T7 | R2, R3 | Detection 54, internal stability 0; start a turn with each seed from 1 to 200 | Never a Hunter; detection 58 each time, as the rise of 4.0 comes after the arrival step. Starting one more turn with each seed gives a Hunter for some of them. |
 | T8 | R1, R3 | The set Hunter active, detection 100; step 6 alone | Same Hunter, countdown unchanged, `rng.state` unchanged |
@@ -449,12 +470,15 @@ or less, or 85 or less as an emergency collapse.
 | T38 | Edge case 4 | Threats remaining set to 0; by result: a Hunter arrives. Start one turn. | The warning, then the victory "Mission Complete" |
 | T39 | Edge case 5 | The set Hunter with 1 remaining, no decoy, then 1 decoy; a hit with a seed for hit roll 1; start the turn | No decoy: not over. One decoy: failure message and "Detected". |
 | T40 | R1, Numbers | None needed: collect the messages of the tests above; read each constant | Word for word as given; no `<` or `[` in any; constants equal the tables |
+| T41 | R3, R6 | The set Hunter, an upgrade in progress with progress 0: submit its own signal type to the analyzer, then another of its answers. Take no action, any seed, and submit both again. In another game do the same on the arrival turn of T5. | Refused with `HUNTER` and `PLAYER_ACTS` every time; nothing logged; all state, the research progress and both analyzer fields included, and `rng.state` unchanged by each answer; the readout's modulation family `unresolved` on every turn |
+| T42 | R4 | As T10, each of the three anomalies: submit the Hunter's own signal type, then another answer. Then, with the ghost signal, choose Ignore and submit both again. | Refused with `ANOMALY_WAITING`, and after Ignore, on turn 14, with `HUNTER`; `PLAYER_ACTS` every time; nothing logged and nothing changed by any answer, `rng.state` included; the anomaly's choice still waiting until Ignore |
 
 In T37 the upgrades make a Relativistic Strike hit on 57 or less, so a miss needs
 a hit roll of 58 or more.
 
 The colours in R14 are appearance only and are checked by looking at the
-interface.
+interface. The scope is tested in `scope.md`: a Hunter's theme (T9), a Hunter on
+an anomaly's turn (T17), and the same trace on every turn (T18).
 
 ## Differences from the prototype
 
