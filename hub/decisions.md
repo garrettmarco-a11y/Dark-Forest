@@ -78,19 +78,25 @@ nothing everything a Quantum Spy gives.
 - **Where it is closed:** on an anomaly, on a Hunter, while a failed-strike choice is pending, after the game is over, after a right answer, and after two wrong ones.
 - **Only the owner can judge the look.** Tests cover the rules, the spectrum and the trace maths. How the scope and the analyzer look and feel is settled by the owner's playtest before the presentation stage builds on them.
 
+## The oddities, settled
+
+Decided by the owner on 2026-12-26 for Stage 3. Each was something the prototype
+did that looked unintended; Stages 1 and 2 kept them as they were.
+
+- **A decoy saves the player when a Hunter arrives.** In the prototype a decoy was spent only when a strike on a Hunter succeeded, and the Hunter then stayed, so owning a decoy made a good strike worse. Now: when a Hunter's countdown runs out and the player has a decoy, the Hunter takes the decoy and leaves, and the game goes on. A successful strike destroys the Hunter and costs no decoy.
+- **The secret police slow the decay of stability; they do not stop it.** In the prototype stability fell by 1 to 3 a turn until the secret police were established and never again afterwards, so one purchase switched the system off. Now it goes on falling by 0 or 1 a turn. Simulated over 600 games with the sensible policy: it won 46.5% before and 40.7% after, and the turns on which low stability leaked detection rose from about 1 a game to about 9. The owner may tune the two numbers after playing.
+- **There is no "Resources Exhausted" ending.** It needed resources below zero, and every purchase is refused when it cannot be afforded, so it could not happen. Being short of resources is its own punishment.
+- **Hunters, measured:** with the sensible policy a Hunter appears in about half of all games and its arrival ends about 1 game in 70, because that policy strikes a Hunter at once. The decoy matters to a player who cannot afford the strike or keeps missing.
+
 ## Oddities kept for now
 
-Things in the prototype that look unintended. Stage 1 rebuilds them as they are;
-the owner decides after playing (Stage 3).
-
-- A decoy "saves" the player only when a strike on the Hunter succeeds, and the Hunter then stays.
-- Stability decays every turn until the secret police are bought, and no longer decays by itself afterwards.
-- The "resources exhausted" ending needs resources below zero, and every purchase is refused when it cannot be afforded, so ordinary play appears unable to reach it.
-- The Quantum Spy is described as suppressing technology, and nothing in the rules does that.
+- The Quantum Spy is described as suppressing technology, and nothing in the rules does that. See "Not yet decided".
 
 ## Not yet decided
 
 The planner plans nothing listed here.
+
+- **What the Quantum Spy is for.** Ignoring the "technologically advanced" penalty after a successful spy was tried in simulation and changed nothing measurable (33.0% of games won against 33.2%): about 1 civilization in 11 is advanced, and a Relativistic Strike already starts at 90%. A flat +25 to the following strike did no better. A policy that spies on everything wins 33% against 46.5% for one that never does, because the spy is dear and loud. Its price, its failure penalty and what "suppression" should mean need a design decision by the owner.
 
 - Whether a run should have difficulty levels or a different number of starting threats.
 - Saving and loading.
