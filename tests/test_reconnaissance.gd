@@ -2,10 +2,10 @@ extends RefCounted
 ## Checks the Stealth Probe, the Quantum Spy and their intel against
 ## hub/specs/reconnaissance.md. T-numbers are that spec's tests unless another spec
 ## is named. Nothing here starts a turn or makes a strike, so T18 and the parts of
-## T6, T19, T22 and T24 that need one are not covered. T30 to T33 need the frequency
-## analyzer and are left for a later order.
+## T6, T19, T22 and T24 that need one are not covered.
 
 const Recon := preload("res://scripts/sim/reconnaissance.gd")
+const AnalyzerScript := preload("res://scripts/sim/analyzer.gd")
 const ArchiveScript := preload("res://scripts/sim/archive.gd")
 const BalanceScript := preload("res://scripts/sim/balance.gd")
 const GameStateScript := preload("res://scripts/sim/game_state.gd")
@@ -14,6 +14,7 @@ const ResearchScript := preload("res://scripts/sim/research.gd")
 const SecurityScript := preload("res://scripts/sim/internal_security.gd")
 const SignalDataScript := preload("res://scripts/sim/signal_data.gd")
 const SignalsScript := preload("res://scripts/sim/signals.gd")
+const WeaponMathScript := preload("res://scripts/sim/weapon_math.gd")
 const Helpers := preload("res://tests/helpers.gd")
 
 const PROBE := &"STEALTH_PROBE"
@@ -48,6 +49,22 @@ const SPY_TEXTS := {
 	"harmless": "── QUANTUM SPY INTEL ──\nThreat profile: no hostile indicators\nObserved traits: none observed",
 	"natural": "── QUANTUM SPY INTEL ──\nThreat profile: no hostile indicators\nObserved traits: Aggressive",
 }
+
+## R10, "With the analyzer": what follows the base readout of the hostile target.
+const VERIFIED_AND_BOTH_TEXT := """── DECIPHERED INTELLIGENCE ──
+Verified modulation: Complex modulation
+Technosignature: CONFIRMED — artificial origin
+
+── STEALTH PROBE INTEL ──
+Threat profile: HOSTILE indicators
+
+── QUANTUM SPY INTEL ──
+Threat profile: HOSTILE indicators
+Observed traits: Naturally Stealthy, Aggressive"""
+
+## Answers on the analyzer for the hostile target.
+const RIGHT := &"COMPLEX"
+const WRONG := &"SIMPLE"
 
 ## The values of R10. The probe's are those of a probe alone.
 const PROBE_VALUES := {
@@ -252,16 +269,34 @@ func _messages(state: GameState) -> Array:
 
 
 ## The readout as the player sees it, without markup.
-func _shown(state: GameState, probe: Dictionary, spy: Dictionary) -> String:
+func _shown(state: GameState, probe: Dictionary, spy: Dictionary, verified := {}) -> String:
 	var target: SignalData = state.current_signal
 	var readout := SignalsScript.readout(
-			target, ArchiveScript.is_catalogued(state, target), &"MODERATE", false)
+			target, ArchiveScript.is_catalogued(state, target), &"MODERATE", state.analyzer_verified)
 	var label := RichTextLabel.new()
 	label.bbcode_enabled = true
-	label.text = ReadoutFormatScript.signal_bbcode(readout, {}, probe, spy)
+	label.text = ReadoutFormatScript.signal_bbcode(readout, verified, probe, spy)
 	var text := label.get_parsed_text()
 	label.free()
 	return text
+
+
+## The same with every block that the rules return.
+func _shown_in_full(state: GameState) -> String:
+	return _shown(state, Recon.probe_block(state), Recon.spy_block(state),
+			AnalyzerScript.verified_block(state))
+
+
+## Submits an answer on the analyzer that must be taken.
+func _submit(state: GameState, answer: StringName, outcome := &"PLAYER_ACTS") -> String:
+	return _report([
+		_equal("refusal of %s" % answer, AnalyzerScript.answer_refusal(state, answer), &""),
+		_equal("outcome of %s" % answer, AnalyzerScript.submit_answer(state, answer), outcome),
+	])
+
+
+func _near(what: String, actual: float, expected: float) -> String:
+	return "" if is_equal_approx(actual, expected) else _equal(what, actual, expected)
 
 
 # --- Intelligence and nothing else ---
@@ -922,6 +957,132 @@ func test_no_action_after_reconnaissance() -> String:
 	problems.append(_refused(poor, PROBE, &"NOT_ENOUGH_RESOURCES", POOR))
 	problems.append(_equal("after a refusal", _threats_added(poor, LOW), 1))
 	return _report(problems)
+
+
+# --- Together with the frequency analyzer ---
+
+# T30
+func test_no_use_changes_the_analyzer() -> String:
+	var problems := []
+	for weapon in BOTH:
+		for recipe in ["WIN-0", "LOSE-10"]:
+			var result := &"SUCCEEDED" if recipe == "WIN-0" else &"FAILED"
+			# Target, attempts left, verified, state of the weapon after the use.
+			for case in [
+				["hostile", 2, false, result], ["hostile", 1, false, result],
+				["hostile", 0, false, result], ["hostile", 2, true, result],
+				["hunter", 2, false, &"FAILED"],
+			]:
+				var fields := {"analyzer_attempts_left": case[1], "analyzer_verified": case[2]}
+				var state := _hunter_state(fields) if case[0] == "hunter" else _state(case[0], fields)
+				var what := "%s %s %s" % [case, weapon, recipe]
+				problems.append_array([
+					_use(state, weapon, recipe, case[3]),
+					_equal(what + " attempts", state.analyzer_attempts_left, case[1]),
+					_equal(what + " verified", state.analyzer_verified, case[2]),
+				])
+	return _report(problems)
+
+
+# T31, a right answer
+func test_right_answer_before_or_after_the_weapons() -> String:
+	var after := _state("hostile")
+	var before := _state("hostile")
+	var problems := [
+		_win(after, PROBE), _win(after, SPY), _submit(after, RIGHT),
+		_submit(before, RIGHT), _win(before, PROBE), _win(before, SPY),
+	]
+	var texts := []
+	for state: GameState in [after, before]:
+		var base := _shown(state, {}, {})
+		texts.append(_shown_in_full(state))
+		problems.append_array([
+			_equal("text", texts[-1], base + "\n\n" + VERIFIED_AND_BOTH_TEXT),
+			"" if "\nModulation family: Complex modulation\n" in base \
+					else "the base readout does not name the modulation",
+			_equal("states", state.recon_states, {PROBE: &"SUCCEEDED", SPY: &"SUCCEEDED"}),
+		])
+	problems.append(_equal("the two orders", texts[0], texts[1]))
+	return _report(problems)
+
+
+# T31, a wrong answer
+func test_wrong_answer_between_the_weapons() -> String:
+	var state := _state("hostile")
+	var problems := [
+		_win(state, PROBE), _submit(state, WRONG),
+		_equal("states", state.recon_states, {PROBE: &"SUCCEEDED", SPY: &"UNUSED"}),
+		_equal("probe block", Recon.probe_block(state), PROBE_VALUES["hostile"]),
+	]
+	var base := _shown(state, {}, {})
+	problems.append_array([
+		_equal("text after the answer", _shown_in_full(state),
+				base + "\n\n" + PROBE_TEXTS["hostile"] + "\n" + SUGGESTION_LINE),
+		_win(state, SPY),
+		_equal("text after the spy", _shown_in_full(state),
+				base + "\n\n" + PROBE_TEXTS["hostile"] + "\n\n" + SPY_TEXTS["hostile"]),
+		_equal("verified block", AnalyzerScript.verified_block(state), {}),
+		"" if "\nModulation family: unresolved\n" in base else "the base readout is not unresolved",
+	])
+	return _report(problems)
+
+
+# T32, edge case 7
+func test_answer_that_finishes_logistics_makes_the_spy_cheaper() -> String:
+	var problems := []
+	# Answered, cost of the spy, resources at the end.
+	for case in [[true, 167.28, 562.72], [false, 204.0, 526.0]]:
+		var state := _state("hostile", {
+			"current_research": [SPY, &"LOGISTICS"], "research_progress": 2,
+		})
+		var what := "answered %s: " % case[0]
+		problems.append_array([
+			_win(state, PROBE),
+			_near(what + "resources after the probe", state.resources, 730.0),
+			_near(what + "cost at first", WeaponMathScript.cost(state, SPY, state.current_signal), 204.0),
+			_threat_told(what + "after the probe", state),
+		])
+		if case[0]:
+			problems.append_array([
+				_submit(state, RIGHT),
+				_near(what + "resources after the answer", state.resources, 730.0),
+				_threat_told(what + "after the answer", state),
+			])
+		problems.append_array([
+			_equal(what + "owned", state.owned_upgrades,
+					{[SPY, &"LOGISTICS"]: true} if case[0] else {}),
+			_equal(what + "turn", state.turn, 6),
+			_near(what + "cost", WeaponMathScript.cost(state, SPY, state.current_signal), case[1]),
+			_win(state, SPY),
+			_near(what + "resources after the spy", state.resources, case[2]),
+			_threat_told(what + "after the spy", state),
+		])
+	return _report(problems)
+
+
+## The probe's block tells of a threat.
+func _threat_told(what: String, state: GameState) -> String:
+	var block := Recon.probe_block(state)
+	return _report([
+		_equal(what + ", is_threat", block.get("is_threat"), true),
+		_equal(what + ", threat profile", block.get("threat_profile"), "HOSTILE indicators"),
+	])
+
+
+# T33, edge case 17
+func test_wrong_answer_at_full_detection_leaves_the_intel() -> String:
+	var state := _state("hostile", {"detection": 95.0})
+	return _report([
+		_use(state, PROBE, "WIN-10"),
+		_equal("detection after the probe", state.detection, 100.0),
+		_equal("game over after the probe", state.game_over, false),
+		_submit(state, WRONG, &"GAME_OVER"),
+		_equal("game over after the answer", state.game_over, true),
+		_equal("ending", state.ending, &"DETECTED"),
+		_equal("ending title", state.ending_title, "Detected"),
+		_equal("probe block", Recon.probe_block(state), PROBE_VALUES["hostile"]),
+		_refused(state, SPY, &"GAME_OVER"),
+	])
 
 
 # --- Texts and numbers ---
