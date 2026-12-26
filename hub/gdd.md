@@ -59,7 +59,7 @@ threat.
 
 ### Weapons (first playable)
 
-- **Stealth Probe** and **Quantum Spy**: reconnaissance. They reveal what a signal really is.
+- **Stealth Probe** and **Quantum Spy**: reconnaissance. The probe tells whether a civilization is hostile; the spy tells that and its traits. What the signal is, the player reads for themselves.
 - **Relativistic Strike**: the cheap, efficient kill.
 - **Dimensional Collapse**: certain, costly, and it wounds the universe each time it is used.
 
@@ -101,10 +101,14 @@ in an unusual victory.
 
 ### The scope and the frequency analyzer (Stage 2)
 
-An animated trace that shows the modulation family by its shape and the Doppler
-shift by its colour, and a spectrum puzzle in which the player matches peaks to
-a modulation class for verified intelligence. These are the game's signature
-look and feel.
+The modulation family is never printed. The player reads it. An animated trace
+shows it by its shape and shows the Doppler shift by its colour. A spectrum
+puzzle lets the player commit to an answer: match ten bands of peaks to one of
+six classes. A right answer verifies the modulation and tells whether a
+technosignature is present; a wrong one raises detection. Distant signals are
+noisier and can be misread. These two instruments are the game's signature look
+and feel, and the three sources of intelligence each tell a different thing:
+the analyzer what it is, the probe whether it is hostile, the spy its traits.
 
 ### Presentation (Stage 3)
 
