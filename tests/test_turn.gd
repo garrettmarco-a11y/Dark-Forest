@@ -458,19 +458,22 @@ func test_decay_starts_on_turn_2() -> String:
 # T9
 func test_income() -> String:
 	var problems := []
-	var state := GameStateScript.new()
-	var rng := _rng(1)
-	var logged := []
-	for turn in range(1, 31):
-		state.detection = 0.0
-		state.threats_remaining = 10
-		_start(state, rng)
-		_fields(problems, "turn %d" % turn, state, {
-			"turn": turn, "resources": 850.0 + 7 * turn,
-		})
-		if _lines(state, turn).has(INCOME):
-			logged.append(turn)
-	_same(problems, "turns with an income line", logged, [1, 2, 10, 20, 30])
+	for police in [true, false]:
+		var state := GameStateScript.new()
+		state.internal_stability = 100
+		state.secret_police_active = police
+		var rng := _rng(1)
+		var logged := []
+		for turn in range(1, 31):
+			state.detection = 0.0
+			state.threats_remaining = 10
+			_start(state, rng)
+			_fields(problems, "turn %d" % turn, state, {
+				"turn": turn, "resources": 850.0 + 7 * turn,
+			})
+			if _lines(state, turn).has(INCOME):
+				logged.append(turn)
+		_same(problems, "turns with an income line", logged, [1, 2, 10, 20, 30])
 	return "; ".join(problems)
 
 
@@ -556,23 +559,69 @@ func test_turn_keeps_a_pending_failure_choice() -> String:
 func test_rolls_with_a_hunter_active() -> String:
 	var problems := []
 	for police in [true, false]:
+		for seed_value in range(1, 21):
+			var state := _state()
+			state.secret_police_active = police
+			_add_hunter(state, 5)
+			var rng := _rng(seed_value)
+			var second := _rng(seed_value)
+			var fall := _replay_decay(second, police)
+			var label := "seed %d, secret police %s" % [seed_value, police]
+			_start(state, rng)
+			_same(problems, "%s: rng.state" % label, rng.state, second.state)
+			_same(problems, "%s: internal stability" % label, state.internal_stability, 100 - fall)
+	return "; ".join(problems)
+
+
+# T65, the part with 5 turns remaining and no decoys
+func test_a_tracked_turn_with_the_secret_police() -> String:
+	var problems := []
+	var falls := {}
+	for seed_value in range(1, 51):
 		var state := _state()
-		state.secret_police_active = police
+		state.detection = 60.0
 		_add_hunter(state, 5)
-		var rng := _rng(3)
-		var second := _rng(3)
-		if not police:
-			second.randi_range(1, 3)
+		var hunter := state.hunter_signal
+		var rng := _rng(seed_value)
+		var second := _rng(seed_value)
+		var fall := second.randi_range(0, 1)
+		falls[fall] = true
 		_start(state, rng)
-		_same(problems, "rng.state, secret police %s" % police, rng.state, second.state)
+		_same(problems, "seed %d: rng.state" % seed_value, rng.state, second.state)
+		_fields(problems, "seed %d" % seed_value, state, {
+			"internal_stability": 100 - fall, "detection": 60.0, "hunter_active": true,
+			"hunter_turns_remaining": 4, "decoys": 0, "log_entries": [],
+		})
+		_same(problems, "the same Hunter",
+				state.hunter_signal == hunter and state.current_signal == hunter, true)
+	_same(problems, "both falls are drawn", falls.size(), 2)
+	return "; ".join(problems)
+
+
+# T68
+func test_decay_with_the_police_from_the_start() -> String:
+	var problems := []
+	var seen := {}
+	for seed_value in range(1, 51):
+		var state := GameStateScript.new()
+		var rng := _rng(seed_value)
+		_new_game(state, rng)
+		InternalSecurity.establish_secret_police(state)
+		_fields(problems, "turn 1", state, {"internal_stability": 100, "detection": 0.0})
+		_start(state, rng)
+		_fields(problems, "turn 2", state, {"turn": 2, "detection": 0.0})
+		_between(problems, "stability on turn 2", state.internal_stability, 99, 100)
+		seen[state.internal_stability] = true
+	_same(problems, "both 99 and 100 occur", seen.size(), 2)
 	return "; ".join(problems)
 
 
 # --- Every roll of a turn (R4) ---
 
 ## Makes the rolls of one turn by hand, from the tables of the specs. Returns
-## {"kind": "HUNTER", "ORDINARY" or the anomaly's type, "arrives": bool}.
-func _replay_turn(rng: RandomNumberGenerator, hunted: bool, exposed: bool, decays: bool) -> Dictionary:
+## {"kind": "HUNTER", "ORDINARY" or the anomaly's type, "arrives": bool,
+## "fall": what the decay takes from internal stability}.
+func _replay_turn(rng: RandomNumberGenerator, hunted: bool, exposed: bool, police: bool) -> Dictionary:
 	var kind := &"HUNTER"
 	if not hunted:
 		if rng.randf() < 0.12:
@@ -589,9 +638,12 @@ func _replay_turn(rng: RandomNumberGenerator, hunted: bool, exposed: bool, decay
 		arrives = rng.randf() < 0.2
 		if arrives:
 			_replay_signal(rng, true)
-	if decays:
-		rng.randi_range(1, 3)
-	return {"kind": kind, "arrives": arrives}
+	return {"kind": kind, "arrives": arrives, "fall": _replay_decay(rng, police)}
+
+
+## The last roll of every turn after turn 1.
+func _replay_decay(rng: RandomNumberGenerator, police: bool) -> int:
+	return rng.randi_range(0, 1) if police else rng.randi_range(1, 3)
 
 
 ## signals.md R4 and R9. Returns whether the signal is a civilization.
@@ -624,9 +676,11 @@ func _compare_rolls(problems: Array, state: GameState, seed_value: int) -> Dicti
 	var rng := _rng(seed_value)
 	var second := _rng(seed_value)
 	var replayed := _replay_turn(second, state.hunter_active, state.detection >= 55.0,
-			not state.secret_police_active)
+			state.secret_police_active)
 	_start(state, rng)
 	_same(problems, "seed %d: rng.state after %s" % [seed_value, replayed], rng.state, second.state)
+	_same(problems, "seed %d: internal stability after %s" % [seed_value, replayed],
+			state.internal_stability, 100 - replayed["fall"])
 	return replayed
 
 
@@ -663,10 +717,11 @@ func test_every_roll_of_a_turn() -> String:
 				var second := _rng(seed_value)
 				if second.randf() < 0.2:
 					_replay_signal(second, true)
-				if not police:
-					second.randi_range(1, 3)
+				var fall := _replay_decay(second, police)
 				_start(state, rng)
 				_same(problems, "seed %d: rng.state out of time" % seed_value, rng.state, second.state)
+				_same(problems, "seed %d: internal stability out of time" % seed_value,
+						state.internal_stability, 100 - fall)
 	for wanted in [
 		[&"ORDINARY", false], [&"ORDINARY", true], [&"GHOST_SIGNAL", false],
 		[&"SPY_PROBE", false], [&"TOMB_WORLD", false],
@@ -960,9 +1015,12 @@ func test_destroying_a_tomb_world_always_moves_the_game_on() -> String:
 		_same(problems, "lines of turn 12", _lines(state, 12),
 				[TOMB_DESTROYED, TOMB_DISASTER] if disaster else [TOMB_DESTROYED])
 		_fields(problems, "disaster %s" % disaster, state, {
-			"turn": 13, "resources": 857.0,
-			"internal_stability": 30 if disaster else 80, "game_over": false,
+			"turn": 13, "resources": 857.0, "game_over": false,
 		})
+		# The decay of the new turn takes 0 or 1.
+		var stability := 30 if disaster else 80
+		_between(problems, "disaster %s: internal stability" % disaster,
+				state.internal_stability, stability - 1, stability)
 		_same(problems, "a new signal is on the scope",
 				state.current_signal != tomb and state.active_event != tomb, true)
 	return "; ".join(problems)
@@ -1013,18 +1071,48 @@ func test_teleport_while_a_probe_waits() -> String:
 # internal_security.md T24
 func test_teleport_and_its_turn() -> String:
 	var problems := []
+	var seen := {}
 	for seed_value in range(1, 21):
 		var state := _teleport_state()
 		state.decoys = 2
 		var old := state.hunter_signal
 		_teleport(state, _rng(seed_value))
 		_fields(problems, "seed %d" % seed_value, state, {
-			"turn": 7, "resources": 607.0, "internal_stability": 60, "detection": 11.0,
+			"turn": 7, "resources": 607.0, "detection": 11.0,
 			"teleport_used": true, "hunter_active": false, "decoys": 2,
 		})
+		_between(problems, "seed %d: internal stability" % seed_value, state.internal_stability, 59, 60)
+		seen[state.internal_stability] = true
 		_same(problems, "the old Hunter is gone", state.current_signal != old, true)
 		_same(problems, "lines of turn 6", _lines(state, 6), [TELEPORTED])
 		_same(problems, "last line of turn 7", _lines(state, 7).back(), PENALTY % "1.0")
+	_same(problems, "both 59 and 60 occur", seen.size(), 2)
+	return "; ".join(problems)
+
+
+# internal_security.md T50
+func test_secret_police_slow_the_decay_from_the_next_turn() -> String:
+	var problems := []
+	var seen := {}
+	for seed_value in range(1, 201):
+		var game := Game.new(_rng(1000))
+		var state := _state()
+		state.turn = 6
+		state.detection = 10.0
+		state.internal_stability = 50
+		state.secret_police_active = false
+		game.state = state
+		var rolls := game.rng.state
+		game.establish_secret_police()
+		_same(problems, "stability once established", state.internal_stability, 70)
+		_same(problems, "rng.state once established", game.rng.state, rolls)
+		game.rng.seed = seed_value
+		_same(problems, "outcome", game.take_no_action(), &"NEXT_TURN")
+		_note(state)
+		_fields(problems, "seed %d" % seed_value, state, {"turn": 7, "detection": 10.5})
+		_between(problems, "seed %d: internal stability" % seed_value, state.internal_stability, 69, 70)
+		seen[state.internal_stability] = true
+	_same(problems, "both 69 and 70 occur", seen.size(), 2)
 	return "; ".join(problems)
 
 

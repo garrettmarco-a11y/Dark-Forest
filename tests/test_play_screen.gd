@@ -880,7 +880,22 @@ func test_t19_both_failed_strike_choices() -> String:
 
 # --- Internal security ---
 
+## The turn that the teleport starts takes 0 or 1 from the 80 it leaves.
 func test_t25_security_buttons() -> String:
+	var seen := {}
+	for teleport_seed in range(1, 21):
+		var problem := _press_security_buttons(teleport_seed, seen)
+		if problem != "":
+			return "seed %d: %s" % [teleport_seed, problem]
+	for loyalty in ["Loyalty: 80%", "Loyalty: 79%"]:
+		if not seen.has(loyalty):
+			return "never seen after the teleport: %s" % loyalty
+	return "" if seen.size() == 2 else "after the teleport: %s" % [seen.keys()]
+
+
+## Presses each button once, the teleport with the given seed, and adds the loyalty
+## shown after it to seen.
+func _press_security_buttons(teleport_seed: int, seen: Dictionary) -> String:
 	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
 		var state := fixture.state
 		_put_hunter(state)
@@ -904,12 +919,13 @@ func test_t25_security_buttons() -> String:
 				"ResourcesLabel": "Resources: 1658.0", "TurnLabel": "Turn: 1"},
 				"Turn 1: Constructed one high-energy decoy."],
 			# The new turn brings 7 resources.
-			["EmergencyTeleport", {"InternalMeter/ValueLabel": "Loyalty: 80%",
+			["EmergencyTeleport", {"DecoyStatus": "Decoys Available: 1",
 				"ResourcesLabel": "Resources: 1415.0", "TurnLabel": "Turn: 2"},
 				"Turn 1: Emergency Teleport Activated! The Hunter has lost your trail, but the massive energy expenditure has destabilized your society."],
 		]
 		for step in steps:
-			fixture.screen.generator.seed = Helpers.seed_for([RETRIEVAL_FINDS, RETRIEVAL_33])
+			fixture.screen.generator.seed = teleport_seed if step[0] == "EmergencyTeleport" \
+					else Helpers.seed_for([RETRIEVAL_FINDS, RETRIEVAL_33])
 			var problem := fixture.press(step[0])
 			if problem == "":
 				problem = fixture.compare_texts(step[1])
@@ -919,6 +935,7 @@ func test_t25_security_buttons() -> String:
 				return "%s: the log does not show its line" % step[0]
 		if fixture.screen.emergency_teleport.visible:
 			return "the used teleport is still shown"
+		seen[fixture.text("InternalMeter/ValueLabel")] = true
 		return "")
 
 

@@ -101,6 +101,11 @@ func _decay(amount: int) -> Array:
 	return [{"randi": [1, 3], "in": [amount, amount]}]
 
 
+## The decay with the secret police active. "POLICE-n" in the spec.
+func _police(amount: int) -> Array:
+	return [{"randi": [0, 1], "in": [amount, amount]}]
+
+
 func _found(amount: int) -> Array:
 	return [{"randf": [0.0, 0.6]}, {"randi": [20, 80], "in": [amount, amount]}]
 
@@ -217,7 +222,7 @@ func _first_problem(results: Array) -> String:
 
 # --- The stability step ---
 
-# T2
+# T2. The decay comes after the penalty, so detection does not depend on its roll.
 func test_penalty_table() -> String:
 	var table := {
 		100: [0.0, 0.0, 0.0, 0.0],
@@ -236,11 +241,16 @@ func test_penalty_table() -> String:
 			})
 			if absf(Security.detection_penalty(state) - penalty) > 0.0001:
 				return "stability %d, level %d: penalty %s" % [stability, level, Security.detection_penalty(state)]
-			Security.stability_step(state, RandomNumberGenerator.new())
+			var rng := RandomNumberGenerator.new()
+			rng.seed = stability + level
+			var second := RandomNumberGenerator.new()
+			second.seed = stability + level
+			Security.stability_step(state, rng)
 			if absf(state.detection - 10.0 - penalty) > 0.0001:
 				return "stability %d, level %d: detection %s" % [stability, level, state.detection]
-			if state.internal_stability != stability:
-				return "stability %d, level %d: stability changed" % [stability, level]
+			if state.internal_stability != maxi(stability - second.randi_range(0, 1), 0):
+				return "stability %d, level %d: stability is %d after the decay" \
+						% [stability, level, state.internal_stability]
 			if state.log_entries.size() != (1 if penalty > 0.0 else 0):
 				return "stability %d, level %d: logged %s" % [stability, level, state.log_entries]
 	return ""
@@ -250,37 +260,48 @@ func test_penalty_table() -> String:
 func test_penalty_line() -> String:
 	var results := []
 	for case in [[79, 0, 10.05, "0.1"], [60, 0, 11.0, "1.0"], [40, 0, 12.0, "2.0"], [40, 3, 10.5, "0.5"]]:
-		var state := _with(_state(), {
-			"secret_police_active": true, "internal_stability": case[0], "scrambler_level": case[1],
-		})
-		results.append(_step(state, {"detection": case[2]}, [PENALTY % case[3]]))
+		for fall in [0, 1]:
+			var state := _with(_state(), {
+				"secret_police_active": true, "internal_stability": case[0], "scrambler_level": case[1],
+			})
+			results.append(_step(state, {"detection": case[2], "internal_stability": case[0] - fall},
+					[PENALTY % case[3]], _police(fall)))
 	return _first_problem(results)
 
 
 # T4
 func test_penalty_stops_at_the_maximum() -> String:
-	var values := {"secret_police_active": true, "internal_stability": 60, "detection": 99.5}
-	var high := _with(_state(), values)
-	values["detection"] = 98.5
-	var problem := _first_problem([
-		_step(high, {"detection": 100.0}, [PENALTY % "1.0"]),
-		_step(_with(_state(), values), {"detection": 99.5}, [PENALTY % "1.0"]),
-	])
-	if problem == "" and high.detection != 100.0:
-		return "detection is not exactly 100"
-	return problem
+	for fall in [0, 1]:
+		var values := {"secret_police_active": true, "internal_stability": 60, "detection": 99.5}
+		var high := _with(_state(), values)
+		values["detection"] = 98.5
+		var problem := _first_problem([
+			_step(high, {"detection": 100.0, "internal_stability": 60 - fall},
+					[PENALTY % "1.0"], _police(fall)),
+			_step(_with(_state(), values), {"detection": 99.5, "internal_stability": 60 - fall},
+					[PENALTY % "1.0"], _police(fall)),
+		])
+		if problem != "":
+			return "decay %d: %s" % [fall, problem]
+		if high.detection != 100.0:
+			return "detection is not exactly 100"
+	return ""
 
 
 # T5
 func test_each_scrambler_level_is_worth_ten_stability() -> String:
 	var results := []
 	for case in [[70, 1], [60, 2], [50, 3]]:
-		var values := {
-			"secret_police_active": true, "internal_stability": case[0], "scrambler_level": case[1],
-		}
-		results.append(_step(_with(_state(), values), {}, []))
-		values["internal_stability"] -= 1
-		results.append(_step(_with(_state(), values), {"detection": 10.05}, [PENALTY % "0.1"]))
+		for fall in [0, 1]:
+			var values := {
+				"secret_police_active": true, "internal_stability": case[0], "scrambler_level": case[1],
+			}
+			results.append(_step(_with(_state(), values),
+					{"internal_stability": case[0] - fall}, [], _police(fall)))
+			values["internal_stability"] = case[0] - 1
+			results.append(_step(_with(_state(), values),
+					{"internal_stability": case[0] - 1 - fall, "detection": 10.05},
+					[PENALTY % "0.1"], _police(fall)))
 	return _first_problem(results)
 
 
@@ -310,13 +331,81 @@ func test_penalty_on_turn_1() -> String:
 
 
 # T9
-func test_secret_police_stop_the_decay() -> String:
-	var state := _with(_state(), {"secret_police_active": true})
-	for i in 50:
-		var problem := _step(state, {}, [])
-		if problem != "":
-			return "step %d: %s" % [i + 1, problem]
+func test_secret_police_slow_the_decay() -> String:
+	for seed_value in range(1, 6):
+		var state := _with(_state(), {"secret_police_active": true})
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_value
+		var second := RandomNumberGenerator.new()
+		second.seed = seed_value
+		var expected := 80
+		for i in 50:
+			Security.stability_step(state, rng)
+			expected -= second.randi_range(0, 1)
+			if state.internal_stability != expected:
+				return "seed %d, step %d: stability is %d, not %d" \
+						% [seed_value, i + 1, state.internal_stability, expected]
+		if expected < 30 or expected > 80:
+			return "seed %d: stability ends at %d" % [seed_value, expected]
+		if rng.state != second.state:
+			return "seed %d: not exactly one roll a step" % seed_value
 	return ""
+
+
+# T45, T46. _step also checks that this one roll was made.
+func test_police_decay_from_turn_2() -> String:
+	var results := []
+	for turn in [2, 6]:
+		for case in [[0, 80], [1, 79]]:
+			results.append(_step(_with(_state(), {"turn": turn, "secret_police_active": true}),
+					{"internal_stability": case[1]}, [], _police(case[0])))
+	return _first_problem(results)
+
+
+# T47. Without draws _step expects an untouched generator.
+func test_no_police_decay_on_turn_1() -> String:
+	var results := []
+	for stability in [80, 100]:
+		results.append(_step(_with(_state(), {
+			"turn": 1, "secret_police_active": true, "internal_stability": stability,
+		}), {}, []))
+	return _first_problem(results)
+
+
+# T48
+func test_police_decay_stops_at_zero() -> String:
+	return _step(_with(_state(), {"secret_police_active": true, "internal_stability": 0}),
+			{"internal_stability": 0, "detection": 14.0}, [PENALTY % "4.0"], _police(1))
+
+
+# T49
+func test_share_of_each_police_decay() -> String:
+	const TOTAL := 2000
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 22
+	var state := _with(_state(), {"secret_police_active": true})
+	var counts := {0: 0, 1: 0}
+	for i in TOTAL:
+		state.internal_stability = 100
+		Security.stability_step(state, rng)
+		var fall := 100 - state.internal_stability
+		if not counts.has(fall):
+			return "stability fell by %d" % fall
+		counts[fall] += 1
+	for fall in counts:
+		if not Helpers.share_ok(counts[fall], TOTAL, 0.5, 0.05):
+			return "falls: %s" % counts
+	return ""
+
+
+# T51
+func test_penalty_comes_before_the_police_decay() -> String:
+	var state := _with(_state(), {"secret_police_active": true})
+	return _first_problem([
+		_step(state, {"internal_stability": 79}, [], _police(1)),
+		# From 79, not from 78.
+		_step(state, {"internal_stability": 78, "detection": 10.05}, [PENALTY % "0.1"], _police(1)),
+	])
 
 
 # T10
@@ -364,12 +453,15 @@ func test_penalty_text_in_all_260_cases() -> String:
 				"secret_police_active": true, "internal_stability": highest - i, "scrambler_level": level,
 			})
 			var rng := RandomNumberGenerator.new()
-			var rng_before := rng.state
+			rng.seed = i
+			var second := RandomNumberGenerator.new()
+			second.seed = i
+			second.randi_range(0, 1)
 			Security.stability_step(state, rng)
 			if state.log_entries != [{"turn": 6, "message": PENALTY % text}]:
 				return "stability %d, level %d: logged %s, not %s" % [highest - i, level, state.log_entries, text]
-			if rng.state != rng_before:
-				return "a roll was made"
+			if rng.state != second.state:
+				return "stability %d, level %d: not exactly one roll" % [highest - i, level]
 			checked += 1
 	return "" if checked == 260 else "checked %d cases" % checked
 
