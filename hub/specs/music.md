@@ -1,0 +1,426 @@
+# Music
+
+Which track plays when, how loud it is, where the volume is kept, and what
+happens when a file is missing.
+
+Written from `hub/decisions.md` ("The title screen, the field manual and
+music"), Stage 4 in `hub/roadmap.md`, and `reference/audio_manager.py`
+(`GameAudio`). The decisions and the roadmap override the prototype.
+
+Owned by other specs, and only referred to here:
+
+- `title_screen.md`: the launch scene `scenes/app.tscn`, the volume slider, the credit on the screen, and the calls to `play_title()` and `play_gameplay()`.
+- `field_manual.md`, `main_screen.md`: the manual, and the buttons of the game-over message.
+
+Nothing under `audio/` is changed: not the tracks, their `.import` files,
+`tracks.json` or `CREDITS.md`.
+
+## What the player hears
+
+| Moment | Music |
+|---|---|
+| The game is launched | The title track, from its beginning, at the volume of the last session (55 the first time) |
+| The title track ends | The title track again |
+| Begin Monitoring | The title track stops and the first gameplay track starts |
+| A gameplay track ends | The next one in the list; after the last, the first |
+| The field manual is opened or closed, on the title screen or in a run | No change |
+| A run ends, by victory or defeat | No change: the gameplay tracks go on under the game-over message |
+| New Game on the game-over message | No change: the present track goes on where it was |
+| Main Menu on the game-over message | The gameplay track stops and the title track starts from its beginning |
+| Begin Monitoring again | The first gameplay track from its beginning, not the one that was playing last |
+| The volume slider is moved | The present track gets louder or softer at once and does not restart |
+
+With the files in the repository a run plays:
+
+1. `track_1_desolate_world.mp3`
+2. `track_2_deep_space_barrier.mp3`
+3. `track_3_crossed_stars.mp3`
+4. `track_1_desolate_world.mp3` again, and so on.
+
+There is no fade and no gap added between tracks. If a file is missing the game
+is silent and otherwise the same; the player sees no message.
+
+## Rules
+
+### R1. The parts
+
+All in `scripts/audio/`:
+
+| File | Class | Holds |
+|---|---|---|
+| `track_list.gd` | `TrackList`, a `RefCounted` | Reading the track list (R2), and which track is next (R3) |
+| `music_settings.gd` | `MusicSettings`, a `RefCounted` | Reading and writing the volume (R8, R9) |
+| `music_player.gd` | `MusicPlayer`, a `Node` | Everything else |
+
+The functions of the first two are static. They keep nothing between calls and
+play nothing.
+
+| Function | Returns |
+|---|---|
+| `TrackList.read(path: String) -> Dictionary` | `{"title": String, "gameplay": Array}`, or an empty dictionary if the list is unreadable (R2) |
+| `TrackList.next_position(tracks: Array, position: int) -> int` | R3 |
+| `MusicSettings.read_volume(path: String) -> int` | R8 |
+| `MusicSettings.write_volume(path: String, percent: int) -> bool` | true if it was written (R9) |
+
+`MusicPlayer` is not an autoload. `scenes/app.tscn` holds one, and it stays while
+the screens change. `scenes/play.tscn` holds none, so loaded by itself it is
+silent.
+
+What the game uses:
+
+| Method | Does |
+|---|---|
+| `play_title()`, `play_gameplay()` | R4 |
+| `set_volume(percent: int)`, `volume() -> int` | R7 |
+| `current_track() -> String` | The file name as it stands in the list, or `""` when silent. At volume 0 it still gives the name |
+
+What is there for tests (R10): `track_list_path`, `settings_path`,
+`output_step`, `start_number()`, `track_ended(number)`.
+
+`MusicPlayer` makes one `AudioStreamPlayer` as its child, named `Output`, on the
+`Master` bus. `play_title()` and `play_gameplay()` are called only after the
+`MusicPlayer` is in the scene tree and ready. A parent's `_ready` runs after its
+children's, so the app may call them from there.
+
+### R2. The track list
+
+`tracks.json` is an object with two keys:
+
+```
+{
+  "title": "title_robotic_dreams.mp3",
+  "gameplay": [
+    "track_1_desolate_world.mp3",
+    "track_2_deep_space_barrier.mp3",
+    "track_3_crossed_stars.mp3"
+  ]
+}
+```
+
+- `title` is one file name; `gameplay` is a list of one or more, in playing order. The files are in the same folder as the list. Other keys are ignored.
+- The list is **unreadable** if any of these is so:
+  1. there is no such file, or it cannot be opened;
+  2. it is not valid JSON (an empty file is not);
+  3. the JSON is not an object;
+  4. `title` or `gameplay` is missing;
+  5. `title` is not a string, or is an empty string;
+  6. `gameplay` is not a list, or is an empty list;
+  7. an entry of `gameplay` is not a string, or is an empty string.
+- It is good or unreadable as a whole. With a good `title` and a bad `gameplay`, the title track does not play either.
+- Whether the named files exist is not checked here, but when each is to start (R5).
+- It is read at each call of `play_title()` and `play_gameplay()`, and not when a track ends.
+
+Read it with `FileAccess` and parse it with `JSON.new().parse(text)`.
+`JSON.parse_string` writes an engine error of its own for bad JSON.
+
+### R3. The next track
+
+`next_position(tracks, position)` works on the place in the list, counted from
+0, and not on the file name:
+
+| Case | Result |
+|---|---|
+| The list is empty | -1 |
+| `position` is from 0 to the last but one | `position + 1` |
+| `position` is the last | 0 |
+| `position` is -1 (nothing played yet) | 0 |
+| `position` is below -1 or past the last | 0 |
+
+- It uses no chance: no random function, no generator, none of the game's draws. It does not change the list it is given.
+- A list of one track gives 0 each time, so that track repeats.
+- A file may be in the list more than once. `[a, b, a, c]` plays a, b, a, c, a, b, … Looking the present track up by name would find the first `a` each time and never reach `c`; that is why the place is kept.
+
+### R4. `play_title()` and `play_gameplay()`
+
+Each does this, in this order, whatever is playing:
+
+1. Read the track list (R2). If it is unreadable: log it (R6), fall silent (R5), stop here.
+2. Take the playlist: for `play_title()` the title track alone, for `play_gameplay()` the `gameplay` list.
+3. Start the track at position 0 (R5).
+
+So each call starts from the beginning of the first track. Calling
+`play_gameplay()` during the third track goes back to the first, and calling
+`play_title()` during the title track restarts it. The caller sees to it that
+New Game and the field manual make no call (`title_screen.md`).
+
+### R5. Starting a track, its end, and silence
+
+**Starting** the track at a position:
+
+1. The path is the list's folder joined with the file name.
+2. The track is **unreadable** if any of these is so: `ResourceLoader.exists(path)` is false; `load(path)` gives null; what it gives is not an `AudioStream`; its `get_length()` is 0 or less. The last would otherwise end and restart without pause.
+3. If it is unreadable: log it (R6) and fall silent. No other file is tried.
+4. Otherwise keep the position, add 1 to the start number, make this the current track, and call `output_step` with the stream.
+
+Do not look for the track with `FileAccess`: in an exported game only the
+imported form of an mp3 is there.
+
+**The end of a track.** `Output`'s `finished` signal calls
+`track_ended(start_number())`. `track_ended(number)`:
+
+1. does nothing if the music is silent;
+2. does nothing if `number` is not the present start number: the report is about a track that has since been replaced;
+3. otherwise starts the track at `next_position(playlist, position)`. For the title's playlist of one, that is the title track again.
+
+The files are imported with `loop=false`, which may not be changed, and the code
+does not set `loop` on the stream either: a looping stream never reports its
+end. Stopping `Output`, or giving it another track, does not emit `finished`.
+
+**Falling silent:** the current track becomes `""`, and `output_step` is called
+with `null`, which stops what was playing. It stays so until the next
+`play_title()` or `play_gameplay()`, which tries again from step 1 of R4. A file
+that has been put right by then plays.
+
+**`output_step`** is a `Callable` that takes one value, an `AudioStream` or
+`null`. The default gives the stream to `Output` and plays it from the
+beginning, or stops `Output` for `null`. It is the only place that calls `play()`
+or `stop()`. The current track and the start number are set before it is called.
+
+### R6. What is logged
+
+With `push_warning`, whose text begins exactly:
+
+| When | Text |
+|---|---|
+| The track list is unreadable | `Music: cannot read <path>` |
+| A track is unreadable | `Music: cannot play <path>` |
+| The volume cannot be written | `Music: cannot save the volume to <path>` |
+
+`<path>` is the full path, such as `res://audio/music/tracks.json`. A reason may
+follow it.
+
+Each path is logged once in the life of a `MusicPlayer`, however often it fails,
+also if it worked in between. Godot may add error lines of its own when it loads
+a damaged file; those are not counted. Nothing goes into the game's own log on
+the screen.
+
+### R7. The volume
+
+- A whole number from 0 to 100. `set_volume` clamps: 130 becomes 100 and -1 becomes 0.
+- The loudness is `Output.volume_db = linear_to_db(percent / 100.0)`. Mind the `100.0`: with `100` it is an integer division. This is the prototype's linear volume in decibels: 20 × log10(percent / 100).
+
+| Percent | dB |
+|---|---|
+| 100 | 0 |
+| 75 | -2.4988 |
+| 55 | -5.1927 |
+| 50 | -6.0206 |
+| 25 | -12.0412 |
+| 10 | -20 |
+| 1 | -40 |
+| 0 | `-INF` |
+
+- **0 needs no special case.** `linear_to_db(0.0)` is `-INF`, Godot accepts it, and it is exactly silent. Do not put -80 in its place, which is only very soft.
+- At 0 the track runs on, unheard. Turned up again, it is heard from where it has got to.
+
+`set_volume(percent)`, in this order: clamp; if the result is the present volume,
+stop here; keep it; set `Output.volume_db`; write it to the settings file (R9).
+It never starts, stops or restarts a track, and works when the music is silent.
+
+### R8. Reading the volume
+
+The file is `user://settings.cfg`, a `ConfigFile`:
+
+```
+[music]
+
+volume=55
+```
+
+It is read once, in `MusicPlayer._ready`, which then sets `Output.volume_db`.
+`volume()` gives the value from then on.
+
+| In the file | Volume |
+|---|---|
+| No file, or one that `ConfigFile.load` cannot read | `DEFAULT_MUSIC_VOLUME` |
+| No section `music`, or no key `volume` in it | `DEFAULT_MUSIC_VOLUME` |
+| A value that is not an int or a float: a string (also `"40"`), `true`, a list | `DEFAULT_MUSIC_VOLUME` |
+| `nan` | `DEFAULT_MUSIC_VOLUME` |
+| An int | Clamped to 0…100 |
+| A float | Clamped to 0…100, then rounded with `roundi`: 40.6 is 41, `inf` is 100 |
+
+Reading writes nothing, also when the value was clamped or replaced by the
+default. `MusicPlayer` logs nothing about it. A file that cannot be read makes Godot print an
+error of its own.
+
+### R9. Writing the volume
+
+At every change of the volume (R7), at once:
+
+1. Load the file into a `ConfigFile`. If that fails, go on with a new, empty one; do not use what a failed load left behind.
+2. Set `volume` in section `music` to the number, as an int.
+3. Save.
+
+So every other section and key is kept. Comments are not: `ConfigFile` drops
+them. If the file was unreadable, it is replaced by one that holds the volume
+only.
+
+If saving fails, it is logged (R6) and nothing else changes: the new volume
+stays in force for this session, and the next change tries again.
+
+### R10. For tests
+
+- `track_list_path`, by default `res://audio/music/tracks.json`. Its folder is where the tracks are looked for.
+- `settings_path`, by default `user://settings.cfg`.
+- `output_step`, see R5. Everything before it still happens when it is replaced, loading the stream included.
+- `start_number() -> int`: how many tracks have been started, 0 at first. It goes up at each successful start and stays when a start fails.
+- `track_ended(number)`, see R5.
+
+The first three can be set on a `MusicPlayer` before it enters the tree, also on
+the one inside an instantiated `scenes/app.tscn`. **Every test that puts a
+`MusicPlayer` or `scenes/app.tscn` in the tree sets `settings_path` first**, so
+that none reads or writes the player's settings, and replaces `output_step`,
+except T21.
+
+## Numbers
+
+| Name | Value | Where |
+|---|---|---|
+| `DEFAULT_MUSIC_VOLUME` | 55 | `scripts/sim/balance.gd`, under "for the interface" |
+| `MUSIC_VOLUME_MIN` | 0 | the same |
+| `MUSIC_VOLUME_MAX` | 100 | the same |
+| `TRACK_LIST_PATH` | `res://audio/music/tracks.json` | `music_player.gd` |
+| `SETTINGS_PATH` | `user://settings.cfg` | `music_player.gd` |
+| `SECTION`, `KEY` | `music`, `volume` | `music_settings.gd` |
+
+`tests/test_balance.gd` lists every number of `balance.gd`, so the three go there
+too.
+
+## Edge cases
+
+1. **`play_gameplay()` twice in a row:** the first track starts twice, and the second start is from its beginning. An end report from the first start is ignored although the file is the same, because the start numbers differ.
+2. **A call while the other kind plays:** the other track is replaced at once. The place in the gameplay list is not remembered.
+3. **Volume 0 at launch:** the title track runs silently, `current_track()` names it, and tracks follow each other as usual.
+4. **A late end report** from a track that has been replaced: ignored (R5).
+5. **An end report while silent:** ignored.
+6. **A track in the list twice, also twice in a row:** played at each of its places (R3).
+7. **The second gameplay track is missing:** the first plays to its end, then silence for the rest of the run. New Game does not end the silence, since it makes no call. Main Menu brings the title track.
+8. **The title track is missing:** a silent title screen. Begin Monitoring starts the gameplay tracks as usual.
+9. **The list is unreadable when a track is playing:** the call that finds this stops the track. A list that breaks without a call is not noticed; the present playlist goes on.
+10. **The first start with the slider set to 55:** no change, so no file is written. The next launch gives 55 all the same.
+11. **Dragging the slider** writes the small file at each step.
+12. **The settings file is deleted during play:** the next change makes a new one.
+
+## How to test
+
+### Setup
+
+All files are made in `user://music_test/`, which each test empties before and
+after. Below, "a player" is a new `MusicPlayer` with `track_list_path` =
+`user://music_test/tracks.json`, `settings_path` =
+`user://music_test/settings.cfg`, and an `output_step` that only **records**: the
+stream's `resource_path.get_file()`, or `-` for `null`. It is then added to the
+tree's root, and freed at the end. "End" means
+`track_ended(start_number())`.
+
+- **Good tracks** `t.tres`, `a.tres`, `b.tres`, `c.tres`: an `AudioStreamWAV` with `format` `FORMAT_8_BITS`, `mix_rate` 8000 and `data` of 800 zero bytes (0.1 seconds of silence), saved with `ResourceSaver.save`.
+- **The usual list:** `{"title":"t.tres","gameplay":["a.tres","b.tres","c.tres"]}`, written with `FileAccess`.
+- **Broken tracks:**
+
+| Name | How it is made | Why it is unreadable |
+|---|---|---|
+| `none.tres` | Not made. Use a name no test ever makes: Godot counts a file it still has in memory as existing | No file |
+| `bad.tres` | The text `not a resource` | Does not load |
+| `junk.mp3` | The text `junk` | Never imported |
+| `gradient.tres` | A saved `Gradient` | Not an `AudioStream` |
+| `zero.tres` | As a good track, with empty `data` | Length 0 |
+
+- **Broken lists,** each the whole text of `tracks.json`:
+
+| | Text | Rule |
+|---|---|---|
+| L1 | (no file) | R2.1 |
+| L2 | (an empty file) | R2.2 |
+| L3 | `{not json` | R2.2 |
+| L4 | `["t.tres"]` | R2.3 |
+| L5 | `{"gameplay":["a.tres"]}` | R2.4 |
+| L6 | `{"title":"t.tres"}` | R2.4 |
+| L7 | `{"title":5,"gameplay":["a.tres"]}` | R2.5 |
+| L8 | `{"title":"","gameplay":["a.tres"]}` | R2.5 |
+| L9 | `{"title":"t.tres","gameplay":"a.tres"}` | R2.6 |
+| L10 | `{"title":"t.tres","gameplay":[]}` | R2.6 |
+| L11 | `{"title":"t.tres","gameplay":["a.tres",5]}` | R2.7 |
+| L12 | `{"title":"t.tres","gameplay":["a.tres",""]}` | R2.7 |
+
+- **Counting warnings:** a `Logger` added with `OS.add_logger` for the length of the test, which keeps each `code` that begins with `Music: ` and has `error_type` `ERROR_TYPE_WARNING`. `tests/run_tests.gd` shows a `Logger`. Godot's own errors for `bad.tres` and a broken `settings.cfg` appear in the output and fail no test.
+
+Nothing here is up to chance, so no test needs a seed.
+
+### Tests
+
+| | Rule | Do | Expect |
+|---|---|---|---|
+| T1 | R2 | `TrackList.read("res://audio/music/tracks.json")` | Title `title_robotic_dreams.mp3`; gameplay `track_1_desolate_world.mp3`, `track_2_deep_space_barrier.mp3`, `track_3_crossed_stars.mp3`, in that order |
+| T2 | R2 | `TrackList.read` on L1 to L12; then on the usual list with a key `"x": 1` added | An empty dictionary for all twelve; the last gives `t.tres` and a, b, c |
+| T3 | R3 | `next_position` with a list of 3 at -1, 0, 1, 2, 3, -2; a list of 1 at 0; an empty list at 0 and -1 | 0, 1, 2, 0, 0, 0; 0; -1 and -1. The lists are unchanged |
+| T4 | R3 | Read the code in `scripts/audio/`, without comments and strings | No random function, no `RandomNumberGenerator`, no `pick_random` or `shuffle` |
+| T5 | R4, R5 | A player with the real track list: `play_title()`, end; `play_gameplay()`, end four times; `play_title()` | Recorded: title, title, track 1, track 2, track 3, track 1, track 2, title, by their full names. `start_number()` is 8. After each step `current_track()` is the name last recorded. No warning |
+| T6 | R4 | The usual list: `play_gameplay()`, end, `play_gameplay()`, `play_gameplay()` | a, b, a, a |
+| T7 | R4 | `play_gameplay()`, end, `play_title()`, end, `play_gameplay()` | a, b, t, t, a |
+| T8 | R5 | `play_gameplay()`; note the start number; `play_title()`; `track_ended` with the noted number; then end | After the late report: a, t, and `current_track()` is `t.tres`. After the end: a, t, t |
+| T9 | R5 | `play_gameplay()`; note the start number; `play_gameplay()`; `track_ended` with the noted number | a, a: the late report is ignored although the file is the same |
+| T10 | R3, R5 | Gameplay `["a.tres","b.tres","a.tres","c.tres"]`: `play_gameplay()`, end 5 times. Then `["a.tres","a.tres","b.tres"]`: the same with 3 | a, b, a, c, a, b. Then a, a, b, a |
+| T11 | R3, R5 | Gameplay `["a.tres"]`: `play_gameplay()`, end twice | a, a, a |
+| T12 | R5 | `play_gameplay()`, then emit `finished` on the child `Output` by hand | a, b |
+| T13 | R5, R6 | For each broken track X, a new player with the list `{"title":X,"gameplay":["a.tres",X,"b.tres"]}`: `play_title()`, `play_gameplay()`, end, end, `play_gameplay()`, `play_title()` | `-`, a, `-`, a, `-`: the second end is ignored and `b.tres` is never played. `current_track()` is `""` after each `-`. `start_number()` is 2. One warning, beginning `Music: cannot play user://music_test/X` |
+| T14 | R2, R4, R6 | For each of L1 to L12, a new player with the usual list: `play_title()`; put the broken list in its place; `play_gameplay()`, `play_title()`, end; put the usual list back; `play_gameplay()` | t, `-`, `-`, a. `current_track()` is `""` while the list is broken. One warning, beginning `Music: cannot read user://music_test/tracks.json` |
+| T15 | R7 | No settings file. `set_volume` with 100, 75, 50, 25, 10, 1, 0, 130, -1 | `volume()` is 100, 75, 50, 25, 10, 1, 0, 100, 0. `Output.volume_db` is as in R7, give or take 0.001, and `-INF` at 0. A new player with the same `settings_path`, made after each call, starts with the same volume and loudness |
+| T16 | R7 | `play_gameplay()`, `set_volume(0)`, `set_volume(80)`; then on a player that is silent because of `none.tres`, `set_volume(30)` | Only a is recorded, and `current_track()` stays `a.tres`. The silent player's volume is 30 and it stays silent |
+| T17 | R8 | A new player for each settings file: no file; an empty file; `[music]` with no `volume`; `[music]`, a new line and `volume=` followed by 30, 0, 100, 150, -5, 40.6, `inf`, `nan`, `"40"`, `true`, `abc` | `volume()` is 55, 55, 55; 30, 0, 100, 100, 0, 41, 100, 55, 55, 55, 55. `Output.volume_db` fits it. The file is the same as before, and still missing in the first case. No warning beginning `Music: ` |
+| T18 | R9 | A settings file with `other=2` in `[music]` and `x=1` in `[video]`: a player, `set_volume(33)`. Then a file with the text `[music]`, new line, `volume=abc`: a new player, `set_volume(20)` | Read with a `ConfigFile`: volume 33, other 2, x 1. Then: volume 20, and it loads without error |
+| T19 | R7, R9 | No settings file: `set_volume(55)`; then `set_volume(56)` | No file after the first; a file with 56 after the second |
+| T20 | R6, R9 | `settings_path` = `user://music_test/no_such_folder/settings.cfg`: a player, `play_gameplay()`, `set_volume(10)`, `set_volume(11)` | `volume()` is 11, `Output.volume_db` is -19.1721 give or take 0.001, `current_track()` is `a.tres`. One warning, beginning `Music: cannot save the volume to ` and the path |
+| T21 | R5, R7 | Settings file with `volume=0`; a player that keeps its own `output_step`; `play_title()`; then `output_step.call(null)` | `volume()` is 0. After `play_title()`: `Output.playing` is true, its stream's path ends in `t.tres`, `volume_db` is `-INF`, `current_track()` is `t.tres`. After the last: `Output.playing` is false. No sound: the volume is 0 and the track holds silence |
+| T22 | Numbers, R10 | Read the constants, and the two paths of a `MusicPlayer` that is not put in the tree | As in "Numbers" |
+| T23 | R4 | A game with a set seed; note `state.snapshot()` and `rng.state`; a player: `play_gameplay()`, end 3 times | Both unchanged |
+
+### Stage 4 acceptance
+
+| Line in `hub/roadmap.md`, Stage 4 | Rules | Tests |
+|---|---|---|
+| The title track plays on the title screen and repeats | R4, R5 | T5, T7. That showing the screen makes the call: `title_screen.md` |
+| Begin Monitoring starts the gameplay tracks in the order of `tracks.json`, each following the last and the list repeating | R3 to R5 | T1, T3, T5, T10, T11, T12. The call: `title_screen.md` |
+| Returning to the title screen brings the title track back | R4 | T5, T7. The call: `title_screen.md` |
+| New Game does not restart the music | R4: only a call restarts it | The absence of a call: `title_screen.md` |
+| The slider sets the loudness at once | R7 | T15, T16. That the slider calls `set_volume`: `title_screen.md` |
+| 0 is silent | R7 | T15, T21 |
+| The value is kept in `user://settings.cfg` and read back at the next launch | R8, R9 | T15, T17, T18, T19, T22 |
+| With no file it is `DEFAULT_MUSIC_VOLUME` (55) | R8 | T17, T22 |
+| A missing or unreadable track or track list never stops the game: logged once, and silent | R2, R5, R6 | T2, T13, T14 |
+| No test plays sound or waits for a track to end | R10 | All: only T21 starts playback, at volume 0 with a silent track |
+| The choice of the next track is a plain function that tests call | R3 | T3, T4 |
+| Nothing under `audio/` is changed | - | The pull request's list of files |
+
+### For a person to listen to
+
+1. Does the title track start again by itself, and is the gap bearable?
+2. Does each gameplay track follow the last? This takes a run longer than one track.
+3. Is 55 a good loudness to start with? Is the lower half of the slider useful?
+4. Is the change of track on Begin Monitoring too abrupt?
+5. Is 0 fully silent, and does the slider work while dragged, without clicks?
+
+## Differences from the prototype
+
+From `GameAudio` in `reference/audio_manager.py`, unless another place is named.
+
+1. **Gameplay tracks play in the order of the list.** The prototype picks each at random, the first included, but never the same one twice in a row (`_play_next_gameplay`). (`hub/decisions.md`: "the gameplay tracks in turn during a run"; `hub/roadmap.md`: "in the order of `audio/music/tracks.json`".)
+2. **No other file is picked for a missing one.** The prototype looks for a file with `title`, `menu` or `start` in its name, uses every other audio file as gameplay music, leaves missing files out of the list (`_load_track_list`), and plays the title track in a run with no gameplay tracks (`play_gameplay`). (`hub/roadmap.md`: "it is logged once and the game is silent".)
+3. **A list of the wrong shape is caught.** In the prototype JSON that is not an object, or a `gameplay` that is a number, raises an error nothing catches.
+4. **The track list is read at each call,** not once at the start, so that a call after a failure can succeed.
+5. **New Game does not restart the music.** The prototype's `start_new_game` in `reference/darkforest.py` calls `play_gameplay()` each time. (`hub/roadmap.md`, Stage 4.)
+6. **The volume is remembered.** The prototype starts at 0.55 each time. (`hub/decisions.md`: "The volume is remembered".)
+7. **The volume is a whole number from 0 to 100,** not a fraction from 0 to 1. The loudness is the same.
+8. **An end report belongs to one start.** The prototype hears of the end in two ways and guards with a flag (`_advancing`).
+9. **No `stop()`.** The prototype has one and never calls it.
+
+## Open questions
+
+Each has a default, which is what this spec says and what gets built.
+
+1. **Should a missing gameplay track be skipped, and the next one played?** Default: no; silence until the next call, because the roadmap says so.
+2. **Should a list with only one bad key still give the other kind of music?** Default: no; the list is good or unreadable as a whole. The owner's file is in the repository, so this can only come from a damaged copy.
+3. **Should Begin Monitoring go on where the last run's music stopped?** Default: no; it starts with the first track. In short runs the first track is therefore heard most.
+4. **Should the slider follow the ear, not the plain percentage?** Half the slider is only 6 dB softer. Default: no; the prototype's linear volume.
+5. **Should the volume be written only when the slider is let go?** Default: no; at every change, so nothing is lost if the game is closed. The file is a few lines.
+6. **Should an unreadable settings file be logged by the game?** Default: no; the volume is the default and Godot prints its own error.
+7. **Should the change between the title and the run fade?** Default: no; the owner judges by playing.
