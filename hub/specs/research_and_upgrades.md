@@ -17,6 +17,7 @@ Owned by other specs, and only referred to here:
 - `internal_security.md`: building decoys and the emergency teleport.
 - `hunters.md`: what a decoy does when a Hunter is struck.
 - `anomalies.md`: how the ghost signal reveals "Decode Ghost Signal".
+- `analyzer.md`: the frequency analyzer, what a right answer is, when an answer is refused, and the lines it logs. What a right answer does to research is here (R7).
 - `main_screen.md`: button labels, the words of the status row, layout and styling.
 
 ## What the player sees and does
@@ -29,7 +30,7 @@ Projects. Each button shows the upgrade's price in resources and its state.
 One payment, one wait, then the upgrade works:
 
 1. **Pay.** Press the button of an available upgrade. Its price is taken from resources at once and the project joins the queue.
-2. **Wait.** Projects are researched one at a time, three turns each, in the order they were queued.
+2. **Wait.** Projects are researched one at a time, three turns each, in the order they were queued. A right answer on the frequency analyzer takes one turn off the project in progress.
 3. **Own it.** When its project finishes, the upgrade is owned and works from that moment. The player does nothing more.
 
 Resources also pay for weapons and internal security, so every project is money
@@ -57,7 +58,8 @@ Queueing research does not end the turn.
 - Each log line carries the number of the turn on which it is logged.
 - **"Owned"** is the one word for an upgrade the player has. An upgrade is owned from the moment its project finishes, and not before.
 - A **project** is an upgrade that has been paid for and is not yet owned: it is in progress or waiting in the queue.
-- "The research step" is step 7 of a new turn (`turn_and_endings.md` R4).
+- "The research step" is step 7 of a new turn (`turn_and_endings.md` R4), and nothing else.
+- **"An advance"** is one pass through the steps of R7. The research step makes one, and so does a right answer on the frequency analyzer (`analyzer.md` R8). "A right answer" always means that.
 - Resources are a float and may have a fraction, as weapon costs do. They are compared with a price as they are, without rounding or tolerance.
 
 ### R2. Ids
@@ -230,33 +232,61 @@ with a Hunter on the scope. Queueing starts no turn and makes no ending check.
 (Source: `_process_turn_events`, `ResearchSystem.update_research`. Changed by
 `hub/decisions.md`, "One resource".)
 
-Research advances only in the research step: once in every new turn, after that
-turn's income and income line, and before anything to do with Hunters running out
-of time or arriving, the stability penalty and decay, and the ending check. In
-this order:
+Two things advance research, and nothing else does:
+
+- **The research step**, once in every new turn, after that turn's income and income line, and before anything to do with Hunters running out of time or arriving, the stability penalty and decay, and the ending check.
+- **A right answer on the frequency analyzer**, at once, in the middle of the turn, after the answer's own log lines (`analyzer.md` R8). This is what "takes one turn off the project in progress" means. It can happen once on a signal, and starts no turn and makes no ending check. (`hub/decisions.md`, "One resource", last point.)
+
+**Each call makes exactly one advance**, and the steps are the same for both
+callers, so the code has one function for them (`advance` in
+`scripts/sim/research.gd`). In this order:
 
 1. If nothing is in progress, stop.
 2. Add 1 to the progress.
 3. If the progress is less than `RESEARCH_COMPLETION_TURNS` (3), stop.
 4. Put the item in the owned set. Nothing is in progress now, and progress is 0.
-5. If the queue is not empty, take its first item, make it the item in progress, and **set its progress to 0**. It gains no progress this turn.
+5. If the queue is not empty, take its first item, make it the item in progress, and **set its progress to 0**. It gains nothing from this advance: the turn a right answer takes off is not passed on to it.
 6. Log `Research complete: {name}.`, with the display name of the upgrade that is now owned.
 7. If that upgrade is `DECODE_GHOST_SIGNAL`, do what R13 says.
 
-At most one project finishes on a turn. If the turn also logs its income line,
-that comes before the completion line.
+At most one project finishes on a turn, since a turn has at most two advances. If
+the turn also logs its income line, that comes before the completion line.
+
+**With nothing in progress a right answer has no effect on research**: no log
+line, and nothing is kept for a project queued later, on the same turn or
+afterwards.
+
+**An advance that does not finish the project logs nothing**, whichever caller
+made it. The turns left on the upgrade's button and the status row show it (R11).
 
 Every new turn counts, however it came about: after a strike, no action, an
 anomaly's choice, a failed-strike choice or an emergency teleport, and with a
 Hunter on the scope.
 
-**When it finishes.** For a project queued on turn `T`:
+**When it finishes, without right answers.** For a project queued on turn `T`:
 
 - With nothing in progress, it finishes at the start of turn **`T` + 3**.
 - With an item in progress, it waits. Each waiting item finishes exactly 3 turns after the one before it. So of several items queued together on turn `T` with nothing in progress, the `n`th finishes at the start of turn `T` + 3`n`.
-- Queued on the very turn another project finished, with nothing else waiting, it starts on that turn. No time is lost compared with having queued it earlier.
+- Queued on the very turn another project finished, with nothing else waiting, it starts on that turn. No time is lost compared with having queued it earlier, unless a right answer was given in between (edge case 19).
 
-**Example.** A new game, with 857.0 resources on turn 1. The player queues the
+**When it finishes, with right answers.** A project finishes on the third advance
+after it became the item in progress, whichever callers made the three. For a
+project queued on turn `T` with nothing in progress, and right answers given
+after it was queued:
+
+| Right answers on | It finishes |
+|---|---|
+| no turn | at the start of turn `T` + 3 |
+| `T` only, or `T` + 1 only | at the start of turn `T` + 2 |
+| `T` + 2 only | on turn `T` + 2, at the answer |
+| `T` and `T` + 1 | on turn **`T` + 1**, at the answer |
+| `T` and `T` + 2, or `T` + 1 and `T` + 2 | at the start of turn `T` + 2. The answer on `T` + 2 comes after that, and counts for the project then in progress, if there is one. |
+
+- **The shortest possible time** is therefore the fourth row: a project queued on turn `T`, before that turn's answer, is owned during turn `T` + 1. Its progress is 1 after the answer on `T`, 2 at the start of `T` + 1, and 3 at the answer on `T` + 1.
+- Of several items queued together on turn `T` with nothing in progress, the `n`th finishes on the 3`n`th advance from then on. If every signal from turn `T` on is answered right, the first four finish on turn `T` + 1 at the answer, at the start of `T` + 3, on `T` + 4 at the answer, and at the start of `T` + 6.
+- A turn with an anomaly or a Hunter has no right answer, because the analyzer is closed (`analyzer.md` R7).
+
+**Example without right answers.** A new game, with 857.0 resources on turn 1. The player queues the
 Relativistic Strike's Logistics (70) and then Precision (80) on turn 1, and
 Silent (200) as soon as Precision is owned. Nothing else is spent, there is no
 salvage, and income is 7.0 a turn. "Turn 1, after" is the same turn after the
@@ -277,6 +307,24 @@ player has queued both, and so on.
 | Turn 9, start | 563.0 | Silent | 2 | empty | Logistics, Precision | income |
 | Turn 10, start | 570.0 | none | 0 | empty | Logistics, Precision, Silent | income and its line; then **Silent finishes** |
 
+**The same with every signal answered right.** All five signals are ordinary ones.
+On turn 4 the player queues Silent before answering.
+
+| Moment | Resources | In progress | Progress | Queue | Owned | What happened |
+|---|---|---|---|---|---|---|
+| Turn 1, start | 857.0 | none | 0 | empty | none | |
+| Turn 1, both queued | 707.0 | Logistics | 0 | Precision | none | 70 + 80 paid; Logistics started at once |
+| Turn 1, answer | 707.0 | Logistics | 1 | Precision | none | one turn off; no research line |
+| Turn 2, start | 714.0 | Logistics | 2 | Precision | none | income |
+| Turn 2, answer | 714.0 | Precision | 0 | empty | Logistics | **Logistics finishes** (`T` + 1, the shortest possible); Precision starts and gains nothing from this answer |
+| Turn 3, start | 721.0 | Precision | 1 | empty | Logistics | income |
+| Turn 3, answer | 721.0 | Precision | 2 | empty | Logistics | one turn off; no research line |
+| Turn 4, start | 728.0 | none | 0 | empty | Logistics, Precision | income; **Precision finishes** (`T` + 3) |
+| Turn 4, Silent queued | 528.0 | Silent | 0 | empty | Logistics, Precision | 200 paid; it started at once |
+| Turn 4, answer | 528.0 | Silent | 1 | empty | Logistics, Precision | one turn off, on the turn it was queued |
+| Turn 5, start | 535.0 | Silent | 2 | empty | Logistics, Precision | income |
+| Turn 5, answer | 535.0 | none | 0 | empty | Logistics, Precision, Silent | **Silent finishes**, on turn 5 instead of turn 10 |
+
 ### R8. Effects begin on completion
 
 (`hub/decisions.md`, "One resource".)
@@ -289,9 +337,14 @@ A project that is in progress or waiting changes nothing but its own state: no
 combined value in R10, nothing in R12, no threat in R13, and it does not count as
 the prerequisite of another upgrade.
 
-Since research advances only in the research step, **an upgrade never becomes
-owned in the middle of a turn**, for example while a failed-strike choice is
-pending, unless the emergency teleport starts a new turn (edge case 6).
+**An upgrade can become owned in the middle of a turn, by a right answer and in no
+other way.** It works at once, for the signal still on the scope: costs,
+effectiveness and multipliers change while the player is deciding what to do with
+that signal, and an upgrade that needed this one can be queued.
+
+**While a failed-strike choice is pending this cannot happen**, because the
+analyzer is closed then (`analyzer.md` R7). The values the choice depends on stay
+as they are, unless the emergency teleport starts a new turn (edge case 6).
 
 ### R9
 
@@ -385,7 +438,7 @@ Beside the state, the rules return for each upgrade:
 | Prerequisite name | the display name of its prerequisite, in every state; `Basic` for `BASIC` |
 | Turns left | in state `IN_PROGRESS`: `RESEARCH_COMPLETION_TURNS` minus the progress, so 3, 2 or 1. In every other state 0, which means "does not apply" |
 
-- With 1 turn left, the project finishes in the next turn that starts.
+- With 1 turn left, the project finishes on the next advance: in the next turn that starts, or before that by a right answer. The value counts advances still needed, so a right answer lowers it at once.
 - Prices are whole numbers.
 - `AVAILABLE` means exactly that queueing would be accepted, as long as the game is not over. When the game is over the states stay as they are, and queueing is refused all the same.
 - The rules also return the item in progress, its progress (0, 1 or 2) and the queue in order without the item in progress, for the status row.
@@ -454,11 +507,12 @@ and `internal_security.md` gives its place among the other checks.
 
 - It is hidden at the start of every game. While hidden it cannot be queued and has no button.
 - One operation reveals it, by adding it to the game's revealed set (R5). `anomalies.md` says when that is called and what is logged. Revealing costs nothing, queues nothing, and does nothing if it is already revealed, whatever its state is.
-- Once revealed it stays revealed until New Game, and it is researched like any other upgrade: 50 resources, three turns.
+- Once revealed it stays revealed until New Game, and it is researched like any other upgrade: 50 resources, three turns, fewer with right answers (R7).
 - **The revealed set belongs to the game, never to the tree data.** New Game hides it again.
-- When the project finishes, straight after the completion line (R7 step 7):
+- When the project finishes, **by the research step or by a right answer**, straight after the completion line (R7 step 7):
   1. Log `The signal is a plea from a dead world, revealing the location of their destroyer. A Nemesis has been marked.`
   2. Add 1 to the threats remaining.
+- By a right answer both come at once, in the middle of the turn. No ending check is made then.
 
 Queueing it adds no threat. It has no other effect: nothing is gained and no
 Hunter appears. The added threat is only a higher number of latent threats. It
@@ -476,8 +530,9 @@ of its values and tooltips are in R3 and are not repeated here.
 | `IMPROVED_CLOAKING_DETECTION_MULTIPLIER` | 0.9 | `use_weapon` |
 | `GHOST_PROJECT_THREATS_ADDED` | 1 | `purchase_upgrade_action` |
 
-The starting resources and the income per turn are named in
-`turn_and_endings.md`.
+An advance always adds 1 to the progress; that needs no constant. The starting
+resources and the income per turn are named in `turn_and_endings.md`. The lines of
+a right answer itself are in `analyzer.md`.
 
 Log lines:
 
@@ -496,22 +551,29 @@ Log lines:
 2. **Queued twice.** The second attempt is refused by R6 check 5 and costs nothing. In the prototype only the disabled button prevents a second payment.
 3. **Exact amounts.** Resources of exactly the price are enough and leave 0.0. That is not an ending, which needs resources below 0 (`turn_and_endings.md` R6). Resources a fraction below the price are not enough, even if a rounded display shows the full price.
 4. **Queueing can never bring resources below zero**, since the price is checked first.
-5. **A prerequisite in progress**, even with 1 turn left, still blocks the next upgrade. The three upgrades of one line therefore take at least 9 turns, and the player must queue the next one on the turn the last one finishes to lose no time.
+5. **A prerequisite in progress**, even with 1 turn left, still blocks the next upgrade. The three upgrades of one line therefore take 9 advances: 9 turns without right answers, and at the least 4, when every signal is answered right (the second example of R7). The player must queue the next one on the turn the last one finishes, and before that turn's answer if it is still to come, to lose no time.
 6. **A failed-strike choice is pending.**
    - The player may queue research. That gives no upgrade in time for this choice, and it can leave too little for the emergency collapse. Wait It Out is always possible (`weapons.md`).
+   - A right answer cannot finish a project now, since the analyzer is closed (`CHOICE_PENDING`). One given before the strike can have done so, and the choice then uses that upgrade.
    - The one way an upgrade becomes owned with the choice still pending is the emergency teleport: it starts a new turn, whose research step may finish a project. The choice then applies to the new signal, and the emergency collapse uses the new upgrade.
 7. **Effectiveness above 100.** The sum is cut to 100, so a bonus is partly or wholly wasted on an easy target. The Dimensional Collapse starts at 100, so its bonus matters only against powerful or advanced targets.
 8. **A hive mind and the Quantum Spy.** The target's effectiveness is 0 and the bonus is added after that, so in the prototype Advanced makes it 10 and Singularity 30, and the spy is no longer refused. What to do about it is for `weapons.md`.
 9. **Small detection rolls can round away part of an upgrade.** The fraction is dropped after all multipliers, so a base of 10 with Cloaked and with Cloaked plus Cloaking gives 7 and 6.
-10. **A project finishes on the turn the game ends.** The research step comes before the ending check, so the upgrade is owned and its completion line is logged just before the ending. It can no longer be used.
-11. **Emergency Teleport finishes on the turn the Hunter runs out of time.** The research step comes before the Hunter's success, but the player gets no chance to act in between. The game ends as "Detected".
+10. **A project finishes on the turn the game ends.** The research step comes before the ending check, so the upgrade is owned and its completion line is logged just before the ending. It can no longer be used. A project finished by a right answer is different: no ending check is made, so the game goes on and the upgrade can be used on that same turn, even with detection already at 100.
+11. **Emergency Teleport finishes on the turn the Hunter runs out of time.** The research step comes before the Hunter's success, but the player gets no chance to act in between. The game ends as "Detected". A right answer cannot bring the project forward while the Hunter is active, since the Hunter is then on the scope and the analyzer is closed. Only answers given before it arrived can.
 12. **Projects still unfinished when the game ends** are lost, with what was paid for them.
 13. **The ghost signal appears again** after its project is revealed, queued, in progress or owned. Its state does not change.
-14. **The ghost project finishes in the turn that follows the destruction of the last threat.** The strike brings threats remaining to 0, and the ending is judged only at the end of the next turn's processing. The research step of that turn comes first, so threats go from 0 to 1 and **the run is not won on that turn**. It goes on until another threat is destroyed, and any other ending that applies on that turn takes effect. This is the default; see Open questions, 2.
-15. **The ghost project cannot be used to undo a victory on purpose after the fact.** The strike that destroys the last threat leads straight into the next turn, with no moment to queue anything. Only a project already at 1 turn left has the effect of edge case 14.
+14. **The ghost project finishes in the turn that follows the destruction of the last threat.** The strike brings threats remaining to 0, and the ending is judged only at the end of the next turn's processing. The research step of that turn comes first, so threats go from 0 to 1 and **the run is not won on that turn**. It goes on until another threat is destroyed, and any other ending that applies on that turn takes effect. This is the default; see Open questions, 2. A right answer on the last threat's own signal, before the strike, counts too:
+    - with 2 turns left it leaves 1, so the project finishes in the turn after the strike, as above;
+    - with 1 turn left the project finishes at once and threats go from 1 to 2, so the strike leaves 1 and the run goes on.
+15. **The ghost project cannot be used to undo a victory on purpose after the fact.** The strike that destroys the last threat leads straight into the next turn, with no moment to queue anything or to answer on the analyzer. Only a project already at 1 turn left when the strike is made has the effect of edge case 14.
 16. **Tooltips that promise more than the rules do.** "Sharper intel", "improved survey intel", "deep recon intel" and "elite suppression" match nothing in the prototype. Keep the words; add no effect.
 17. **Improved Cloaking says "offensive actions"** but applies to reconnaissance too.
 18. **An empty Special Projects category.** While the ghost project is hidden the category has nothing to show. `main_screen.md` decides what the screen does.
+19. **A project queued and moved on in the same turn.** Queued with nothing in progress and followed by a right answer, it has progress 1 before the turn ends. The other way round, the answer is worth nothing to it: nothing was in progress, and nothing is kept. This holds as well on a turn that began with another project finishing. If something else is in progress, the answer counts for that, and the new project waits at the end of the queue.
+20. **A prerequisite becomes owned in the middle of a turn.** After a right answer finishes Precision, Silent can be queued at once, on the same turn and the same signal. It starts with progress 0 if nothing was waiting. The answer has been used, so its first advance is the next turn's.
+21. **Two advances on one turn.** The research step can finish one project at the start of a turn and a right answer can then move the next one from 0 to 1. A project that starts with progress 0 at the start of a turn cannot finish on that turn.
+22. **A wrong or a refused answer** does nothing to research, whatever the progress. A second right answer on one signal is refused (`ALREADY_VERIFIED`), so a signal is never worth more than one advance.
 
 ## How to test
 
@@ -519,15 +581,24 @@ Requirements this puts on the build: a test can start a game with its own `rng`;
 set resources, turn number, detection and threats remaining; set the item in
 progress, its progress and the queue; put an upgrade directly into the owned or
 revealed set; put a signal on the scope with every field set; make the research
-step alone; start the next turn directly; and read all the state in R5, the state
+step alone; submit an answer on the analyzer; start the next turn directly; and read all the state in R5, the state
 and values of R11, the combined values of R10, the reason for a refusal and the
 log lines with their turn numbers. No scene is needed.
 
 **How an upgrade comes to be owned in a test.** Tests marked **D** may put
 upgrades directly into the owned set. In all others an upgrade becomes owned only
-through the research step. Any test but T11, T12 and T13 may set the item in
-progress and its progress directly, for example to 2 so that the next research
-step finishes it.
+through an advance: the research step, or in T43 to T55 a right answer where the
+test says so. Any test but T11, T12, T13, T49 and T50 may set the item in progress
+and its progress directly, for example to 2 so that the next advance finishes it.
+
+**Right answers.** T43 to T55 submit the answer through the game's own action. The
+signal is **M** of `analyzer.md`, "How to test": an ordinary signal, civilization,
+`MATHEMATICAL`, so `MATHEMATICAL` is right and `SIMPLE` is wrong. Unless stated
+otherwise the state is turn 6, detection 20, resources 500, threats remaining 10,
+2 attempts left, not verified, nothing owned. "The answer's lines" are its two log
+lines, `Decipher success. ...` and `Verified technosignature ...`. Where a test
+answers on several turns, it starts each turn directly with detection 0 and then
+puts M on the scope with no anomaly waiting, so that no seed matters.
 
 **Chance.** Nothing here uses it, so no seed has to be searched for unless a test
 says so. Where a test starts turns, use a fixed seed, start each turn directly,
@@ -583,11 +654,34 @@ revealed set and threats remaining.
 | T40 | Edge cases 10, 11 (D for the prerequisites only) | Turn 12, a Hunter active with 1 turn left, Emergency Teleport at progress 2, resources 850; start a turn; then try the teleport | On turn 13: Emergency Teleport owned; its completion line, then the Hunter's success line, then the ending "Detected", in this order, though other lines may come between. The teleport is refused. |
 | T41 | R8, edge case 6 (D for Emergency Teleport and its prerequisites) | A failed-strike choice pending, a Hunter active, resources 850, Dimensional Void at progress 2; use the teleport, with a seed found by result (`turn_and_endings.md`, "How to test") so that an ordinary signal comes | The choice is still pending; Void is owned; the Dimensional Collapse has an effectiveness bonus of 12 and a stability multiplier of 0.85 |
 | T42 | R6 | One item in progress and two in the queue; end the game by setting threats remaining to 0 and making the ending check alone | Resources unchanged: nothing is refunded |
+| T43 | R7, R11 | Strike Precision in progress with progress 0, then in a fresh game with 1; each with an empty queue and with Strike Logistics and Spy Logistics waiting; right answer | Progress 1, then 2; turns left 2, then 1; Precision not owned; the queue as before. The log gains the answer's lines and nothing else. Resources, turn number, threats and `rng.state` unchanged. |
+| T44 | R7, R8 | **The project's last turn.** Strike Precision in progress with progress 2; right answer. Once with an empty queue, once with Strike Logistics and Spy Logistics waiting. | Precision `OWNED` at once. Empty queue: nothing in progress, progress 0. Otherwise: Strike Logistics in progress with progress 0 and 3 turns left, the queue is Spy Logistics only. The log gains the answer's lines, then `Research complete: Precision.`, all of turn 6, and nothing else. Resources, turn number, threats and `rng.state` unchanged. |
+| T45 | R7 | **No project in progress.** Right answer; then queue Strike Logistics on the same turn; then start turns 7, 8 and 9 | After the answer: nothing in progress, progress 0, queue and owned set empty, resources 500, threats 10, only the answer's lines. After queueing: progress 0. Then 1, 2, and owned on turn 9: nothing was kept. |
+| T46 | R13 | Ghost project revealed, in progress with progress 1, Strike Logistics waiting; right answer. In a fresh game the same with progress 2. | From 1: progress 2, threats 10, no research line. From 2: threats 11 at once, turn still 6, the ghost project owned, Strike Logistics in progress with progress 0; the answer's lines, `Research complete: Decode Ghost Signal.`, the Nemesis line, in that order; no Hunter; game not over. |
+| T47 | R8 | M with distance 50, Strike Logistics in progress with progress 2; read the strike's cost, give the right answer, read it again. In a fresh game the same with progress 1. | 80.0, then 65.6 (tolerance 0.0001), with the same signal on the scope and the turn still 6. From progress 1: 80.0 both times. |
+| T48 | R7, edge case 19 | (a) Queue Strike Logistics, then right answer. (b) Strike Precision at progress 2; start turn 7, which finishes it; queue Strike Logistics, then right answer. (c) As (b), but the answer before the queueing. (d) Strike Precision at progress 1; queue Strike Logistics, then right answer. | Logistics has progress (a) 1, (b) 1, (c) 0. (d) Precision has progress 2, Logistics waits. |
+| T49 | R7 | Fresh games: queue Strike Logistics on turn 5 and start turns up to 8, with right answers on (a) no turn, (b) 5, (c) 6, (d) 7, (e) 5 and 6, (f) 5 and 7, (g) 6 and 7, (h) 5, before queueing. Then (i): queue the four Logistics on turn 5 with resources 850 and answer right on every turn from 5 to 11. | Owned (a) at the start of turn 8, (b) and (c) at the start of 7, (d) on 7 at the answer, not before, (e) on 6 at the answer, not before, (f) and (g) at the start of 7, (h) at the start of 8. (i) The first on turn 6 at the answer, the second at the start of 8, the third on 9 at the answer, the fourth at the start of 11. |
+| T50 | R7 | The second example in R7, from a new game to turn 5, M put on the scope on every turn | Every row of the table: resources, item in progress, progress, queue, owned set. Completion lines on turns 2, 4 and 5, word for word, and no other research line but the three `Queued research: ...`. |
+| T51 | R6, R8, edge case 20 | Strike Precision in progress with progress 2; try to queue Strike Silent; right answer; try again | Refused, `PREREQUISITE_NOT_OWNED`. After the answer Silent is `AVAILABLE`; it is accepted, resources 300, in progress with progress 0, the turn still 6. |
+| T52 | R7, edge case 22 | Strike Precision in progress with progress 0: a wrong answer, a right one, and the right one again. In a fresh game, progress 2 and two wrong answers. | Progress 0, 1, 1, the last answer refused with `ALREADY_VERIFIED`. In the second game progress 2, not owned. |
+| T53 | R7 | For each of the 16 upgrades in progress (the ghost project revealed), with progress 0, 1 and 2, and one other in the queue: in one game make the research step alone, in another give a right answer | The same item in progress, progress, queue, owned set, revealed set, threats remaining and resources in both; the same log lines, apart from the answer's lines, which come first |
+| T54 | R8, edge case 6 | A failed-strike choice pending, Dimensional Void in progress with progress 2; submit the right answer; then choose Wait It Out and let the turn start | Refused, `CHOICE_PENDING`: progress 2, Void not owned, the choice still pending, no log line. Then Void is owned on turn 7, by the research step. |
+| T55 | Edge case 14 | As the first game of T38, the signal `MATHEMATICAL`, threats remaining 1, the ghost project's progress (a) 1, (b) 2, (c) 0; right answer, then strike, and let the turn start | (a) After the answer threats 1; turn 13, not over, threats 1, the Nemesis line on turn 13. (b) After the answer threats 2, the Nemesis line on turn 12; turn 13, not over, threats 1. (c) Over on turn 13, Mission Complete, the project not owned. |
+
+The Stage 2 acceptance line of `hub/roadmap.md` on a right answer, as far as it
+concerns research:
+
+| Acceptance | Tests |
+|---|---|
+| One turn comes off the project in progress | T43, T48, T49, T50, T53 |
+| It finishes at once if that was its last turn | T44, T46, T47, T51 |
+| With no project in progress there is no research effect | T45 |
+| Nothing else changes | T43, T44, T45 |
 
 ## Differences from the prototype
 
 1. **Research is paid for in resources, once, and a finished project is owned** (R3 to R8, R11, R13). This replaces the prototype's research economy: its payments, its income, the step between finishing a project and having the upgrade, and the log lines and tooltip lines that went with them. (`hub/decisions.md`, "One resource".)
-2. **The ghost project adds its threat when the project finishes**, in the research step of a turn (R13). (The same decision; `hub/roadmap.md`, Stage 1b.)
+2. **The ghost project adds its threat when the project finishes**, in the research step of a turn or by a right answer (R13). (The same decision; `hub/roadmap.md`, Stage 1b.)
 3. **What is revealed belongs to the game** (R5, R13). (`hub/decisions.md`, "Special projects are per game".) The prototype keeps the flag in the class-level tree. The copy in `reference/` does set the flag back in `_init_game_state`, so a plain New Game there already hides the project again; the shared table is still wrong, since one game changes another's (T33).
 4. **Every condition is a rule that refuses the action**, not the state of a button (R6, R11). (`hub/decisions.md`, "Rules and interface are separate".)
 5. **Nothing can be queued once the game is over.** The prototype's functions do not check. (`hub/decisions.md`, "An ending stops the game".)
@@ -596,6 +690,7 @@ revealed set and threats remaining.
 8. **Plain values instead of HTML.** (`hub/decisions.md`, "Rules never return markup".)
 9. **An item in progress and a waiting one have different states** (R11). The prototype shows both alike. (`hub/roadmap.md`, Stage 1b.)
 10. **Progress is 0 when nothing is in progress.** The prototype leaves it at 3 after the last item, where nothing reads it.
+11. **A right answer on the analyzer takes one turn off the project in progress** (R7), and an upgrade can become owned in the middle of a turn that way. The prototype's reward for a right answer belongs to the research economy that is gone, and moves no project on (`_on_decipher_guess`). (`hub/decisions.md`, "One resource" and "The scope and the frequency analyzer".)
 
 ## Open questions
 
@@ -608,3 +703,4 @@ Each has a default, which is what this spec says and what gets built.
 5. **Should the tooltips stop promising better intel and "suppression"** that the rules do not have? Default: keep the words.
 6. **Are the new tooltip words right?** The decision gives none. Default: `Price: {price} resources`, `(when owned)`, and the statuses "Owned", "Queued" and "Insufficient resources" (R11). Nothing shows them yet.
 7. **`hub/decisions.md` says the ghost project stays revealed in the prototype's next game**, while the copy in `reference/` resets it (Differences, 3). Default: build what the decision asks for. The result is the same either way.
+8. **Should a turn taken off a project be logged?** Default: no. The answer's own lines say it was right, and the turns left on the button and the status row show the rest. A project that finishes has its completion line as always.
