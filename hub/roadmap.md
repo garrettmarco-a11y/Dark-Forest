@@ -49,7 +49,7 @@ Out of scope for Stage 1: the animated scope, the frequency analyzer, the title
 screen, music, the console styling, tooltips beyond cost and effectiveness, and
 any rule the prototype does not have other than those in `hub/decisions.md`.
 
-## Stage 1b: one resource (current)
+## Stage 1b: one resource (finished 2026-12-25)
 
 **Goal:** resources are the only currency. Research points and upgrade points
 are gone, research is paid for in resources, and a finished project is owned
@@ -81,9 +81,44 @@ Acceptance:
 Out of scope for Stage 1b: any other change to numbers, the oddities listed in
 `hub/decisions.md`, the scope, the analyzer, presentation.
 
+## Stage 2: the scope and the frequency analyzer (current)
+
+**Goal:** the modulation family becomes something the player reads from an
+animated scope and commits to on a frequency analyzer, and the analyzer, the
+Stealth Probe and the Quantum Spy each reveal a different thing. The rules are
+in `hub/decisions.md`, "The scope and the frequency analyzer" and
+"Reconnaissance and the intel readout". `reference/scope_widget.py` and
+`reference/decipher_minigame.py` are the source for shapes, colours, profiles
+and wording wherever the decisions do not say otherwise.
+
+Order of work:
+
+1. **Specs first.** A new `scope.md` (the trace and its themes) and a new `analyzer.md` (the spectrum, the guesses, the rewards). Then revise `signals.md` (the readout no longer names the modulation), `reconnaissance.md` (what each weapon reveals), `turn_and_endings.md` (the analyzer's state is reset each turn; a wrong guess can end the game), `research_and_upgrades.md` (a turn taken off the project in progress) and `main_screen.md` (where the scope, the analyzer button and the analyzer panel sit).
+2. **The rules**, under `scripts/sim/`: the analyzer's state, spectrum, guesses and rewards; the changed readout; the changed intel.
+3. **The trace maths**, as functions with no drawing in them, so that tests can call them: the trace height for a modulation, a Doppler phase, a seed, a position and a time; the theme (trace colour, wash, label, scroll speed) for a phase or a Hunter.
+4. **The drawing and the screen:** the scope at the top of the Signal Analysis panel; the "Open Frequency Analyzer" button; the analyzer panel with ten bars, six answers, the attempts left and a close button.
+
+Acceptance:
+
+- The readout does not name the modulation family anywhere until the analyzer has verified it. It shows `Modulation family: unresolved` instead. A test checks every modulation.
+- The scope's trace colour, wash and label depend on the Doppler phase only, or on the Hunter alert. No colour on the scope depends on the modulation. A test checks the theme for every phase and modulation.
+- The trace height function gives the six shapes of the prototype. Tests fix a few values of each and show that the six differ from one another.
+- The spectrum for a signal and an attempt is the same every time it is asked for, differs between the first and second attempt, and uses none of the game's own random draws: every seeded test from earlier stages still passes unchanged.
+- Noise follows the decision's formula. A test reads its ends (distance 1 and distance 100).
+- A right answer: the modulation and the technosignature are added to the readout and stay until the next signal; one turn comes off the research project in progress, which finishes at once if that was its last turn; nothing else changes. With no project in progress there is no research effect.
+- A wrong answer: one attempt fewer, detection up by `DECIPHER_FAIL_DETECTION`, and the game ends as Detected if that reaches the limit. After the second wrong answer the analyzer is closed for that signal.
+- The analyzer cannot be used on an anomaly or a Hunter, while a failed-strike choice is pending, or after the game is over. Using it never starts a new turn. Each new signal resets it.
+- A successful Stealth Probe adds the threat profile to the readout. A successful Quantum Spy adds the threat profile and the traits. Neither adds the origin, the modulation or the technosignature. Their costs, odds, detection and once-per-signal rule are unchanged.
+- A test plays the analyzer with a reader that picks the nearest profile, over 2,000 signals at each of distance 1, 50 and 100, and prints the share it gets right. It asserts only that the share at distance 1 is at least 99% and the share at distance 100 is below it.
+- The game still launches into `scenes/play.tscn`, and the layout scene alone still shows no sample values.
+- Both blocks of the balance check are still printed. Neither policy uses the analyzer.
+
+**For the owner to judge by playing, not for a test:** whether the six shapes can be told apart at a glance; whether the scope reads well at the window's smallest size; whether far signals feel uncertain and not unfair; whether the analyzer is worth opening.
+
+Out of scope for Stage 2: music, the title screen, console styling, any change to strikes, research prices or internal security, and the oddities listed in `hub/decisions.md`.
+
 ## Later stages
 
-- **Stage 2: the scope and the frequency analyzer.** The animated trace and the spectrum puzzle, with the analyzer's rules (two attempts a signal, detection for a wrong guess; verified intel for a right one, and one turn off the research project in progress). The owner playtests this stage before anything builds on it.
 - **Stage 3: presentation.** Title screen, music, console styling, game-over overlay.
 - **Stage 4: first changes after the playtest.** Whatever the owner's playtest of Stages 1 to 3 turns up, including the oddities listed in `hub/decisions.md`.
 - **After that:** the galactic map; civilizations that develop and react; more technologies; diplomacy; crisis events; lore and endings.

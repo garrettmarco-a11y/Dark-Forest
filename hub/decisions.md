@@ -36,7 +36,7 @@ which a successful probe or spy counts as a kill.
 - **The Stealth Probe and the Quantum Spy gather intelligence and nothing else.** They never neutralize a target, never change the number of threats remaining, and grant no salvage.
 - **Using one does not end the turn.** The same signal stays on the scope and the player may then use the other, strike, or take no action. Each of the two may be used once on a signal.
 - **Cost, effectiveness and detection are as in the prototype:** the resources are spent, the roll is made against effectiveness, and detection rises by the prototype's rules for that weapon.
-- **On success, intel is added to the readout** and stays there for as long as that signal is on the scope. A Stealth Probe reveals the true origin class, the true modulation family, and whether a technosignature is present. A Quantum Spy reveals all of that plus the threat profile (hostile indicators or none) and the traits. If both have been used, both blocks are shown. If only the probe has been used, the readout suggests the Quantum Spy for the threat profile.
+- **On success, intel is added to the readout** and stays there for as long as that signal is on the scope. A Stealth Probe reveals the threat profile (hostile indicators or none). A Quantum Spy reveals the threat profile and the traits. Neither reveals the origin, the modulation or the technosignature. If both have been used, both blocks are shown. If only the probe has been used, the readout suggests the Quantum Spy for the traits. (Changed by the owner on 2026-12-26 for Stage 2; before that the probe revealed origin, modulation and technosignature, which the readout already showed.)
 - **On failure, nothing is learned** and that weapon is spent for this signal. If the target is a threat, detection rises by 20 as for any failed action in the prototype. There is no emergency-collapse choice; that follows a failed strike only.
 - **Intel is cleared when the next signal arrives.**
 - **Signatures are catalogued by reconnaissance** as by any other action.
@@ -56,14 +56,31 @@ the prototype's research economy from Stage 1b on.
 - **Resource income and salvage are unchanged.**
 - **The balance check also plays a "sensible" policy**, so that each stage shows how a player who uses the systems fares. In addition to the fixed policy's rules, before acting on a signal it: establishes the secret police when it has 150 plus 200 in hand; raises the scramblers by a level when internal stability is below 80 and it has 75 plus 200 in hand; and queues the first upgrade it does not own or have queued from this list when it has the price plus 200 in hand: Relativistic Precision, Relativistic Logistics, Improved Cloaking, Relativistic Silent, Dimensional Logistics, Dimensional Void, Advanced Decoys.
 - **Why these prices.** Simulated on the Stage 1 build over 400 games with that policy: with three currencies it won 36.5% of games and owned 2.4 upgrades; with one resource at these prices, 45.0% and 3.1 upgrades. Spending everything won 41.5% and keeping 400 in hand won 37.0%, so both too little and too much research cost games. At one and a half times these prices the three were 37.2%, 36.2% and 34.2%, which is too flat to be a decision. These figures are orientation, not targets.
-- **For Stage 2:** a right answer on the frequency analyzer takes one turn off the project in progress, in place of research points.
+- **The frequency analyzer** (Stage 2): a right answer takes one turn off the project in progress, in place of research points.
+
+## The scope and the frequency analyzer
+
+Decided by the owner on 2026-12-26 for Stage 2. In the prototype the analyzer
+had no puzzle: the readout printed the modulation, the scope coloured its trace
+by modulation, the spectrum was never ambiguous, and a right answer gave for
+nothing everything a Quantum Spy gives.
+
+- **The modulation is read, not told.** The readout shows `Modulation family: unresolved` until the analyzer has verified it. Nothing else in the readout, the log or a tooltip names the modulation of the signal on the scope before then.
+- **The scope shows modulation by shape and Doppler by colour.** The six trace shapes are the prototype's (`_wave_y` in `reference/scope_widget.py`). The trace colour, the background wash, the label and the scroll come from the Doppler phase, with the prototype's four themes. A Hunter shows the prototype's red alert theme. An anomaly, or no signal, shows standby. The prototype's colours by modulation are not used, on the scope or on the analyzer's answer buttons.
+- **Each source of intelligence tells a different thing.** The analyzer: the modulation, and whether a technosignature is present. The Stealth Probe: the threat profile. The Quantum Spy: the threat profile and the traits.
+- **The analyzer is free, and a mistake is dangerous.** It costs no resources. Two attempts a signal. A wrong answer costs an attempt and raises detection by `DECIPHER_FAIL_DETECTION` (10). It does not end the turn.
+- **A right answer** adds `Verified modulation` and `Technosignature` (confirmed, artificial origin; or not detected, natural) to the readout until the next signal, and takes one turn off the research project in progress. It gives no resources.
+- **The spectrum** has ten bands. Each band is the modulation's profile value (the prototype's `_PROFILES`) plus a whole number drawn evenly from minus A to plus A, held between 5 and 100, and the ten are then divided by the largest. The second attempt shows a fresh draw.
+- **Distant signals are noisier.** A = 12 + (distance × 3) ÷ 10, rounded down: 12 at distance 1, 42 at distance 100. The prototype used 12 everywhere. Tested with a reader that picks the nearest profile: 100% right at 12, about 99% at 20, 91% at 30, 82% at 40. Natural noise and complex beat are the pair that gets confused, which is the pair that separates a rock from a civilization.
+- **The analyzer and the scope use none of the game's random draws.** Their seeds are worked out from the signal's own values (and the attempt number, for the spectrum) by plain arithmetic and feed a generator of their own. Adding them must not change the outcome of any seeded game or test.
+- **Where it is closed:** on an anomaly, on a Hunter, while a failed-strike choice is pending, after the game is over, after a right answer, and after two wrong ones.
+- **Only the owner can judge the look.** Tests cover the rules, the spectrum and the trace maths. How the scope and the analyzer look and feel is settled by the owner's playtest before Stage 3 builds on them.
 
 ## Oddities kept for now
 
 Things in the prototype that look unintended. Stage 1 rebuilds them as they are;
 the owner decides after playing (Stage 4).
 
-- The text readout names the modulation family outright, which gives away the answer to the frequency analyzer.
 - A decoy "saves" the player only when a strike on the Hunter succeeds, and the Hunter then stays.
 - Stability decays every turn until the secret police are bought, and no longer decays by itself afterwards.
 - The "resources exhausted" ending needs resources below zero, and every purchase is refused when it cannot be afforded, so ordinary play appears unable to reach it.
