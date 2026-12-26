@@ -1,0 +1,9 @@
+{
+  "title": "dstechnician-robotic-dreams-title_music.mp3",
+  "gameplay": [
+    "dstechnician-desolate-world-track_1.mp3",
+    "dstechnician-deep-space-barrier-track_2.mp3",
+    "dstechnician-crossed-stars-track_3.mp3"
+  ],
+  "_comment": "Edit filenames to match your files in this folder. The title track plays on the start screen; gameplay tracks rotate during a run."
+}

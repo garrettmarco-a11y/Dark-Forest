@@ -1,0 +1,67 @@
+class_name SignalData
+extends RefCounted
+## Whatever is on the scope: an ordinary signal, a Hunter or an anomaly.
+## Plain data (signals.md R2). Fields are set by whoever creates it; nothing here
+## uses chance, and no method changes a field.
+
+var is_hunter: bool = false
+## True for an anomaly.
+var is_event: bool = false
+var threat_level: int = 0
+var phase: StringName = &""
+var source: StringName = &""
+var signal_type: StringName = &""
+## In light years.
+var distance: int = 0
+## Trait ids without repeats, in the order they were added.
+var traits: Array[StringName] = []
+var is_civilization: bool = false
+var is_threat: bool = false
+var is_powerful: bool = false
+var range_error: int = 0
+var confidence: StringName = &""
+## &"" unless this is an anomaly.
+var anomaly_type: StringName = &""
+## The stage of an anomaly.
+var stage: int = 0
+
+
+## Whether an ordinary signal with this source and type is a civilization
+## (signals.md R6).
+static func is_civilization_for(source_id: StringName, signal_type_id: StringName) -> bool:
+	return source_id == Ids.HABITABLE_PLANET and (
+		signal_type_id == Ids.COMPLEX
+		or signal_type_id == Ids.MATHEMATICAL
+		or signal_type_id == Ids.BROADCAST
+	)
+
+
+## The signature the archive uses (signals.md R10). A new array each time, so it
+## is safe as a dictionary key; arrays are compared by value.
+func signature() -> Array:
+	return [phase, source, signal_type]
+
+
+func has_trait(id: StringName) -> bool:
+	return traits.has(id)
+
+
+## Every field by name. The result does not follow later changes to the signal.
+func to_dict() -> Dictionary:
+	return {
+		"is_hunter": is_hunter,
+		"is_event": is_event,
+		"threat_level": threat_level,
+		"phase": phase,
+		"source": source,
+		"signal_type": signal_type,
+		"distance": distance,
+		"traits": traits.duplicate(),
+		"is_civilization": is_civilization,
+		"is_threat": is_threat,
+		"is_powerful": is_powerful,
+		"range_error": range_error,
+		"confidence": confidence,
+		"anomaly_type": anomaly_type,
+		"stage": stage,
+	}

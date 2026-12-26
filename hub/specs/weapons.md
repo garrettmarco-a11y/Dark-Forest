@@ -1,0 +1,731 @@
+# Weapons, strikes and the failed-strike choice
+
+What each weapon costs, how likely it is to work and how much it exposes the
+post; what happens, step by step, when the player strikes; and the choice that
+follows a missed strike.
+
+Written from `reference/darkforest.py`; "Source" lines name the function each
+rule was read from. `hub/decisions.md` overrides the prototype.
+
+Owned by other specs, and only referred to here:
+
+- `signals.md`: the signal's fields, what is a civilization, a threat, powerful.
+- `archive.md`: the archive, and taking no action.
+- `reconnaissance.md`: what a Stealth Probe or Quantum Spy does on success or failure.
+- `research_and_upgrades.md`: upgrade data, prices, queueing research, and when an upgrade becomes owned.
+- `hunters.md`: the result of hitting a Hunter.
+- `anomalies.md`: ghost signal, spy probe, tomb world.
+- `internal_security.md`: internal stability, decoys, the emergency teleport.
+- `turn_and_endings.md`: starting a turn, the ending check and its order.
+- `analyzer.md`: the frequency analyzer, its answers and its refusals.
+
+## What the player sees and does
+
+With an ordinary signal or a Hunter on the scope, the player has five actions:
+Do Nothing (`archive.md`) and four weapons. Each weapon shows its cost and
+effectiveness before it is used.
+
+| Weapon | For | Base cost | Base effectiveness |
+|---|---|---|---|
+| Stealth Probe | reconnaissance | 60 | 60% |
+| Quantum Spy | reconnaissance | 102 | 80% |
+| Relativistic Strike | killing | 40 | 90% |
+| Dimensional Collapse | killing, at the price of universe stability | 200 | 100% |
+
+The last two are **strikes**. A strike that hits destroys the target and the next
+signal arrives. A strike that misses leaves the player with one decision and no
+other weapon action until it is made:
+
+- **Emergency Dimensional Collapse**: pay for a collapse at +35% effectiveness. If that misses too, exposure rises sharply and the moment has passed.
+- **Wait It Out**: pay nothing, accept 12 detection and the risk of a new threat.
+
+## Rules
+
+### R1. Conventions
+
+- All chance goes through one injected `RandomNumberGenerator` (`rng` below).
+- "Uniform integer a to b" includes both ends and is one call: `rng.randi_range(a, b)`.
+- "Chance p" is one call, true when `rng.randf() < p`.
+- Make exactly the rolls the rules list, in that order, and no others. A roll marked "only if" is not made otherwise. Tests rely on this (see "How to test").
+- Rules return plain values and plain text, never markup. Code compares ids, never display names.
+- Resources are the only currency (`hub/decisions.md`, "One resource").
+- An upgrade the player has is **owned** (state field `owned_upgrades`). One that is in progress or waiting in the research queue is not owned and changes nothing in this spec.
+- Resources and detection are floating-point. Universe stability, internal stability and the number of threats are integers.
+- "Truncate" means drop the fraction: `int(x)`.
+- "The signal" is always the signal on the scope at that moment.
+- `internal_security.md` owns internal stability and `turn_and_endings.md` owns universe stability, which starts at 100. This spec only lowers them.
+
+### R2. Ids and names
+
+(Source: `WeaponType`, `create_operations_panel`.)
+
+| Weapon id | Button label | Name in messages |
+|---|---|---|
+| `STEALTH_PROBE` | Stealth Probe | Stealth probe |
+| `QUANTUM_SPY` | Quantum Spy | Quantum spy device |
+| `RELATIVISTIC_STRIKE` | Relativistic Strike | Relativistic strike |
+| `DIMENSIONAL_COLLAPSE` | Dimensional Collapse | Dimensional collapse |
+
+The two names differ, in capitals and for the spy in words. `{weapon}` in a
+message below is always the name in messages.
+
+| Choice id (proposed) | Button label |
+|---|---|
+| `EMERGENCY_COLLAPSE` | Emergency Dimensional Collapse |
+| `WAIT_IT_OUT` | Wait It Out |
+
+### R3. What upgrades feed in
+
+(Source: `Technology.weapon_cost_reduction`, `weapon_effectiveness_bonus`,
+`weapon_detection_multiplier`, `dimensional_stability_multiplier`.)
+
+For each weapon, four values are worked out from the upgrades owned **for that
+weapon**:
+
+| Value | How | With no upgrade |
+|---|---|---|
+| cost reduction | sum of `cost_reduction`, then at most 0.55 | 0.0 |
+| effectiveness bonus | sum of `effectiveness_bonus` | 0 |
+| detection multiplier | product of `detection_multiplier` | 1.0 |
+| stability multiplier (Dimensional Collapse only) | product of `stability_multiplier` | 1.0 |
+
+`research_and_upgrades.md` owns the data. The prototype's values, repeated so the
+examples below can be followed:
+
+| Weapon | Logistics | Second upgrade | Third upgrade (needs the second) |
+|---|---|---|---|
+| Stealth Probe | cost −0.18 | Cloaked: +8, detection ×0.75 | Phantom: +15, detection ×0.5 |
+| Quantum Spy | cost −0.18 | Advanced: +10, detection ×0.9 | Singularity: +20, detection ×0.8 |
+| Relativistic Strike | cost −0.18 | Precision: +12, detection ×0.85 | Silent: +5, detection ×0.6 |
+| Dimensional Collapse | cost −0.18 | Void: +12, stability ×0.85 | Oblivion: +18, stability ×0.7 |
+
+**These values can change in the middle of a turn.** An upgrade becomes owned in
+the research step of a new turn, or at a right answer on the frequency analyzer
+that finishes the project in progress (`research_and_upgrades.md` R7, R8). It works
+from that moment, so the cost, effectiveness and detection of a weapon against the
+signal already on the scope can change before the player acts on it. Work them out
+each time they are shown or used, and do not keep them for the turn. While a
+failed-strike choice is pending this cannot happen (R11).
+
+One general upgrade also matters: Improved Cloaking, used in R6. The Quantum
+Spy upgrade "Advanced" has nothing to do with the trait "Technologically
+Advanced".
+
+### R4. Cost
+
+(Source: `Civilization.get_weapon_cost`, `DarkForestGame._compute_weapon_cost`.)
+
+```
+cost = (base cost × (1.0 + distance / 50.0)) × (1.0 − cost reduction)
+```
+
+Divide by `50.0`, not `50`: GDScript drops the fraction when both are integers.
+The cost is not rounded, neither when compared nor when paid. The interface shows
+one decimal. Traits, "powerful" and being a Hunter do not change it.
+
+Worked examples (compare with a tolerance of 0.001):
+
+| Weapon | Logistics | Distance 1 | Distance 50 | Distance 100 |
+|---|---|---|---|---|
+| Stealth Probe | no | 61.2 | 120 | 180 |
+| Stealth Probe | yes | 50.184 | 98.4 | 147.6 |
+| Quantum Spy | no | 104.04 | 204 | 306 |
+| Quantum Spy | yes | 85.3128 | 167.28 | 250.92 |
+| Relativistic Strike | no | 40.8 | 80 | 120 |
+| Relativistic Strike | yes | 33.456 | 65.6 | 98.4 |
+| Dimensional Collapse | no | 204 | 400 | 600 |
+| Dimensional Collapse | yes | 167.28 | 328 | 492 |
+
+The 0.55 cap cannot be reached with the prototype's data, where each weapon has
+one 0.18 reduction. Build it anyway.
+
+### R5. Effectiveness
+
+(Source: `Civilization.get_weapon_cost`, `DarkForestGame._compute_weapon_cost`.)
+
+An integer percentage, worked out in this order for every weapon:
+
+1. Start with the base effectiveness.
+2. −30 if the signal is powerful.
+3. −20 if it has `TECHNOLOGICALLY_ADVANCED`.
+4. +25 if it has `FRAGILE`.
+5. If the weapon is the Quantum Spy and the signal has `HIVE_MIND`: set to 0, whatever steps 1 to 4 gave.
+6. Hold between 0 and 100.
+7. Add the weapon's effectiveness bonus (R3).
+8. Hold at 100 at most.
+
+`HIVE_MIND` does nothing to the other three weapons. `AGGRESSIVE` and
+`NATURALLY_STEALTHY` do nothing here.
+
+Because the bonus is added in step 7, after the hive-mind override:
+
+- a Quantum Spy with no effectiveness upgrade is at 0% against a hive mind, and is refused (R7): the target is immune;
+- with Advanced it is at 10%, and with Singularity as well 30%, and can be used.
+
+Logistics gives no effectiveness, so it does not lift the immunity.
+
+Worked examples with no upgrades:
+
+| Signal | Stealth Probe | Quantum Spy | Relativistic Strike | Dimensional Collapse |
+|---|---|---|---|---|
+| plain | 60 | 80 | 90 | 100 |
+| powerful | 30 | 50 | 60 | 70 |
+| advanced | 40 | 60 | 70 | 80 |
+| fragile | 85 | 100 | 100 | 100 |
+| powerful, advanced (most Hunters) | 10 | 30 | 40 | 50 |
+| powerful, fragile | 55 | 75 | 85 | 95 |
+| advanced, fragile | 65 | 85 | 95 | 100 |
+| powerful, advanced, fragile (Hunters only) | 35 | 55 | 65 | 75 |
+| hive mind | 60 | **0** | 90 | 100 |
+| hive mind, powerful | 30 | **0** | 60 | 70 |
+| hive mind, fragile | 85 | **0** | 100 | 100 |
+
+With both effectiveness upgrades (bonuses +23, +30, +17, +30):
+
+| Signal | Stealth Probe | Quantum Spy | Relativistic Strike | Dimensional Collapse |
+|---|---|---|---|---|
+| plain | 83 | 100 | 100 | 100 |
+| powerful | 53 | 80 | 77 | 100 |
+| advanced | 63 | 90 | 87 | 100 |
+| fragile | 100 | 100 | 100 | 100 |
+| powerful, advanced | 33 | 60 | 57 | 80 |
+| hive mind | 83 | **30** | 100 | 100 |
+
+With only the second upgrade (+8, +10, +12, +12), a powerful, advanced signal
+gives 18, 40, 52, 62, and a hive mind gives the Quantum Spy 10.
+
+A strike is never at 0% against an ordinary signal or a Hunter; the lowest are 40
+and 50.
+
+### R6. Detection increase of a weapon
+
+(Source: `DarkForestGame.use_weapon`.)
+
+The same for all four weapons, worked out before the hit roll, in this order:
+
+1. If the signal is powerful, the increase is 30, and no roll is made.
+2. Otherwise chance 0.3: the increase is 10 if true, 0 if not.
+3. Only if the weapon is the Stealth Probe and the increase is still 0: chance 0.4: the increase is 8 if true.
+4. Multiply by the weapon's detection multiplier (R3).
+5. If Improved Cloaking is owned, multiply by 0.9.
+6. Truncate to an integer, once, at the end.
+
+**This increase is applied only when the action succeeds.** If it fails the
+increase is thrown away, though its rolls have been made, and the fixed amounts
+in R10 and R12 (for reconnaissance, `reconnaissance.md`) are used instead.
+Multipliers, Improved Cloaking and "powerful" do not change the fixed amounts.
+
+Any detection rise, here and in every other rule, is held at 100
+(`MAX_DETECTION_LEVEL`).
+
+Before multipliers, a signal that is not powerful gives:
+
+| | +0 | +8 | +10 |
+|---|---|---|---|
+| Stealth Probe | 0.42 | 0.28 | 0.30 |
+| the other three | 0.70 | never | 0.30 |
+
+Worked examples. "Base" is the value after step 3:
+
+| Weapon and upgrades | Improved Cloaking | Base | Product | Increase |
+|---|---|---|---|---|
+| any, no upgrades | no | 30 | 30 | 30 |
+| any, no upgrades | yes | 30 | 27 | 27 |
+| any, no upgrades | yes | 10 | 9 | 9 |
+| Stealth Probe, none | yes | 8 | 7.2 | **7** |
+| Stealth Probe, Cloaked | no | 30 | 22.5 | **22** |
+| Stealth Probe, Cloaked | no | 10 | 7.5 | **7** |
+| Stealth Probe, Cloaked, Phantom | no | 30 | 11.25 | **11** |
+| Stealth Probe, Cloaked, Phantom | yes | 30 | 10.125 | **10** |
+| Stealth Probe, Cloaked, Phantom | yes | 10 | 3.375 | **3** |
+| Stealth Probe, Cloaked, Phantom | yes | 8 | 2.7 | **2** |
+| Quantum Spy, Advanced, Singularity | no | 30 | 21.6 | **21** |
+| Quantum Spy, Advanced, Singularity | yes | 30 | 19.44 | **19** |
+| Quantum Spy, Advanced, Singularity | yes | 10 | 6.48 | **6** |
+| Relativistic Strike, Precision | no | 30 | 25.5 | **25** |
+| Relativistic Strike, Precision | yes | 30 | 22.95 | **22** |
+| Relativistic Strike, Precision, Silent | no | 30 | 15.3 | **15** |
+| Relativistic Strike, Precision, Silent | yes | 30 | 13.77 | **13** |
+| Relativistic Strike, Precision, Silent | yes | 10 | 4.59 | **4** |
+
+Truncating after each step instead of once is wrong: a Relativistic Strike with
+Precision and Silent, no cloaking and base 10 gives 5 (10 × 0.51 = 5.1), but 4 if
+8.5 is cut to 8 first.
+
+Dimensional Collapse has no detection multiplier, so only Improved Cloaking
+changes its increase.
+
+### R7. Refusals
+
+(Source: `DarkForestGame.use_weapon`.)
+
+When the player uses a weapon, check in this order and stop at the first that
+applies:
+
+| # | Condition | Message |
+|---|---|---|
+| 1 | the game is over, or there is no signal | none |
+| 2 | a failed-strike choice is pending | none |
+| 3 | resources < cost | `Not enough resources for {weapon}.` |
+| 4 | effectiveness is 0 | `{weapon} is ineffective against this target's traits.` |
+
+A refusal costs nothing: no resources, no roll, no detection, no cataloguing, no
+turn. Only the message is added.
+
+Resources exactly equal to the cost are enough. When 3 and 4 both apply the
+player sees message 3.
+
+These refusals apply to all four weapons. `reconnaissance.md` adds its own limit
+of one use per signal. Refusal 4 can only happen to a Quantum Spy against a hive
+mind; keep the check general.
+
+**Anomalies cannot be targeted** (`hub/decisions.md`). For an anomaly every
+weapon has cost 99999 and effectiveness 0, upgrades are not applied, and it never
+counts as affordable, so any attempt meets refusal 3. The interface shows the
+anomaly's own choices instead of the weapons. (Source:
+`SpecialEvent.get_weapon_cost`, `_update_ui`.)
+
+### R8. A strike, in order
+
+(Source: `DarkForestGame.use_weapon`.)
+
+For `RELATIVISTIC_STRIKE` and `DIMENSIONAL_COLLAPSE`, whether chosen normally or
+as the emergency collapse (R11):
+
+1. Work out cost (R4) and effectiveness (R5).
+2. Refusals (R7).
+3. Pay: resources fall by the cost.
+4. Dimensional Collapse only: universe stability damage. Roll a uniform integer 5 to 15, multiply by the stability multiplier (R3), truncate, and take at least 1. Universe stability falls by that. Message: `Universe stability decreased by {damage}`. This is paid whether or not the strike then hits.
+5. Work out the detection increase (R6), with its roll.
+6. Catalogue the signal's signature (`archive.md`), hit or miss.
+7. Hit roll: uniform integer 1 to 100. A hit if the roll is **less than or equal to** the effectiveness. The roll is made even at 100%.
+8. A hit: R9. A miss: R10, or R12 for an emergency collapse.
+
+Universe stability is not held at 0; it can go below. With the prototype's
+upgrades the damage is:
+
+| Upgrades | Roll 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| none (×1.0) | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+| Void (×0.85) | 4 | 5 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 11 | 12 |
+| Void, Oblivion (×0.595) | 2 | 3 | 4 | 4 | 5 | 5 | 6 | 7 | 7 | 8 | 8 |
+
+So the "at least 1" cannot be reached with this data. Build it anyway.
+
+The rolls of one strike, complete:
+
+| # | Call | Made only if |
+|---|---|---|
+| 1 | `randi_range(5, 15)` | Dimensional Collapse |
+| 2 | `randf()` against 0.3 | the signal is not powerful |
+| 3 | `randi_range(1, 100)` | always |
+| 4 | salvage, `randi_range` (R9) | a hit on a civilization that is not a Hunter |
+
+So a hit on a civilization makes exactly one salvage roll. This differs from
+`reference/`, which makes two (`hub/decisions.md`, "One resource").
+
+### R9. A strike that hits
+
+(Source: `DarkForestGame.use_weapon`, `_grant_strike_civ_bonuses`. The salvage is
+changed by `hub/decisions.md`, "One resource".)
+
+Take the first case that applies:
+
+1. **A Hunter:** the result is in `hunters.md`, even if the Hunter is a civilization. No salvage, no confirmed strike, no change in threats.
+2. **A civilization, hostile or harmless:**
+   1. The confirmed-strike count rises by 1.
+   2. Salvage: one roll, a uniform integer in the range of the strike. Add it to resources. Nothing else is rolled or paid for a kill.
+
+      | Strike | Resources |
+      |---|---|
+      | Relativistic Strike | 28 to 50 |
+      | Dimensional Collapse | 45 to 75 |
+
+      Message: `Salvage from confirmed civilization: +{resources} resources.`
+   3. If it is a threat (**hostile**): threats remaining falls by 1. Message: `Strike confirmed technosignature. {weapon} neutralized a hostile civilization.`
+   4. If it is not (**harmless**): threats remaining does not change. Message: `Strike confirmed technosignature, but post-action review suggests limited strategic value.` Then internal stability falls by 5, held at 0 at least, with the message `Internal stability fell — possible false positive.`
+3. **Anything else (a natural source):** nothing is gained or lost beyond what was paid. Message: `Action completed. No technosignature confirmed — likely natural source.`
+
+Then, in all three cases, detection rises by the increase from R6. No message is
+shown for this. Then the next turn starts (R13).
+
+The interface shows the count as `Confirmed strikes: {count}`. It starts at 0
+each game. (Source: `GameState.__init__`, `_update_ui`.)
+
+### R10. A strike that misses
+
+(Source: `DarkForestGame.use_weapon`.)
+
+For a strike that was not the emergency collapse:
+
+1. Remember which weapon failed. (The choice's text names it, R14.)
+2. The choice is now pending.
+3. Message: `Failure! {weapon} did not neutralize the signal.`
+4. Message: `Command demands a decision: authorize emergency dimensional collapse or hold position and wait it out.`
+5. If the signal is a threat (a Hunter always is), detection rises by 20. Otherwise detection does not change.
+
+The turn does not advance, the signal stays on the scope, and the ending check is
+**not** called (R13). What was paid stays paid.
+
+### R11. The pending choice
+
+(Source: `DarkForestGame.handle_failure_choice`, `use_weapon`, `_update_ui`,
+`_can_decipher`.)
+
+- While it is pending every weapon and Do Nothing is refused without a message.
+- The frequency analyzer is closed while it is pending. Any answer is refused with `CHOICE_PENDING`, which logs nothing and changes nothing (`analyzer.md` R7).
+- Queueing research and internal security stay available, and both spend resources as usual.
+- The cost and effectiveness of the emergency collapse are worked out when it is chosen, not at the miss, from the resources and the owned upgrades of that moment.
+- **Research queued now does not help with this choice.** An upgrade becomes owned in the research step of a new turn (`turn_and_endings.md` R4, step 7) or by a right answer on the analyzer. Making the choice comes before the next turn, and the analyzer is closed until it is made. The one exception is a turn started by the emergency teleport, which leaves the choice pending (edge cases 11 and 16).
+- Making a choice when none is pending, or after the game is over, does nothing.
+- An ending clears a pending choice.
+
+**Emergency Dimensional Collapse:**
+
+1. Work out the cost of a Dimensional Collapse (R4), Logistics included. There is no emergency surcharge.
+2. If resources < cost: message `Insufficient resources for emergency dimensional collapse.` Nothing else happens and **the choice is still pending**. The player may choose again.
+3. Otherwise the choice is no longer pending. Message: `EMERGENCY AUTHORIZATION — dimensional collapse initiated.`
+4. Carry out a Dimensional Collapse as in R8, stability damage included, with effectiveness = min(100, R5 result + 35). The 35 (`DESPERATION_COLLAPSE_BONUS`) is added after the upgrade bonus.
+5. A hit gives everything in R9, as for any Dimensional Collapse. A miss: R12.
+
+Its effectiveness with no upgrades: powerful and advanced without fragile 85
+(97 with Void, 100 with Void and Oblivion); every other signal 100. So only a
+target that is both powerful and advanced can survive one.
+
+**Wait It Out:**
+
+1. The choice is no longer pending. Message: `You hold fire. The signal remains on scope — unresolved.`
+2. Detection rises by 12 (`FAILURE_WAIT_DETECTION_BONUS`), for any signal.
+3. Only if the signal is a threat: chance 0.55. If true, threats remaining rises by 1, with the message `The threat matrix worsens while you hesitate.`, and step 4 is skipped.
+4. Only if step 3 did not add a threat, and the signal is a civilization: chance 0.35. If true, threats remaining rises by 1, with the message `An uncatalogued technosignature gains strategic momentum.`
+5. Ending check. If the game is not over, the next turn starts.
+
+**A threat that escapes step 3 still faces step 4** if it is a civilization, as
+every threat except some Hunters is. At most one threat is added.
+
+| Signal | Rolls made | Chance a threat is added |
+|---|---|---|
+| hostile civilization (or a Hunter that is a civilization) | 0.55, then 0.35 if that was false | 0.55 + 0.45 × 0.35 = **0.7075** |
+| Hunter that is not a civilization | 0.55 | **0.55** |
+| harmless civilization | 0.35 | **0.35** |
+| natural source | none | **0** |
+
+### R12. An emergency collapse that misses
+
+(Source: `DarkForestGame.use_weapon`, the `desperation` branch.)
+
+1. Message: `Emergency collapse failed. The target endures — the sector will not forget this energy signature.`
+2. Detection rises by 25, for any signal. The 20 from R10 is not added again.
+3. If the signal is a threat, threats remaining rises by 1.
+4. Ending check. If the game is not over, the next turn starts.
+
+There is no second choice. Resources and universe stability stay paid.
+
+### R13. What comes next, and when endings are checked
+
+(Source: `DarkForestGame.use_weapon`, `handle_failure_choice`,
+`_advance_after_action`, `next_turn`.)
+
+| Point | Ending check there? | Then |
+|---|---|---|
+| Refusal | no | the player acts again |
+| Hit (normal or emergency) | no | the next turn starts; its own check comes at its end |
+| First miss | no | the choice is pending |
+| Emergency collapse refused | no | the choice is still pending |
+| Emergency collapse missed | **yes**, after R12 step 3 | the next turn, unless the game ended |
+| Wait It Out | **yes**, after R11 step 4 | the next turn, unless the game ended |
+
+After a hit, the next turn's income and other events happen before anything is
+checked (`turn_and_endings.md`).
+
+**No timers.** The prototype waits one second before the next signal after a hit.
+That is not a rule: the next turn follows at once (`hub/decisions.md`).
+
+Resolving a strike or a choice must be callable without the next turn starting,
+so that its effects can be tested alone. The simplest way is for it to report
+what comes next and for the turn code to act on that. Suggested ids:
+`PLAYER_ACTS`, `CHOICE_PENDING`, `NEXT_TURN`, `GAME_OVER`.
+
+### R14. Texts shown before acting
+
+(Source: `Technology.WEAPON_DESCRIPTIONS`, `_update_weapon_buttons`,
+`_update_failure_buttons`.) The rules supply the values; the interface puts them
+in these words. Reading them uses no rolls and changes nothing.
+
+For each weapon, its description, an empty line, then the lines below. `/` marks
+a line break in a description.
+
+| Weapon | Description |
+|---|---|
+| Stealth Probe | Immediate reconnaissance. Raises detection risk but reveals more detail over time. |
+| Quantum Spy | Deploy entangled particles for intelligence and tech suppression. / Ineffective against hive-mind targets. |
+| Relativistic Strike | Cost-efficient kill vehicle. Successful strikes on confirmed civilizations yield bonus resources. |
+| Dimensional Collapse | Ultimate erasure — high cost and universe stability damage. / Successful strikes on confirmed civilizations yield large resource bonuses. |
+
+The descriptions of the two strikes differ from `reference/`: they promise
+resources only, since a kill pays nothing else (`hub/decisions.md`, "One
+resource").
+
+- `Cost: {cost, 1 decimal} resources`, followed by ` ({reduction as a whole %}% logistics discount)` if the reduction is above 0.
+- `Effectiveness: {effectiveness}%`, followed by ` (includes +{bonus}% from upgrades)` if the bonus is not 0. The full bonus is named even when the 100 limit cut some of it.
+- `Detection on use: ×{detection multiplier, 2 decimals}`, only if it is below 1.0. Improved Cloaking is not included in it.
+
+A weapon's button is available when resources ≥ cost and the game is not over. It
+stays available at 0% effectiveness; using it then gives refusal 4.
+
+While the choice is pending, its two buttons replace the weapons. The panel title
+is `Signal Unresolved — Command Decision Required`, or
+`HUNTER — OPERATION FAILED — CHOOSE` when a Hunter is active. The texts:
+
+```
+Last resort after {weapon that failed} failed.
+Cost: {cost, 1 decimal} resources · Effectiveness: {emergency effectiveness}% (includes +35% emergency bonus)
+Heavy universe stability damage if used.
+```
+
+```
+Do nothing further this turn. The signal stays unresolved.
++12 detection · latent threats may increase.
+```
+
+The emergency button is available when resources ≥ its cost.
+
+Punctuation in all messages is exact: "—" is an em dash (U+2014), "·" a middle dot
+(U+00B7), "×" a multiplication sign (U+00D7).
+
+### R15. The prototype's look (interface only)
+
+| Message begins | Colour | Bold part |
+|---|---|---|
+| Not enough resources / ... is ineffective | red | |
+| Universe stability decreased | orange | |
+| Salvage from confirmed | gold | |
+| Strike confirmed ... neutralized | lime | |
+| Strike confirmed ... limited strategic value | yellow | |
+| Internal stability fell | orange | |
+| Action completed | gray | |
+| Failure! | red | `Failure!` |
+| Command demands | orange | |
+| Insufficient resources | red | |
+| EMERGENCY AUTHORIZATION | red | `EMERGENCY AUTHORIZATION` |
+| Emergency collapse failed. | red | `Emergency collapse failed.` |
+| You hold fire | gray | |
+| The threat matrix | red | |
+| An uncatalogued technosignature gains | orange | |
+
+(Source: `use_weapon`, `handle_failure_choice`, `_grant_strike_civ_bonuses`.)
+
+### Worked runs
+
+**A. A hit.** Hostile civilization, powerful, no traits, distance 50.
+Precision and Improved Cloaking owned. Resources 850, detection 10, threats 10.
+Relativistic Strike, hit roll 72, salvage roll 28.
+
+- Cost 80: resources 770. Detection increase 30 × 0.85 × 0.9 = 22.95, so 22; no roll.
+- Effectiveness 60 + 12 = 72. The roll of 72 hits.
+- Confirmed strikes 1, resources 770 + 28 = 798, threats 9, detection 32. The next turn starts.
+
+**B. Two misses.** Hostile civilization, powerful and technologically advanced,
+distance 100, no upgrades. Resources 850, detection 20, threats 10, universe
+stability 100.
+
+- Relativistic Strike, hit roll 41 against 40: resources 730, detection 40, choice pending. The increase of 30 is not applied.
+- Emergency collapse, damage roll 10, hit roll 86 against 85: resources 130, universe stability 90, detection 65, threats 11. The game is not over, so the next turn starts.
+
+**C. One miss, then waiting.** As B up to the choice, then Wait It Out with rolls
+of 0.55 or more, then below 0.35: detection 52, threats 11, with the "strategic
+momentum" message.
+
+## Numbers
+
+All belong in `scripts/sim/balance.gd`. These keep the prototype's names:
+
+| Name | Value | Prototype source |
+|---|---|---|
+| `MAX_DETECTION_LEVEL` | 100 | `GameConstants` |
+| `RELATIVISTIC_CIV_RESOURCE_BONUS` | 28 to 50 | `GameConstants` |
+| `DIMENSIONAL_CIV_RESOURCE_BONUS` | 45 to 75 | `GameConstants` |
+| `DESPERATION_COLLAPSE_BONUS` | 35 | `GameConstants` |
+| `FAILURE_WAIT_DETECTION_BONUS` | 12 | `GameConstants` |
+
+These are inline numbers in the prototype; the names are proposed:
+
+| Proposed name | Value | Prototype source |
+|---|---|---|
+| `STEALTH_PROBE_BASE_COST` | 60 | `Civilization.get_weapon_cost` |
+| `QUANTUM_SPY_BASE_COST` | 102 | `Civilization.get_weapon_cost` |
+| `RELATIVISTIC_STRIKE_BASE_COST` | 40 | `Civilization.get_weapon_cost` |
+| `DIMENSIONAL_COLLAPSE_BASE_COST` | 200 | `Civilization.get_weapon_cost` |
+| `WEAPON_COST_DISTANCE_DIVISOR` | 50.0 | `Civilization.get_weapon_cost` |
+| `STEALTH_PROBE_BASE_EFFECTIVENESS` | 60 | `Civilization.get_weapon_cost` |
+| `QUANTUM_SPY_BASE_EFFECTIVENESS` | 80 | `Civilization.get_weapon_cost` |
+| `RELATIVISTIC_STRIKE_BASE_EFFECTIVENESS` | 90 | `Civilization.get_weapon_cost` |
+| `DIMENSIONAL_COLLAPSE_BASE_EFFECTIVENESS` | 100 | `Civilization.get_weapon_cost` |
+| `EFFECTIVENESS_POWERFUL` | −30 | `Civilization.get_weapon_cost` |
+| `EFFECTIVENESS_ADVANCED` | −20 | `Civilization.get_weapon_cost` |
+| `EFFECTIVENESS_FRAGILE` | 25 | `Civilization.get_weapon_cost` |
+| `EFFECTIVENESS_SPY_HIVE_MIND` | 0 | `Civilization.get_weapon_cost` |
+| `EFFECTIVENESS_MIN`, `EFFECTIVENESS_MAX` | 0, 100 | `Civilization.get_weapon_cost`, `_compute_weapon_cost`, `use_weapon` |
+| `ANOMALY_WEAPON_COST` | 99999 | `SpecialEvent.get_weapon_cost` |
+| `ANOMALY_WEAPON_EFFECTIVENESS` | 0 | `SpecialEvent.get_weapon_cost` |
+| `WEAPON_COST_REDUCTION_MAX` | 0.55 | `Technology.weapon_cost_reduction` |
+| `COLLAPSE_STABILITY_DAMAGE_MIN`, `COLLAPSE_STABILITY_DAMAGE_MAX` | 5, 15 | `use_weapon` |
+| `COLLAPSE_STABILITY_DAMAGE_FLOOR` | 1 | `use_weapon` |
+| `WEAPON_DETECTION_POWERFUL` | 30 | `use_weapon` |
+| `WEAPON_DETECTION_CHANCE` | 0.3 | `use_weapon` |
+| `WEAPON_DETECTION_NORMAL` | 10 | `use_weapon` |
+| `STEALTH_PROBE_DETECTION_CHANCE` | 0.4 | `use_weapon` |
+| `STEALTH_PROBE_DETECTION` | 8 | `use_weapon` |
+| `IMPROVED_CLOAKING_DETECTION_MULTIPLIER` | 0.9 | `use_weapon` |
+| `HIT_ROLL_MIN`, `HIT_ROLL_MAX` | 1, 100 | `use_weapon` |
+| `STRIKE_HARMLESS_STABILITY_LOSS` | 5 | `use_weapon` |
+| `FAILURE_THREAT_DETECTION` | 20 | `use_weapon` |
+| `DESPERATION_FAILURE_DETECTION` | 25 | `use_weapon` |
+| `FAILURE_WAIT_THREAT_CHANCE` | 0.55 | `handle_failure_choice` |
+| `FAILURE_WAIT_CIV_CHANCE` | 0.35 | `handle_failure_choice` |
+
+Every change to the count of threats or of confirmed strikes in this spec is by 1.
+The upgrade values in R3 are data owned by `research_and_upgrades.md`.
+
+## Edge cases
+
+1. **Resources exactly equal to the cost.** Allowed; resources become 0, which is not an ending.
+2. **Floating-point costs.** Dimensional Collapse at distance 100 with Logistics works out as 492.00000000000006, so exactly 492 resources are refused though the screen says 492.0. It is the prototype's behaviour; do not round to fix it.
+3. **A hit roll equal to the effectiveness** hits. One more misses.
+4. **A normal Dimensional Collapse on a plain signal** cannot miss (100%). It misses only against powerful or advanced signals.
+5. **Detection reaches 100 on the first miss.** The game is not over yet: the choice is offered first. Wait It Out, or a second miss, then ends it as "Detected". An emergency collapse that destroys the last threat wins, because the ending check looks at threats before detection (`turn_and_endings.md`).
+6. **Universe stability at 0 or below after a collapse** also ends nothing until the next check, whether the collapse hit or missed. The same exception for the last threat applies.
+7. **The last threat is destroyed.** Threats reach 0 at once; the win comes at the check that ends the next turn's start.
+8. **A second miss with one threat left** makes it two.
+9. **Emergency collapse after a missed Dimensional Collapse** is allowed. Both are paid for, both damage the universe, and each makes its own damage roll.
+10. **The emergency collapse is unaffordable.** Trying it any number of times only repeats the message. A retrieval team (`internal_security.md`) can raise resources while the choice is pending, after which it works. Queueing Logistics does not cut the cost in time (R11). Wait It Out is always available, so the player is never stuck.
+11. **An upgrade that becomes owned while the choice is pending** counts for the emergency collapse: its cost, its effectiveness, its stability damage and its detection. In play this happens in one way only: the emergency teleport starts a turn, and the research step of that turn finishes a project. A right answer on the analyzer cannot do it, because the analyzer is closed while the choice is pending (R11), also after the teleport. The choice then applies to the new signal (edge case 16).
+12. **Missing a natural source.** The choice is still offered. The first miss adds no detection, waiting adds 12 and no threat, and a second miss, which needs a powerful and advanced source, adds 25 and no threat.
+13. **Powerful natural sources** cost 30 detection when hit.
+14. **Internal stability below 5** falls to 0 for a harmless hit.
+15. **A Hunter missed** follows R10 to R12 like any threat. Its Hunter turns go on counting only as turns start (`hunters.md`).
+16. **The emergency teleport used while a missed Hunter's choice is pending.** The teleport starts a new turn and nothing clears the choice, so it stays pending and applies to the new signal: its cost, its effectiveness and the Wait It Out rolls come from that signal. If the new signal is an anomaly, the emergency collapse is unaffordable (R7) and waiting adds 12 detection and no threat. (Source: `emergency_teleport`, `next_turn`, `_update_ui`.)
+17. **A repeat signature.** Cataloguing it again changes nothing. "An uncatalogued technosignature gains strategic momentum." is shown even though the strike has just catalogued it: the roll does not look at the archive.
+18. **Queueing research while the choice is pending can make the emergency collapse unaffordable.** The price is taken at once and is not refunded. At distance 50 the collapse costs 400: with 450 resources it can be paid for, but after queueing Precision for the Relativistic Strike (80) only 370 are left and it is refused, with the choice still pending. Nothing warns the player. Wait It Out is still available.
+
+## How to test
+
+Requirements this puts on the build: signals, resources, detection, stability,
+threats and the owned upgrades can be set directly; cost, effectiveness and the
+detection increase can each be called alone; a strike and a choice can be resolved
+without a scene and without the next turn starting (R13).
+
+**Fixing the rolls.** The rules make known calls in a known order, so a test can
+choose their results by choosing the seed. Use a helper: for seed 0, 1, 2 and so
+on, make a `RandomNumberGenerator` with that seed, make the same calls in the same
+order as the rule will (the table in R8, the steps in R6 and R11), and stop at the
+first seed whose results are the ones wanted. Then hand the rule a fresh generator
+with that seed. Fail the test if none is found below 100,000, which is ample for
+every case here. Example, for a normal Relativistic Strike that must raise
+detection and must miss at 90%: find a seed where `randf() < 0.3`, then
+`randi_range(1, 100) > 90`.
+
+"No roll" is checked by comparing `rng.state` before and after.
+
+"Statistical" means a seed fixed in the test, 20,000 samples, and each share
+within ±0.015 of the target.
+
+Signals are not powerful, have no traits, and there are no upgrades unless stated.
+"Hostile" is a civilization and a threat; "harmless" a civilization and not a
+threat; "natural" neither.
+
+| Test | Rule | How the outcome is fixed | Expect |
+|---|---|---|---|
+| T1 | R2 | None needed | Labels and message names as in the tables |
+| T2 | R3 | Set the owned upgrades: none, then each upgrade in turn; then one in progress and one in the queue, none owned | Sums and products of R3; an upgrade of one weapon leaves the other three unchanged; the last case gives the values of "With no upgrade" |
+| T3 | R3, R4 | Pass upgrade data (test data, not the game's) with reductions 0.3 and 0.4 on one weapon | Reduction 0.55, not 0.7 |
+| T4 | R4 | Set distance and Logistics; no rolls | All 24 costs in the table, ±0.001 |
+| T5 | R4 | Distance 50; set powerful, each trait, and `is_hunter` in turn | Cost unchanged |
+| T6 | R5 | Set powerful and traits; no rolls | All 44 values of the no-upgrade table |
+| T7 | R5 | As T6, with the second, then second and third upgrades | The upgraded table and the values below it |
+| T8 | R5 | Set aggressive, then stealthy | Effectiveness unchanged for all four |
+| T9 | R5, R7 | Quantum Spy, hive mind, resources 850: no upgrade; Logistics only; Advanced; Advanced and Singularity | 0 and refused; 0 and refused; 10 and accepted; 30 and accepted |
+| T10 | R6 | Powerful signal; each row with base 30 | The increases in the table; no roll |
+| T11 | R6 | Seeds: `randf() < 0.3`; for the probe's 8, `randf() >= 0.3` then `randf() < 0.4`; each row with base 10 or 8 | The increases in the table; also 5 for the Precision and Silent case without cloaking |
+| T12 | R6 | Seeds: `randf() >= 0.3` for each weapon (and `>= 0.4` second for the probe) | 0. The probe makes two rolls, the others one. With `randf() < 0.3` the probe makes one. |
+| T13 | R6 | Statistical, no upgrades | Probe: 0, 8, 10 in 0.42, 0.28, 0.30. Relativistic Strike: 0, 10 in 0.70, 0.30 |
+| T14 | R7 | Set in turn: game over; choice pending; resources just below the cost (cost − 0.01) | Refused with no message, no message, message 3. All state and `rng.state` unchanged. |
+| T15 | R7 | Quantum Spy, hive mind, resources 0; then 850 | Message 3; then message 4. Nothing else changes, archive included. |
+| T16 | R7 | Set resources to the value the cost function returns | Accepted; resources 0 before any salvage (use a natural source) |
+| T17 | R7 | An anomaly on the scope, resources 1,000,000, every upgrade owned, each weapon | Refused with message 3; nothing changes |
+| T18 | R8 | Dimensional Collapse; seeds for damage rolls 5, 10 and 15, at each of the three upgrade levels | Damage 5, 10, 15; 4, 8, 12; 2, 5, 8, and the message names it |
+| T19 | R8 | Pass upgrade data (test data) with stability multiplier 0.1; seed for damage roll 5 | Damage 1 |
+| T20 | R8 | Dimensional Collapse on a powerful signal, distance 50; seed for damage 10, hit roll 71 | A miss, yet resources down 400 and universe stability down 10 |
+| T21 | R8 | Relativistic Strike on a powerful signal: seeds for hit rolls 60 and 61 | Hit; miss |
+| T22 | R8 | As T21, uncatalogued signature | Catalogued in both |
+| T23 | R8 | Relativistic Strike | Universe stability unchanged; no stability message |
+| T24 | R8 | For each strike: a hit on a hostile civilization, a hit on a natural source, and a miss. Replay the calls of the R8 table on a second generator with the same seed | Both generators end with the same `rng.state`. The hit on the civilization has exactly one salvage roll, the others none. |
+| T25 | R9 | Worked run A; seed: hit roll 72, salvage 28 | Every value in the run |
+| T26 | R9 | Harmless, internal stability 80, seed for a hit; again at 3 | 75, then 0. Threats unchanged; confirmed strikes up 1; salvage given; the two messages, after the salvage message |
+| T27 | R9 | Natural, seed for a hit with `randf() < 0.3` | Only the cost, detection +10, the catalogue and one message change |
+| T28 | R9 | 20,000 strikes of each kind on a hostile, fragile civilization (100%, so every one hits), from one fixed seed, resources reset each time | Salvage always within 28 to 50 for a Relativistic Strike and 45 to 75 for a Dimensional Collapse, both ends of each range seen |
+| T29 | R9 | A Hunter that is a civilization, seed for a hit | No salvage, no confirmed strike, threats unchanged; detection up 30. The rest is in `hunters.md`. |
+| T30 | R6, R10 | Hostile and powerful, detection 10; seed: hit roll above 60 | Detection 30, not 40 or 60. Both messages in order; choice pending; signal unchanged; next step `CHOICE_PENDING` |
+| T31 | R6, R10 | Harmless, then natural; seed: `randf() < 0.3`, hit roll above 90 | Detection unchanged; choice pending |
+| T32 | R10 | Hostile, Precision, Silent and Improved Cloaking owned, powerful; seed for a miss | Detection +20 exactly |
+| T33 | R11 | Choice pending: try each weapon and Do Nothing | Nothing changes; no message; no roll |
+| T34 | R11 | No choice pending; then game over with one pending: try both choices | Nothing changes |
+| T35 | R11 | Choice pending, resources 0: emergency collapse twice; then set resources 850 and choose it again with a seed for a hit | Message twice, still pending, nothing else changed, no roll; then carried out |
+| T36 | R11 | Choice pending; set signals plain, powerful, advanced, powerful and advanced; last one with Void, then both upgrades | Emergency effectiveness 100, 100, 100, 85, 97, 100 |
+| T37 | R11 | Choice pending on a hostile, powerful, advanced signal at distance 50; seed: damage 10, hit roll 85, any salvage | Hit: resources −400 and salvage in 45 to 75, stability −10, threats −1, detection +30, choice no longer pending |
+| T38 | R11 | Choice pending on a powerful, advanced signal at distance 100, resources 500, no upgrades: choose the emergency collapse. Then put Logistics and Void for Dimensional Collapse directly into the owned set and choose it again, any seed | Cost 600, effectiveness 85%, refused, still pending; then 492 and 97%, accepted |
+| T39 | R11 | Wait It Out, hostile. Seeds: first `randf() < 0.55`; first `>= 0.55` and second `< 0.35`; first `>= 0.55` and second `>= 0.35` | Threats +1 with the "threat matrix" message and one roll; +1 with the "strategic momentum" message; +0. Detection +12 each time. |
+| T40 | R11 | Wait It Out, harmless: seeds `randf() < 0.35`, then `>= 0.35`. Natural: any seed. Hunter that is not a civilization: `randf() >= 0.55` | +1, +0; +0 with no roll; +0 with one roll. Detection +12 each time. |
+| T41 | R11 | Statistical, Wait It Out: hostile, harmless | Threat added in 0.7075, 0.35 |
+| T42 | R12 | Worked run B; seeds for the rolls named there | Every value in the run; choice not pending; next step `NEXT_TURN` |
+| T43 | R12 | Natural, powerful, advanced; choice pending; seed: hit roll above 85 | Detection +25; threats unchanged |
+| T44 | R13 | Detection 85, hostile, powerful, threats 5; seed for a miss; then Wait It Out | Detection 100 and the game not over; then over ("Detected") and no next turn |
+| T45 | R13 | Detection 80, hostile, powerful, advanced, threats 5, choice pending; seed for a second miss | Over at once ("Detected"); next step `GAME_OVER` |
+| T46 | R13 | As T44 with threats 1; after the miss, emergency collapse with a seed for a hit; then start the next turn | Threats 0, detection 100, not over; then victory |
+| T47 | R13 | Universe stability 5, Dimensional Collapse, natural, seed for a hit; then start the next turn | Stability 0 or less and not over; then over ("Universe Collapse") |
+| T48 | R13 | Hit from T25 | The next step is `NEXT_TURN` in the same call; no timer or scene is used |
+| T49 | R6 | Detection 95; a hit on a powerful signal | Exactly 100 |
+| T50 | R14 | Relativistic Strike, distance 50, all three upgrades, powerful and advanced. Read it 100 times. | `Cost: 65.6 resources (18% logistics discount)`, `Effectiveness: 57% (includes +17% from upgrades)`, `Detection on use: ×0.51`. `rng.state` unchanged. |
+| T51 | R14 | As T50 with no upgrades; then add Improved Cloaking | `Cost: 80.0 resources`, `Effectiveness: 40%`, no detection line; the same after |
+| T52 | R14 | Missed Relativistic Strike on a powerful, advanced signal at distance 100 | The emergency text with `Relativistic strike`, `600.0` and `85%`; the waiting text; the title, and the Hunter title for a Hunter |
+| T53 | R1 | Collect the messages of every test above | Word for word as given; none contains `<` or `[` |
+| T54 | Edge case 16 | Choice pending on a Hunter; put a harmless signal on the scope as the teleport does; Wait It Out | One roll, against 0.35: the new signal is the one judged |
+| T55 | Numbers | None needed | A test reads each constant and compares it with the tables. The two salvage ranges are the only salvage constants. |
+| T56 | R14 | None needed | The four descriptions, word for word, with their line breaks |
+| T57 | R14 | Relativistic Strike, distance 50: resources 80, then 79.99, then 80 with the game over. Quantum Spy, hive mind, resources 850. Choice pending, distance 100: resources 600, then 599.99. | Available, not, not. Available, at 0%. Emergency button available, then not; Wait It Out available both times. |
+| T58 | R9 | A new game, after one with confirmed strikes | Confirmed strikes 0 |
+| T59 | R9 | One upgrade owned, one in progress with progress 1, one in the queue. A hit on a hostile civilization with each strike, seed for a hit, without the next turn starting | **A kill changes no currency other than resources.** They change by −cost and + the amount in the salvage line: 28 to 50 for a Relativistic Strike, 45 to 75 for a Dimensional Collapse. The line is `Salvage from confirmed civilization: +{resources} resources.` The owned set, the item in progress, its progress and the queue are unchanged. |
+| T60 | R11, edge case 10 | Choice pending on a natural signal at distance 50, resources 380: emergency collapse. Then a retrieval team, seed: `randf() < 0.6`, `randi_range(20, 80)` = 80. Then the emergency collapse again, any seed (it is at 100%) | Refused, still pending; resources 380 − 50 + 80 = 410; then accepted, resources 10 |
+| T61 | R11, edge case 18 | Choice pending on a natural signal at distance 50, resources 450: queue Precision for the Relativistic Strike, then emergency collapse; then Wait It Out | Queued, resources 370; refused with the insufficient-resources message, still pending, resources still 370, `rng.state` unchanged; then accepted |
+| T62 | R11 | Choice pending on a powerful, advanced signal at distance 50, resources 1,000, no upgrades: read the emergency cost and effectiveness, queue Void for Dimensional Collapse, read them again | 400 and 85% both times; resources 800; Void is in progress, not owned |
+| T63 | Edge cases 11, 16 | Choice pending on a Hunter, Emergency Teleport owned, Logistics for Dimensional Collapse in progress with progress 2, detection 10, internal stability 80, resources 850. Use the teleport. Try seeds 1, 2, 3 and so on, each from the same state, until the new signal is ordinary; fail after 5,000. Then the emergency collapse. | After the teleport: Logistics owned, choice still pending, resources 850 − 250 + 7 = 607, emergency cost 200 × (1 + distance / 50) × 0.82 with the new signal's distance (±0.001). Then accepted at that cost. |
+| T64 | R3, R4, R5 | A hostile, powerful signal at distance 50, resources 850, an upgrade for the Relativistic Strike in progress with progress 2 (set directly): Precision, and in a fresh game Logistics. Read the strike's cost, effectiveness and detection multiplier, submit the signal's own type to the analyzer, read them again | Precision: 80, 60%, 1.0; then 80, 72%, 0.85. Logistics: 80, 60%, 1.0; then 65.6 (±0.001), 60%, 1.0. The upgrade is owned; the same turn and the same signal; `rng.state` unchanged |
+| T65 | R11 | Choice pending on a hostile, powerful, advanced signal at distance 50, no upgrades owned, Void for Dimensional Collapse in progress with progress 2, `analyzer_attempts_left` 2: submit the signal's own type to the analyzer, then another of its answers. The same with a Hunter of the same fields | Refused with `CHOICE_PENDING` and `PLAYER_ACTS` every time; nothing logged; all state, both analyzer fields included, and `rng.state` unchanged; the choice still pending; Void still in progress with progress 2; the emergency collapse still costs 400 at 85% |
+
+R15 is appearance only and is checked by looking at the interface.
+
+## Differences from the prototype
+
+1. **The Stealth Probe and Quantum Spy are not strikes.** In the prototype they go through the same steps as a strike: a success counts as a kill, and a failure offers the emergency choice. `hub/decisions.md` ("Reconnaissance and the intel readout") replaces that; see `reconnaissance.md`. Their cost, effectiveness and detection (R3 to R7) are the prototype's.
+2. **No one-second pause** after a hit (`hub/decisions.md`, "No timers in the rules").
+3. **Plain values and plain text instead of HTML**, with the prototype's words except where item 7 says otherwise (`hub/decisions.md`, "Rules never return markup").
+4. **Ids instead of display texts.** The prototype identifies a choice by its button text (`hub/decisions.md`, "Display names and internal ids are distinct").
+5. **Anomalies are refused outright.** In the prototype they are protected only by the price of 99999 and the hidden buttons, so with enough resources and an effectiveness upgrade the rule would let one be struck. Ordinary play cannot get there (`hub/decisions.md`, "Anomalies cannot be targeted").
+6. **Random sequences need not match Python's** (`hub/decisions.md`, "Randomness is injected").
+7. **Resources are the only salvage** (R8, R9, R14). This replaces the part the prototype's research economy had in a kill: a hit on a civilization makes one salvage roll instead of two, and the salvage line and the descriptions of the two strikes name resources only. The resource ranges are the prototype's. (`hub/decisions.md`, "One resource".)
+8. **An upgrade cannot become owned while a choice is pending**, except in a turn started by the emergency teleport (R11, edge case 11). The other way to finish a project, a right answer on the analyzer, is closed until the choice is made. In the prototype's research economy the player could get one at that moment and use it for the emergency collapse. (The same decision.)
+
+## Open questions
+
+Each has a default, which is what this spec says and what gets built.
+
+1. **Should a hive mind's immunity to the Quantum Spy be absolute?** Default: no, as in the prototype: Advanced makes the spy 10%, and Singularity 30%. Making it absolute means applying the override after the upgrade bonus.
+2. **Should the weapon's own detection increase be dropped on a miss?** Default: yes, as in the prototype. So missing a powerful threat costs 20 where hitting it costs 30, and missing anything that is not a threat costs nothing. Seeing detection rise by 20 also tells the player that the target is a threat.
+3. **Should the game end at once when a first miss takes detection to 100, or a collapse takes universe stability to 0?** Default: no, as in the prototype; the check comes after the choice or at the next turn (edge cases 5 and 6).
+4. **Should the emergency teleport cancel a pending choice?** Default: no, as in the prototype, although carrying the choice over to an unrelated signal looks unintended (edge case 16).
+5. **Should the second Wait It Out roll apply only to uncatalogued civilizations, as its message says?** Default: no, as in the prototype. The strike has always just catalogued the signature, so that condition would mean the roll never happened.
+6. **"The signal remains on scope — unresolved." is untrue** for anything but a Hunter, since the next signal replaces it. Default: keep the words.
+7. **Should costs be rounded to what the screen shows?** Default: no, as in the prototype (edge case 2).
+8. **Should the player be warned when queueing research would make the emergency collapse unaffordable?** Default: no; the research is simply paid for (edge case 18).
+9. **Are the new words of the two strike descriptions right?** The decision gives none. Default: the prototype's sentences with only the removed bonus taken out (R14).
+10. **Should two lines of Wait It Out stop telling what the missed signal is?** Neither names the modulation or the origin, but both can tell that the signal is a civilization. `An uncatalogued technosignature gains strategic momentum.` is logged only for a civilization. `The threat matrix worsens while you hesitate.` is logged only for a threat, and every threat except some Hunters is a civilization. An ordinary signal leaves the scope directly afterwards, so the player cannot use it. A Hunter stays, so the first line then tells that this Hunter is a civilization while it is still on the scope. The other lines after a miss (R10, R12) tell nothing of the kind; the detection rise is question 2. Default: keep both lines, as in the prototype.

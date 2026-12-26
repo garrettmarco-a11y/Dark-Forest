@@ -1,0 +1,59 @@
+class_name Archive
+extends RefCounted
+## The archive of signatures, and taking no action (hub/specs/archive.md).
+## The archive itself is GameState.archive, a dictionary used as a set.
+
+# Why taking no action is refused (R5). Allowed is &"".
+const GAME_OVER := &"GAME_OVER"
+const NO_SIGNAL := &"NO_SIGNAL"
+const CHOICE_PENDING := &"CHOICE_PENDING"
+const ANOMALY_WAITING := &"ANOMALY_WAITING"
+
+
+static func is_catalogued(state: GameState, target: SignalData) -> bool:
+	return state.archive.has(target.signature())
+
+
+static func catalogue(state: GameState, target: SignalData) -> void:
+	state.archive[target.signature()] = true
+
+
+## The number of different signatures in the archive.
+static func catalogued_count(state: GameState) -> int:
+	return state.archive.size()
+
+
+## Why taking no action would be refused now, or &"" if it is allowed.
+static func no_action_refusal(state: GameState) -> StringName:
+	if state.game_over or state.turn < 1:
+		return GAME_OVER
+	if state.current_signal == null:
+		return NO_SIGNAL
+	if state.failure_choice_pending:
+		return CHOICE_PENDING
+	if state.active_event != null:
+		return ANOMALY_WAITING
+	return &""
+
+
+## Leaves the signal alone (R6, steps 1 to 6). Returns what comes next, an id from
+## Ids.OUTCOMES. The caller starts the next turn.
+static func take_no_action(state: GameState, rng: RandomNumberGenerator) -> StringName:
+	if no_action_refusal(state) != &"":
+		return Ids.PLAYER_ACTS
+	var target: SignalData = state.current_signal
+	state.add_log("No action taken. Signal logged to archive.")
+	# Noted before this action adds the signature itself.
+	var was_catalogued := is_catalogued(state, target)
+	if target.is_threat and rng.randf() < Balance.INACTION_THREAT_CHANCE:
+		state.threats_remaining += Balance.INACTION_THREATS_ADDED
+		state.add_log("Inaction has allowed a latent threat to escalate!")
+	# Also reached by a threat whose roll failed.
+	elif target.is_civilization and not was_catalogued \
+			and rng.randf() < Balance.SPARE_CIV_THREAT_CHANCE:
+		state.threats_remaining += Balance.INACTION_THREATS_ADDED
+		state.add_log("An uncatalogued technosignature was left intact — strategic risk increased.")
+	catalogue(state, target)
+	if state.hunter_active:
+		state.add_log("You cannot ignore a Hunter! It continues its approach.")
+	return Ids.NEXT_TURN

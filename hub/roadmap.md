@@ -1,28 +1,124 @@
-<!-- TEMPLATE-NOT-FILLED-IN: the factory will not plan until this line is removed. -->
 # Roadmap
 
 The planner works on the earliest stage that is not finished, and only that one.
 A stage is finished when every acceptance line is covered by a merged order in
 `hub/ledger/`. The owner opens each stage by writing it here.
 
-## Stage 1: <the smallest thing that can be played> (current)
+## Stage 1: the rules, rebuilt in Godot (finished 2026-12-25)
 
-**Goal:** one or two sentences.
+**Goal:** the Godot build plays a complete run by the rules of the Python
+prototype in `reference/`, with the corrections in `hub/decisions.md`, on a
+plain screen of text and buttons, and with the rules covered by headless tests.
 
 Order of work:
 
-1. Specs first: one per rule area.
-2. The rules, with no interface, covered by headless tests.
-3. The interface that shows them.
-4. Remove the placeholder `Counter` script, its test and the placeholder scene.
+1. **Specs first.** One spec per rule area, written from `reference/darkforest.py`:
+   - signals and civilizations (generation, traits, what is a civilization, what is a threat, the technosignature estimate, the readout text);
+   - the archive and taking no action;
+   - weapons (cost, effectiveness, detection, strikes, salvage, the failed-strike choice);
+   - reconnaissance and the intel readout (from `hub/decisions.md`, not from the prototype);
+   - research and upgrades (the whole upgrade tree and its effects);
+   - internal security (stability, scramblers, secret police, retrieval teams, decoys, teleport);
+   - Hunters;
+   - anomalies (ghost signal, spy probe, tomb world);
+   - the turn (the order everything happens in) and the endings;
+   - the main screen.
+2. **The rules, with no interface.** Plain GDScript classes under `scripts/sim/`
+   that extend `RefCounted` and never touch the scene tree. All numbers in
+   `scripts/sim/balance.gd`.
+3. **The interface.** One screen of Godot `Control` nodes: a header with
+   resources, research points, upgrade points, detection, threats remaining,
+   universe stability and internal stability; the signal readout; the action
+   buttons with cost and effectiveness; the failure and anomaly choices;
+   internal security; research; the event log; and a game-over message with a
+   New Game button.
+4. **Remove the placeholder** `Counter` script, its test and the placeholder scene.
 
-Acceptance (each line is something a test or a person can check):
+Acceptance:
 
-- ...
-- The game launches to a screen where the owner can ...
+- A full run can be played by tests with no scene loaded, from the first signal to an ending.
+- Each of the six endings has a test: all threats neutralized, detected, resources exhausted, universe collapse, first contact, a new path. Where ordinary play cannot reach an ending, the test sets the state directly and says so.
+- All randomness goes through one `RandomNumberGenerator` passed into the rules, so a test can fix the seed.
+- Every number in `GameConstants` and `Technology.UPGRADE_TREES` in the prototype has a named constant or data entry in the Godot build with the same value, and a test that reads it.
+- Each rule area above has tests for its rules and its edge cases, including: a hive mind is immune to the Quantum Spy; a decoy absorbs a Hunter; a Hunter that is not dealt with in time ends the game; the emergency teleport works once.
+- Each correction in `hub/decisions.md` has a test that would fail on the prototype's behaviour.
+- A check plays 200 seeded games with a simple fixed policy and records how they end, so the owner can see the balance. It asserts only that every game ends.
+- The game launches to a screen where the owner can read a signal, act on it, research and buy an upgrade, use internal security, and play to an ending and start again.
 
-Out of scope for this stage: ...
+Out of scope for Stage 1: the animated scope, the frequency analyzer, the title
+screen, music, the console styling, tooltips beyond cost and effectiveness, and
+any rule the prototype does not have other than those in `hub/decisions.md`.
+
+## Stage 1b: one resource (finished 2026-12-25)
+
+**Goal:** resources are the only currency. Research points and upgrade points
+are gone, research is paid for in resources, and a finished project is owned
+without a second purchase. The rules are in `hub/decisions.md`, "One resource".
+From this stage on, the merged specs and `hub/decisions.md` are the authority;
+`reference/` is no longer followed where they differ.
+
+Order of work:
+
+1. **Specs first.** Revise `research_and_upgrades.md` to the new rules. Then revise every other spec that mentions research points or upgrade points (at least `turn_and_endings.md`, `weapons.md`, `main_screen.md`, `anomalies.md`), including their tests and their lists of numbers. No spec may still describe either currency when this step is done.
+2. **The rules.** Remove both currencies from the state, the income and the salvage; one price per upgrade; pay on queueing; own on finishing. Numbers in `scripts/sim/balance.gd`.
+3. **The screen.** The header loses the two fields. Each research button shows its price in resources and its state. The "Buy" step is gone.
+4. **The layout scene.** `scenes/main_screen.tscn` run by itself must not look like a game in progress: no sample numbers in the header or the weapon details.
+5. **The balance check** plays two policies and prints both blocks.
+
+Acceptance:
+
+- No file under `scripts/` or `scenes/`, and no spec, mentions research points or upgrade points, under any name. A test checks the scripts and scenes.
+- An upgrade's price in resources equals what its upgrade point cost was (70 to 600, and 50 for Decode Ghost Signal), read from one table, with a test.
+- Queueing an upgrade takes its price from resources at once and is refused, with a log line, when resources are short. Nothing is ever refunded.
+- A project takes `RESEARCH_COMPLETION_TURNS` turns, one project at a time, in the order queued. When it finishes the upgrade is owned and its effects apply from that moment, with no further action by the player.
+- An upgrade cannot be queued until its prerequisite is owned. Being queued or in progress is not enough.
+- Decode Ghost Signal adds its threat when the project finishes.
+- Starting resources, income per turn and salvage are unchanged. A kill grants resources only.
+- Each research button shows one of six states: available, cannot afford, needs prerequisite, queued, in progress (with turns left), owned.
+- The balance check prints two blocks of 200 games: the fixed policy as before, and the "sensible" policy described in `hub/decisions.md`. It still asserts only that every game ends.
+- Every earlier test that does not concern the two removed currencies still passes.
+
+Out of scope for Stage 1b: any other change to numbers, the oddities listed in
+`hub/decisions.md`, the scope, the analyzer, presentation.
+
+## Stage 2: the scope and the frequency analyzer (current)
+
+**Goal:** the modulation family becomes something the player reads from an
+animated scope and commits to on a frequency analyzer, and the analyzer, the
+Stealth Probe and the Quantum Spy each reveal a different thing. The rules are
+in `hub/decisions.md`, "The scope and the frequency analyzer" and
+"Reconnaissance and the intel readout". `reference/scope_widget.py` and
+`reference/decipher_minigame.py` are the source for shapes, colours, profiles
+and wording wherever the decisions do not say otherwise.
+
+Order of work:
+
+1. **Specs first.** A new `scope.md` (the trace and its themes) and a new `analyzer.md` (the spectrum, the guesses, the rewards). Then revise `signals.md` (the readout no longer names the modulation), `reconnaissance.md` (what each weapon reveals), `turn_and_endings.md` (the analyzer's state is reset each turn; a wrong guess can end the game), `research_and_upgrades.md` (a turn taken off the project in progress) and `main_screen.md` (where the scope, the analyzer button and the analyzer panel sit).
+2. **The rules**, under `scripts/sim/`: the analyzer's state, spectrum, guesses and rewards; the changed readout; the changed intel.
+3. **The trace maths**, as functions with no drawing in them, so that tests can call them: the trace height for a modulation, a Doppler phase, a seed, a position and a time; the theme (trace colour, wash, label, scroll speed) for a phase or a Hunter.
+4. **The drawing and the screen:** the scope at the top of the Signal Analysis panel; the "Open Frequency Analyzer" button; the analyzer panel with ten bars, six answers, the attempts left and a close button.
+
+Acceptance:
+
+- The readout does not name the modulation family anywhere until the analyzer has verified it. It shows `Modulation family: unresolved` instead. A test checks every modulation.
+- The scope's trace colour, wash and label depend on the Doppler phase only, or on the Hunter alert. No colour on the scope depends on the modulation. A test checks the theme for every phase and modulation.
+- The trace height function gives the six shapes of the prototype. Tests fix a few values of each and show that the six differ from one another.
+- The spectrum for a signal and an attempt is the same every time it is asked for, differs between the first and second attempt, and uses none of the game's own random draws: every seeded test from earlier stages still passes unchanged.
+- Noise follows the decision's formula. A test reads its ends (distance 1 and distance 100).
+- A right answer: the modulation and the technosignature are added to the readout and stay until the next signal; one turn comes off the research project in progress, which finishes at once if that was its last turn; nothing else changes. With no project in progress there is no research effect.
+- A wrong answer: one attempt fewer, detection up by `DECIPHER_FAIL_DETECTION`, and the game ends as Detected if that reaches the limit. After the second wrong answer the analyzer is closed for that signal.
+- The analyzer cannot be used on an anomaly or a Hunter, while a failed-strike choice is pending, or after the game is over. Using it never starts a new turn. Each new signal resets it.
+- A successful Stealth Probe adds the threat profile to the readout. A successful Quantum Spy adds the threat profile and the traits. Neither adds the origin, the modulation or the technosignature. Their costs, odds, detection and once-per-signal rule are unchanged.
+- A test plays the analyzer with a reader that picks the nearest profile, over 2,000 signals at each of distance 1, 50 and 100, and prints the share it gets right. It asserts only that the share at distance 1 is at least 99% and the share at distance 100 is below it.
+- The game still launches into `scenes/play.tscn`, and the layout scene alone still shows no sample values.
+- Both blocks of the balance check are still printed. Neither policy uses the analyzer.
+
+**For the owner to judge by playing, not for a test:** whether the six shapes can be told apart at a glance; whether the scope reads well at the window's smallest size; whether far signals feel uncertain and not unfair; whether the analyzer is worth opening.
+
+Out of scope for Stage 2: music, the title screen, console styling, any change to strikes, research prices or internal security, and the oddities listed in `hub/decisions.md`.
 
 ## Later stages
 
-A list of names is enough. Write each one out when its turn comes.
+- **Stage 3: presentation.** Title screen, music, console styling, game-over overlay.
+- **Stage 4: first changes after the playtest.** Whatever the owner's playtest of Stages 1 to 3 turns up, including the oddities listed in `hub/decisions.md`.
+- **After that:** the galactic map; civilizations that develop and react; more technologies; diplomacy; crisis events; lore and endings.
