@@ -6,7 +6,8 @@ extends RefCounted
 ## next turn has started if the action ended this one.
 ## Nothing is decided here. A refused action is refused, and logged, by its rule.
 
-## Every roll of the run. Never seeded here: that is up to whoever made it.
+## Every roll of the run, but for the analyzer's spectrum. Never seeded here: that is up
+## to whoever made it.
 var rng: RandomNumberGenerator
 ## The same object for as long as the game exists, also after New Game.
 var state := GameState.new()
@@ -42,6 +43,11 @@ func choose_after_failure(choice: StringName) -> StringName:
 ## An id from Ids.ANOMALY_CHOICES.
 func choose_anomaly(choice: StringName) -> StringName:
 	return _finish(Anomalies.choose(state, choice, rng))
+
+
+## An id from Analyzer.ANSWER_LABELS.
+func submit_analyzer_answer(answer: StringName) -> StringName:
+	return _finish(Analyzer.submit_answer(state, answer))
 
 
 # --- Research; an upgrade is [group_id, upgrade_id] ---

@@ -26,10 +26,11 @@ const ASSESSMENT_ERROR_CHANCE := 0.18
 const SPARE_CIV_THREAT_CHANCE := 0.45
 const INACTION_THREAT_CHANCE := 0.35
 
-# Not used by the Stage 1 rules: the interface, and the Stage 2 analyzer.
-const TOOLTIP_DURATION_MS := 12000
 const DECIPHER_ATTEMPTS_PER_SIGNAL := 2
 const DECIPHER_FAIL_DETECTION := 10
+
+# Not used by the rules: for the interface.
+const TOOLTIP_DURATION_MS := 12000
 const WINDOW_WIDTH := 1920
 const WINDOW_HEIGHT := 1080
 const MIN_WINDOW_WIDTH := 1280
@@ -164,6 +165,24 @@ const SPY_PROBE_CONTACT_FAILURE_CHANCE := 0.7
 const FIRST_CONTACT_UNIVERSE_STABILITY := 100
 const TOMB_WORLD_DISASTER_CHANCE := 0.25
 const TOMB_WORLD_DISASTER_STABILITY_LOSS := 50
+
+# --- The frequency analyzer (analyzer.md) ---
+
+## The spectrum of each signal type without noise, from the lowest frequency to the highest.
+const SPECTRUM_PROFILES := {
+	&"NATURAL": [45, 62, 38, 71, 55, 48, 66, 42, 58, 50],
+	&"SIMPLE": [88, 18, 22, 20, 85, 15, 18, 22, 82, 20],
+	&"COMPLEX": [35, 72, 40, 68, 45, 70, 38, 65, 42, 36],
+	&"MATHEMATICAL": [15, 78, 12, 80, 14, 82, 16, 79, 13, 18],
+	&"BROADCAST": [28, 38, 55, 62, 92, 60, 54, 40, 30, 25],
+	&"REPEATING_ECHO": [90, 48, 28, 18, 12, 8, 6, 5, 5, 5],
+}
+# The noise is the base plus distance times factor over divisor, rounded down.
+const SPECTRUM_NOISE_BASE := 12
+const SPECTRUM_NOISE_DISTANCE_FACTOR := 3
+const SPECTRUM_NOISE_DISTANCE_DIVISOR := 10
+const SPECTRUM_BAND_MIN := 5
+const SPECTRUM_BAND_MAX := 100
 
 # --- The upgrade tree (research_and_upgrades.md, R2 and R3) ---
 

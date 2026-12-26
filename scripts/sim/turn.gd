@@ -28,6 +28,8 @@ static func start(state: GameState, rng: RandomNumberGenerator) -> void:
 	state.turn += 1
 	state.active_event = null
 	state.recon_states = {Ids.STEALTH_PROBE: Ids.UNUSED, Ids.QUANTUM_SPY: Ids.UNUSED}
+	state.analyzer_attempts_left = Balance.DECIPHER_ATTEMPTS_PER_SIGNAL
+	state.analyzer_verified = false
 	_choose_signal(state, rng)
 	state.current_estimate = Signals.estimate(state.current_signal, rng)
 	_add_income(state)

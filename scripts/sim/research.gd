@@ -96,10 +96,11 @@ static func queue_research(state: GameState, upgrade: Array) -> StringName:
 	return Ids.PLAYER_ACTS
 
 
-# --- Once a turn, and once a game ---
+# --- An advance, and once a game ---
 
-## The research step of a new turn (R7). A project that finishes is owned from here
-## on. The turn's income is not added here.
+## Takes one turn off the project in progress (R7). The research step of a new turn does
+## this, and so does a right answer on the frequency analyzer, in the middle of a turn. A
+## project that finishes is owned from here on. No income is added and no ending checked.
 static func advance(state: GameState) -> void:
 	if state.current_research.is_empty():
 		return

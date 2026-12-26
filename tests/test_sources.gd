@@ -1,10 +1,12 @@
 extends RefCounted
 ## Reads the game's source files for calls and mentions the design forbids:
 ## hub/specs/main_screen.md T38 and T41 (R14) and hub/specs/turn_and_endings.md R9.
-## Each check takes a text and returns what it found, as "line 3: randf(" and so on.
+## Each check takes a text, and the path it is from, and returns what it found, as "line 3: randf(" and so on.
 
 const UI_FOLDER := "res://scripts/ui"
 const SIM_FOLDER := "res://scripts/sim"
+## The one file of the rules that may make a generator of its own.
+const ANALYZER := "res://scripts/sim/analyzer.gd"
 const SCRIPTS_FOLDER := "res://scripts"
 const SCENES_FOLDER := "res://scenes"
 
@@ -23,6 +25,14 @@ const SIM_CALLS := "(?<![\\w.])(?:randf|randi|randf_range|randi_range|randfn|see
 		+ "|\\.\\s*seed\\s*(?:[-+*/%&|^]|\\*\\*|<<|>>)?=(?!=)" \
 		+ "|(?<!\\w)RandomNumberGenerator\\s*\\.\\s*new\\s*\\("
 
+## What is allowed in ANALYZER, each of them once.
+const ANALYZER_CALLS: Array[String] = [
+	"(?<!\\w)RandomNumberGenerator\\s*\\.\\s*new\\s*\\(",
+	"\\.\\s*seed\\s*=(?!=)",
+]
+
+const HASH_CALL := "(?<!\\w)hash\\s*\\("
+
 const UI_MENTION := "scripts/ui"
 
 ## T41: the four patterns of R14, in its order. They must not become one that ignores
@@ -37,21 +47,32 @@ const REMOVED_CURRENCIES: Array[String] = [
 
 # --- The checks ---
 
-func _random_calls_in_ui(text: String) -> Array[String]:
+func _random_calls_in_ui(text: String, _path := "") -> Array[String]:
 	return _matches(UI_CALLS, _code_only(text))
 
 
-func _randomness_in_sim(text: String) -> Array[String]:
-	return _matches(SIM_CALLS, _code_only(text))
+func _randomness_in_sim(text: String, path: String) -> Array[String]:
+	var code := _code_only(text)
+	var result := _matches(SIM_CALLS, code)
+	if path == ANALYZER:
+		for pattern in ANALYZER_CALLS:
+			var allowed := _matches(pattern, code)
+			if not allowed.is_empty():
+				result.erase(allowed[0])
+	return result
+
+
+func _hash_calls(text: String, _path := "") -> Array[String]:
+	return _matches(HASH_CALL, _code_only(text))
 
 
 ## A mention counts anywhere, also in a string, as in preload, or in a comment.
-func _ui_mentions(text: String) -> Array[String]:
+func _ui_mentions(text: String, _path := "") -> Array[String]:
 	return _matches(UI_MENTION, text)
 
 
 ## Counts anywhere too: in code, texts, node names and comments.
-func _removed_currencies(text: String) -> Array[String]:
+func _removed_currencies(text: String, _path := "") -> Array[String]:
 	var result: Array[String] = []
 	for pattern in REMOVED_CURRENCIES:
 		result.append_array(_matches(pattern, text))
@@ -101,7 +122,7 @@ func _check_folder(folder: String, check: Callable, ending := ".gd") -> String:
 		var text := FileAccess.get_file_as_string(path)
 		if text == "":
 			problems.append("%s is empty or cannot be read" % path)
-		for found in check.call(text):
+		for found in check.call(text, path):
 			problems.append("%s, %s" % [path, found])
 	return "; ".join(problems)
 
@@ -114,8 +135,17 @@ func test_t38_sim_does_not_mention_the_ui() -> String:
 	return _check_folder(SIM_FOLDER, _ui_mentions)
 
 
+# T59 of turn_and_endings.md and T39 of analyzer.md, for the real files.
 func test_r9_sim_uses_only_the_injected_generator() -> String:
 	return _check_folder(SIM_FOLDER, _randomness_in_sim)
+
+
+# analyzer.md T39
+func test_t39_sim_never_calls_hash() -> String:
+	var problem := _try_check(_hash_calls, [
+		"var a := hash(target)", "var a := target.hash()", "var a := hash (1)",
+	], ["# hash(1)", "var a := \"hash(1)\"", "rehash(1)", "var hash := 1"])
+	return problem if problem != "" else _check_folder(SIM_FOLDER, _hash_calls)
 
 
 func test_t41_scripts_mention_no_removed_currency() -> String:
@@ -162,7 +192,7 @@ func test_ui_mention_check_finds_violations() -> String:
 
 
 func test_sim_random_check_finds_violations() -> String:
-	return _try_check(_randomness_in_sim, [
+	return _try_check(_randomness_in_sim.bind("res://scripts/sim/signals.gd"), [
 		"var a := randf()", "var a := randi() % 6", "var a := randf_range(0.0, 1.0)",
 		"var a := randi_range(1, 6)", "var a := randfn(0.0, 1.0)", "var a := rand_from_seed(1)",
 		"seed(1)", "randomize()", "rng.randomize()", "var a = list.pick_random()", "list.shuffle()",
@@ -173,6 +203,51 @@ func test_sim_random_check_finds_violations() -> String:
 		"# randf(), list.shuffle(), rng.seed = 7", "var a := \"randomize()\"",
 		"var a: RandomNumberGenerator = rng",
 	])
+
+
+# T59 of turn_and_endings.md
+func test_t59_only_the_analyzer_is_exempt() -> String:
+	var allowed := [
+		"var own := RandomNumberGenerator.new()", "own.seed = 7", "own.seed=seed_value",
+	]
+	var found := [
+		"own.seed += 1", "own.set_seed(7)", "own.randomize()", "randomize()", "seed(7)",
+		"rand_from_seed(7)", "var a := randf()", "var a := randi() % 6",
+		"var a := randf_range(0.0, 1.0)", "var a := randi_range(1, 6)", "var a := randfn(0.0, 1.0)",
+		"var a = list.pick_random()", "list.shuffle()",
+	]
+	var harmless := [
+		"var a := own.randi_range(-12, 12)", "if own.seed == 7: return", "# randomize()",
+		"var a := \"own.seed = 7\"",
+	]
+	var problem := _try_check(_randomness_in_sim.bind(ANALYZER), found, allowed + harmless)
+	if problem != "":
+		return "%s: %s" % [ANALYZER, problem]
+	for path in [
+		"res://scripts/sim/signals.gd", "res://scripts/sim/analyzer_data.gd",
+		"res://scripts/sim/my_analyzer.gd", "res://scripts/sim/old/analyzer.gd",
+	]:
+		problem = _try_check(_randomness_in_sim.bind(path), allowed + found, harmless)
+		if problem != "":
+			return "%s: %s" % [path, problem]
+	return ""
+
+
+# analyzer.md T39
+func test_t39_analyzer_may_do_each_only_once() -> String:
+	var make := "var a := RandomNumberGenerator.new()\n"
+	var set_seed := "a.seed = 7\n"
+	# A text, and what is found in it under the analyzer's path.
+	for case in [
+		[make + set_seed, []],
+		[make + set_seed + make, ["line 3: RandomNumberGenerator.new("]],
+		[make + set_seed + set_seed, ["line 3: .seed ="]],
+		[make + set_seed + "randomize()\nvar b := randf()\n", ["line 3: randomize(", "line 4: randf("]],
+	]:
+		var result := _randomness_in_sim(case[0], ANALYZER)
+		if result != case[1]:
+			return "in '%s' it found %s, not %s" % [case[0], result, case[1]]
+	return ""
 
 
 ## Bad samples for each pattern of REMOVED_CURRENCIES, in its order.

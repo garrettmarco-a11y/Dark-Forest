@@ -247,6 +247,7 @@ func test_first_turn() -> String:
 			"archive": {}, "confirmed_strikes": 0,
 			"failure_choice_pending": false, "failed_weapon": &"",
 			"recon_states": {&"STEALTH_PROBE": &"UNUSED", &"QUANTUM_SPY": &"UNUSED"},
+			"analyzer_attempts_left": 2, "analyzer_verified": false,
 			"hunter_active": false, "hunter_signal": null, "hunter_turns_remaining": 0,
 			"current_research": [], "research_progress": 0, "research_queue": [],
 			"owned_upgrades": {}, "revealed_upgrades": {},
@@ -289,6 +290,8 @@ func _used_state() -> GameState:
 	state.failure_choice_pending = true
 	state.failed_weapon = &"RELATIVISTIC_STRIKE"
 	state.recon_states = {&"STEALTH_PROBE": &"SUCCEEDED", &"QUANTUM_SPY": &"SUCCEEDED"}
+	state.analyzer_attempts_left = 0
+	state.analyzer_verified = true
 	state.current_research = LOGISTICS.duplicate()
 	state.research_progress = 2
 	state.research_queue = [PRECISION.duplicate()]
@@ -472,18 +475,66 @@ func test_income() -> String:
 
 
 # T10
-func test_turn_clears_intel_and_anomaly() -> String:
+func test_turn_clears_intel_anomaly_and_analyzer() -> String:
 	var found := _find(func() -> GameState:
 		var state := _with_anomaly(&"SPY_PROBE")
 		state.recon_states = {&"STEALTH_PROBE": &"SUCCEEDED", &"QUANTUM_SPY": &"SUCCEEDED"}
+		state.analyzer_attempts_left = 1
+		state.analyzer_verified = true
 		return state, TurnScript.start, _is_ordinary)
 	if found.is_empty():
 		return "no seed found"
 	var problems := []
 	_fields(problems, "after", found["state"], {
 		"recon_states": {&"STEALTH_PROBE": &"UNUSED", &"QUANTUM_SPY": &"UNUSED"},
-		"active_event": null,
+		"active_event": null, "analyzer_attempts_left": 2, "analyzer_verified": false,
 	})
+	return "; ".join(problems)
+
+
+# T51
+func test_every_kind_of_turn_resets_the_analyzer() -> String:
+	var exposed := func() -> GameState:
+		var state := _state()
+		state.detection = 60.0
+		return state
+	var hunted := func() -> GameState:
+		var state := _state()
+		_add_hunter(state, 5)
+		return state
+	# Name, set-up, and which result to look for.
+	var kinds := [
+		["ordinary signal", _state, _is_ordinary],
+		["anomaly", _state, func(state: GameState) -> bool: return state.active_event != null],
+		["Hunter after an ordinary signal", exposed, func(state: GameState) -> bool:
+			return state.hunter_active and state.active_event == null],
+		["Hunter after an anomaly", exposed, func(state: GameState) -> bool:
+			return state.hunter_active and state.active_event != null],
+		["the same Hunter", hunted, func(state: GameState) -> bool:
+			return state.current_signal == state.hunter_signal],
+	]
+	var problems := []
+	for kind in kinds:
+		var set_up: Callable = kind[1]
+		for before in [[0, true], [1, false]]:
+			var label := "%s, from %s" % [kind[0], before]
+			var found := _find(func() -> GameState:
+				var state: GameState = set_up.call()
+				state.analyzer_attempts_left = before[0]
+				state.analyzer_verified = before[1]
+				return state, TurnScript.start, kind[2])
+			if found.is_empty():
+				return "%s: no seed found" % label
+			var state: GameState = found["state"]
+			_fields(problems, label, state, {
+				"turn": 13, "analyzer_attempts_left": 2, "analyzer_verified": false,
+			})
+			# The same turn, with nothing to reset.
+			var other: GameState = set_up.call()
+			var other_rng := _rng(found["rng"].seed)
+			_start(other, other_rng)
+			_same(problems, "%s: state" % label, state.snapshot(), other.snapshot())
+			_same(problems, "%s: rng.state" % label, found["rng"].state, other_rng.state)
 	return "; ".join(problems)
 
 

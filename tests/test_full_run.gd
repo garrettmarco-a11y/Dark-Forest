@@ -150,13 +150,17 @@ func _new_game(rng: RandomNumberGenerator) -> GameState:
 	return state
 
 
-## Plays on until the game is over. Returns "", or why it counts as not ended.
+## Plays on until the game is over. Returns "", or why it counts as not ended. Neither
+## policy uses the analyzer, so its fields must be untouched after every action (T60).
 func _play_to_end(policy: StringName, state: GameState, rng: RandomNumberGenerator) -> String:
 	var limit: int = POLICIES[policy]["limit"]
 	while not state.game_over:
 		var turn := state.turn
 		if not _play(policy, state, rng):
 			return "the policy's action was refused on turn %d" % turn
+		if state.analyzer_attempts_left != 2 or state.analyzer_verified:
+			return "on turn %d the analyzer has %d attempts left, verified %s" % [
+				state.turn, state.analyzer_attempts_left, state.analyzer_verified]
 		if state.turn > limit:
 			return "not over by turn %d" % limit
 	return ""
@@ -176,6 +180,8 @@ func _read_everything(state: GameState) -> void:
 	for choice in Ids.FAILURE_CHOICES:
 		Strikes.failure_choice_refusal(state, choice)
 	Anomalies.offered_choices(state)
+	Analyzer.view(state)
+	Analyzer.verified_block(state)
 	Archive.no_action_refusal(state)
 	for upgrade in Balance.UPGRADE_TREE:
 		var id := [upgrade["group"], upgrade["id"]]
@@ -601,10 +607,11 @@ func _check_same_seed(policy: StringName) -> String:
 	return ""
 
 
-## Plays two games with the same seed side by side, one of them read several times
-## before each action, and compares them after every action. Returns the first problem
-## or "", the last turn, and how many choices after a missed strike were made.
-func _compare_runs(policy: StringName, seed_value: int) -> Dictionary:
+## Plays two games with the same seed side by side, one of them read before each action,
+## and compares them after every action. Returns the first problem or "", the last turn,
+## and how many choices after a missed strike were made.
+func _compare_runs(policy: StringName, seed_value: int,
+		read: Callable = _read_everything) -> Dictionary:
 	var limit: int = POLICIES[policy]["limit"]
 	var result := {"problem": "", "last_turn": 0, "failure_choices": 0}
 	var rng := _rng(seed_value)
@@ -624,7 +631,7 @@ func _compare_runs(policy: StringName, seed_value: int) -> Dictionary:
 			break
 		if state.failure_choice_pending:
 			result["failure_choices"] += 1
-		_read_everything(read_state)
+		read.call(read_state)
 		var accepted := _play(policy, state, rng)
 		var read_accepted := _play(policy, read_state, read_rng)
 		actions += 1
@@ -632,6 +639,23 @@ func _compare_runs(policy: StringName, seed_value: int) -> Dictionary:
 			result["problem"] = "action %d was refused" % actions
 			break
 	return result
+
+
+## The spectra. What the answers leave alone is in test_analyzer.gd, under the same number.
+func test_t58_spectra_leave_the_generator_alone() -> String:
+	var asked := [0]
+	var read := func(state: GameState) -> void:
+		var target: SignalData = state.current_signal
+		if target.is_event or target.is_hunter:
+			return
+		for attempt in [1, 2]:
+			Analyzer.spectrum(target, attempt)
+		asked[0] += 1
+	for seed_value in [42] + range(1, 11):
+		var run := _compare_runs(FIXED, seed_value, read)
+		if run["problem"] != "":
+			return "seed %d: %s" % [seed_value, run["problem"]]
+	return "" if asked[0] > 50 else "only %d ordinary signals were asked about" % asked[0]
 
 
 func test_t33_seeds_give_different_runs() -> String:
@@ -653,7 +677,7 @@ func test_t33_seeds_give_different_runs() -> String:
 
 ## Prints how the games of each policy end. Only that every game ends is checked: the counts and the
 ## average are for the owner to read.
-func test_t36_balance_check() -> String:
+func test_t36_t60_balance_check() -> String:
 	var problems: Array[String] = []
 	for policy in POLICIES:
 		problems.append_array(_play_balance_games(policy))
