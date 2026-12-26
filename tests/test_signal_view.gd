@@ -541,6 +541,27 @@ func test_at_its_end_when_the_layout_follows() -> String:
 		return "" if f.at_end() else "not at its end after the panel shrank")
 
 
+## Rule 4 when a redraw changes the height of the readout, also twice before a frame.
+func test_r4_a_change_of_height_keeps_the_position() -> String:
+	return await _with_screen(func(f: Fixture) -> String:
+		await f.shrink()
+		f.state.current_signal = _target("hostile")
+		await f.settle()
+		f.bar.value = 20
+		await f.frames()
+		var before := f.screen.readout.size.y
+		for changes: Array in [[20], [-20], [40, -30]]:
+			for change: int in changes:
+				f.window.size.y += change
+			f.redraw()
+			await f.frames()
+			if f.bar.value != 20:
+				return "it is at %s after %s" % [f.bar.value, changes]
+		if f.screen.readout.size.y == before:
+			return "the height did not change"
+		return "" if f.overflows() else "the text fits, so scrolling is not tested")
+
+
 func test_top_when_a_hunter_stays_for_another_turn() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
 		await f.shrink()

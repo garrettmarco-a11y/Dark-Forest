@@ -24,12 +24,15 @@ var _spy_shown := false
 var _place := Place.AS_IT_IS
 ## The paragraph with the heading of the verified block.
 var _heading_paragraph := 0
+## The scroll position to go back to after a change of size, or -1.
+var _kept := -1.0
 
 
 ## Called once, for a screen that is in the scene tree.
 func setup(screen: MainScreen) -> void:
 	_screen = screen
 	screen.readout.visibility_changed.connect(_on_visibility_changed)
+	screen.readout.resized.connect(_on_resized)
 
 
 ## Makes the panel match the state. May be repeated any number of times.
@@ -97,6 +100,7 @@ func _paragraph_of(start: String) -> int:
 
 func _go_to(place: Place) -> void:
 	_place = place
+	_kept = -1.0
 	_scroll()
 	# Again when the containers have given the readout its size.
 	_finish_scrolling.call_deferred()
@@ -106,6 +110,28 @@ func _go_to(place: Place) -> void:
 func _on_visibility_changed() -> void:
 	if _place != Place.AS_IT_IS and _screen.readout.is_visible_in_tree():
 		_go_to(_place)
+
+
+## A redraw can change the height of the readout, as when the detail labels of the actions
+## become empty. The label then lays out its text again and loses its position. It still
+## has it here.
+func _on_resized() -> void:
+	var bar := _screen.readout.get_v_scroll_bar()
+	var follows := _screen.readout.scroll_following and bar.value + bar.page >= bar.max_value
+	# Of several changes in a row, only the first finds the position as it was.
+	if _place != Place.AS_IT_IS or _kept >= 0 or follows:
+		return
+	_kept = bar.value
+	_restore_position.call_deferred()
+
+
+func _restore_position() -> void:
+	if _kept < 0 or not is_instance_valid(_screen):
+		return
+	# Asking for the lines makes the label finish its layout first.
+	_screen.readout.get_line_count()
+	_screen.readout.get_v_scroll_bar().value = _kept
+	_kept = -1.0
 
 
 func _finish_scrolling() -> void:

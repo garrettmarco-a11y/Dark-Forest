@@ -432,6 +432,71 @@ func test_t49_wrong_answer_that_ends_the_run() -> String:
 	return ""
 
 
+## R4, rule 4, when the run ends on the same turn: the message must not disturb the layout
+## of the screen behind it. Once by a wrong answer, with the readout hidden until then, and
+## once by a redraw with the readout in view.
+func test_t49_an_ending_keeps_the_position() -> String:
+	for by_answer: bool in [true, false]:
+		for start: int in [6, 20, 40]:
+			var problem := await _on_plain(func(f: Fixture) -> String:
+				Research.reveal_ghost_project(f.state)
+				f.state.recon_states[&"STEALTH_PROBE"] = &"SUCCEEDED"
+				f.state.detection = 90.0
+				f.screen.redraw()
+				await _frames()
+				var bar := f.screen.readout.get_v_scroll_bar()
+				bar.value = start
+				await _frames()
+				var height := f.screen.get_combined_minimum_size().y
+				var highest := [0.0]
+				f.screen.minimum_size_changed.connect(func() -> void:
+					highest[0] = maxf(highest[0], f.screen.get_combined_minimum_size().y))
+				if by_answer:
+					var found := f.press("OpenAnalyzer")
+					await _frames()
+					if found == "":
+						found = f.press("SIMPLE")
+					if found != "":
+						return found
+				else:
+					Endings.finish(f.state, &"DETECTED")
+					f.screen.redraw()
+				await _frames()
+				if not f.screen.game_over.is_visible_in_tree():
+					return "the run did not end"
+				if bar.max_value - bar.page < start:
+					return "the text fits, so scrolling is not tested"
+				if highest[0] > f.window.size.y:
+					return "the screen needed a height of %s, before it %s" % [highest[0], height]
+				return "" if bar.value == start else "it is at %s" % bar.value)
+			if problem != "":
+				return "from %d, by an answer: %s: %s" % [start, by_answer, problem]
+	return ""
+
+
+## A block gained behind the panel is still scrolled to when a wrong answer ends the run.
+func test_t49_an_ending_still_shows_a_new_block() -> String:
+	return await _on_plain(func(f: Fixture) -> String:
+		Research.reveal_ghost_project(f.state)
+		f.state.detection = 90.0
+		f.screen.redraw()
+		await _frames()
+		var problem := f.press("OpenAnalyzer")
+		await _frames()
+		f.state.recon_states[&"STEALTH_PROBE"] = &"SUCCEEDED"
+		f.screen.redraw()
+		if problem == "":
+			problem = f.press("SIMPLE")
+		await _frames()
+		if problem != "":
+			return problem
+		if not f.screen.game_over.is_visible_in_tree():
+			return "the run did not end"
+		var bar := f.screen.readout.get_v_scroll_bar()
+		return "" if bar.value > 0 and bar.value + bar.page >= bar.max_value \
+				else "it is at %s, not at its end" % bar.value)
+
+
 # --- When the panel closes, and when it does not ---
 
 func test_t50_new_signal_closes_the_panel() -> String:
