@@ -16,12 +16,15 @@ Owned by other specs, and only referred to here:
 - `internal_security.md`: internal stability, scramblers, secret police, retrieval teams, decoys, the emergency teleport.
 - `hunters.md`: a Hunter arriving on an anomaly's turn.
 - `turn_and_endings.md`: the full order of a turn, the ending check and the list of endings.
+- `scope.md`: what the scope draws, standby included.
+- `analyzer.md`: the frequency analyzer and its refusals.
 
 ## What the player sees and does
 
 Now and then the turn brings an anomaly instead of an ordinary signal. The log
-says so, the readout shows a text of its own, and the anomaly's choices replace
-the weapons and Do Nothing. The player picks one. It is carried out and the next
+says so, the scope is on standby, the readout shows a text of its own, and the
+anomaly's choices replace the weapons and Do Nothing. The frequency analyzer is
+closed. The player picks one. It is carried out and the next
 signal arrives, unless the choice ended the game.
 
 | Anomaly | Choice | In short |
@@ -107,10 +110,12 @@ prototype's name, but it is a weight: the true chance per turn is not 0.02.
 The same for all three: `is_event` true, `is_hunter` false, `is_threat` false,
 `is_civilization` false, `is_powerful` true, no traits, `stage` 0.
 
-Phase, source, signal type and distance are for the scope (Stage 2). The readout
-does not use them: its words are fixed texts (R5), and they differ from the
-display names above. Distance is never shown in the readout, but is rolled all the
-same. `is_powerful` has no effect, since no weapon can be used.
+Phase, source, signal type and distance are generated, with the rolls above, and
+not shown. The scope does not use them, since it shows standby for an anomaly
+(`scope.md` R8; `hub/decisions.md`, "The scope and the frequency analyzer"). The
+readout does not use them either: its words are fixed texts (R5), and they differ
+from the display names above. Keep the fields, and keep rolling the
+distance. `is_powerful` has no effect, since no weapon can be used.
 
 ### R5. Arrival message and readout
 
@@ -193,7 +198,7 @@ While an anomaly is waiting for a choice:
 | Strikes | No. Refused (`weapons.md`) |
 | Stealth Probe, Quantum Spy | No. Refused (`reconnaissance.md`) |
 | Do Nothing | No. Refused (`archive.md`); Ignore takes its place |
-| Frequency analyzer (Stage 2) | No |
+| Frequency analyzer | No. Any answer is refused with `ANOMALY_WAITING`, which logs nothing and changes nothing (`analyzer.md` R7) |
 | Queueing research | Yes (`research_and_upgrades.md` R6) |
 | Scramblers, secret police, retrieval teams, decoys | Yes, on their usual terms (`internal_security.md`) |
 | Emergency teleport | On its usual terms, so only when a Hunter has arrived this turn (`internal_security.md`) |
@@ -404,8 +409,8 @@ weapon cost of an anomaly (`SpecialEvent.get_weapon_cost`) belongs to `weapons.m
 4. **What follows a disaster.** The next turn already feels it. With stability 80, no scramblers and no secret police: stability 30; then, in the next turn, detection rises by (80 − 30) / 20 = 2.5, and stability falls by a further 1 to 3. (Source: `_process_turn_events`, `calculate_detection_penalty`; owned by `internal_security.md`.)
 5. **Contact in a damaged universe.** The roll is still made and cannot succeed. The message is the ordinary failure message.
 6. **The game ends on the turn an anomaly arrives** (for example, detection reaches 100 through low stability). The arrival message has been logged, but the anomaly can no longer be answered.
-7. **A Hunter arrives on the anomaly's turn.** The Hunter goes on the scope, but the anomaly is still waiting: its choices are the ones offered, and they work exactly as in R8 to R10 and do nothing to the Hunter. The next turn then belongs to the Hunter, with no anomaly roll. What is displayed is for `hunters.md`. (Source: `_process_turn_events`, `_update_ui`.)
-8. **A failed-strike choice carried over.** If the player misses a Hunter and then uses the emergency teleport, the failed-strike choice stays pending on whatever comes next (`weapons.md`, edge case 16). If that is an anomaly, only the failed-strike choice is offered, and the anomaly's choices are refused (R7, check 3). Wait It Out then starts the next turn and the anomaly is lost. (Source: `_update_ui`, which shows the failure buttons in preference to the anomaly's.)
+7. **A Hunter arrives on the anomaly's turn.** The Hunter goes on the scope, but the anomaly is still waiting: its choices are the ones offered, and they work exactly as in R8 to R10 and do nothing to the Hunter. The next turn then belongs to the Hunter, with no anomaly roll. The analyzer is refused with `ANOMALY_WAITING`, as without the Hunter. What is displayed is for `hunters.md`. (Source: `_process_turn_events`, `_update_ui`.)
+8. **A failed-strike choice carried over.** If the player misses a Hunter and then uses the emergency teleport, the failed-strike choice stays pending on whatever comes next (`weapons.md`, edge case 16). If that is an anomaly, only the failed-strike choice is offered, and the anomaly's choices are refused (R7, check 3). The analyzer is closed too, but its refusal is then `CHOICE_PENDING`, which is tested before `ANOMALY_WAITING` (`analyzer.md` R7). Wait It Out then starts the next turn and the anomaly is lost. (Source: `_update_ui`, which shows the failure buttons in preference to the anomaly's.)
 9. **The emergency teleport while an anomaly waits.** It starts a new turn, so the anomaly is gone unanswered: no message and no effect.
 10. **A second ghost signal in one game.** Investigate pays again and logs both messages again, though the project may already be queued, in progress or owned.
 11. **The same choice sent twice** (a double click). The second is refused, unless the next turn has already brought an anomaly that offers it; then it is a choice about that one. The interface should therefore rebuild its buttons each turn.
@@ -515,6 +520,7 @@ research queue, the owned upgrades and what is revealed.
 | T42 | R11, edge case 9 | Spy probe waiting, Hunter active, Emergency Teleport owned (set directly), resources 250, `seed_for_roll(0.12, 1.0)`; use the teleport | A new turn with an ordinary signal; no anomaly waiting; none of the probe's messages |
 | T43 | R1 | Collect the messages of every test above | Word for word as given; none contains `<` or `[` |
 | T44 | Numbers | None needed | A test reads each constant and compares it with the tables |
+| T45 | R6, edge case 8 | Each type waiting, `analyzer_attempts_left` 2, `analyzer_verified` false: submit the anomaly's own signal type to the analyzer, then another of its answers. Then the same with a failed-strike choice pending as well, set directly | Refused with `ANOMALY_WAITING`, and with the choice pending `CHOICE_PENDING`; `PLAYER_ACTS` each time; the anomaly still waiting; nothing logged; nothing else changes, both analyzer fields and the turn number included; no roll |
 
 All eight choices: ghost Investigate T14, T15, T17; ghost Ignore T16; spy probe
 Attack T18 to T20; Ignore T21, T22; Contact T23 to T25; tomb world Destroy T27 to
@@ -522,7 +528,8 @@ T30; Ignore T31; Investigate T32.
 
 T27 passes on the prototype's behaviour and T28 does not. Both are needed: a build
 that moved on only when there was no disaster would pass T28 alone. R12 is
-appearance only.
+appearance only. The scope's standby is tested in `scope.md` (T9), and the
+analyzer with both an anomaly and a Hunter in `hunters.md` (T42).
 
 ## Differences from the prototype
 

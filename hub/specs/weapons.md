@@ -17,6 +17,7 @@ Owned by other specs, and only referred to here:
 - `anomalies.md`: ghost signal, spy probe, tomb world.
 - `internal_security.md`: internal stability, decoys, the emergency teleport.
 - `turn_and_endings.md`: starting a turn, the ending check and its order.
+- `analyzer.md`: the frequency analyzer, its answers and its refusals.
 
 ## What the player sees and does
 
@@ -97,6 +98,14 @@ examples below can be followed:
 | Quantum Spy | cost −0.18 | Advanced: +10, detection ×0.9 | Singularity: +20, detection ×0.8 |
 | Relativistic Strike | cost −0.18 | Precision: +12, detection ×0.85 | Silent: +5, detection ×0.6 |
 | Dimensional Collapse | cost −0.18 | Void: +12, stability ×0.85 | Oblivion: +18, stability ×0.7 |
+
+**These values can change in the middle of a turn.** An upgrade becomes owned in
+the research step of a new turn, or at a right answer on the frequency analyzer
+that finishes the project in progress (`research_and_upgrades.md` R7, R8). It works
+from that moment, so the cost, effectiveness and detection of a weapon against the
+signal already on the scope can change before the player acts on it. Work them out
+each time they are shown or used, and do not keep them for the turn. While a
+failed-strike choice is pending this cannot happen (R11).
 
 One general upgrade also matters: Improved Cloaking, used in R6. The Quantum
 Spy upgrade "Advanced" has nothing to do with the trait "Technologically
@@ -364,9 +373,10 @@ The turn does not advance, the signal stays on the scope, and the ending check i
 `_can_decipher`.)
 
 - While it is pending every weapon and Do Nothing is refused without a message.
+- The frequency analyzer is closed while it is pending. Any answer is refused with `CHOICE_PENDING`, which logs nothing and changes nothing (`analyzer.md` R7).
 - Queueing research and internal security stay available, and both spend resources as usual.
 - The cost and effectiveness of the emergency collapse are worked out when it is chosen, not at the miss, from the resources and the owned upgrades of that moment.
-- **Research queued now does not help with this choice.** An upgrade becomes owned only in the research step of a new turn (`turn_and_endings.md` R4, step 7), and making the choice comes before the next turn. The one exception is a turn started by the emergency teleport, which leaves the choice pending (edge cases 11 and 16).
+- **Research queued now does not help with this choice.** An upgrade becomes owned in the research step of a new turn (`turn_and_endings.md` R4, step 7) or by a right answer on the analyzer. Making the choice comes before the next turn, and the analyzer is closed until it is made. The one exception is a turn started by the emergency teleport, which leaves the choice pending (edge cases 11 and 16).
 - Making a choice when none is pending, or after the game is over, does nothing.
 - An ending clears a pending choice.
 
@@ -589,7 +599,7 @@ The upgrade values in R3 are data owned by `research_and_upgrades.md`.
 8. **A second miss with one threat left** makes it two.
 9. **Emergency collapse after a missed Dimensional Collapse** is allowed. Both are paid for, both damage the universe, and each makes its own damage roll.
 10. **The emergency collapse is unaffordable.** Trying it any number of times only repeats the message. A retrieval team (`internal_security.md`) can raise resources while the choice is pending, after which it works. Queueing Logistics does not cut the cost in time (R11). Wait It Out is always available, so the player is never stuck.
-11. **An upgrade that becomes owned while the choice is pending** counts for the emergency collapse: its cost, its effectiveness, its stability damage and its detection. In play this happens in one way only: the emergency teleport starts a turn, and the research step of that turn finishes a project. The choice then applies to the new signal (edge case 16).
+11. **An upgrade that becomes owned while the choice is pending** counts for the emergency collapse: its cost, its effectiveness, its stability damage and its detection. In play this happens in one way only: the emergency teleport starts a turn, and the research step of that turn finishes a project. A right answer on the analyzer cannot do it, because the analyzer is closed while the choice is pending (R11), also after the teleport. The choice then applies to the new signal (edge case 16).
 12. **Missing a natural source.** The choice is still offered. The first miss adds no detection, waiting adds 12 and no threat, and a second miss, which needs a powerful and advanced source, adds 25 and no threat.
 13. **Powerful natural sources** cost 30 detection when hit.
 14. **Internal stability below 5** falls to 0 for a harmless hit.
@@ -689,6 +699,8 @@ threat; "natural" neither.
 | T61 | R11, edge case 18 | Choice pending on a natural signal at distance 50, resources 450: queue Precision for the Relativistic Strike, then emergency collapse; then Wait It Out | Queued, resources 370; refused with the insufficient-resources message, still pending, resources still 370, `rng.state` unchanged; then accepted |
 | T62 | R11 | Choice pending on a powerful, advanced signal at distance 50, resources 1,000, no upgrades: read the emergency cost and effectiveness, queue Void for Dimensional Collapse, read them again | 400 and 85% both times; resources 800; Void is in progress, not owned |
 | T63 | Edge cases 11, 16 | Choice pending on a Hunter, Emergency Teleport owned, Logistics for Dimensional Collapse in progress with progress 2, detection 10, internal stability 80, resources 850. Use the teleport. Try seeds 1, 2, 3 and so on, each from the same state, until the new signal is ordinary; fail after 5,000. Then the emergency collapse. | After the teleport: Logistics owned, choice still pending, resources 850 − 250 + 7 = 607, emergency cost 200 × (1 + distance / 50) × 0.82 with the new signal's distance (±0.001). Then accepted at that cost. |
+| T64 | R3, R4, R5 | A hostile, powerful signal at distance 50, resources 850, an upgrade for the Relativistic Strike in progress with progress 2 (set directly): Precision, and in a fresh game Logistics. Read the strike's cost, effectiveness and detection multiplier, submit the signal's own type to the analyzer, read them again | Precision: 80, 60%, 1.0; then 80, 72%, 0.85. Logistics: 80, 60%, 1.0; then 65.6 (±0.001), 60%, 1.0. The upgrade is owned; the same turn and the same signal; `rng.state` unchanged |
+| T65 | R11 | Choice pending on a hostile, powerful, advanced signal at distance 50, no upgrades owned, Void for Dimensional Collapse in progress with progress 2, `analyzer_attempts_left` 2: submit the signal's own type to the analyzer, then another of its answers. The same with a Hunter of the same fields | Refused with `CHOICE_PENDING` and `PLAYER_ACTS` every time; nothing logged; all state, both analyzer fields included, and `rng.state` unchanged; the choice still pending; Void still in progress with progress 2; the emergency collapse still costs 400 at 85% |
 
 R15 is appearance only and is checked by looking at the interface.
 
@@ -701,7 +713,7 @@ R15 is appearance only and is checked by looking at the interface.
 5. **Anomalies are refused outright.** In the prototype they are protected only by the price of 99999 and the hidden buttons, so with enough resources and an effectiveness upgrade the rule would let one be struck. Ordinary play cannot get there (`hub/decisions.md`, "Anomalies cannot be targeted").
 6. **Random sequences need not match Python's** (`hub/decisions.md`, "Randomness is injected").
 7. **Resources are the only salvage** (R8, R9, R14). This replaces the part the prototype's research economy had in a kill: a hit on a civilization makes one salvage roll instead of two, and the salvage line and the descriptions of the two strikes name resources only. The resource ranges are the prototype's. (`hub/decisions.md`, "One resource".)
-8. **An upgrade cannot become owned while a choice is pending**, except in a turn started by the emergency teleport (R11, edge case 11). In the prototype's research economy the player could get one at that moment and use it for the emergency collapse. (The same decision.)
+8. **An upgrade cannot become owned while a choice is pending**, except in a turn started by the emergency teleport (R11, edge case 11). The other way to finish a project, a right answer on the analyzer, is closed until the choice is made. In the prototype's research economy the player could get one at that moment and use it for the emergency collapse. (The same decision.)
 
 ## Open questions
 
@@ -716,3 +728,4 @@ Each has a default, which is what this spec says and what gets built.
 7. **Should costs be rounded to what the screen shows?** Default: no, as in the prototype (edge case 2).
 8. **Should the player be warned when queueing research would make the emergency collapse unaffordable?** Default: no; the research is simply paid for (edge case 18).
 9. **Are the new words of the two strike descriptions right?** The decision gives none. Default: the prototype's sentences with only the removed bonus taken out (R14).
+10. **Should two lines of Wait It Out stop telling what the missed signal is?** Neither names the modulation or the origin, but both can tell that the signal is a civilization. `An uncatalogued technosignature gains strategic momentum.` is logged only for a civilization. `The threat matrix worsens while you hesitate.` is logged only for a threat, and every threat except some Hunters is a civilization. An ordinary signal leaves the scope directly afterwards, so the player cannot use it. A Hunter stays, so the first line then tells that this Hunter is a civilization while it is still on the scope. The other lines after a miss (R10, R12) tell nothing of the kind; the detection rise is question 2. Default: keep both lines, as in the prototype.
