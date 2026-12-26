@@ -8,7 +8,7 @@ spec and, where it says so, the prototype in `reference/`.
 - **Engine:** Godot 4.8, GDScript.
 - **The Python prototype is the authority for Stage 1** (owner, 2026-12-25). The copy in `reference/` is the PyQt6 game as of August 2026. Stage 1 rebuilds its rules exactly, apart from the corrections below. Changes of design wait for a later stage.
 - **The Python game is no longer developed** (owner, 2026-12-25). From Stage 1 on, the Godot game is where the design moves forward.
-- **Music stays out of the repository until the presentation stage** (owner, 2026-12-25; that stage is now Stage 4).
+- **Music stayed out of the repository until Stage 4** (owner, 2026-12-25), when it was added under `audio/music/`.
 - **Development style:** a small complete playable loop first, then systems added in stages.
 - **Rules and interface are separate.** Rules live in `scripts/sim/` as `RefCounted` classes and never need a scene. Interface code in `scripts/ui/` calls the rules and shows the result; it does not implement rules.
 - **Randomness is injected.** One `RandomNumberGenerator` is passed into the rules, so a test can fix the seed. The Godot build need not reproduce Python's random sequences; it must reproduce the rules and their probabilities.
@@ -77,6 +77,19 @@ nothing everything a Quantum Spy gives.
 - **The analyzer and the scope use none of the game's random draws.** Their seeds are worked out from the signal's own values (and the attempt number, for the spectrum) by plain arithmetic and feed a generator of their own. Adding them must not change the outcome of any seeded game or test.
 - **Where it is closed:** on an anomaly, on a Hunter, while a failed-strike choice is pending, after the game is over, after a right answer, and after two wrong ones.
 - **Only the owner can judge the look.** Tests cover the rules, the spectrum and the trace maths. How the scope and the analyzer look and feel is settled by the owner's playtest before the presentation stage builds on them.
+
+## The title screen, the field manual and music
+
+Decided by the owner on 2026-12-26 for Stage 4.
+
+- **The title screen keeps the prototype's parts** (`TitleScreen` in `reference/darkforest.py`): the title, the tagline, Begin Monitoring, the music volume slider and the music credit. It adds a live scope behind the title, a Field Manual button, a Quit button and the version number.
+- **The version is the project's own.** It is `config/version` in `project.godot`, shown as `v0.4.0`. Only the owner changes it; no order does. The first number stays 0 until release, the second is the stage, the third is for fixes.
+- **The scope on the title screen is the real one** from Stage 2, showing each modulation in turn. It carries no label, so it teases the shapes without teaching them; the manual teaches.
+- **The field manual exists because the modulation is now read, not told,** and nothing else in the game teaches the six shapes. It draws each shape with the real scope, so it can never disagree with the game. It can be opened from the title screen and during a run, and opening it never affects a run.
+- **Music is in the repository,** under `audio/music/`, with `tracks.json` naming the title track and the order of the gameplay tracks, and `CREDITS.md`. It is by DSTechnician, from Pixabay, and the credit is to be kept wherever the game is distributed. The owner put these files there; the factory does not change them.
+- **Which music plays** follows the prototype (`audio_manager.py`): the title track on the title screen, the gameplay tracks in turn during a run.
+- **The volume is remembered** between launches, in `user://settings.cfg`. It starts at 55, the prototype's value.
+- **Only the owner can judge the look and the sound.** Tests cover what is on each screen, what each button does and which track is chosen.
 
 ## The oddities, settled
 

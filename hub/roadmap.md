@@ -140,7 +140,7 @@ Acceptance:
 
 Out of scope for Stage 2b: any other number, a bonus to a strike that follows a probe, and the oddities listed in `hub/decisions.md`.
 
-## Stage 3: the oddities (current)
+## Stage 3: the oddities (finished 2026-12-26)
 
 **Goal:** three things the prototype did by accident are put right. The rules
 are in `hub/decisions.md`, "The oddities, settled".
@@ -164,7 +164,43 @@ Acceptance:
 
 Out of scope for Stage 3: the Quantum Spy (see "Not yet decided"), any other number, presentation.
 
+## Stage 4: the title screen, the field manual and music (current)
+
+**Goal:** the game opens on a title screen with the scope alive behind the
+title and music playing, the player can read a field manual that teaches the
+six trace shapes, and a run has music. The rules are in `hub/decisions.md`,
+"The title screen, the field manual and music". No rule of the simulation
+changes in this stage.
+
+Order of work:
+
+1. **Specs.** New `title_screen.md`, `field_manual.md` and `music.md`. Revise `main_screen.md` (a Field Manual button during a run; a Main Menu button on the game-over message) and `turn_and_endings.md` only if it names the launch scene.
+2. **Music**, with no screen: which track plays when, the volume and where it is kept, as code that tests can call without sound.
+3. **The title screen**, as the scene the game launches into.
+4. **The field manual**, opened from the title screen and from a run.
+5. **The game-over message's Main Menu button**, and music following the player between the title and a run.
+
+Acceptance:
+
+- The game launches into the title screen. `scenes/play.tscn` is reached from it by Begin Monitoring and still works when loaded by itself, as the tests do.
+- The title screen shows, as text a test can read: the title `THE DARK FOREST`; the tagline `Deep-space monitoring station · Classify signals · Choose silence or strike`; buttons `Begin Monitoring`, `Field Manual` and `Quit`; a music volume slider from 0 to 100 with its value as a percentage; the credit `Music by DSTechnician · Pixabay`; and the version as `v` followed by the project's version.
+- A scope is drawn behind or above the title. It shows each of the six modulations in turn for `TITLE_SCOPE_SECONDS` (8) each, in the stable-drift theme, with no label that names the modulation. A test steps its clock and checks the order.
+- Begin Monitoring starts a new run. Quit asks the scene tree to quit. Field Manual opens the manual and closing it returns to where it was opened from.
+- The field manual shows, for each of the six modulations, a small live scope drawing that shape, its name and one line on what it suggests; the four Doppler themes with their colours and meanings; how the analyzer works (two attempts, what a wrong and a right answer do); and what each of the analyzer, the Stealth Probe and the Quantum Spy reveals. Every number in it is read from `scripts/sim/balance.gd`, not typed again. A test checks that each modulation and each Doppler phase appears once.
+- Opening or closing the manual during a run changes nothing in the run: no turn, no random draw, no log line. A test compares the state before and after.
+- The game-over message has a Main Menu button beside New Game. It returns to the title screen.
+- **Music.** The title track plays on the title screen and repeats. Begin Monitoring starts the gameplay tracks in the order of `audio/music/tracks.json`, each following the last and the list repeating. Returning to the title screen brings the title track back. New Game from the game-over message does not restart the music.
+- The slider sets the music's loudness at once. 0 is silent. The value is kept in `user://settings.cfg` and is read back at the next launch; with no file it is `DEFAULT_MUSIC_VOLUME` (55).
+- A missing or unreadable track or track list never stops the game: it is logged once and the game is silent.
+- No test plays sound or waits for a track to end. The choice of the next track is a plain function that tests call.
+- Both blocks of the balance check are printed and unchanged, since no rule changed.
+- Nothing under `audio/` is changed by any order. The tracks, `tracks.json` and `CREDITS.md` were put there by the owner.
+
+**For the owner to judge by playing:** how the title screen looks and whether the moving scope helps or distracts; whether the manual teaches the shapes well enough to use the analyzer; the music's loudness against silence and whether the change of track on Begin Monitoring is too abrupt.
+
+Out of scope for Stage 4: console styling of the main screen, a styled game-over overlay, sound effects, options other than music volume, and any rule of the simulation.
+
 ## Later stages
 
-- **Stage 4: presentation.** Title screen, music, console styling, game-over overlay.
+- **Stage 5: console styling and the game-over overlay.** The dark console look across the main screen, and the game-over message as an overlay.
 - **After that:** the galactic map; civilizations that develop and react; more technologies; diplomacy; crisis events; lore and endings.
