@@ -588,6 +588,11 @@ func test_probe_upgrades_say_nothing_of_detection() -> String:  # T57
 	return _first(problems)
 
 
+func test_advanced_decoys_tooltip_says_what_a_decoy_does() -> String:  # T58
+	return _same("tooltip", Research.upgrade_data(DECOYS)["tooltip"],
+			"Unlocks construction of high-energy decoys. A decoy saves you when a Hunter's time runs out.")
+
+
 func test_advance_without_research_changes_nothing() -> String:
 	var state := _game()
 	var before := state.snapshot()
