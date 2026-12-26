@@ -1,0 +1,573 @@
+extends RefCounted
+## Tests of scripts/ui/scope_view.gd, and of the code of both scope files: T11 to T19 of
+## hub/specs/scope.md, whose numbers these are. The scope stands alone in a window here;
+## no test uses the main screen.
+## T20 is about the layout scene and comes with the order that puts the scope there.
+
+const TYPES: Array[StringName] = [
+	&"NATURAL", &"SIMPLE", &"COMPLEX", &"MATHEMATICAL", &"BROADCAST", &"REPEATING_ECHO",
+]
+const TYPE_NAMES: Array[String] = [
+	"Natural phenomena", "Simple repeating pattern", "Complex modulation",
+	"Mathematical sequences", "Directed broadcast", "Repeating Echo",
+]
+const PHASES: Array[StringName] = [&"BLUE_SHIFT", &"RED_SHIFT", &"NEUTRAL", &"ANOMALOUS"]
+const LONGEST_LABEL := "◀◀ BLUE SHIFT · APPROACHING"
+const HUNTER_LABEL := "◀◀ HOSTILE TRACK"
+const STANDBY_TEXTS: Array[String] = ["— STANDBY —", "NEAR", "FAR", "Awaiting signal…"]
+const SEED_LIMIT := 5000
+## Enough for a Hunter to come, and not enough to end the run.
+const HUNTER_DETECTION := 60.0
+
+const SOURCES: Array[String] = ["res://scripts/ui/scope_trace.gd", "res://scripts/ui/scope_view.gd"]
+## Good enough for these two files, which have no string of several lines and no
+## escaped quote.
+const STRING_OR_COMMENT := "\"[^\"\\n]*\"|#[^\\n]*"
+const FORBIDDEN := "(?<!\\w)(?:randf|randi|randf_range|randi_range|randfn|rand_weighted" \
+		+ "|rand_from_seed|randomize|seed|set_seed|pick_random|shuffle|hash)\\s*\\(" \
+		+ "|RandomNumberGenerator|FastNoiseLite|get_instance_id"
+
+
+# --- Helpers ---
+
+## A scope of 375x157 in the window, which moves only when a test calls advance().
+func _open() -> ScopeView:
+	var view := ScopeView.new()
+	view.size = Vector2(375, 157)
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	# Only now: Godot starts _process when a node enters the tree.
+	view.set_process(false)
+	return view
+
+
+func _signal(phase := &"NEUTRAL", type := &"COMPLEX", distance := 42) -> SignalData:
+	var result := SignalData.new()
+	result.phase = phase
+	result.signal_type = type
+	result.source = &"HABITABLE_PLANET"
+	result.distance = distance
+	result.range_error = 3
+	return result
+
+
+func _hunter(phase := &"NEUTRAL", type := &"COMPLEX") -> SignalData:
+	var result := _signal(phase, type)
+	result.is_hunter = true
+	return result
+
+
+func _run(view: ScopeView, seconds: float, frames_per_second := 60) -> void:
+	for i in roundi(seconds * frames_per_second):
+		view.advance(1.0 / frames_per_second)
+
+
+func _rng(seed_value: int) -> RandomNumberGenerator:
+	var result := RandomNumberGenerator.new()
+	result.seed = seed_value
+	return result
+
+
+## A game on turn 1 with an ordinary signal, or null.
+func _ordinary_game() -> Game:
+	for candidate in SEED_LIMIT:
+		var game := Game.new(_rng(candidate))
+		game.new_game()
+		if game.state.active_event == null and not game.state.game_over:
+			return game
+	return null
+
+
+func _show(view: ScopeView, game: Game) -> void:
+	view.show_signal(game.state.current_signal, game.state.game_over)
+
+
+## Everything about the scope that a player can see.
+func _looks(view: ScopeView) -> Array:
+	return [view.texts(), view.trace_points(), view.marker(), view.scroll_value()]
+
+
+## Returns "" or what is shown although the scope should be on standby.
+func _standby_problem(view: ScopeView) -> String:
+	if view.texts() != STANDBY_TEXTS:
+		return "the texts are %s" % [view.texts()]
+	if not view.trace_points().is_empty():
+		return "there is a trace"
+	return "" if view.marker().is_empty() else "there is a marker"
+
+
+# --- T11: the layout ---
+
+func test_t11_everything_fits() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var font := tree.root.get_theme_default_font()
+	for width in [300, 640, 1280]:
+		for height in range(100, 401):
+			for distance in [1, 50, 100]:
+				var places := ScopeView.layout(Vector2(width, height), distance)
+				var where := "%dx%d, distance %d: " % [width, height, distance]
+				var trace: Rect2 = places["trace_area"]
+				var marker := Rect2(places["marker_center"], Vector2.ZERO).grow(5)
+				var parts := {
+					"label": places["label_box"], "trace": trace, "marker": marker,
+					"rail texts": places["rail_text_box"],
+				}
+				var names := parts.keys()
+				for i in names.size():
+					if not Rect2(0, 0, width, height).encloses(parts[names[i]]):
+						return where + "the %s is not inside" % names[i]
+					for j in range(i + 1, names.size()):
+						if parts[names[i]].intersects(parts[names[j]]):
+							return where + "%s and %s overlap" % [names[i], names[j]]
+				var reach: float = places["trace_reach"] + 2
+				if places["trace_middle"] - reach < trace.position.y \
+						or places["trace_middle"] + reach > trace.end.y:
+					return where + "the trace leaves its area"
+				if places["label_box"].size.y < font.get_height(12) \
+						or places["rail_text_box"].size.y < font.get_height(11):
+					return where + "a text is higher than its box"
+	return ""
+
+
+func test_t11_fixed_places() -> String:
+	# Height, bottom of the trace area, middle, reach.
+	for row in [[100, 68, 46, 19.8], [130, 98, 61, 33.3], [160, 128, 76, 46.8], [300, 268, 146, 109.8]]:
+		var places := ScopeView.layout(Vector2(640, row[0]), 50)
+		if places["trace_area"] != Rect2(0, 24, 640, row[1] - 24) \
+				or not is_equal_approx(places["trace_middle"], row[2]) \
+				or not is_equal_approx(places["trace_reach"], row[3]):
+			return "height %d: %s" % [row[0], places]
+		if places["label_box"] != Rect2(8, 4, 624, 18) \
+				or places["rail_start"] != Vector2(24, row[0] - 24) \
+				or places["rail_end"] != Vector2(616, row[0] - 24) \
+				or places["rail_text_box"] != Rect2(24, row[0] - 17, 592, 16) \
+				or not places["marker_center"].is_equal_approx(Vector2(320, row[0] - 24)):
+			return "height %d: %s" % [row[0], places]
+	return ""
+
+
+func test_t11_texts_fit_at_the_smallest_width() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var font := tree.root.get_theme_default_font()
+	var places := ScopeView.layout(Vector2(300, 100), 100)
+	var width := func(text: String, font_size: int) -> float:
+		return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	if width.call(LONGEST_LABEL, 12) > places["label_box"].size.x:
+		return "the longest label does not fit"
+	# The middle text leaves the same room on both sides.
+	var side: float = (places["rail_text_box"].size.x - width.call("~100 ly", 11)) / 2
+	if maxf(width.call("NEAR", 11), width.call("FAR", 11)) >= side:
+		return "the texts under the rail touch"
+	return ""
+
+
+# --- R10: the points of the trace ---
+
+func test_r10_trace_points() -> String:
+	var view := _open()
+	var problem := ""
+	view.show_signal(_signal(&"RED_SHIFT", &"NATURAL"), false)
+	_run(view, 1)
+	# Width, step.
+	for case in [[300, 2], [375, 2], [640, 2], [1280, 3], [1601, 4]]:
+		view.size = Vector2(case[0], 160)
+		var points := view.trace_points()
+		if points[0].x != 0 or points[-1].x != case[0] or points.size() != ceili(1.0 * case[0] / case[1]) + 1:
+			problem = "width %d: %d points from %s to %s" % [case[0], points.size(), points[0], points[-1]]
+		for i in points.size():
+			var x := minf(i * case[1], case[0])
+			# Seed 9641: 41 + 100 * 11 + 8500. A positive height goes up.
+			var y := 76 - 46.8 * ScopeTrace.height(
+					&"NATURAL", &"RED_SHIFT", 9641, x / case[0], view.scroll_value())
+			if problem == "" and not points[i].is_equal_approx(Vector2(x, y)):
+				problem = "width %d: point %d is %s, not %s" % [case[0], i, points[i], Vector2(x, y)]
+	view.free()
+	return problem
+
+
+# --- T12 to T15: movement ---
+
+func test_t12_same_speed_at_any_frame_rate() -> String:
+	var speeds := {
+		&"BLUE_SHIFT": 0.969697, &"RED_SHIFT": -0.848485, &"NEUTRAL": 0.545455, &"ANOMALOUS": 0.666667,
+	}
+	for phase: StringName in speeds:
+		for is_hunter in [false, true]:
+			var speed: float = speeds[phase] * (1.35 if is_hunter else 1.0)
+			for frames_per_second in [30, 60, 144]:
+				var view := _open()
+				view.show_signal(_hunter(phase) if is_hunter else _signal(phase), false)
+				_run(view, 3, frames_per_second)
+				var value := view.scroll_value()
+				view.free()
+				if value * signf(speed) < 2.967 * absf(speed) - 0.0001 \
+						or value * signf(speed) > 3 * absf(speed) + 0.0001:
+					return "%s, Hunter %s, %d frames a second: %f after 3 seconds" % [
+							phase, is_hunter, frames_per_second, value]
+	return ""
+
+
+## R6: at most one step a frame, and none before 0.033 seconds have passed.
+func test_t12_steps() -> String:
+	var view := _open()
+	view.show_signal(_signal(&"BLUE_SHIFT"), false)
+	view.advance(0.02)
+	var early := view.scroll_value()
+	view.advance(0.02)
+	var after_two := view.scroll_value()
+	view.advance(2.0)
+	var after_pause := view.scroll_value()
+	view.free()
+	if early != 0.0:
+		return "it moved after 0.02 seconds"
+	if absf(after_two - 0.04 * 0.969697) > 0.0001:
+		return "after 0.04 seconds it is at %f" % after_two
+	return "" if absf(after_pause - 2.04 * 0.969697) < 0.0001 else "after a pause it is at %f" % after_pause
+
+
+func test_t13_same_signal_again_then_another() -> String:
+	var view := _open()
+	var first := _signal(&"BLUE_SHIFT", &"NATURAL")
+	view.show_signal(first, false)
+	_run(view, 1)
+	var before := _looks(view)
+	view.show_signal(first, false)
+	var again := _looks(view)
+	var second := _signal(&"RED_SHIFT", &"NATURAL", 80)
+	view.show_signal(second, false)
+	var after := _looks(view)
+	var places := ScopeView.layout(view.size, 80)
+	var expected_start: float = places["trace_middle"] - places["trace_reach"] * ScopeTrace.height(
+			&"NATURAL", &"RED_SHIFT", ScopeTrace.seed_for(second), 0.0, view.scroll_value())
+	view.free()
+	if before[3] == 0.0:
+		return "it did not move in the first second"
+	if again != before:
+		return "the same signal again changed what is seen"
+	if after[3] != before[3]:
+		return "the new signal moved the scroll value from %f to %f" % [before[3], after[3]]
+	if after[0] != (["RED SHIFT · RECEEDING ▶▶", "NEAR", "FAR", "~80 ly"] as Array[String]):
+		return "the new signal's texts are %s" % [after[0]]
+	if after[2]["color"] != Color8(90, 210, 120):
+		return "the marker is still the old signal's"
+	return "" if is_equal_approx(after[1][0].y, expected_start) else "the trace is not the new signal's"
+
+
+func test_t14_when_it_moves() -> String:
+	var game := _ordinary_game()
+	if game == null:
+		return "no seed found"
+	var view := _open()
+	var problems := []
+	var moved := func() -> bool:
+		_show(view, game)
+		var before := view.scroll_value()
+		_run(view, 1)
+		return view.scroll_value() != before
+
+	if not moved.call():
+		problems.append("it stands still with an ordinary signal")
+	game.state.failure_choice_pending = true
+	game.state.failed_weapon = &"RELATIVISTIC_STRIKE"
+	if not moved.call():
+		problems.append("it stands still while a failed-strike choice waits")
+	game.state.failure_choice_pending = false
+
+	var shown := _looks(view)
+	Endings.finish(game.state, &"DETECTED")
+	if moved.call():
+		problems.append("it moves after the game is over")
+	if _looks(view) != shown:
+		problems.append("the last signal is not shown any more after the game is over")
+
+	# New Game on the same generator, until turn 1 has an ordinary signal.
+	game.new_game()
+	while game.state.active_event != null:
+		game.new_game()
+	if not moved.call():
+		problems.append("it stands still after New Game")
+
+	Anomalies.arrive(game.state, Anomalies.create(&"SPY_PROBE", _rng(1)))
+	if moved.call():
+		problems.append("it moves on standby")
+	view.show_signal(_signal(), false)
+	view.hide()
+	var hidden_at := view.scroll_value()
+	_run(view, 1)
+	if view.scroll_value() != hidden_at:
+		problems.append("it moves while hidden")
+	view.free()
+	return "; ".join(problems)
+
+
+## R6 and R12: about 30 redraws a second, none on standby. Waits for real frames, in
+## which the view also draws, so an error in its drawing fails this test.
+func test_t14_when_it_redraws() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var view := _open()
+	var draws := [0]
+	view.draw.connect(func(): draws[0] += 1)
+	var problems := []
+	# What is done, and the redraws that follow.
+	for case in [
+		["being opened", func(): pass, 1],
+		["a frame on standby", view.advance.bind(1.0), 0],
+		["a new signal", view.show_signal.bind(_signal(), false), 1],
+		["a short frame", view.advance.bind(0.02), 0],
+		["a step", view.advance.bind(0.02), 1],
+		["the end of the game", view.show_signal.bind(_signal(), true), 1],
+		["a frame after the game", view.advance.bind(1.0), 0],
+	]:
+		draws[0] = 0
+		case[1].call()
+		await tree.process_frame
+		await tree.process_frame
+		if draws[0] != case[2]:
+			problems.append("%d redraws after %s, not %d" % [draws[0], case[0], case[2]])
+	view.free()
+	return "; ".join(problems)
+
+
+## _process does what advance() does, and showing a signal does not start it again.
+func test_t14_process() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var view := _open()
+	view.show_signal(_signal(), false)
+	await tree.process_frame
+	await tree.process_frame
+	var stopped := view.scroll_value() == 0.0 and not view.is_processing()
+	view._process(0.5)
+	var value := view.scroll_value()
+	view.free()
+	if not stopped:
+		return "showing a signal started a stopped scope"
+	return "" if absf(value - 0.5 * 0.545455) < 0.0001 else "_process(0.5) moved it to %f" % value
+
+
+func test_t15_the_game_is_untouched() -> String:
+	var game := _ordinary_game()
+	if game == null:
+		return "no seed found"
+	var state := game.state
+	var before := state.snapshot()
+	var rng_state := game.rng.state
+	var log_size := state.log_entries.size()
+	var target: SignalData = state.current_signal
+	var seed_value := ScopeTrace.seed_for(target)
+	ScopeTrace.height(target.signal_type, target.phase, seed_value, 0.3, 1.0)
+	ScopeTrace.noise(0.3, seed_value, 1.0)
+	ScopeTrace.theme(target.phase, target.is_hunter)
+	ScopeTrace.theme_for(target)
+	ScopeTrace.is_standby(target)
+	ScopeTrace.marker_color(target.distance)
+	ScopeTrace.marker_fraction(target.distance)
+	var view := _open()
+	for i in 100:
+		_show(view, game)
+		view.advance(1.0 / 60)
+		view.texts()
+		view.trace_points()
+		view.marker()
+	var moved := view.scroll_value() != 0.0
+	view.free()
+	if not moved:
+		return "the scope did not move"
+	if state.snapshot() != before:
+		return "the snapshot changed"
+	if game.rng.state != rng_state:
+		return "the generator was used"
+	return "" if state.log_entries.size() == log_size else "there is a new log line"
+
+
+# --- T16: the source files ---
+
+func _forbidden_calls(text: String) -> Array:
+	var code := RegEx.create_from_string(STRING_OR_COMMENT).sub(text, "\"\"", true)
+	return RegEx.create_from_string(FORBIDDEN).search_all(code).map(
+			func(found): return found.get_string())
+
+
+func test_t16_no_chance_in_the_source() -> String:
+	for path in SOURCES:
+		var text := FileAccess.get_file_as_string(path)
+		if text == "":
+			return "cannot read %s" % path
+		var found := _forbidden_calls(text)
+		if not found.is_empty():
+			return "%s has %s" % [path, found]
+	return ""
+
+
+func test_t16_check_finds_what_it_should() -> String:
+	for text in [
+		"var a := randf()", "rng.randi_range(1, 2)", "seed(7)", "var a = list.pick_random()",
+		"list.shuffle ()", "RandomNumberGenerator.new()", "var a := hash(b)", "a.get_instance_id()",
+		"var a := \"#\" + str(randi())",
+	]:
+		if _forbidden_calls(text).is_empty():
+			return "it does not find '%s'" % text
+	for text in ["# randf()", "var a := \"randf()\"", "seed_for(target)", "var seed_value := 1"]:
+		if not _forbidden_calls(text).is_empty():
+			return "it finds something in '%s'" % text
+	return ""
+
+
+# --- T17 and T18: a Hunter in play ---
+
+## A game whose turn 2 brought a Hunter, with an anomaly or without. Null if no seed
+## up to the limit does.
+func _game_with_hunter(with_anomaly: bool, first_seed := 0) -> Array:
+	for candidate in range(first_seed, SEED_LIMIT):
+		var game := Game.new(_rng(candidate))
+		game.new_game()
+		if game.state.active_event != null:
+			continue
+		game.state.detection = HUNTER_DETECTION
+		game.take_no_action()
+		if game.state.hunter_active and not game.state.game_over \
+				and (game.state.active_event != null) == with_anomaly:
+			return [game, candidate]
+	return []
+
+
+func test_t17_hunter_on_an_anomalys_turn() -> String:
+	var first_seed := 0
+	while true:
+		var found := _game_with_hunter(true, first_seed)
+		if found.is_empty():
+			return "no seed found"
+		first_seed = found[1] + 1
+		var game: Game = found[0]
+		var view := _open()
+		_show(view, game)
+		var texts := view.texts()
+		var points := view.trace_points()
+		var hunter := game.state.current_signal
+		var seed_value := ScopeTrace.seed_for(hunter)
+		game.choose_anomaly(&"IGNORE")
+		_show(view, game)
+		var next_texts := view.texts()
+		var next_points := view.trace_points()
+		view.free()
+		if texts[0] != HUNTER_LABEL or points.is_empty():
+			return "the Hunter is not shown while the anomaly waits: %s" % [texts]
+		# Ignoring the spy probe can end the run. Then another seed is tried.
+		if game.state.game_over:
+			continue
+		if game.state.turn != 3 or game.state.current_signal != hunter:
+			return "the next turn does not have the same Hunter"
+		if ScopeTrace.seed_for(game.state.current_signal) != seed_value:
+			return "the Hunter's seed changed"
+		if next_texts != texts or next_points != points:
+			return "the Hunter looks different on the next turn"
+		return ""
+	return ""
+
+
+func test_t18_hunter_stays_the_same() -> String:
+	var found := _game_with_hunter(false)
+	if found.is_empty():
+		return "no seed found"
+	var game: Game = found[0]
+	var view := _open()
+	var first := []
+	var turns := 0
+	var problem := ""
+	while problem == "":
+		var state := game.state
+		_show(view, game)
+		var target: SignalData = state.current_signal
+		var seed_value := ScopeTrace.seed_for(target)
+		# The position and time of case A of T1.
+		var now := [seed_value, ScopeTrace.theme_for(target), _looks(view),
+				ScopeTrace.height(target.signal_type, target.phase, seed_value, 0.2, 0.0)]
+		turns += 1
+		if first.is_empty():
+			first = now
+		if now != first or view.texts()[0] != HUNTER_LABEL:
+			problem = "turn %d of the Hunter differs from its first" % turns
+		elif state.hunter_turns_remaining == 1:
+			break
+		else:
+			# So that nothing but the countdown can end the run.
+			state.internal_stability = 80
+			game.take_no_action()
+			if state.game_over or not state.hunter_active:
+				problem = "the run ended after %d turns of the Hunter" % turns
+	view.free()
+	if problem == "" and turns != 10:
+		problem = "the Hunter was there for %d turns, not 10" % turns
+	return problem
+
+
+# --- T19: nothing names the modulation ---
+
+func test_t19_nothing_names_the_modulation() -> String:
+	var view := _open()
+	var problem := ""
+	for make: Callable in [_signal, _hunter]:
+		for phase in PHASES:
+			var first := []
+			for type in TYPES:
+				var target: SignalData = make.call(phase, type)
+				view.show_signal(target, false)
+				var texts: Array = view.texts() + [view.tooltip_text, view.accessibility_name,
+						view.accessibility_description]
+				for text: String in texts:
+					for word in TYPE_NAMES + TYPES.map(func(id): return String(id)):
+						if text.to_lower().contains(word.to_lower()):
+							problem = "%s: '%s' names it" % [type, text]
+				var seen := [texts, view._text_items(), ScopeTrace.theme_for(target), view.marker(),
+						ScopeView.layout(view.size, target.distance)]
+				if first.is_empty():
+					first = seen
+				if seen != first:
+					problem = "%s, %s differs in more than the trace" % [phase, type]
+	view.free()
+	return problem
+
+
+# --- What T20 will need, and the rest of the view ---
+
+func test_never_given_a_signal_is_standby() -> String:
+	var view := _open()
+	var problem := _standby_problem(view)
+	_run(view, 1)
+	if problem == "":
+		problem = _standby_problem(view)
+	if problem == "" and view.scroll_value() != 0.0:
+		problem = "it moves"
+	view.free()
+	return problem
+
+
+## R8: no signal and an anomaly look the same, also after a signal was there.
+func test_back_to_standby() -> String:
+	var view := _open()
+	var problem := ""
+	for next: SignalData in [
+		null, Anomalies.create(&"GHOST_SIGNAL", _rng(1)), Anomalies.create(&"SPY_PROBE", _rng(1)),
+		Anomalies.create(&"TOMB_WORLD", _rng(1)),
+	]:
+		view.show_signal(_signal(), false)
+		if view.trace_points().is_empty() or view.marker().is_empty() or view.texts()[3] != "~42 ly":
+			problem = "the signal is not shown"
+		view.show_signal(next, false)
+		if problem == "":
+			problem = _standby_problem(view)
+	view.free()
+	return problem
+
+
+func test_only_to_be_looked_at() -> String:
+	var view := _open()
+	var problem := ""
+	if view.mouse_filter != Control.MOUSE_FILTER_IGNORE or view.focus_mode != Control.FOCUS_NONE:
+		problem = "it takes input"
+	elif view.tooltip_text != "":
+		problem = "it has a tooltip"
+	elif not view.clip_contents:
+		problem = "it can draw outside its rectangle"
+	elif view.get_combined_minimum_size() != Vector2(300, 100):
+		problem = "its smallest size is %s" % view.get_combined_minimum_size()
+	view.free()
+	return problem
