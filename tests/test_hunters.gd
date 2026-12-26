@@ -15,6 +15,7 @@ const WEAPONS := [&"STEALTH_PROBE", &"QUANTUM_SPY", &"RELATIVISTIC_STRIKE", &"DI
 
 const WARNING := "WARNING! Your activity has attracted a HUNTER! It will track you for 10 turns."
 const FAILURE := "FAILURE! The Hunter tracked you down!"
+const DECOY_LOST := "A decoy was destroyed, saving you from the Hunter's attack!"
 const DETECTED := "DISASTER! A powerful civilization has detected you!"
 const VICTORY := "VICTORY! All imminent threats neutralized."
 const NO_ACTION := "No action taken. Signal logged to archive."
@@ -35,7 +36,8 @@ var _texts := {}
 
 # --- Set-up ---
 
-## The start the spec gives for its tests: no Hunter, nothing changes by itself.
+## The start the spec gives for its tests: no Hunter. A turn takes 0 or 1
+## from internal stability, which brings no penalty from 100.
 func _state() -> GameState:
 	var state := GameStateScript.new()
 	state.turn = 12
@@ -275,7 +277,9 @@ func test_stability_penalty_comes_after_arrival() -> String:
 		state.internal_stability = 0
 		var rng := _rng(seed_value)
 		_start(state, rng)
-		_fields(problems, "seed %d" % seed_value, state, {"hunter_active": false, "detection": 58.0})
+		_fields(problems, "seed %d" % seed_value, state, {
+			"hunter_active": false, "detection": 58.0, "internal_stability": 0,
+		})
 		_start(state, rng)
 		if state.hunter_active:
 			arrived += 1
@@ -300,16 +304,18 @@ func test_no_second_hunter() -> String:
 
 
 # T9
-func test_tracked_turn_makes_no_roll() -> String:
+func test_tracked_turn_rolls_only_for_the_decay() -> String:
 	var problems := []
 	for seed_value in range(1, 21):
 		var state := _hunted()
 		var rng := _rng(seed_value)
-		var rolls := rng.state
+		var second := _rng(seed_value)
+		var fall := second.randi_range(0, 1)
 		_start(state, rng)
-		_same(problems, "rng.state", rng.state, rolls)
+		_same(problems, "rng.state", rng.state, second.state)
 		_fields(problems, "seed %d" % seed_value, state, {
 			"turn": 13, "hunter_turns_remaining": 4, "active_event": null,
+			"internal_stability": 100 - fall,
 		})
 	return "; ".join(problems)
 
@@ -404,7 +410,7 @@ func test_whole_countdown() -> String:
 		for remaining in range(10, 0, -1):
 			_fields(problems, "seed %d" % found["seed"], state, {
 				"turn": 23 - remaining, "hunter_turns_remaining": remaining,
-				"hunter_active": true, "game_over": false,
+				"hunter_active": true, "game_over": false, "detection": 60.0,
 			})
 			_same(problems, "same Hunter", state.current_signal == hunter, true)
 			_same(problems, "its fields and weapon numbers", _looks(state), looks)
@@ -549,27 +555,30 @@ func _teleport(state: GameState, rng: RandomNumberGenerator) -> void:
 	_note(state)
 
 
-# T31
+# T31. The teleport leaves 80, and the decay of the new turn takes 0 or 1 of it.
 func test_teleport_escapes_the_hunter() -> String:
-	var found := _find(func() -> GameState:
-		var state := _hunted()
-		state.decoys = 1
-		state.owned_upgrades[TELEPORT_UPGRADE] = true
-		return state, _teleport, func(state: GameState) -> bool:
-			return not state.hunter_active)
-	if found.is_empty():
-		return "no seed found"
 	var problems := []
-	var state: GameState = found["state"]
-	_fields(problems, "after", state, {
-		"decoys": 1, "turn": 13, "archive": {}, "detection": 60.0, "internal_stability": 80,
-		"teleport_used": true, "hunter_signal": null,
-	})
-	_same(problems, "a Hunter is on the scope", state.current_signal.is_hunter, false)
+	for stability in [80, 79]:
+		var found := _find(func() -> GameState:
+			var state := _hunted()
+			state.decoys = 1
+			state.owned_upgrades[TELEPORT_UPGRADE] = true
+			return state, _teleport, func(state: GameState) -> bool:
+				return not state.hunter_active and state.internal_stability == stability)
+		if found.is_empty():
+			return "no seed found for stability %d" % stability
+		var state: GameState = found["state"]
+		_fields(problems, "stability %d" % stability, state, {
+			"decoys": 1, "turn": 13, "archive": {}, "detection": 60.0,
+			"teleport_used": true, "hunter_signal": null,
+		})
+		_same(problems, "a Hunter is on the scope", state.current_signal.is_hunter, false)
+		_same(problems, "decoy line", _lines(state).has(DECOY_LOST), false)
 	return "; ".join(problems)
 
 
-# T32
+# T32. Stability is set to 100 again after the arrival turn, so that the teleport leaves
+# 80 and the turn after it has no penalty.
 func test_teleport_on_an_anomalys_turn() -> String:
 	var found := _arrival(&"SPY_PROBE", func() -> GameState:
 		var state := _state()
@@ -581,6 +590,7 @@ func test_teleport_on_an_anomalys_turn() -> String:
 	var state: GameState = found["state"]
 	var hunter := state.hunter_signal
 	var probe := state.active_event
+	state.internal_stability = 100
 	_teleport(state, found["rng"])
 	_fields(problems, "after", state, {"turn": 14, "detection": 60.0, "teleport_used": true})
 	_same(problems, "the old Hunter is gone",

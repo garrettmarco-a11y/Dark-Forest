@@ -361,6 +361,14 @@ func _find_turn(set_up: Callable, wanted: Callable) -> Dictionary:
 	return {}
 
 
+## Checks internal stability after a turn with the secret police active, whose decay
+## takes 0 or 1 from what it was before.
+func _decayed(problems: Array, label: String, state: GameState, before: int) -> void:
+	if not state.internal_stability in [before, before - 1]:
+		_problem(problems, "%s: internal_stability is %d, expected %d or %d" \
+				% [label, state.internal_stability, before, before - 1])
+
+
 ## Checks that the game was lost by detection on the turn, word for word.
 func _detected(problems: Array, label: String, state: GameState, turn: int) -> void:
 	_fields(problems, label, state, {
@@ -707,16 +715,17 @@ func test_a_destroyed_hunter_is_replaced_by_a_new_signal() -> String:
 			var state: GameState = found["state"]
 			_fields(problems, "after %s" % weapon, state, {
 				"turn": 13, "resources": 4927 if weapon == RELATIVISTIC else 4607, "detection": 90,
-				"internal_stability": 80, "threats_remaining": 10,
+				"threats_remaining": 10,
 				"confirmed_strikes": 0, "hunter_signal": null, "game_over": false,
 			})
+			_decayed(problems, "after %s" % weapon, state, 80)
 			_same(problems, "a new signal", state.current_signal != found["old"], true)
 			_same(problems, "a Hunter is on the scope", state.current_signal.is_hunter, false)
 	return _report(problems)
 
 
-# H T23. A decoy absorbs a Hunter, which is still there on the next turn. The turn makes
-# no roll, so the seed does not matter.
+# H T23. A decoy absorbs a Hunter, which is still there on the next turn. The turn
+# rolls only for the decay, so the seed does not matter.
 func test_a_decoy_absorbs_a_hunter_that_then_stays() -> String:
 	var problems := []
 	for weapon in STRIKES:
@@ -750,7 +759,12 @@ func test_waiting_after_missing_a_hunter_costs_one_turn() -> String:
 		})
 		var outcome := _resolve(problems, "Wait It Out", state, _after_miss(WAIT), [case[0]], &"NEXT_TURN",
 				{"detection": 92, "threats_remaining": case[1]}.merged(NOT_PENDING), case[2])
-		_follow(state, outcome, _rng(1))
+		var rng := _rng(1)
+		var second := _rng(1)
+		var fall := second.randi_range(0, 1)
+		_follow(state, outcome, rng)
+		_same(problems, "the turn rolls only for the decay", rng.state == second.state, true)
+		_same(problems, "internal stability", state.internal_stability, 100 - fall)
 		_fields(problems, "next turn", state, {
 			"turn": 13, "detection": 92, "threats_remaining": case[1], "decoys": 1,
 			"hunter_active": true, "hunter_turns_remaining": 4, "failure_choice_pending": false,
@@ -892,9 +906,11 @@ func test_the_emergency_teleport_works_once() -> String:
 		var first := state.hunter_signal
 		_follow(state, _escape(problems, state), _rng(seed_value))
 		_fields(problems, "after the first", state, {
-			"turn": 7, "resources": 607, "internal_stability": 60, "detection": 11,
+			"turn": 7, "resources": 607, "detection": 11,
 			"teleport_used": true, "hunter_active": false,
 		})
+		_decayed(problems, "after the first", state, 60)
+		var stability := state.internal_stability
 		_same(problems, "the first Hunter is gone", state.current_signal != first, true)
 
 		state.active_event = null
@@ -902,7 +918,7 @@ func test_the_emergency_teleport_works_once() -> String:
 		_set_hunter(state, _hunter(), 5)
 		_refused(problems, "with a second Hunter", state, _teleport, TELEPORT_REFUSED)
 		_fields(problems, "with a second Hunter", state, {
-			"turn": 7, "resources": 850, "internal_stability": 60, "hunter_active": true,
+			"turn": 7, "resources": 850, "internal_stability": stability, "hunter_active": true,
 			"hunter_turns_remaining": 5,
 		})
 		_with(state, NO_HUNTER)
@@ -927,10 +943,11 @@ func _teleported_while_pending(problems: Array, detection: float, resources: flo
 func _still_pending(problems: Array, label: String, state: GameState, detection: float,
 		resources: float) -> void:
 	_fields(problems, label, state, {
-		"turn": 7, "internal_stability": 80, "detection": detection, "resources": resources,
+		"turn": 7, "detection": detection, "resources": resources,
 		"failure_choice_pending": true, "failed_weapon": RELATIVISTIC, "teleport_used": true,
 		"game_over": false,
 	})
+	_decayed(problems, label, state, 80)
 
 
 # S T33
@@ -978,6 +995,7 @@ func test_a_pending_choice_comes_before_an_anomalys() -> String:
 		_still_pending(problems, type, state, 10, 607)
 		_same(problems, "%s is on the scope" % type, state.current_signal == anomaly, true)
 		state.resources = 1000000.0
+		state.internal_stability = 80  # So that the next turn has no penalty.
 		for choice in ANOMALY_CHOICES[type]:
 			_refused(problems, "%s: %s" % [type, choice], state, _answer(choice))
 		_refused(problems, "%s: collapse" % type, state, _after_miss(EMERGENCY), INSUFFICIENT,
@@ -1051,6 +1069,7 @@ func test_a_collapse_with_an_anomaly_and_a_new_hunter() -> String:
 			"turn": 7, "resources": 10, "failure_choice_pending": true,
 		})
 		state.resources = 4757.0
+		state.internal_stability = 80  # So that the next turn has no penalty.
 		var logged := _lines(state, 7).size()
 		var rng := _rng(seed_value)
 		var outcome := Strikes.choose_after_failure(state, EMERGENCY, rng)
@@ -1087,6 +1106,7 @@ func test_waiting_with_an_anomaly_and_a_new_hunter() -> String:
 			return "no seed found"
 		var state: GameState = found["state"]
 		var hunter := state.hunter_signal
+		state.internal_stability = 80  # So that the next turn has no penalty.
 		var rng: RandomNumberGenerator = Helpers.rng_for(case[0])
 		if rng == null:
 			return "no seed found for the rolls of Wait It Out"

@@ -67,13 +67,20 @@ static func penalty_text(penalty: float) -> String:
 	return "%d.%d" % [tenths / 10, tenths % 10]
 
 
-## The stability step of a turn (R4): the penalty, then the decay (R6).
+## The stability step of a turn (R4): the penalty, then the decay (R6),
+## which the secret police slow but do not stop.
 static func stability_step(state: GameState, rng: RandomNumberGenerator) -> void:
 	var penalty := detection_penalty(state)
 	if penalty > 0.0:
 		state.raise_detection(penalty)
 		state.add_log("Low internal stability increased detection level by %s!" % penalty_text(penalty))
-	if state.turn >= Balance.STABILITY_DECAY_FIRST_TURN and not state.secret_police_active:
+	if state.turn < Balance.STABILITY_DECAY_FIRST_TURN:
+		return
+	# Exactly one roll either way, also at stability 0.
+	if state.secret_police_active:
+		_lose_stability(state, rng.randi_range(
+				Balance.SECRET_POLICE_DECAY_MIN, Balance.SECRET_POLICE_DECAY_MAX))
+	else:
 		_lose_stability(state, rng.randi_range(Balance.STABILITY_DECAY_MIN, Balance.STABILITY_DECAY_MAX))
 
 
