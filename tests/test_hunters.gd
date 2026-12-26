@@ -605,6 +605,84 @@ func test_arrival_just_before_a_victory() -> String:
 	return "; ".join(problems)
 
 
+# --- The frequency analyzer (R3, R4, R6) ---
+
+## With a project in progress that a right answer would move on.
+func _researching(state: GameState) -> GameState:
+	state.current_research = [&"RELATIVISTIC_STRIKE", &"PRECISION"]
+	state.research_progress = 0
+	return state
+
+
+## Submits the Hunter's own signal type through the game, then another answer. Each must
+## be refused for the reason and leave the whole state and the generator as they were.
+func _answers_refused(problems: Array, label: String, state: GameState,
+		rng: RandomNumberGenerator, reason: StringName) -> void:
+	var game := Game.new(rng)
+	game.state = state
+	var hunter := state.current_signal
+	var event := state.active_event
+	_same(problems, label + ": a Hunter is on the scope", hunter.is_hunter, true)
+	_fields(problems, label, state, {"analyzer_attempts_left": 2, "analyzer_verified": false})
+	var own: StringName = hunter.signal_type
+	for answer: StringName in [own, &"NATURAL" if own != &"NATURAL" else &"COMPLEX"]:
+		var what := "%s: %s" % [label, answer]
+		var before := state.snapshot()
+		var rolls := rng.state
+		_same(problems, what + ": refusal", Analyzer.answer_refusal(state, answer), reason)
+		_same(problems, what + ": outcome", game.submit_analyzer_answer(answer), &"PLAYER_ACTS")
+		_same(problems, what + ": state", state.snapshot(), before)
+		_same(problems, what + ": rng.state", rng.state, rolls)
+	_same(problems, label + ": same signal and anomaly",
+			state.current_signal == hunter and state.active_event == event, true)
+	_same(problems, label + ": modulation family", Signals.readout(hunter,
+			Archive.is_catalogued(state, hunter), state.current_estimate,
+			state.analyzer_verified)["modulation_family"], "unresolved")
+
+
+# T41
+func test_the_analyzer_is_closed_on_a_hunter() -> String:
+	var problems := []
+	for seed_value in range(1, 21):
+		var state := _researching(_hunted())
+		state.current_estimate = &"HUNTER"
+		var rng := _rng(seed_value)
+		_answers_refused(problems, "turn 12", state, rng, &"HUNTER")
+		_same(problems, "progress on turn 12", state.research_progress, 0)
+		_same(problems, "accepted", _pass_turn(state, rng), true)
+		_answers_refused(problems, "turn 13", state, rng, &"HUNTER")
+		# From the research step alone.
+		_fields(problems, "turn 13", state, {"turn": 13, "research_progress": 1})
+	var found := _arrival(&"", func() -> GameState: return _researching(_state()))
+	if found.is_empty():
+		return "no seed found"
+	var arrived: GameState = found["state"]
+	_answers_refused(problems, "arrival", arrived, found["rng"], &"HUNTER")
+	_fields(problems, "arrival", arrived, {"turn": 13, "research_progress": 1})
+	_same(problems, "accepted after the arrival", _pass_turn(arrived, found["rng"]), true)
+	_answers_refused(problems, "after the arrival", arrived, found["rng"], &"HUNTER")
+	_fields(problems, "after the arrival", arrived, {"turn": 14, "research_progress": 2})
+	return "; ".join(problems)
+
+
+# T42
+func test_the_analyzer_is_closed_on_an_anomalys_turn_with_a_hunter() -> String:
+	var problems := []
+	for type: StringName in ANOMALY_LINES:
+		var found := _arrival(type)
+		if found.is_empty():
+			return "no seed found for %s" % type
+		var state: GameState = found["state"]
+		_answers_refused(problems, type, state, found["rng"], &"ANOMALY_WAITING")
+		_same(problems, "%s: still waiting" % type,
+				state.active_event != null and not Anomalies.offered_choices(state).is_empty(), true)
+		if type == &"GHOST_SIGNAL":
+			_choose(state, &"IGNORE", found["rng"])
+			_fields(problems, "after Ignore", state, {"turn": 14, "active_event": null})
+			_answers_refused(problems, "after Ignore", state, found["rng"], &"HUNTER")
+	return "; ".join(problems)
+
+
 ## Must stay last: it reads what the tests above collected.
 func test_texts_are_plain() -> String:
 	for expected in [WARNING, FAILURE, IGNORED]:

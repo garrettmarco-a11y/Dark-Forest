@@ -1016,6 +1016,76 @@ func test_after_missing_a_hunter_every_way_leads_to_detection() -> String:
 	])
 
 
+# --- The frequency analyzer (weapons.md R3 to R5 and R11) ---
+
+## Submits an answer through the game's own action, on the generator that _act checks.
+func _answer(state: GameState, answer: StringName, changes := {}, lines := []) -> String:
+	return _act(state, func(rng):
+			var game := Game.new(rng)
+			game.state = state
+			return game.submit_analyzer_answer(answer),
+			[], &"PLAYER_ACTS", changes, lines)
+
+
+## "" if the Relativistic Strike has this cost, effectiveness and detection multiplier.
+func _strike_numbers(state: GameState, expected: Array) -> String:
+	var got := [
+		WeaponMath.cost(state, RELATIVISTIC, state.current_signal),
+		WeaponMath.effectiveness(state, RELATIVISTIC, state.current_signal),
+		WeaponMath.detection_multiplier(RELATIVISTIC, state.owned_upgrades),
+	]
+	for i in got.size():
+		if not _same(got[i], expected[i]):
+			return "the strike's numbers are %s, not %s" % [got, expected]
+	return ""
+
+
+# W T64
+func test_an_upgrade_from_a_right_answer_counts_for_the_same_signal() -> String:
+	var results := []
+	for case in [
+		[PRECISION, "Research complete: Precision.", [80.0, 72, 0.85]],
+		[STRIKE_LOGISTICS, "Research complete: Logistics.", [65.6, 60, 1.0]],
+	]:
+		var state := _state(_hostile(true), {
+			"resources": 850.0, "current_research": case[0].duplicate(), "research_progress": 2,
+		})
+		results.append(_strike_numbers(state, [80.0, 60, 1.0]))
+		# _act finds a change of the turn or of the signal.
+		results.append(_answer(state, &"MATHEMATICAL", {
+			"analyzer_verified": true, "current_research": [], "research_progress": 0,
+			"owned_upgrades": {case[0]: true},
+		}, [
+			"Decipher success. Pattern matches Mathematical sequences.",
+			"Verified technosignature — artificial origin confirmed.",
+			case[1],
+		]))
+		results.append(_strike_numbers(state, case[2]))
+	return _first(results)
+
+
+# W T65
+func test_no_answer_is_taken_while_a_choice_is_pending() -> String:
+	var results := []
+	for hunted in [false, true]:
+		var target := _hostile(true, [&"TECHNOLOGICALLY_ADVANCED"])
+		target.is_hunter = hunted
+		var state := _pending(target, {
+			"current_research": VOID.duplicate(), "research_progress": 2, "analyzer_attempts_left": 2,
+		})
+		for answer in [&"MATHEMATICAL", &"SIMPLE"]:
+			results.append(_expect(Analyzer.answer_refusal(state, answer) == &"CHOICE_PENDING",
+					"%s is not refused with CHOICE_PENDING" % answer))
+			results.append(_answer(state, answer))
+		results.append(_expect(state.failure_choice_pending, "the choice is no longer pending"))
+		results.append(_expect(state.current_research == VOID and state.research_progress == 2
+				and state.owned_upgrades.is_empty(), "Void has moved"))
+		results.append(_expect(_same(WeaponMath.cost(state, DIMENSIONAL, target), 400.0)
+				and WeaponMath.emergency_effectiveness(state, target) == 85,
+				"the emergency collapse is not 400 at 85%"))
+	return _first(results)
+
+
 # --- Messages ---
 
 # W T53, and H T40 for strikes. The tests named here log every message there is,

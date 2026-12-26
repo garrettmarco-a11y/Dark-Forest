@@ -4,6 +4,7 @@ extends RefCounted
 ## a wrong constant is noticed.
 ## In other files: T1 and T37 in test_balance.gd; T5, T6 and T14 in test_turn.gd;
 ## T21 to T24 in test_weapon_math.gd; T28 in test_reconnaissance.gd.
+## T43 to T55 answer on the frequency analyzer, always through the game's own action.
 
 const STRIKE_LOGISTICS := [&"RELATIVISTIC_STRIKE", &"LOGISTICS"]
 const PRECISION := [&"RELATIVISTIC_STRIKE", &"PRECISION"]
@@ -26,6 +27,11 @@ const TOO_POOR := "Not enough resources to research this."
 const COMPLETE := "Research complete: %s."
 const NEMESIS := "The signal is a plea from a dead world, revealing the location of their destroyer. A Nemesis has been marked."
 const VICTORY := "VICTORY! All imminent threats neutralized."
+const DECIPHERED := "Decipher success. Pattern matches Mathematical sequences."
+const ARTIFICIAL := "Verified technosignature — artificial origin confirmed."
+const ANSWER_LINES := [DECIPHERED, ARTIFICIAL]
+const MISMATCH := "Decipher mismatch — spectrogram does not fit that class. +10 detection."
+const EXHAUSTED := "Analyzer exhausted on this signature."
 const DETECTED := "DISASTER! A powerful civilization has detected you!"
 const HUNTER_SUCCESS := "FAILURE! The Hunter tracked you down!"
 
@@ -973,3 +979,422 @@ func test_an_upgrade_finished_by_the_teleports_turn() -> String:  # T41
 			_same("multiplier", WeaponMath.stability_multiplier(&"DIMENSIONAL_COLLAPSE", state.owned_upgrades), 0.85),
 		])
 	return "no seed found"
+
+
+# --- Right answers on the frequency analyzer (R7, R8, R13) ---
+
+## The signal M of analyzer.md: MATHEMATICAL is right and SIMPLE is wrong.
+func _m() -> SignalData:
+	var result := SignalData.new()
+	result.phase = &"BLUE_SHIFT"
+	result.source = &"HABITABLE_PLANET"
+	result.signal_type = &"MATHEMATICAL"
+	result.distance = 42
+	result.threat_level = 57
+	result.range_error = 3
+	result.confidence = &"MODERATE"
+	result.is_civilization = true
+	return result
+
+
+func _put_m_on_scope(state: GameState) -> void:
+	state.active_event = null
+	state.current_signal = _m()
+
+
+## The state that the spec gives for T43 to T55, with M on the scope.
+func _analyzer_game(turn := 6, resources := 500.0) -> Game:
+	var game := Game.new(_rng())
+	game.state.turn = turn
+	game.state.resources = resources
+	game.state.detection = 20.0
+	_put_m_on_scope(game.state)
+	return game
+
+
+## Starts the next turn, with M on the scope whatever it brought.
+func _next_turn_with_m(game: Game) -> void:
+	_start_turn(game.state, game.rng)
+	_put_m_on_scope(game.state)
+
+
+## Submits the answer through the game. "" if exactly these fields changed, to these
+## values, exactly these lines were logged, and nothing was rolled.
+func _answer(game: Game, answer: StringName, changes: Dictionary, lines: Array) -> String:
+	var state := game.state
+	var target := state.current_signal
+	var rolls := game.rng.state
+	var expected := state.snapshot()
+	expected.merge(changes, true)
+	for line in lines:
+		expected["log_entries"].append({"turn": state.turn, "message": line})
+	var outcome := game.submit_analyzer_answer(answer)
+	var after := state.snapshot()
+	var problems := [_same("outcome of %s" % answer, outcome, &"PLAYER_ACTS")]
+	for field in expected:
+		problems.append(_same("%s after %s" % [field, answer], after[field], expected[field]))
+	problems.append(_same("the same signal", state.current_signal == target, true))
+	problems.append(_same("rng.state", game.rng.state, rolls))
+	return _first(problems)
+
+
+## The right answer to M, with what it changes in research and the lines after its own.
+func _right(game: Game, changes := {}, lines := []) -> String:
+	var all := {"analyzer_verified": true}
+	all.merge(changes)
+	return _answer(game, &"MATHEMATICAL", all, ANSWER_LINES + lines)
+
+
+func test_a_right_answer_takes_one_turn_off() -> String:  # T43
+	for progress in [0, 1]:
+		for queue in [[], [STRIKE_LOGISTICS, SPY_LOGISTICS]]:
+			var game := _analyzer_game()
+			_put_in_progress(game.state, PRECISION, progress, queue)
+			var problem := _first([
+				_right(game, {"research_progress": progress + 1}),
+				_check(game.state, "after", [500.0, PRECISION, progress + 1, queue, []]),
+				_same("turns left", Research.upgrade_values(game.state, PRECISION)["turns_left"],
+						2 - progress),
+				_state_is(game.state, PRECISION, &"IN_PROGRESS"),
+			])
+			if problem != "":
+				return "progress %d, queue %s: %s" % [progress, queue, problem]
+	return ""
+
+
+func test_a_right_answer_finishes_a_project_on_its_last_turn() -> String:  # T44
+	for waits in [false, true]:
+		var game := _analyzer_game()
+		var state := game.state
+		_put_in_progress(state, PRECISION, 2, [STRIKE_LOGISTICS, SPY_LOGISTICS] if waits else [])
+		var next: Array = STRIKE_LOGISTICS if waits else []
+		var queue: Array = [SPY_LOGISTICS] if waits else []
+		var problem := _first([
+			_right(game, {
+				"current_research": next, "research_progress": 0, "research_queue": queue,
+				"owned_upgrades": {PRECISION: true},
+			}, ["Research complete: Precision."]),
+			_check(state, "after", [500.0, next, 0, queue, [PRECISION]]),
+			_state_is(state, PRECISION, &"OWNED"),
+			_same("turns left of the next",
+					Research.upgrade_values(state, STRIKE_LOGISTICS)["turns_left"], 3 if waits else 0),
+			_same("log", state.log_entries, [
+				{"turn": 6, "message": DECIPHERED},
+				{"turn": 6, "message": ARTIFICIAL},
+				{"turn": 6, "message": "Research complete: Precision."},
+			]),
+		])
+		if problem != "":
+			return "others wait %s: %s" % [waits, problem]
+	return ""
+
+
+func test_a_right_answer_without_a_project_is_not_kept() -> String:  # T45
+	var game := _analyzer_game()
+	var state := game.state
+	var problems := [
+		_right(game),
+		_check(state, "after the answer", [500.0, [], 0, [], []]),
+		_same("threats", state.threats_remaining, 10),
+		_same("lines", _messages(state), ANSWER_LINES),
+		_accepted(state, STRIKE_LOGISTICS),
+		_check(state, "after queueing", [430.0, STRIKE_LOGISTICS, 0, [], []]),
+	]
+	for row in [
+		[437.0, STRIKE_LOGISTICS, 1, [], []],
+		[444.0, STRIKE_LOGISTICS, 2, [], []],
+		[451.0, [], 0, [], [STRIKE_LOGISTICS]],
+	]:
+		_start_turn(state, game.rng)
+		problems.append(_check(state, "turn %d" % state.turn, row))
+	problems.append(_same("last turn", state.turn, 9))
+	return _first(problems)
+
+
+func test_a_right_answer_moves_the_ghost_project() -> String:  # T46
+	var early := _analyzer_game()
+	Research.reveal_ghost_project(early.state)
+	_put_in_progress(early.state, GHOST, 1, [STRIKE_LOGISTICS])
+	var last := _analyzer_game()
+	Research.reveal_ghost_project(last.state)
+	_put_in_progress(last.state, GHOST, 2, [STRIKE_LOGISTICS])
+	return _first([
+		_right(early, {"research_progress": 2}),
+		_same("threats from progress 1", early.state.threats_remaining, 10),
+		_right(last, {
+			"current_research": STRIKE_LOGISTICS, "research_progress": 0, "research_queue": [],
+			"owned_upgrades": {GHOST: true}, "threats_remaining": 11,
+		}, ["Research complete: Decode Ghost Signal.", NEMESIS]),
+		_state_is(last.state, GHOST, &"OWNED"),
+		_same("turn, Hunter and over", [last.state.turn, last.state.hunter_active,
+				last.state.game_over], [6, false, false]),
+	])
+
+
+func test_an_upgrade_from_a_right_answer_counts_at_once() -> String:  # T47
+	for progress in [2, 1]:
+		var game := _analyzer_game()
+		var state := game.state
+		var target: SignalData = state.current_signal
+		target.distance = 50
+		_put_in_progress(state, STRIKE_LOGISTICS, progress)
+		var before := WeaponMath.cost(state, &"RELATIVISTIC_STRIKE", target)
+		game.submit_analyzer_answer(&"MATHEMATICAL")
+		var after := WeaponMath.cost(state, &"RELATIVISTIC_STRIKE", target)
+		var expected := 65.6 if progress == 2 else 80.0
+		if absf(before - 80.0) > 0.0001 or absf(after - expected) > 0.0001:
+			return "progress %d: the cost went from %s to %s" % [progress, before, after]
+		var problem := _first([
+			_same("verified", state.analyzer_verified, true),
+			_same("the same signal", state.current_signal == target, true),
+			_same("turn", state.turn, 6),
+		])
+		if problem != "":
+			return "progress %d: %s" % [progress, problem]
+	return ""
+
+
+func test_a_right_answer_counts_for_what_is_in_progress_then() -> String:  # T48
+	var a := _analyzer_game()
+	var problems := [
+		_accepted(a.state, STRIKE_LOGISTICS),
+		_right(a, {"research_progress": 1}),
+		_check(a.state, "(a)", [430.0, STRIKE_LOGISTICS, 1, [], []]),
+	]
+	for answer_first in [false, true]:
+		var game := _analyzer_game()
+		_put_in_progress(game.state, PRECISION, 2)
+		_next_turn_with_m(game)
+		problems.append(_check(game.state, "turn 7", [507.0, [], 0, [], [PRECISION]]))
+		if answer_first:
+			problems.append(_right(game))
+		problems.append(_accepted(game.state, STRIKE_LOGISTICS))
+		if not answer_first:
+			problems.append(_right(game, {"research_progress": 1}))
+		problems.append(_check(game.state, "(c)" if answer_first else "(b)",
+				[437.0, STRIKE_LOGISTICS, 0 if answer_first else 1, [], [PRECISION]]))
+	var d := _analyzer_game()
+	_put_in_progress(d.state, PRECISION, 1)
+	problems.append_array([
+		_accepted(d.state, STRIKE_LOGISTICS),
+		_right(d, {"research_progress": 2}),
+		_check(d.state, "(d)", [430.0, PRECISION, 2, [STRIKE_LOGISTICS], []]),
+	])
+	return _first(problems)
+
+
+## Notes the moment for each upgrade that is owned and was not when last asked.
+func _note_owned(state: GameState, moments: Dictionary, moment: String) -> void:
+	for upgrade in state.owned_upgrades:
+		if not moments.has(upgrade):
+			moments[upgrade] = "%s %d" % [moment, state.turn]
+
+
+func test_when_a_project_finishes_with_right_answers() -> String:  # T49
+	var four := [SPY_LOGISTICS, PROBE_LOGISTICS, STRIKE_LOGISTICS, COLLAPSE_LOGISTICS]
+	# Case, upgrades queued on turn 5, turns with a right answer, whether the answer on
+	# turn 5 comes before the queueing, the last turn, when each is first owned.
+	for row in [
+		["a", [STRIKE_LOGISTICS], [], false, 8, ["start 8"]],
+		["b", [STRIKE_LOGISTICS], [5], false, 8, ["start 7"]],
+		["c", [STRIKE_LOGISTICS], [6], false, 8, ["start 7"]],
+		["d", [STRIKE_LOGISTICS], [7], false, 8, ["answer 7"]],
+		["e", [STRIKE_LOGISTICS], [5, 6], false, 8, ["answer 6"]],
+		["f", [STRIKE_LOGISTICS], [5, 7], false, 8, ["start 7"]],
+		["g", [STRIKE_LOGISTICS], [6, 7], false, 8, ["start 7"]],
+		["h", [STRIKE_LOGISTICS], [5], true, 8, ["start 8"]],
+		["i", four, [5, 6, 7, 8, 9, 10, 11], false, 11,
+				["answer 6", "start 8", "answer 9", "start 11"]],
+	]:
+		var game := _analyzer_game(5, 850.0)
+		var state := game.state
+		var moments := {}
+		var problems := []
+		if row[3]:
+			problems.append(_right(game))
+		for upgrade in row[1]:
+			problems.append(_accepted(state, upgrade))
+		_note_owned(state, moments, "queueing")
+		while true:
+			if row[2].has(state.turn) and not state.analyzer_verified:
+				game.submit_analyzer_answer(&"MATHEMATICAL")
+				problems.append(_same("verified", state.analyzer_verified, true))
+				_note_owned(state, moments, "answer")
+			if state.turn >= row[4]:
+				break
+			_next_turn_with_m(game)
+			_note_owned(state, moments, "start")
+		problems.append(_same("order", moments.keys(), row[1]))
+		problems.append(_same("moments", moments.values(), row[5]))
+		var problem := _first(problems)
+		if problem != "":
+			return "(%s): %s" % [row[0], problem]
+	return ""
+
+
+func test_the_second_example_of_the_spec() -> String:  # T50
+	var game := Game.new(_rng())
+	game.new_game()
+	var state := game.state
+	_put_m_on_scope(state)
+	var both := [STRIKE_LOGISTICS, PRECISION]
+	var problems := [
+		_check(state, "turn 1, start", [857.0, [], 0, [], []]),
+		_accepted(state, STRIKE_LOGISTICS),
+		_accepted(state, PRECISION),
+		_check(state, "turn 1, both queued", [707.0, STRIKE_LOGISTICS, 0, [PRECISION], []]),
+	]
+	# Each turn: at the start, and after the answer.
+	for rows in [
+		[[], [707.0, STRIKE_LOGISTICS, 1, [PRECISION], []]],
+		[[714.0, STRIKE_LOGISTICS, 2, [PRECISION], []], [714.0, PRECISION, 0, [], [STRIKE_LOGISTICS]]],
+		[[721.0, PRECISION, 1, [], [STRIKE_LOGISTICS]], [721.0, PRECISION, 2, [], [STRIKE_LOGISTICS]]],
+		[[728.0, [], 0, [], both], [528.0, SILENT, 1, [], both]],
+		[[535.0, SILENT, 2, [], both], [535.0, [], 0, [], both + [SILENT]]],
+	]:
+		if rows[0] != []:
+			_next_turn_with_m(game)
+			problems.append(_check(state, "turn %d, start" % state.turn, rows[0]))
+		if state.turn == 4:
+			problems.append(_accepted(state, SILENT))
+			problems.append(_check(state, "turn 4, Silent queued", [528.0, SILENT, 0, [], both]))
+		problems.append(_same("answer", game.submit_analyzer_answer(&"MATHEMATICAL"), &"PLAYER_ACTS"))
+		problems.append(_check(state, "turn %d, answer" % state.turn, rows[1]))
+	problems.append(_same("turn", state.turn, 5))
+	# Anomalies may have added lines of their own.
+	problems.append(_same("research lines", state.log_entries.filter(
+			func(entry): return entry["message"].contains("esearch")), [
+		{"turn": 1, "message": "Queued research: Logistics"},
+		{"turn": 1, "message": "Queued research: Precision"},
+		{"turn": 2, "message": "Research complete: Logistics."},
+		{"turn": 4, "message": "Research complete: Precision."},
+		{"turn": 4, "message": "Queued research: Silent"},
+		{"turn": 5, "message": "Research complete: Silent."},
+	]))
+	return _first(problems)
+
+
+func test_a_right_answer_opens_the_next_upgrade() -> String:  # T51
+	var game := _analyzer_game()
+	var state := game.state
+	_put_in_progress(state, PRECISION, 2)
+	return _first([
+		_refused(state, SILENT, &"PREREQUISITE_NOT_OWNED"),
+		_right(game, {"current_research": [], "research_progress": 0,
+				"owned_upgrades": {PRECISION: true}}, ["Research complete: Precision."]),
+		_state_is(state, SILENT, &"AVAILABLE"),
+		_accepted(state, SILENT),
+		_check(state, "after queueing", [300.0, SILENT, 0, [], [PRECISION]]),
+		_same("turn", state.turn, 6),
+	])
+
+
+func test_wrong_and_repeated_answers_do_nothing_to_research() -> String:  # T52
+	var game := _analyzer_game()
+	_put_in_progress(game.state, PRECISION, 0)
+	var problems := [
+		_answer(game, &"SIMPLE", {"analyzer_attempts_left": 1, "detection": 30.0}, [MISMATCH]),
+		_same("progress after a wrong answer", game.state.research_progress, 0),
+		_right(game, {"research_progress": 1}),
+		_same("refusal", Analyzer.answer_refusal(game.state, &"MATHEMATICAL"), &"ALREADY_VERIFIED"),
+		_answer(game, &"MATHEMATICAL", {}, []),
+		_same("progress at the end", game.state.research_progress, 1),
+	]
+	var second := _analyzer_game()
+	_put_in_progress(second.state, PRECISION, 2)
+	problems.append_array([
+		_answer(second, &"SIMPLE", {"analyzer_attempts_left": 1, "detection": 30.0}, [MISMATCH]),
+		_answer(second, &"SIMPLE", {"analyzer_attempts_left": 0, "detection": 40.0},
+				[MISMATCH, EXHAUSTED]),
+		_check(second.state, "two wrong answers", [500.0, PRECISION, 2, [], []]),
+	])
+	return _first(problems)
+
+
+## The two callers of an advance do the same to every field but the answer's own.
+func test_a_right_answer_does_what_the_research_step_does() -> String:  # T53
+	var upgrades := _all_upgrades()
+	if upgrades.size() != 16:
+		return "%d upgrades" % upgrades.size()
+	for upgrade in upgrades:
+		var other: Array = SPY_LOGISTICS if upgrade == STRIKE_LOGISTICS else STRIKE_LOGISTICS
+		for progress in [0, 1, 2]:
+			var stepped := _analyzer_game()
+			var answered := _analyzer_game()
+			for game in [stepped, answered]:
+				Research.reveal_ghost_project(game.state)
+				_put_in_progress(game.state, upgrade, progress, [other])
+			Research.advance(stepped.state)
+			answered.submit_analyzer_answer(&"MATHEMATICAL")
+			var expected := stepped.state.snapshot()
+			expected["analyzer_verified"] = true
+			expected["log_entries"] = ANSWER_LINES.map(
+					func(line): return {"turn": 6, "message": line}) + expected["log_entries"]
+			var row := [500.0, other, 0, [], [upgrade]] if progress == 2 \
+					else [500.0, upgrade, progress + 1, [other], []]
+			var problem := _first([
+				_check(stepped.state, "the research step", row),
+				_check(answered.state, "the right answer", row),
+				_same("state", answered.state.snapshot(), expected),
+				_same("rng.state", answered.rng.state, stepped.rng.state),
+			])
+			if problem != "":
+				return "%s, progress %d: %s" % [upgrade, progress, problem]
+	return ""
+
+
+func test_no_project_finishes_by_an_answer_while_a_choice_is_pending() -> String:  # T54
+	for seed_value in range(1, 21):
+		var game := _analyzer_game()
+		game.rng.seed = seed_value
+		var state := game.state
+		state.failure_choice_pending = true
+		state.failed_weapon = &"RELATIVISTIC_STRIKE"
+		_put_in_progress(state, VOID, 2)
+		var problem := _first([
+			_same("refusal", Analyzer.answer_refusal(state, &"MATHEMATICAL"), &"CHOICE_PENDING"),
+			_answer(game, &"MATHEMATICAL", {}, []),
+			_check(state, "after the answer", [500.0, VOID, 2, [], []]),
+			_same("the choice is pending", state.failure_choice_pending, true),
+			_same("outcome of waiting", game.choose_after_failure(&"WAIT_IT_OUT"), &"NEXT_TURN"),
+			_same("turn", state.turn, 7),
+			_check(state, "turn 7", [507.0, [], 0, [], [VOID]]),
+			_same("completion line", _messages(state, 7).count("Research complete: Void."), 1),
+			_same("completion line on turn 6", _messages(state, 6).has("Research complete: Void."), false),
+		])
+		if problem != "":
+			return "seed %d: %s" % [seed_value, problem]
+	return ""
+
+
+func test_a_right_answer_on_the_last_threat() -> String:  # T55
+	# Case, progress, threats after the answer, over, ending, threats on turn 13, owned,
+	# the turns with the Nemesis line.
+	for row in [
+		["a", 1, 1, false, &"", 1, true, [13]],
+		["b", 2, 2, false, &"", 1, true, [12]],
+		["c", 0, 1, true, &"MISSION_COMPLETE", 0, false, []],
+	]:
+		for seed_value in range(1, 21):
+			var game := Game.new(_rng(seed_value))
+			var state := _last_threat(row[1])
+			state.current_signal.signal_type = &"MATHEMATICAL"
+			game.state = state
+			var problems := [
+				_same("answer", game.submit_analyzer_answer(&"MATHEMATICAL"), &"PLAYER_ACTS"),
+				_same("verified", state.analyzer_verified, true),
+				_same("after the answer", [state.turn, state.game_over, state.threats_remaining],
+						[12, false, row[2]]),
+				_same("strike", game.use_weapon(&"RELATIVISTIC_STRIKE"), &"NEXT_TURN"),
+				_same("after the strike", [state.turn, state.game_over, state.ending,
+						state.threats_remaining, Research.is_owned(state, GHOST)],
+						[13, row[3], row[4], row[5], row[6]]),
+				_same("turns of the Nemesis line", state.log_entries.filter(
+						func(entry): return entry["message"] == NEMESIS).map(
+						func(entry): return entry["turn"]), row[7]),
+				_same("victory line", _messages(state, 13).has(VICTORY), row[3]),
+			]
+			var problem := _first(problems)
+			if problem != "":
+				return "(%s), seed %d: %s" % [row[0], seed_value, problem]
+	return ""

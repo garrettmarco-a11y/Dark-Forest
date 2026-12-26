@@ -694,6 +694,44 @@ func test_same_effects_with_a_hunter() -> String:
 	return ""
 
 
+# T45. The answers go through the game's own action.
+func test_the_analyzer_is_closed_on_an_anomaly() -> String:
+	for type in TYPES:
+		for pending in [false, true]:
+			var game := Game.new(RandomNumberGenerator.new())
+			game.rng.seed = 5
+			var state := _state(type)
+			game.state = state
+			# A project that a right answer would finish.
+			state.current_research = [&"RELATIVISTIC_STRIKE", &"PRECISION"]
+			state.research_progress = 2
+			state.analyzer_attempts_left = 2
+			state.analyzer_verified = false
+			if pending:
+				state.failure_choice_pending = true
+				state.failed_weapon = &"RELATIVISTIC_STRIKE"
+			var expected := &"CHOICE_PENDING" if pending else &"ANOMALY_WAITING"
+			var waiting := state.active_event
+			var own: StringName = state.current_signal.signal_type
+			for answer: StringName in [own, &"COMPLEX"]:
+				var label := "%s, choice pending %s, %s" % [type, pending, answer]
+				var before := state.snapshot()
+				var rolls := game.rng.state
+				var reason := Analyzer.answer_refusal(state, answer)
+				if reason != expected:
+					return "%s: the reason is '%s', not %s" % [label, reason, expected]
+				var outcome := game.submit_analyzer_answer(answer)
+				if outcome != &"PLAYER_ACTS":
+					return "%s: returned %s" % [label, outcome]
+				if state.snapshot() != before:
+					return "%s: the state changed" % label
+				if state.active_event != waiting or state.current_signal != waiting:
+					return "%s: the anomaly is no longer waiting" % label
+				if game.rng.state != rolls:
+					return "%s: a roll was made" % label
+	return ""
+
+
 # T43. The exact words are checked by _resolve and test_arrive.
 func test_log_lines_are_plain() -> String:
 	var messages := []
