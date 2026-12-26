@@ -20,9 +20,10 @@ const Helpers := preload("res://tests/helpers.gd")
 const PROBE := &"STEALTH_PROBE"
 const SPY := &"QUANTUM_SPY"
 const BOTH: Array[StringName] = [PROBE, SPY]
+const CLOAKING := [&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"]
 const LOG_NAMES := {PROBE: "Stealth probe", SPY: "Quantum spy device"}
 ## At distance 50, without upgrades.
-const COSTS := {PROBE: 120.0, SPY: 204.0}
+const COSTS := {PROBE: 60.0, SPY: 204.0}
 
 const CONFIRM_THREAT := "Intel confirm: Threat profile: HOSTILE indicators"
 const CONFIRM_NO_THREAT := "Intel confirm: Threat profile: no hostile indicators"
@@ -187,23 +188,29 @@ func _anomaly(type: StringName) -> SignalData:
 	return anomaly
 
 
-## The draws of a recipe in "How to test", or of [first randf window, exact hit].
+## The draws of a recipe in "How to test". A number is the exact hit, or for the spy, on
+## a signal that is not powerful, a randf below 0.3 and then the exact hit. HIT and MISS
+## are the probe's, and the spy's on a powerful signal.
 func _draws(weapon: StringName, recipe: Variant) -> Array:
 	var ten := {"randf": [0.0, 0.3]}
 	var not_ten := {"randf": [0.3, 1.0]}
 	var win := {"randi": [1, 100], "in": [1, 10]}
+	var lose := {"randi": [1, 100], "in": [86, 100]}
 	if recipe is int:
-		return [ten, {"randi": [1, 100], "in": [recipe, recipe]}]
-	match recipe:
-		"WIN-10":
-			return [ten, win]
-		"WIN-8":
-			return [not_ten, {"randf": [0.0, 0.4]}, win]
-		"WIN-0":
-			return [not_ten, {"randf": [0.4, 1.0]}, win] if weapon == PROBE else [not_ten, win]
-		"LOSE-10":
-			return [ten, {"randi": [1, 100], "in": [86, 100]}]
-	return [win]  # "POWERFUL"
+		var exact := {"randi": [1, 100], "in": [recipe, recipe]}
+		return [exact] if weapon == PROBE else [ten, exact]
+	return {
+		"HIT": [win], "MISS": [lose],
+		"WIN-10": [ten, win], "WIN-0": [not_ten, win], "LOSE-10": [ten, lose],
+	}[recipe]
+
+
+## The recipe of a success that raises nothing, or of a failure, on a signal that is
+## not powerful.
+func _recipe(weapon: StringName, wins: bool) -> String:
+	if weapon == PROBE:
+		return "HIT" if wins else "MISS"
+	return "WIN-0" if wins else "LOSE-10"
 
 
 # --- Checks. Each returns "" or what is wrong. ---
@@ -233,11 +240,11 @@ func _use(state: GameState, weapon: StringName, recipe: Variant,
 
 
 func _win(state: GameState, weapon: StringName) -> String:
-	return _use(state, weapon, "WIN-0")
+	return _use(state, weapon, _recipe(weapon, true))
 
 
 func _lose(state: GameState, weapon: StringName) -> String:
-	return _use(state, weapon, "LOSE-10", &"FAILED")
+	return _use(state, weapon, _recipe(weapon, false), &"FAILED")
 
 
 ## Asks and then attempts. Only the line, if any, may be added; `line` has a %s for
@@ -321,7 +328,7 @@ func test_reconnaissance_is_not_a_kill() -> String:
 # T2. Also fails on the prototype's behaviour, which takes 5 internal stability.
 func test_harmless_target_costs_no_stability_and_gives_no_salvage() -> String:
 	var problems := []
-	for case in [[PROBE, 700.0], [SPY, 595.0]]:
+	for case in [[PROBE, 775.0], [SPY, 595.0]]:
 		var state := _state("harmless")
 		problems.append_array([
 			_win(state, case[0]),
@@ -344,7 +351,8 @@ func test_only_the_allowed_fields_change() -> String:
 						"universe_stability": 70, "current_estimate": &"LOW"})
 				var target := state.current_signal
 				var before := state.snapshot()
-				problems.append(_use(state, weapon, "WIN-10") if wins else _lose(state, weapon))
+				var win := "HIT" if weapon == PROBE else "WIN-10"
+				problems.append(_use(state, weapon, win) if wins else _lose(state, weapon))
 				var after := state.snapshot()
 				for field in before:
 					if field not in MAY_CHANGE:
@@ -377,9 +385,18 @@ func test_both_weapons_in_either_order() -> String:
 		var state := _state("hostile")
 		problems.append_array([
 			_win(state, order[0]), _win(state, order[1]),
-			_equal("resources", state.resources, 526.0),
+			_equal("resources", state.resources, 586.0),
 			_equal("turn", state.turn, 6),
 		])
+	# The spy's Logistics, owned between the two uses, count for the spy.
+	var cheaper := _state("hostile")
+	problems.append(_win(cheaper, PROBE))
+	cheaper.owned_upgrades[[SPY, &"LOGISTICS"]] = true
+	problems.append_array([
+		_win(cheaper, SPY),
+		_near("resources with Logistics", cheaper.resources, 622.72),
+		_equal("turn with Logistics", cheaper.turn, 6),
+	])
 	return _report(problems)
 
 
@@ -391,7 +408,7 @@ func test_nothing_of_a_new_turn_happens() -> String:
 	})
 	return _report([
 		_win(state, PROBE),
-		_equal("resources", state.resources, 730.0),
+		_equal("resources", state.resources, 790.0),
 		_equal("research", state.current_research, [PROBE, &"LOGISTICS"]),
 		_equal("research progress", state.research_progress, 1),
 		_equal("estimate", state.current_estimate, &"ELEVATED"),
@@ -429,17 +446,17 @@ func test_hit_roll_equal_to_effectiveness_succeeds() -> String:
 
 
 # T9, T10
-func test_detection_and_draws_of_a_success() -> String:
+func test_detection_and_draws_of_a_use() -> String:
 	var problems := []
-	# Target, weapon, recipe, detection after, number of randf before the hit.
+	# Target, weapon, recipe, detection after, number of randf before the hit, state after.
 	for case in [
-		["natural", PROBE, "WIN-10", 20.0, 1],
-		["natural", PROBE, "WIN-8", 18.0, 2],
-		["natural", PROBE, "WIN-0", 10.0, 2],
-		["natural", SPY, "WIN-10", 20.0, 1],
-		["natural", SPY, "WIN-0", 10.0, 1],
-		["powerful", PROBE, "POWERFUL", 40.0, 0],
-		["powerful", SPY, "POWERFUL", 40.0, 0],
+		["natural", PROBE, "HIT", 10.0, 0, &"SUCCEEDED"],
+		["natural", PROBE, "MISS", 10.0, 0, &"FAILED"],
+		["natural", SPY, "WIN-10", 20.0, 1, &"SUCCEEDED"],
+		["natural", SPY, "WIN-0", 10.0, 1, &"SUCCEEDED"],
+		["natural", SPY, "LOSE-10", 10.0, 1, &"FAILED"],
+		["powerful", PROBE, "HIT", 10.0, 0, &"SUCCEEDED"],
+		["powerful", SPY, "HIT", 40.0, 0, &"SUCCEEDED"],
 	]:
 		var state := _state(case[0])
 		var draws := _draws(case[1], case[2])
@@ -451,7 +468,7 @@ func test_detection_and_draws_of_a_success() -> String:
 		other.randi_range(1, 100)
 		problems.append_array([
 			_equal("%s detection" % [case], state.detection, case[3]),
-			_equal("%s state" % [case], state.recon_states[case[1]], &"SUCCEEDED"),
+			_equal("%s state" % [case], state.recon_states[case[1]], case[5]),
 			_equal("%s rolls" % [case], rng.state, other.state),
 		])
 	return _report(problems)
@@ -461,8 +478,10 @@ func test_detection_and_draws_of_a_success() -> String:
 func test_failure() -> String:
 	var problems := []
 	for weapon in BOTH:
-		# The rolled 10 is discarded, so a threat gives 30 and not 40.
-		for case in [["hostile", 30.0], ["harmless", 10.0], ["natural", 10.0]]:
+		# The spy's rolled 10 is discarded, so a threat gives 30 and not 40. The probe never
+		# raises detection.
+		for case in [["hostile", 10.0 if weapon == PROBE else 30.0], ["harmless", 10.0],
+				["natural", 10.0]]:
 			var state := _state(case[0])
 			problems.append_array([
 				_lose(state, weapon),
@@ -478,29 +497,143 @@ func test_failure() -> String:
 # T16. Reconnaissance is not a kill, so a failed one is not a failed strike. This fails
 # on the prototype's behaviour, which asks for a decision after any failure.
 func test_failure_leaves_no_choice_pending() -> String:
-	var state := _state("hostile")
+	var problems := []
+	for order in [[PROBE, SPY], [SPY, PROBE]]:
+		var state := _state("hostile")
+		problems.append_array([
+			_lose(state, order[0]),
+			_equal("choice pending", state.failure_choice_pending, false),
+			_equal("failed weapon", state.failed_weapon, &""),
+			_win(state, order[1]),
+			_equal("turn", state.turn, 6),
+		])
+	return _report(problems)
+
+
+# T16, the last part. Effectiveness is 90, so the hit roll must be above that.
+func test_no_upgrade_reduces_the_rise_of_a_failed_spy() -> String:
+	var state := _state("hostile", {"owned_upgrades": {[SPY, &"ADVANCED"]: true, CLOAKING: true}})
+	Recon.use(state, SPY, Helpers.rng_for(
+			[{"randf": [0.0, 0.3]}, {"randi": [1, 100], "in": [91, 100]}]))
 	return _report([
-		_lose(state, PROBE),
-		_equal("choice pending", state.failure_choice_pending, false),
-		_equal("failed weapon", state.failed_weapon, &""),
-		_win(state, SPY),
-		_equal("turn", state.turn, 6),
+		_equal("state", state.recon_states[SPY], &"FAILED"),
+		_equal("detection", state.detection, 30.0),
 	])
 
 
-# T16, and research_and_upgrades.md T28
-func test_no_upgrade_reduces_the_rise_of_a_failure() -> String:
+# --- What each weapon does to detection (T34 to T39) ---
+
+## A game with the target on the scope, made powerful if asked, and the upgrades owned.
+func _state_with(kind: String, powerful: bool, upgrades: Array) -> GameState:
+	var state := _state(kind)
+	state.current_signal.is_powerful = powerful
+	for upgrade in upgrades:
+		state.owned_upgrades[upgrade.duplicate()] = true
+	return state
+
+
+## The upgrade sets of T34 to T36.
+func _probe_sets() -> Array:
+	var own := [[PROBE, &"CLOAKED"], [PROBE, &"PHANTOM"]]
+	return [[], own, [CLOAKING], own + [CLOAKING]]
+
+
+## One use of the probe on Hostile for each upgrade set. Detection must be exactly 10.
+func _probe_is_silent(powerful: bool, recipe: String) -> String:
 	var problems := []
-	for case in [
-		[PROBE, [PROBE, &"CLOAKED"]],
-		[PROBE, [&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"]],
-		[SPY, [&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"]],
-	]:
-		var state := _state("hostile", {"owned_upgrades": {case[1]: true}})
+	for upgrades in _probe_sets():
+		var state := _state_with("hostile", powerful, upgrades)
 		problems.append_array([
-			_lose(state, case[0]),
-			_equal("detection with %s" % [case[1]], state.detection, 30.0),
+			_use(state, PROBE, recipe, &"SUCCEEDED" if recipe == "HIT" else &"FAILED"),
+			_equal("detection with %s" % [upgrades], state.detection, 10.0),
+			_equal("resources with %s" % [upgrades], state.resources, 790.0),
 		])
+	return _report(problems)
+
+
+# T34
+func test_a_successful_probe_is_silent() -> String:
+	return _probe_is_silent(false, "HIT")
+
+
+# T35
+func test_a_failed_probe_against_a_threat_is_silent() -> String:
+	return _probe_is_silent(false, "MISS")
+
+
+# T36
+func test_a_probe_against_a_powerful_target_is_silent() -> String:
+	return _report([_probe_is_silent(true, "HIT"), _probe_is_silent(true, "MISS")])
+
+
+# T37
+func test_a_probe_makes_one_draw() -> String:
+	var problems := []
+	for powerful in [false, true]:
+		var sets := _probe_sets()
+		for i in sets.size():
+			# Cloaked and Phantom are in the second and the last set.
+			var upgraded := i == 1 or i == 3
+			var effectiveness := (53 if upgraded else 30) if powerful else (83 if upgraded else 60)
+			for recipe in ["HIT", "MISS"]:
+				var state := _state_with("hostile", powerful, sets[i])
+				var rng := Helpers.rng_for(_draws(PROBE, recipe))
+				var other := Helpers.rng_for(_draws(PROBE, recipe))
+				Recon.use(state, PROBE, rng)
+				var number := other.randi_range(1, 100)
+				var what := "powerful %s, %s, %s" % [powerful, sets[i], recipe]
+				problems.append_array([
+					_equal(what + ": rolls", rng.state, other.state),
+					_equal(what + ": state", state.recon_states[PROBE],
+							&"SUCCEEDED" if number <= effectiveness else &"FAILED"),
+				])
+	return _report(problems)
+
+
+## One use of the spy, which must leave 646 resources and the given detection.
+func _spy_raises(kind: String, powerful: bool, upgrades: Array, recipe: String,
+		expected: float) -> String:
+	var state := _state_with(kind, powerful, upgrades)
+	var wins := recipe in ["HIT", "WIN-10", "WIN-0"]
+	var what := "%s, powerful %s, %s, %s: " % [kind, powerful, upgrades, recipe]
+	return _report([
+		_use(state, SPY, recipe, &"SUCCEEDED" if wins else &"FAILED"),
+		_equal(what + "detection", state.detection, expected),
+		_equal(what + "resources", state.resources, 646.0),
+	])
+
+
+# T38
+func test_detection_after_a_successful_spy() -> String:
+	var own := [[SPY, &"ADVANCED"], [SPY, &"SINGULARITY"]]
+	var problems := [_spy_raises("hostile", false, [], "WIN-0", 10.0)]
+	# Upgrades, detection after WIN-10, detection on a powerful target.
+	for row in [
+		[[], 20.0, 40.0], [[CLOAKING], 19.0, 37.0], [own, 17.0, 31.0], [own + [CLOAKING], 16.0, 29.0],
+	]:
+		problems.append(_spy_raises("hostile", false, row[0], "WIN-10", row[1]))
+		problems.append(_spy_raises("hostile", true, row[0], "HIT", row[2]))
+	return _report(problems)
+
+
+# T39
+func test_detection_after_a_failed_spy() -> String:
+	var problems := []
+	for upgrades in [[], [CLOAKING]]:
+		problems.append(_spy_raises("hostile", false, upgrades, "LOSE-10", 30.0))
+		problems.append(_spy_raises("natural", false, upgrades, "LOSE-10", 10.0))
+		# Harmless, at distance 50 so that the cost is 204.
+		var harmless := _state_with("harmless", false, upgrades)
+		harmless.current_signal.distance = 50
+		problems.append_array([
+			_lose(harmless, SPY),
+			_equal("harmless, %s: detection" % [upgrades], harmless.detection, 10.0),
+			_equal("harmless, %s: resources" % [upgrades], harmless.resources, 646.0),
+		])
+	var three := [[SPY, &"ADVANCED"], [SPY, &"SINGULARITY"], CLOAKING]
+	for upgrades in [[], three]:
+		problems.append(_spy_raises("hostile", true, upgrades, "MISS", 30.0))
+	problems.append(_spy_raises("natural", true, [], "MISS", 10.0))
 	return _report(problems)
 
 
@@ -519,14 +652,28 @@ func test_upgrades_owned_between_uses_count() -> String:
 func test_detection_stops_at_100_and_does_not_end_the_game() -> String:
 	var state := _state("hostile", {"detection": 95.0})
 	return _report([
-		_lose(state, PROBE),
-		_equal("detection after the probe", state.detection, 100.0),
-		_equal("game over after the probe", state.game_over, false),
-		_use(state, SPY, "WIN-10"),
+		_lose(state, SPY),
 		_equal("detection after the spy", state.detection, 100.0),
 		_equal("game over after the spy", state.game_over, false),
+		_win(state, PROBE),
+		_equal("detection after the probe", state.detection, 100.0),
+		_equal("game over after the probe", state.game_over, false),
 		_equal("ending", state.ending, &""),
 	])
+
+
+# T24, the other games
+func test_only_the_spy_takes_detection_from_95_to_100() -> String:
+	var problems := []
+	for case in [[SPY, "WIN-10", &"SUCCEEDED", 100.0], [PROBE, "MISS", &"FAILED", 95.0],
+			[PROBE, "HIT", &"SUCCEEDED", 95.0]]:
+		var state := _state("hostile", {"detection": 95.0})
+		problems.append_array([
+			_use(state, case[0], case[1], case[2]),
+			_equal("%s: detection" % [case], state.detection, case[3]),
+			_equal("%s: game over" % [case], state.game_over, false),
+		])
+	return _report(problems)
 
 
 # T26
@@ -542,6 +689,8 @@ func test_share_of_successes() -> String:
 			Recon.use(state, case[0], rng)
 			if state.recon_states[case[0]] == &"SUCCEEDED":
 				successes += 1
+			if case[0] == PROBE and state.detection != 10.0:
+				return "detection is %s after probe %d" % [state.detection, i]
 		if not Helpers.share_ok(successes, TOTAL, case[1]):
 			problems.append("%s: %d of %d" % [case[0], successes, TOTAL])
 	return _report(problems)
@@ -664,7 +813,7 @@ func test_hive_mind_hunter() -> String:
 	Recon.use(state, PROBE, RandomNumberGenerator.new())
 	return _report([
 		refused,
-		_equal("resources", state.resources, 730.0),
+		_equal("resources", state.resources, 790.0),
 		_equal("last line", _messages(state)[-1], "Stealth probe returned nothing from the Hunter."),
 	])
 
@@ -790,7 +939,7 @@ func test_neither_weapon_tells_more_than_it_learned() -> String:
 	]
 	var rolls := RandomNumberGenerator.new()
 	for weapon in BOTH:
-		var win_seed := Helpers.seed_for(_draws(weapon, "WIN-0"))
+		var win_seed := Helpers.seed_for(_draws(weapon, _recipe(weapon, true)))
 		if win_seed == -1:
 			return "no seed for %s" % weapon
 		for is_threat in [true, false]:
@@ -883,7 +1032,7 @@ func test_intel_stays_through_other_actions() -> String:
 # T27
 func test_reading_the_blocks_changes_nothing() -> String:
 	var state := _state("hostile")
-	var rng := Helpers.rng_for(_draws(PROBE, "WIN-0"))
+	var rng := Helpers.rng_for(_draws(PROBE, "HIT"))
 	Recon.use(state, PROBE, rng)
 	var problems := [_win(state, SPY)]
 	var rolls := rng.state
@@ -965,8 +1114,9 @@ func test_no_action_after_reconnaissance() -> String:
 func test_no_use_changes_the_analyzer() -> String:
 	var problems := []
 	for weapon in BOTH:
-		for recipe in ["WIN-0", "LOSE-10"]:
-			var result := &"SUCCEEDED" if recipe == "WIN-0" else &"FAILED"
+		for wins in [true, false]:
+			var recipe := _recipe(weapon, wins)
+			var result := &"SUCCEEDED" if wins else &"FAILED"
 			# Target, attempts left, verified, state of the weapon after the use.
 			for case in [
 				["hostile", 2, false, result], ["hostile", 1, false, result],
@@ -1031,21 +1181,21 @@ func test_wrong_answer_between_the_weapons() -> String:
 func test_answer_that_finishes_logistics_makes_the_spy_cheaper() -> String:
 	var problems := []
 	# Answered, cost of the spy, resources at the end.
-	for case in [[true, 167.28, 562.72], [false, 204.0, 526.0]]:
+	for case in [[true, 167.28, 622.72], [false, 204.0, 586.0]]:
 		var state := _state("hostile", {
 			"current_research": [SPY, &"LOGISTICS"], "research_progress": 2,
 		})
 		var what := "answered %s: " % case[0]
 		problems.append_array([
 			_win(state, PROBE),
-			_near(what + "resources after the probe", state.resources, 730.0),
+			_near(what + "resources after the probe", state.resources, 790.0),
 			_near(what + "cost at first", WeaponMathScript.cost(state, SPY, state.current_signal), 204.0),
 			_threat_told(what + "after the probe", state),
 		])
 		if case[0]:
 			problems.append_array([
 				_submit(state, RIGHT),
-				_near(what + "resources after the answer", state.resources, 730.0),
+				_near(what + "resources after the answer", state.resources, 790.0),
 				_threat_told(what + "after the answer", state),
 			])
 		problems.append_array([
@@ -1073,15 +1223,15 @@ func _threat_told(what: String, state: GameState) -> String:
 func test_wrong_answer_at_full_detection_leaves_the_intel() -> String:
 	var state := _state("hostile", {"detection": 95.0})
 	return _report([
-		_use(state, PROBE, "WIN-10"),
-		_equal("detection after the probe", state.detection, 100.0),
-		_equal("game over after the probe", state.game_over, false),
+		_use(state, SPY, "WIN-10"),
+		_equal("detection after the spy", state.detection, 100.0),
+		_equal("game over after the spy", state.game_over, false),
 		_submit(state, WRONG, &"GAME_OVER"),
 		_equal("game over after the answer", state.game_over, true),
 		_equal("ending", state.ending, &"DETECTED"),
 		_equal("ending title", state.ending_title, "Detected"),
-		_equal("probe block", Recon.probe_block(state), PROBE_VALUES["hostile"]),
-		_refused(state, SPY, &"GAME_OVER"),
+		_equal("spy block", Recon.spy_block(state), SPY_VALUES["hostile"]),
+		_refused(state, PROBE, &"GAME_OVER"),
 	])
 
 
@@ -1092,7 +1242,8 @@ func test_texts_are_plain() -> String:
 	var texts := []
 	for kind in TARGETS + ["hive"]:
 		for weapon in BOTH:
-			for recipe in ["WIN-0", "LOSE-10"]:
+			for wins in [true, false]:
+				var recipe := _recipe(weapon, wins)
 				var state := _state(kind)
 				for i in 2:  # The second is refused.
 					Recon.use(state, weapon, Helpers.rng_for(_draws(weapon, recipe)))

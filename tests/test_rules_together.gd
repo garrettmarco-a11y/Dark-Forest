@@ -46,7 +46,7 @@ const ANOMALY_LINES := {
 
 const CONFIRM := "Intel confirm: Threat profile: HOSTILE indicators"
 const TRAITS := "Observed traits: Naturally Stealthy, Aggressive"
-const RECON_FAILURE := "Failure! Stealth probe returned no usable intelligence."
+const RECON_FAILURE := "Failure! Quantum spy device returned no usable intelligence."
 const RECON_USED := "Stealth probe has already been used on this signal."
 const FROM_HUNTER := {
 	PROBE: "Stealth probe returned nothing from the Hunter.",
@@ -93,7 +93,6 @@ const PROBE_INTEL := {
 # Draws, for tests/helpers.gd.
 const RAISES := {"randf": [0.0, 0.3]}  # The detection roll of a weapon.
 const QUIET := {"randf": [0.3, 1.0]}
-const NO_PROBE_RISE := {"randf": [0.4, 1.0]}  # The probe's second detection roll.
 const GOOD_HIT := {"randi": [1, 100], "in": [1, 10]}
 const BAD_HIT := {"randi": [1, 100], "in": [91, 100]}
 const TEN_DAMAGE := {"randi": [5, 15], "in": [10, 10]}
@@ -379,12 +378,12 @@ func _report(problems: Array) -> String:
 
 # --- Steps shared by several tests ---
 
-## A probe on "Hostile" that succeeds and raises nothing (WIN-0).
+## A probe on "Hostile" that succeeds (HIT).
 func _probe_hostile(problems: Array, state: GameState) -> void:
 	var states := state.recon_states.duplicate()
 	states[PROBE] = &"SUCCEEDED"
-	_resolve(problems, "probe", state, _use(PROBE), [QUIET, NO_PROBE_RISE, GOOD_HIT], &"PLAYER_ACTS",
-			{"resources": state.resources - 120, "recon_states": states, "archive": _catalogued(state)},
+	_resolve(problems, "probe", state, _use(PROBE), [GOOD_HIT], &"PLAYER_ACTS",
+			{"resources": state.resources - 60, "recon_states": states, "archive": _catalogued(state)},
 			[CONFIRM])
 
 
@@ -463,14 +462,14 @@ func test_strike_after_a_probe() -> String:
 		var target := state.current_signal
 		_probe_hostile(problems, state)
 		_fields(problems, "after the probe", state, {
-			"turn": 6, "resources": 730,
+			"turn": 6, "resources": 790,
 			"research_progress": 1, "current_estimate": &"ELEVATED",
 		})
 		var outcome := _destroy_hostile(problems, state)
 		_same(problems, "turn after the strike", state.turn, 6)
 		_follow(state, outcome, _rng(seed_value))
 		_fields(problems, "next turn", state, {
-			"turn": 7, "resources": 685,
+			"turn": 7, "resources": 745,
 			"research_progress": 2, "threats_remaining": 9, "detection": 10,
 			"recon_states": UNUSED, "game_over": false,
 		})
@@ -490,7 +489,7 @@ func test_no_action_after_a_probe() -> String:
 				[{"randf": case[0]}], &"NEXT_TURN", {"threats_remaining": case[1]}, case[2])
 		_follow(state, outcome, _rng(1))
 		_fields(problems, "next turn", state, {
-			"turn": 7, "resources": 737,
+			"turn": 7, "resources": 797,
 			"threats_remaining": case[1], "detection": 10, "game_over": false,
 		})
 		_same(problems, "a new signal", state.current_signal != target, true)
@@ -573,7 +572,7 @@ func test_intel_stays_through_a_missed_strike() -> String:
 	_same(problems, "block after the probe", Reconnaissance.probe_block(state), PROBE_INTEL)
 	_resolve(problems, "retrieval team", state,
 			func(on, rng): return InternalSecurity.deploy_retrieval_team(on, rng),
-			[{"randf": [0.6, 1.0]}], &"PLAYER_ACTS", {"resources": 680}, [FOUND_NOTHING])
+			[{"randf": [0.6, 1.0]}], &"PLAYER_ACTS", {"resources": 740}, [FOUND_NOTHING])
 	_same(problems, "block after the retrieval team", Reconnaissance.probe_block(state), PROBE_INTEL)
 	Research.queue_research(state, PROBE_LOGISTICS)
 	_note(state)
@@ -583,7 +582,7 @@ func test_intel_stays_through_a_missed_strike() -> String:
 	_same(problems, "block after the refusal", Reconnaissance.probe_block(state), PROBE_INTEL)
 	_miss(problems, state, [QUIET, BAD_HIT])
 	_fields(problems, "after the miss", state, {
-		"turn": 6, "resources": 515, "detection": 30, "failure_choice_pending": true,
+		"turn": 6, "resources": 575, "detection": 30, "failure_choice_pending": true,
 	})
 	_same(problems, "block after the miss", Reconnaissance.probe_block(state), PROBE_INTEL)
 	return _report(problems)
@@ -597,18 +596,18 @@ func test_a_hunter_can_be_probed_again_on_its_next_turn() -> String:
 		var hunter := _hunter()
 		_set_hunter(state, hunter, 5)
 		_resolve(problems, "probe", state, _use(PROBE), [], &"PLAYER_ACTS", {
-			"resources": 730, "recon_states": {PROBE: &"FAILED", SPY: &"UNUSED"},
+			"resources": 790, "recon_states": {PROBE: &"FAILED", SPY: &"UNUSED"},
 			"archive": {[&"NEUTRAL", &"GAS_GIANT", &"SIMPLE"]: true},
 		}, [FROM_HUNTER[PROBE]])
 		_resolve(problems, "spy", state, _use(SPY), [], &"PLAYER_ACTS", {
-			"resources": 526, "recon_states": {PROBE: &"FAILED", SPY: &"FAILED"},
+			"resources": 586, "recon_states": {PROBE: &"FAILED", SPY: &"FAILED"},
 		}, [FROM_HUNTER[SPY]])
 		_refused(problems, "second probe", state, _use(PROBE), RECON_USED)
 		var rng := _rng(seed_value)
 		_follow(state, Archive.take_no_action(state, rng), rng)
 		_same(problems, "last line of turn 6", _lines(state, 6).back(), CANNOT_IGNORE)
 		_fields(problems, "next turn", state, {
-			"turn": 7, "resources": 533, "detection": 60, "decoys": 1, "hunter_active": true,
+			"turn": 7, "resources": 593, "detection": 60, "decoys": 1, "hunter_active": true,
 			"hunter_turns_remaining": 4,
 		})
 		_same(problems, "the same Hunter", [state.current_signal, state.hunter_signal] == [hunter, hunter], true)
@@ -618,17 +617,17 @@ func test_a_hunter_can_be_probed_again_on_its_next_turn() -> String:
 
 
 # R T24, into the next turn
-func test_detection_100_by_a_probe_ends_the_game_on_the_next_turn() -> String:
+func test_detection_100_by_a_spy_ends_the_game_on_the_next_turn() -> String:
 	var problems := []
 	for seed_value in range(1, ANY_SEEDS + 1):
 		var state := _recon_state({"detection": 95.0})
-		_resolve(problems, "probe", state, _use(PROBE),
+		_resolve(problems, "spy", state, _use(SPY),
 				[RAISES, {"randi": [1, 100], "in": [86, 100]}], &"PLAYER_ACTS", {
-			"resources": 730, "detection": 100, "archive": _catalogued(state),
-			"recon_states": {PROBE: &"FAILED", SPY: &"UNUSED"},
+			"resources": 646, "detection": 100, "archive": _catalogued(state),
+			"recon_states": {PROBE: &"UNUSED", SPY: &"FAILED"},
 		}, [RECON_FAILURE])
-		_spy_hostile(problems, state, RAISES)
-		_fields(problems, "after the spy", state, {"detection": 100, "game_over": false, "turn": 6})
+		_probe_hostile(problems, state)
+		_fields(problems, "after the probe", state, {"detection": 100, "game_over": false, "turn": 6})
 		var rng := _rng(seed_value)
 		_follow(state, Archive.take_no_action(state, rng), rng)
 		_detected(problems, "after no action", state, 7)

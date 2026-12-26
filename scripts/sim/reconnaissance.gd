@@ -82,7 +82,8 @@ static func use(state: GameState, weapon: StringName, rng: RandomNumberGenerator
 		state.add_log(HUNTER_MESSAGE % Ids.WEAPON_MESSAGE_NAMES[weapon])
 		return Ids.PLAYER_ACTS
 
-	# Rolled before the hit, but applied only on a success.
+	# Rolled before the hit, but applied only on a success. Always 0, without a draw,
+	# for the Stealth Probe.
 	var increase := WeaponMath.roll_detection_increase(state, weapon, target, rng)
 	Archive.catalogue(state, target)
 	var hit := rng.randi_range(Balance.HIT_ROLL_MIN, Balance.HIT_ROLL_MAX)
@@ -92,7 +93,7 @@ static func use(state: GameState, weapon: StringName, rng: RandomNumberGenerator
 		state.raise_detection(increase)
 	else:
 		state.add_log(FAILURE_MESSAGE % Ids.WEAPON_MESSAGE_NAMES[weapon])
-		if target.is_threat:
+		if weapon == Ids.QUANTUM_SPY and target.is_threat:
 			state.raise_detection(Balance.FAILURE_THREAT_DETECTION)
 	return Ids.PLAYER_ACTS
 

@@ -69,7 +69,7 @@ const EXPECTED_NUMBERS := {
 	"NO_ACTION_COST": 0,
 	"INACTION_THREATS_ADDED": 1,
 	# weapons.md
-	"STEALTH_PROBE_BASE_COST": 60,
+	"STEALTH_PROBE_BASE_COST": 30,
 	"QUANTUM_SPY_BASE_COST": 102,
 	"RELATIVISTIC_STRIKE_BASE_COST": 40,
 	"DIMENSIONAL_COLLAPSE_BASE_COST": 200,
@@ -93,8 +93,6 @@ const EXPECTED_NUMBERS := {
 	"WEAPON_DETECTION_POWERFUL": 30,
 	"WEAPON_DETECTION_CHANCE": 0.3,
 	"WEAPON_DETECTION_NORMAL": 10,
-	"STEALTH_PROBE_DETECTION_CHANCE": 0.4,
-	"STEALTH_PROBE_DETECTION": 8,
 	"IMPROVED_CLOAKING_DETECTION_MULTIPLIER": 0.9,
 	"HIT_ROLL_MIN": 1,
 	"HIT_ROLL_MAX": 100,
@@ -184,13 +182,13 @@ const EXPECTED_TREE := [
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"CLOAKED", "name": "Cloaked",
-		"price": 100, "prerequisite": &"BASIC", "effectiveness_bonus": 8, "detection_multiplier": 0.75,
-		"tooltip": "Masked probes: +8% effectiveness, −25% detection, improved survey intel.",
+		"price": 100, "prerequisite": &"BASIC", "effectiveness_bonus": 8,
+		"tooltip": "Masked probes: +8% effectiveness, improved survey intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"PHANTOM", "name": "Phantom",
-		"price": 300, "prerequisite": &"CLOAKED", "effectiveness_bonus": 15, "detection_multiplier": 0.5,
-		"tooltip": "Phantom profile: +15% effectiveness (stacks), −50% detection, deep recon intel.",
+		"price": 300, "prerequisite": &"CLOAKED", "effectiveness_bonus": 15,
+		"tooltip": "Phantom profile: +15% effectiveness (stacks), deep recon intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"RELATIVISTIC_STRIKE", "id": &"LOGISTICS", "name": "Logistics",
@@ -276,6 +274,16 @@ func test_no_constant_is_unchecked() -> String:
 		var key := String(constant_name)
 		if not EXPECTED_NUMBERS.has(key) and not TREE_CONSTANTS.has(key):
 			return "%s is not checked by this test" % key
+	return ""
+
+
+# weapons.md T55
+func test_the_probe_costs_30_and_has_no_detection_numbers() -> String:
+	if BalanceScript.STEALTH_PROBE_BASE_COST != 30:
+		return "the base cost is %s" % BalanceScript.STEALTH_PROBE_BASE_COST
+	for removed in ["STEALTH_PROBE_DETECTION_CHANCE", "STEALTH_PROBE_DETECTION"]:
+		if _constants().has(removed):
+			return "%s is still defined" % removed
 	return ""
 
 
