@@ -2,7 +2,8 @@ class_name MainScreen
 extends MarginContainer
 ## The main screen: every fixed region, heading, label and button, under the
 ## names in hub/specs/main_screen.md. It only gives access to its nodes, and
-## holds no rules. The texts of the value labels in the scene are stand-ins.
+## holds no rules. The labels that a redraw sets hold neutral stand-ins in the
+## scene, which the first redraw of the connected screen replaces.
 
 # Header
 @onready var turn_label: Label = %TurnLabel

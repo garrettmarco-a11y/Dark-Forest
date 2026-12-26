@@ -21,6 +21,34 @@ const TURN_1_TEXTS := {
 	"InternalMeter/ValueLabel": "Loyalty: 80%",
 }
 
+## What the labels say in the layout scene by itself (R13). No player sees these.
+const STAND_INS := {
+	"TurnLabel": "Turn: —",
+	"ResourcesLabel": "Resources: —",
+	"ThreatsLabel": "Latent threats: —",
+	"ArchiveLabel": "Catalogued: — · Confirmed strikes: —",
+	"DetectionMeter/ValueLabel": "—",
+	"UniverseMeter/ValueLabel": "Stability: —",
+	"InternalMeter/ValueLabel": "Loyalty: —",
+	"SignalTitle": "Signal: —",
+	"DoNothingDetail": "—",
+	"QuantumSpyDetail": "Cost: —\nEffectiveness: —",
+	"StealthProbeDetail": "Cost: —\nEffectiveness: —",
+	"RelativisticStrikeDetail": "Cost: —\nEffectiveness: —",
+	"DimensionalCollapseDetail": "Cost: —\nEffectiveness: —",
+	"ScramblersDetail": "— resources",
+	"SecretPoliceDetail": "— resources",
+	"RetrievalTeamDetail": "— resources",
+	"BuildDecoyDetail": "— resources",
+	"EmergencyTeleportDetail": "— resources",
+	"ScramblerStatus": "Signal Scrambler Level: —",
+	"PoliceStatus": "Secret Police: —",
+	"RetrievalStatus": "Retrieval Teams: —",
+	"DecoyStatus": "Decoys Available: —",
+	"CurrentLabel": "Researching: —",
+	"QueueLabel": "Queue: …",
+}
+
 ## The policy of T37: the first of these that can be pressed.
 const POLICY := ["RelativisticStrike", "WaitItOut", "Ignore", "DoNothing"]
 
@@ -282,6 +310,15 @@ func test_t4_texts_of_turn_1() -> String:
 		if _mode(fixture.state) != "ordinary signal":
 			return "the first signal is not ordinary"
 		return fixture.compare_texts(TURN_1_TEXTS))
+
+
+func test_t40_first_redraw_replaces_every_stand_in() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		var left := []
+		for wanted in STAND_INS:
+			if fixture.text(wanted) == STAND_INS[wanted]:
+				left.append(wanted)
+		return "" if left.is_empty() else "still with their stand-ins: %s" % [left])
 
 
 func test_given_generator_is_not_seeded() -> String:
