@@ -31,6 +31,7 @@ const STAND_INS := {
 	"UniverseMeter/ValueLabel": "Stability: —",
 	"InternalMeter/ValueLabel": "Loyalty: —",
 	"SignalTitle": "Signal: —",
+	"AttemptsLabel": "Attempts remaining: — · Wrong match raises detection",
 	"DoNothingDetail": "—",
 	"QuantumSpyDetail": "Cost: —\nEffectiveness: —",
 	"StealthProbeDetail": "Cost: —\nEffectiveness: —",
@@ -70,7 +71,7 @@ class CountingScreen extends PlayScreen:
 		super()
 
 
-## The project's main scene inside a plain 1280x720 Control.
+## The project's main scene inside a plain 1280x720 Control, with its scope stopped.
 class Fixture:
 	var window := Control.new()
 	var screen: PlayScreen
@@ -89,6 +90,7 @@ class Fixture:
 		screen.generator = rng
 		window.add_child(screen)
 		_root.add_child(window)
+		screen.scope.set_process(false)
 		state = screen.game.state
 
 	func close() -> void:
@@ -313,6 +315,8 @@ func test_t4_texts_of_turn_1() -> String:
 
 
 func test_t40_first_redraw_replaces_every_stand_in() -> String:
+	if STAND_INS.size() != 25:
+		return "%d stand-ins are known, not 25" % STAND_INS.size()
 	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
 		var left := []
 		for wanted in STAND_INS:
@@ -438,16 +442,42 @@ func _check_layout(fixture: Fixture) -> String:
 		for j in i:
 			if regions[i].get_global_rect().grow(-0.01).intersects(regions[j].get_global_rect()):
 				return "%s and %s overlap" % [regions[j].name, regions[i].name]
+	return _check_signal_body(fixture)
+
+
+## The scope under the title, and beside it the readout or the analyzer panel.
+func _check_signal_body(fixture: Fixture) -> String:
+	var scope := fixture.screen.scope.get_global_rect()
+	if scope.size.x < 300 or scope.size.y < 100:
+		return "the scope is %s" % scope.size
+	var title_row: Rect2 = fixture.find("TitleRow").get_global_rect()
+	if scope.position.x != title_row.position.x or scope.position.y < title_row.end.y \
+			or scope.position.y > title_row.end.y + 4:
+		return "the scope at %s is not directly under the title row at %s" % [scope, title_row]
+	var panel := fixture.screen.analyzer_panel
+	var beside: Control = panel if panel.visible else fixture.screen.readout
+	if not beside.is_visible_in_tree() or beside.get_global_rect().intersects(scope):
+		return "%s is hidden or overlaps the scope" % beside.name
+	if panel.visible:
+		var whole := panel.get_global_rect().grow(0.01)
+		for node: Control in panel.find_children("*", "Control", true, false):
+			if not whole.encloses(node.get_global_rect()):
+				return "%s is outside the analyzer panel" % node.name
 	return ""
 
 
 func test_t3_everything_fits() -> String:
 	var problem := ""
 	for size in [Vector2(1280, 720), Vector2(1920, 1080)]:
-		for mode in ["Hunter", "failed-strike choice", "game over"]:
+		for case in ["Hunter", "failed-strike choice", "game over", "ordinary signal",
+				"ordinary signal, panel open"]:
+			var mode: String = case.get_slice(",", 0)
 			var fixture := Fixture.new(_rng(1))
 			fixture.window.size = size
-			_put_hunter(fixture.state)
+			if mode == "ordinary signal":
+				_put_plain_signal(fixture.state)
+			else:
+				_put_hunter(fixture.state)
 			fixture.state.owned_upgrades[ADVANCED_DECOYS] = true
 			fixture.state.owned_upgrades[TELEPORT] = true
 			Research.reveal_ghost_project(fixture.state)
@@ -457,17 +487,22 @@ func test_t3_everything_fits() -> String:
 			elif mode == "game over":
 				Endings.finish(fixture.state, &"FIRST_CONTACT")
 			fixture.screen.redraw()
+			if case.ends_with("open"):
+				problem = fixture.press("OpenAnalyzer")
 			_widest_upgrade_labels(fixture)
 			for frame in 3:
 				await fixture.window.get_tree().process_frame
+			# The teleport is shown only with a Hunter.
+			var security := 4 if mode == "ordinary signal" else 5
 			if _mode(fixture.state) != mode or fixture.shown_in("UpgradeTrees").size() != 16 \
-					or fixture.shown_in("SecurityActions").size() != 5:
+					or fixture.shown_in("SecurityActions").size() != security \
+					or fixture.screen.analyzer_panel.visible != case.ends_with("open"):
 				problem = "not everything is shown"
-			else:
+			elif problem == "":
 				problem = _check_layout(fixture)
 			fixture.close()
 			if problem != "":
-				return "%s, %s: %s" % [size, mode, problem]
+				return "%s, %s: %s" % [size, case, problem]
 	return ""
 
 
@@ -644,9 +679,10 @@ func test_press_security_and_new_game() -> String:
 func test_press_disables_what_cannot_be_paid_for() -> String:
 	# Each run of presses, with the buttons that each press leaves.
 	var runs := [
-		[["SecretPolice", ["DoNothing"]]],
-		[["RELATIVISTIC_STRIKE_PRECISION", ["DoNothing", "RetrievalTeam", "RELATIVISTIC_STRIKE_LOGISTICS"]],
-			["RELATIVISTIC_STRIKE_LOGISTICS", ["DoNothing"]]],
+		[["SecretPolice", ["OpenAnalyzer", "DoNothing"]]],
+		[["RELATIVISTIC_STRIKE_PRECISION",
+				["OpenAnalyzer", "DoNothing", "RetrievalTeam", "RELATIVISTIC_STRIKE_LOGISTICS"]],
+			["RELATIVISTIC_STRIKE_LOGISTICS", ["OpenAnalyzer", "DoNothing"]]],
 	]
 	for steps in runs:
 		var problem := _on_screen(_rng(1), func(fixture: Fixture) -> String:
@@ -655,7 +691,7 @@ func test_press_disables_what_cannot_be_paid_for() -> String:
 			state.owned_upgrades[ADVANCED_DECOYS] = true
 			state.resources = 150.0
 			fixture.screen.redraw()
-			var affordable := ["DoNothing", "StealthProbe", "RelativisticStrike",
+			var affordable := ["OpenAnalyzer", "DoNothing", "StealthProbe", "RelativisticStrike",
 				"Scramblers", "SecretPolice", "RetrievalTeam", "BuildDecoy",
 				"QUANTUM_SPY_LOGISTICS", "QUANTUM_SPY_ADVANCED", "STEALTH_PROBE_LOGISTICS",
 				"STEALTH_PROBE_CLOAKED", "RELATIVISTIC_STRIKE_LOGISTICS", "RELATIVISTIC_STRIKE_PRECISION",
@@ -1007,41 +1043,350 @@ func test_t33_new_game_after_an_ending() -> String:
 		return _compare(fixture, other))
 
 
+## Title, text and log line of each ending (turn_and_endings.md R6).
+const ENDINGS := {
+	&"MISSION_COMPLETE": ["Mission Complete",
+		"All catalogued latent threats in this sector have been neutralized. The forest is quiet — for now.",
+		"VICTORY! All imminent threats neutralized."],
+	&"DETECTED": ["Detected",
+		"A superior civilization has fixed your coordinates. There is no second chance in the dark.",
+		"DISASTER! A powerful civilization has detected you!"],
+	&"RESOURCES_EXHAUSTED": ["Resources Exhausted",
+		"Your empire can no longer fund the watch. The silence you kept breaks.",
+		"GAME OVER! You have exhausted your resources."],
+	&"UNIVERSE_COLLAPSE": ["Universe Collapse",
+		"Too many dimensional wounds. Reality unraveled — everyone loses.",
+		"UNIVERSE COLLAPSE TRIGGERED! Your actions have doomed everyone."],
+	&"FIRST_CONTACT": ["First Contact",
+		"The probe answered with peace. A coalition offers protection — your civilization survives by choosing hope over the chain of suspicion.",
+		"FIRST CONTACT! The probe responds with a message of peace."],
+	&"NEW_PATH": ["A New Path",
+		"The tomb world's data core is yours. A fallen empire's knowledge redirects your civilization — the old mission ends here.",
+		"A NEW PATH... Your teams retrieve the data core."],
+}
+
+
+## Each ending by a press, with the panel open before it where the signal allows that.
+func test_t32_each_ending() -> String:
+	# The state before the press, the button, and the action of Game it stands for.
+	var cases := {
+		&"MISSION_COMPLETE": [func(state: GameState):
+			_put_plain_signal(state)
+			state.current_signal.is_threat = true
+			state.threats_remaining = 1, "RelativisticStrike",
+			func(game: Game): game.use_weapon(&"RELATIVISTIC_STRIKE")],
+		&"DETECTED": [func(state: GameState):
+			_put_plain_signal(state)
+			state.detection = 90.0, "SIMPLE",
+			func(game: Game): game.submit_analyzer_answer(&"SIMPLE")],
+		&"RESOURCES_EXHAUSTED": [func(state: GameState):
+			_put_plain_signal(state)
+			state.resources = -7.5, "DoNothing",
+			func(game: Game): game.take_no_action()],
+		&"UNIVERSE_COLLAPSE": [func(state: GameState):
+			_put_plain_signal(state)
+			state.universe_stability = 5, "DimensionalCollapse",
+			func(game: Game): game.use_weapon(&"DIMENSIONAL_COLLAPSE")],
+		&"FIRST_CONTACT": [func(state: GameState): _put_anomaly(state, &"SPY_PROBE"), "Contact",
+			func(game: Game): game.choose_anomaly(&"CONTACT")],
+		&"NEW_PATH": [func(state: GameState): _put_anomaly(state, &"TOMB_WORLD"), "Investigate",
+			func(game: Game): game.choose_anomaly(&"INVESTIGATE")],
+	}
+	for ending: StringName in ENDINGS:
+		var problem := _on_screen(_rng(1), _reach_ending.bind(ending, cases[ending]))
+		if problem != "":
+			return "%s: %s" % [ending, problem]
+	return ""
+
+
+func _reach_ending(fixture: Fixture, ending: StringName, case: Array) -> String:
+	var press_seed := -1
+	for candidate in SEED_LIMIT:
+		var trial := Game.new(_rng(1))
+		trial.new_game()
+		case[0].call(trial.state)
+		trial.rng.seed = candidate
+		case[2].call(trial)
+		if trial.state.ending == ending:
+			press_seed = candidate
+			break
+	if press_seed == -1:
+		return "no seed leads to it"
+	case[0].call(fixture.state)
+	fixture.screen.redraw()
+	var ordinary := _mode(fixture.state) == "ordinary signal"
+	if ordinary != fixture.can_press("OpenAnalyzer"):
+		return "the analyzer can be opened: %s" % (not ordinary)
+	var problem := fixture.press("OpenAnalyzer") if ordinary else ""
+	if problem == "":
+		fixture.screen.generator.seed = press_seed
+		problem = fixture.press(case[1])
+	if problem == "":
+		problem = fixture.compare_texts(
+				{"GameOverTitle": ENDINGS[ending][0], "GameOverText": ENDINGS[ending][1]})
+	if problem != "":
+		return problem
+	if not fixture.screen.game_over.is_visible_in_tree():
+		return "the message is not shown"
+	# Hidden buttons too.
+	var enabled := fixture.buttons().filter(func(b): return not b.disabled)
+	if enabled != [fixture.screen.new_game_button] or fixture.enabled() != ["NewGameButton"]:
+		return "enabled are %s" % [enabled]
+	if fixture.screen.open_analyzer.visible or fixture.screen.analyzer_panel.visible \
+			or not fixture.screen.readout.is_visible_in_tree():
+		return "the analyzer is still there, or the readout is not back"
+	if not fixture.log_lines()[-1].ends_with(": " + ENDINGS[ending][2]):
+		return "the last line is '%s'" % fixture.log_lines()[-1]
+	return ""
+
+
+# --- All modes ---
+
+const ACTIONS := ["DoNothing", "QuantumSpy", "StealthProbe", "RelativisticStrike", "DimensionalCollapse"]
+const IN_THE_PANEL := ["CloseAnalyzer", "NATURAL", "SIMPLE", "COMPLEX", "MATHEMATICAL", "BROADCAST",
+	"REPEATING_ECHO"]
+const SECURITY := ["Scramblers", "SecretPolice", "RetrievalTeam", "BuildDecoy"]
+## With Advanced Decoys and Emergency Teleport owned and nothing else.
+const UPGRADES_AVAILABLE := [
+	"QUANTUM_SPY_LOGISTICS", "QUANTUM_SPY_ADVANCED", "STEALTH_PROBE_LOGISTICS",
+	"STEALTH_PROBE_CLOAKED", "RELATIVISTIC_STRIKE_LOGISTICS", "RELATIVISTIC_STRIKE_PRECISION",
+	"DIMENSIONAL_COLLAPSE_LOGISTICS", "DIMENSIONAL_COLLAPSE_VOID", "CORE_SYSTEMS_IMPROVED_CLOAKING",
+]
+const UPGRADES_OFF := [
+	"QUANTUM_SPY_SINGULARITY", "STEALTH_PROBE_PHANTOM", "RELATIVISTIC_STRIKE_SILENT",
+	"DIMENSIONAL_COLLAPSE_OBLIVION", "CORE_SYSTEMS_ADVANCED_DECOYS", "CORE_SYSTEMS_EMERGENCY_TELEPORT",
+]
+
+
+## The columns of R12: how the mode is made, whether the panel is opened, the buttons
+## that are enabled and those that are shown but off, without the upgrades.
+func _modes() -> Dictionary:
+	var over := func(put: Callable) -> Callable: return func(state: GameState):
+		put.call(state)
+		Endings.finish(state, &"DETECTED")
+	var ghost := _put_anomaly.bind(&"GHOST_SIGNAL")
+	return {
+		"ordinary signal": [_put_plain_signal, false, ["OpenAnalyzer"] + ACTIONS + SECURITY, []],
+		"ordinary signal, panel open": [_put_plain_signal, true,
+				IN_THE_PANEL + ACTIONS + SECURITY, ["OpenAnalyzer"]],
+		"ordinary signal, verified": [func(state: GameState):
+			_put_plain_signal(state)
+			state.analyzer_verified = true, false, ACTIONS + SECURITY, []],
+		"ordinary signal, no attempts left": [func(state: GameState):
+			_put_plain_signal(state)
+			state.analyzer_attempts_left = 0, false, ACTIONS + SECURITY, []],
+		"Hunter": [_put_hunter, false, ACTIONS + SECURITY + ["EmergencyTeleport"], []],
+		"anomaly, ghost signal": [ghost, false, ["Investigate", "Ignore"] + SECURITY, []],
+		"anomaly, spy probe": [_put_anomaly.bind(&"SPY_PROBE"), false,
+				["Attack", "Ignore", "Contact"] + SECURITY, []],
+		"anomaly, tomb world": [_put_anomaly.bind(&"TOMB_WORLD"), false,
+				["Destroy", "Ignore", "Investigate"] + SECURITY, []],
+		"anomaly, with a Hunter": [func(state: GameState):
+			_put_anomaly(state, &"GHOST_SIGNAL")
+			var waiting := state.active_event
+			_put_hunter(state)
+			state.active_event = waiting, false,
+			["Investigate", "Ignore"] + SECURITY + ["EmergencyTeleport"], []],
+		"failed-strike choice": [_put_failed_strike, false,
+				["EmergencyCollapse", "WaitItOut"] + SECURITY, []],
+		"game over": [over.call(_put_plain_signal), false, ["NewGameButton"], ACTIONS + SECURITY],
+		"game over, with a Hunter": [over.call(_put_hunter), false, ["NewGameButton"],
+				ACTIONS + SECURITY + ["EmergencyTeleport"]],
+	}
+
+
+## Puts the run in one of the modes, with ample resources, and draws it.
+func _enter_mode(fixture: Fixture, mode: String, case: Array) -> String:
+	fixture.state.owned_upgrades[ADVANCED_DECOYS] = true
+	fixture.state.owned_upgrades[TELEPORT] = true
+	case[0].call(fixture.state)
+	fixture.state.resources = 5000.0
+	fixture.screen.redraw()
+	if _mode(fixture.state) != mode.get_slice(",", 0):
+		return "the mode is %s" % _mode(fixture.state)
+	return fixture.press("OpenAnalyzer") if case[1] else ""
+
+
+func _sorted(names: Array) -> Array:
+	var result := names.duplicate()
+	result.sort()
+	return result
+
+
+func test_t34_buttons_in_each_mode() -> String:
+	var modes := _modes()
+	for mode: String in modes:
+		var problem := _on_screen(_rng(1), func(fixture: Fixture) -> String:
+			var found := _enter_mode(fixture, mode, modes[mode])
+			if found != "":
+				return found
+			var enabled: Array = modes[mode][2].duplicate()
+			if not mode.begins_with("game over"):
+				enabled += UPGRADES_AVAILABLE
+			var shown: Array = modes[mode][2] + modes[mode][3] + UPGRADES_AVAILABLE + UPGRADES_OFF
+			if _sorted(fixture.shown()) != _sorted(shown):
+				return "shown are %s, not %s" % [_sorted(fixture.shown()), _sorted(shown)]
+			if _sorted(fixture.enabled()) != _sorted(enabled):
+				return "enabled are %s, not %s" % [_sorted(fixture.enabled()), _sorted(enabled)]
+			return "")
+		if problem != "":
+			return "%s: %s" % [mode, problem]
+	return ""
+
+
+## `pressed` emitted by code on every button that is hidden or disabled, in each mode. The
+## hidden New Game would throw the run away.
+func test_hidden_and_disabled_buttons_do_nothing_in_each_mode() -> String:
+	var modes := _modes()
+	for mode: String in modes:
+		var problem := _on_screen(_rng(1), func(fixture: Fixture) -> String:
+			var found := _enter_mode(fixture, mode, modes[mode])
+			if found != "":
+				return found
+			var before := _picture(fixture)
+			var redraws: int = fixture.screen.redraws
+			var tried := 0
+			for button: BaseButton in fixture.buttons():
+				if button.is_visible_in_tree() and not button.disabled:
+					continue
+				tried += 1
+				button.pressed.emit()
+				if _picture(fixture) != before:
+					return "%s changed the run or the screen" % button.name
+				if fixture.screen.redraws != redraws:
+					return "%s redrew the screen" % button.name
+			return "no button was hidden or disabled" if tried == 0 else "", true)
+		if problem != "":
+			return "%s: %s" % [mode, problem]
+	return ""
+
+
+func test_hidden_new_game_keeps_a_run_in_progress() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		var problem := fixture.press_all(["DoNothing", "DoNothing", "DoNothing"])
+		if problem == "":
+			problem = fixture.compare_texts({"TurnLabel": "Turn: 4"})
+		if problem != "":
+			return problem
+		if fixture.state.game_over or fixture.screen.new_game_button.is_visible_in_tree():
+			return "New Game is offered during the run"
+		var before := _picture(fixture)
+		fixture.screen.new_game_button.pressed.emit()
+		return "" if _picture(fixture) == before else "the hidden New Game changed the run")
+
+
+## Everything a redraw could change by mistake: the run, its generator, every text and bar.
+func _picture(fixture: Fixture) -> Array:
+	var screen := fixture.screen
+	return [fixture.state.snapshot(), screen.generator.state, fixture.texts_without_log(),
+		screen.log_text.text, screen.scope.texts(), screen.spectrum.get_levels(),
+		[screen.detection_bar.value, screen.universe_bar.value, screen.internal_bar.value],
+		fixture.enabled(), screen.analyzer_panel.visible]
+
+
+func test_t35_redraws_change_nothing() -> String:
+	var modes := _modes()
+	for mode: String in modes:
+		var problem := _on_screen(_rng(1), func(fixture: Fixture) -> String:
+			var found := _enter_mode(fixture, mode, modes[mode])
+			if found != "":
+				return found
+			var scope := fixture.screen.scope
+			scope.advance(0.5)
+			var value := scope.scroll_value()
+			var before := _picture(fixture)
+			for i in 20:
+				fixture.screen.redraw()
+			if _picture(fixture) != before:
+				return "20 redraws changed something"
+			if scope.scroll_value() != value:
+				return "the redraws moved the scope"
+			for i in 20:
+				scope.advance(0.05)
+				fixture.screen.redraw()
+			if _picture(fixture) != before:
+				return "the moving scope changed something"
+			var moves := not (mode.begins_with("game over") \
+					or mode.begins_with("anomaly") and mode != "anomaly, with a Hunter")
+			return "" if (scope.scroll_value() != value) == moves else "the scope moves: %s" % (not moves))
+		if problem != "":
+			return "%s: %s" % [mode, problem]
+	return ""
+
+
 # --- Whole runs ---
 
+# SPEC GAP: T36 names seed 42, whose first signal is a spy probe that ends the run when it
+# is ignored, so that run is one press long and never has an analyzer to open. It is played
+# as the spec says, and after it seed 1, whose run is longer and must open the panel.
 func test_t36_same_run_with_and_without_the_screen() -> String:
-	return _on_screen(_rng(42), func(fixture: Fixture) -> String:
-		var other := Game.new(_rng(42))
+	var problem := _same_run_with_and_without_the_screen(42, false)
+	return problem if problem != "" else _same_run_with_and_without_the_screen(1, true)
+
+
+func _same_run_with_and_without_the_screen(run_seed: int, must_open: bool) -> String:
+	return _on_screen(_rng(run_seed), func(fixture: Fixture) -> String:
+		var other := Game.new(_rng(run_seed))
 		other.new_game()
 		var pressed := []
+		var opened := 0
 		while pressed.size() < 30 and not fixture.state.game_over:
 			var where := _where(fixture.state)
 			var problem := _press_policy(fixture, pressed)
 			if problem == "":
 				for i in 5:
 					fixture.screen.redraw()
+				fixture.screen.scope.advance(0.05)
+				if fixture.can_press("OpenAnalyzer"):
+					problem = fixture.press_all(["OpenAnalyzer", "CloseAnalyzer"])
+					opened += 1
+			if problem == "":
 				_act_policy(other, pressed.back())
 				problem = _compare(fixture, other)
 			if problem != "":
 				return "press %d, %s: %s" % [pressed.size(), where, problem]
+		if must_open and (opened == 0 or fixture.screen.scope.scroll_value() == 0.0):
+			return "the analyzer was opened %d times, the scope is at %s" % [
+					opened, fixture.screen.scope.scroll_value()]
 		return "")
 
 
 func test_t37_run_to_an_ending_and_again() -> String:
+	var ends := []
+	for with_panel: bool in [false, true]:
+		var problem := _run_to_an_ending(with_panel, ends)
+		if problem != "":
+			return "opening the panel: %s: %s" % [with_panel, problem]
+	return "" if ends[0] == ends[1] else "opening the panel changed the run"
+
+
+## Puts the run's snapshot and its generator's state at the end in `ends`.
+func _run_to_an_ending(with_panel: bool, ends: Array) -> String:
 	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		var opened := false
 		var pressed := []
 		while not fixture.state.game_over:
 			if pressed.size() >= 500:
 				return "not over after 500 presses: %s" % _where(fixture.state)
 			var where := _where(fixture.state)
-			var problem := _press_policy(fixture, pressed)
+			var problem := ""
+			if with_panel and fixture.can_press("OpenAnalyzer"):
+				problem = fixture.press("OpenAnalyzer")
+				opened = true
+			if problem == "":
+				problem = _press_policy(fixture, pressed)
 			if problem != "":
 				return "%s: %s" % [where, problem]
 		if not fixture.screen.game_over.is_visible_in_tree() or fixture.text("GameOverTitle") == "":
 			return "no message at the end: %s" % _where(fixture.state)
+		if opened != with_panel or fixture.screen.analyzer_panel.visible:
+			return "the panel was never opened, or is still open at the end"
+		ends.append([fixture.state.snapshot(), fixture.screen.generator.state])
 		var problem := fixture.press("NewGameButton")
 		if problem != "":
 			return "%s: %s" % [_where(fixture.state), problem]
 		if fixture.screen.game_over.visible or fixture.text("TurnLabel") != "Turn: 1":
 			return "after New Game: '%s', %s" % [fixture.text("TurnLabel"), _where(fixture.state)]
+		if fixture.screen.analyzer_panel.visible:
+			return "the panel is open after New Game"
 		return "")

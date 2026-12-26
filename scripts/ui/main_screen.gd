@@ -21,8 +21,16 @@ extends MarginContainer
 
 # Signal and log
 @onready var signal_title: Label = %SignalTitle
+@onready var scope: ScopeView = %Scope
 @onready var readout: RichTextLabel = %Readout
 @onready var log_text: RichTextLabel = %LogText
+
+# Frequency analyzer
+@onready var open_analyzer: Button = %OpenAnalyzer
+@onready var analyzer_panel: Container = %AnalyzerPanel
+@onready var attempts_label: Label = %AttemptsLabel
+@onready var spectrum: SpectrumView = %Spectrum
+@onready var close_analyzer: Button = %CloseAnalyzer
 
 # Actions
 @onready var action_buttons: Container = %ActionButtons
@@ -61,6 +69,11 @@ extends MarginContainer
 ## The detail label of one of the action or security buttons.
 func detail_label(button: Button) -> Label:
 	return get_node("%" + button.name + "Detail")
+
+
+## The button of one of the analyzer's answers, by the answer's id.
+func answer_button(id: StringName) -> Button:
+	return get_node("%" + id)
 
 
 ## The container for the upgrade buttons of one group, by the group's id.

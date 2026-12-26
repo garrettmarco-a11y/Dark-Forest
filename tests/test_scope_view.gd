@@ -2,7 +2,7 @@ extends RefCounted
 ## Tests of scripts/ui/scope_view.gd, and of the code of both scope files: T11 to T19 of
 ## hub/specs/scope.md, whose numbers these are. The scope stands alone in a window here;
 ## no test uses the main screen.
-## T20 is about the layout scene and comes with the order that puts the scope there.
+## T20 is about the layout scene and is in test_main_screen_layout.gd.
 
 const TYPES: Array[StringName] = [
 	&"NATURAL", &"SIMPLE", &"COMPLEX", &"MATHEMATICAL", &"BROADCAST", &"REPEATING_ECHO",
@@ -526,7 +526,7 @@ func test_t19_nothing_names_the_modulation() -> String:
 	return problem
 
 
-# --- What T20 will need, and the rest of the view ---
+# --- Standby, and the rest of the view ---
 
 func test_never_given_a_signal_is_standby() -> String:
 	var view := _open()

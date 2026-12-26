@@ -1,8 +1,9 @@
 class_name PlayScreen
 extends MainScreen
-## The main screen with a running game (hub/specs/main_screen.md R1, R2, R11). Each
-## press calls one method of Game and then redraws everything, also if the rules
-## refused the action. Nothing is decided here.
+## The main screen with a running game (hub/specs/main_screen.md R1, R2, R11, R17).
+## Each press calls one method of Game and then redraws everything, also if the rules
+## refused the action. Only opening and closing the analyzer panel calls none. Nothing is
+## decided here.
 
 ## May be set before the screen enters the tree. It is then used as it is. Otherwise
 ## the screen makes one and randomizes it once.
@@ -12,6 +13,7 @@ var game: Game
 
 # Kept here because the buttons do not hold their views.
 var _signal_view := SignalView.new()
+var _analyzer_view := AnalyzerView.new()
 var _action_view := ActionView.new()
 var _research_view := ResearchView.new()
 
@@ -24,6 +26,8 @@ func _ready() -> void:
 	game = Game.new(generator)
 
 	_signal_view.setup(self)
+	_analyzer_view.setup(self, redraw,
+			func(answer: StringName): _act(game.submit_analyzer_answer.bind(answer)))
 	_action_view.setup(self,
 			func(): _act(game.take_no_action),
 			func(weapon: StringName): _act(game.use_weapon.bind(weapon)),
@@ -48,7 +52,9 @@ func redraw() -> void:
 	StatusView.show_security(self, game.state)
 	StatusView.show_log(self, game.state)
 	StatusView.show_game_over(self, game.state)
+	scope.show_signal(game.state.current_signal, game.state.game_over)
 	_signal_view.redraw(game.state)
+	_analyzer_view.redraw(game.state)
 	_action_view.redraw(game.state)
 	_research_view.redraw(game.state)
 
@@ -63,6 +69,7 @@ func _connect_press(button: Button, action: Callable) -> void:
 
 
 func _press(button: Button, action: Callable) -> void:
-	# The signal can also be emitted by code, on a button that is disabled.
-	if not button.disabled:
+	# The signal can also be emitted by code, on a button that is disabled or hidden. New
+	# Game is never disabled, only hidden while a run goes on.
+	if not button.disabled and button.is_visible_in_tree():
 		_act(action)
