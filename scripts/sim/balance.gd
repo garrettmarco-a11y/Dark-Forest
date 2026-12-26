@@ -81,7 +81,7 @@ const INACTION_THREATS_ADDED := 1
 
 # --- Weapons and reconnaissance (weapons.md, reconnaissance.md) ---
 
-const STEALTH_PROBE_BASE_COST := 60
+const STEALTH_PROBE_BASE_COST := 30
 const QUANTUM_SPY_BASE_COST := 102
 const RELATIVISTIC_STRIKE_BASE_COST := 40
 const DIMENSIONAL_COLLAPSE_BASE_COST := 200
@@ -107,8 +107,6 @@ const COLLAPSE_STABILITY_DAMAGE_FLOOR := 1
 const WEAPON_DETECTION_POWERFUL := 30
 const WEAPON_DETECTION_CHANCE := 0.3
 const WEAPON_DETECTION_NORMAL := 10
-const STEALTH_PROBE_DETECTION_CHANCE := 0.4
-const STEALTH_PROBE_DETECTION := 8
 const IMPROVED_CLOAKING_DETECTION_MULTIPLIER := 0.9
 const STRIKE_HARMLESS_STABILITY_LOSS := 5
 const FAILURE_THREAT_DETECTION := 20  # FAILED_ACTION_THREAT_DETECTION in reconnaissance.md.
@@ -235,14 +233,14 @@ const UPGRADE_TREE := [
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"CLOAKED",
 		"name": "Cloaked", "price": 100,
-		"prerequisite": &"BASIC", "effectiveness_bonus": 8, "detection_multiplier": 0.75,
-		"tooltip": "Masked probes: +8% effectiveness, −25% detection, improved survey intel.",
+		"prerequisite": &"BASIC", "effectiveness_bonus": 8,
+		"tooltip": "Masked probes: +8% effectiveness, improved survey intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"PHANTOM",
 		"name": "Phantom", "price": 300,
-		"prerequisite": &"CLOAKED", "effectiveness_bonus": 15, "detection_multiplier": 0.5,
-		"tooltip": "Phantom profile: +15% effectiveness (stacks), −50% detection, deep recon intel.",
+		"prerequisite": &"CLOAKED", "effectiveness_bonus": 15,
+		"tooltip": "Phantom profile: +15% effectiveness (stacks), deep recon intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"RELATIVISTIC_STRIKE", "id": &"LOGISTICS",

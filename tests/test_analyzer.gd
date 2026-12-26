@@ -854,9 +854,10 @@ func test_t35_probe_and_spy_do_not_mix_with_the_analyzer() -> String:
 					[SUCCESS % "Mathematical sequences", CIVILIZATION])
 	_same(problems, "verified block", AnalyzerScript.verified_block(game.state), verified)
 
-	# The answer first. Each weapon rolls its increase, then hits 60 and 80 or less.
+	# The answer first. The probe hits at 60 or less. The spy rolls its increase, then hits
+	# at 80 or less.
 	var seed_value := Helpers.seed_for([
-		{"randf": [0.0, 0.3]}, {"randi": [1, 100], "in": [1, 60]},
+		{"randi": [1, 100], "in": [1, 60]},
 		{"randf": [0.0, 0.3]}, {"randi": [1, 100], "in": [1, 80]},
 	])
 	if seed_value == -1:
@@ -1042,16 +1043,33 @@ func test_turn_t52_detected_by_a_wrong_answer() -> String:
 	return _result(problems)
 
 
-func test_turn_t53_full_detection_from_reconnaissance() -> String:
+func test_turn_t53_full_detection_from_a_quantum_spy() -> String:
 	var problems := []
 	for seed_value in range(1, ANY_SEEDS + 1):
 		var game := _turn_game(_hostile(true, []), {"detection": 95.0, "threats_remaining": 5}, seed_value)
-		_same(problems, "probe", game.use_weapon(&"STEALTH_PROBE"), &"PLAYER_ACTS")
+		_same(problems, "spy", game.use_weapon(SPY), &"PLAYER_ACTS")
 		_same(problems, "detection", game.state.detection, 100.0)
-		_same(problems, "over after the probe", game.state.game_over, false)
+		_same(problems, "over after the spy", game.state.game_over, false)
 		_answer(problems, "seed %d" % seed_value, game, WRONG, &"GAME_OVER",
 				DETECTED.merged({"analyzer_attempts_left": 1}), [MISMATCH, DISASTER])
 		_same(problems, "turn", game.state.turn, 12)
+	return _result(problems)
+
+
+func test_turn_t61_a_probe_leaves_detection_alone() -> String:
+	var problems := []
+	for case in [[[1, 30], &"SUCCEEDED"], [[31, 100], &"FAILED"]]:
+		var seed_value := Helpers.seed_for([{"randi": [1, 100], "in": case[0]}])
+		var game := _turn_game(_hostile(true, []), {"detection": 95.0, "threats_remaining": 5}, seed_value)
+		var target := game.state.current_signal
+		var label := "%s: " % case[1]
+		_same(problems, label + "outcome", game.use_weapon(PROBE), &"PLAYER_ACTS")
+		_same(problems, label + "state", game.state.recon_states[PROBE], case[1])
+		_same(problems, label + "detection", game.state.detection == 95.0, true)
+		_same(problems, label + "over", game.state.game_over, false)
+		_same(problems, label + "turn", game.state.turn, 12)
+		_same(problems, label + "same signal", game.state.current_signal == target, true)
+		_same(problems, label + "resources", game.state.resources, 790.0)
 	return _result(problems)
 
 

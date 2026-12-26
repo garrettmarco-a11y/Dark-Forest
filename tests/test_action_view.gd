@@ -29,7 +29,7 @@ const ACTION_CALLS := {
 const PLAIN_ROWS := [
 	["DoNothing", "Do Nothing", "No cost"],
 	["QuantumSpy", "Quantum Spy", "Cost: 204.0 resources\nEffectiveness: 80%"],
-	["StealthProbe", "Stealth Probe", "Cost: 120.0 resources\nEffectiveness: 60%"],
+	["StealthProbe", "Stealth Probe", "Cost: 60.0 resources\nEffectiveness: 60%"],
 	["RelativisticStrike", "Relativistic Strike", "Cost: 80.0 resources\nEffectiveness: 90%"],
 	["DimensionalCollapse", "Dimensional Collapse", "Cost: 400.0 resources\nEffectiveness: 100%"],
 ]
@@ -220,10 +220,13 @@ func test_unaffordable_weapons() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
 		f.state.resources = 80.0
 		f.redraw()
-		var at_80 := f.check(ACTIONS, ["DoNothing", "RelativisticStrike"])
-		f.state.resources = 79.0
-		f.redraw()
-		return _first_problem([at_80, f.check(ACTIONS, ["DoNothing"])]))
+		var problems := [f.check(ACTIONS, ["DoNothing", "StealthProbe", "RelativisticStrike"])]
+		for case in [[79.0, ["DoNothing", "StealthProbe"]], [60.0, ["DoNothing", "StealthProbe"]],
+				[59.0, ["DoNothing"]]]:
+			f.state.resources = case[0]
+			f.redraw()
+			problems.append(f.check(ACTIONS, case[1]))
+		return _first_problem(problems))
 
 
 ## T15, with the states of the two weapons set directly.
