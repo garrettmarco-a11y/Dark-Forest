@@ -11,7 +11,7 @@ Owned by other specs, and only referred to here:
 
 - `signals.md`: the signal's fields, what is a civilization, a threat, powerful.
 - `archive.md`: the archive, and taking no action.
-- `reconnaissance.md`: what a Stealth Probe or Quantum Spy does on success or failure.
+- `reconnaissance.md`: what a Stealth Probe or Quantum Spy does on success or failure, and when a signal is **suppressed** (its R13).
 - `research_and_upgrades.md`: upgrade data, prices, queueing research, and when an upgrade becomes owned.
 - `hunters.md`: the result of hitting a Hunter.
 - `anomalies.md`: ghost signal, spy probe, tomb world.
@@ -28,12 +28,13 @@ effectiveness before it is used.
 | Weapon | For | Base cost | Base effectiveness |
 |---|---|---|---|
 | Stealth Probe | reconnaissance, without raising detection | 30 | 60% |
-| Quantum Spy | reconnaissance | 102 | 80% |
+| Quantum Spy | reconnaissance, without raising detection; suppresses the target | 51 | 80% |
 | Relativistic Strike | killing | 40 | 90% |
 | Dimensional Collapse | killing, at the price of universe stability | 200 | 100% |
 
 The last two are **strikes**. A strike that hits destroys the target and the next
-signal arrives. A strike that misses leaves the player with one decision and no
+signal arrives. It can also raise detection, unless a Quantum Spy has suppressed
+the target first. A strike that misses leaves the player with one decision and no
 other weapon action until it is made:
 
 - **Emergency Dimensional Collapse**: pay for a collapse at +35% effectiveness. If that misses too, exposure rises sharply and the moment has passed.
@@ -53,6 +54,7 @@ other weapon action until it is made:
 - Resources and detection are floating-point. Universe stability, internal stability and the number of threats are integers.
 - "Truncate" means drop the fraction: `int(x)`.
 - "The signal" is always the signal on the scope at that moment.
+- "Suppressed" is the answer of `reconnaissance.md` R13: a Quantum Spy has succeeded on this signal, and it is neither a Hunter nor a hive mind. It is asked for each time it is needed, never kept.
 - `internal_security.md` owns internal stability and `turn_and_endings.md` owns universe stability, which starts at 100. This spec only lowers them.
 
 ### R2. Ids and names
@@ -90,20 +92,20 @@ weapon**:
 | stability multiplier (Dimensional Collapse only) | product of `stability_multiplier` | 1.0 |
 
 `research_and_upgrades.md` owns the data. The values, repeated so the examples
-below can be followed. They are the prototype's, except that Cloaked and Phantom
-have lost their detection reductions (`hub/decisions.md`, "Reconnaissance and the
-intel readout"):
+below can be followed. They are the prototype's, except that Cloaked, Phantom,
+Advanced and Singularity have lost their detection reductions
+(`hub/decisions.md`, "Reconnaissance and the intel readout"):
 
 | Weapon | Logistics | Second upgrade | Third upgrade (needs the second) |
 |---|---|---|---|
 | Stealth Probe | cost −0.18 | Cloaked: +8 | Phantom: +15 |
-| Quantum Spy | cost −0.18 | Advanced: +10, detection ×0.9 | Singularity: +20, detection ×0.8 |
+| Quantum Spy | cost −0.18 | Advanced: +10 | Singularity: +20 |
 | Relativistic Strike | cost −0.18 | Precision: +12, detection ×0.85 | Silent: +5, detection ×0.6 |
 | Dimensional Collapse | cost −0.18 | Void: +12, stability ×0.85 | Oblivion: +18, stability ×0.7 |
 
-No upgrade of the Stealth Probe has a `detection_multiplier`, so its detection
-multiplier is always 1.0. Nothing uses it, as the probe never raises detection
-(R6).
+No upgrade of the Stealth Probe or the Quantum Spy has a `detection_multiplier`,
+so for both the detection multiplier is always 1.0. Nothing uses it, as neither
+ever raises detection (R6).
 
 **These values can change in the middle of a turn.** An upgrade becomes owned in
 the research step of a new turn, or at a right answer on the frequency analyzer
@@ -120,8 +122,9 @@ Advanced".
 ### R4. Cost
 
 (Source: `Civilization.get_weapon_cost`, `DarkForestGame._compute_weapon_cost`.
-The Stealth Probe's base cost is changed by `hub/decisions.md`, "Reconnaissance
-and the intel readout": 30, half the prototype's.)
+The base costs of the Stealth Probe and the Quantum Spy are changed by
+`hub/decisions.md`, "Reconnaissance and the intel readout": 30 and 51, each half
+the prototype's.)
 
 ```
 cost = (base cost × (1.0 + distance / 50.0)) × (1.0 − cost reduction)
@@ -137,14 +140,15 @@ Worked examples (compare with a tolerance of 0.001):
 |---|---|---|---|---|
 | Stealth Probe | no | 30.6 | 60 | 90 |
 | Stealth Probe | yes | 25.092 | 49.2 | 73.8 |
-| Quantum Spy | no | 104.04 | 204 | 306 |
-| Quantum Spy | yes | 85.3128 | 167.28 | 250.92 |
+| Quantum Spy | no | 52.02 | 102 | 153 |
+| Quantum Spy | yes | 42.6564 | 83.64 | 125.46 |
 | Relativistic Strike | no | 40.8 | 80 | 120 |
 | Relativistic Strike | yes | 33.456 | 65.6 | 98.4 |
 | Dimensional Collapse | no | 204 | 400 | 600 |
 | Dimensional Collapse | yes | 167.28 | 328 | 492 |
 
-At distance 75 a Stealth Probe without Logistics costs 75.
+At distance 75 a Stealth Probe without Logistics costs 75. A Quantum Spy costs
+127.5 there, and 104.55 with Logistics.
 
 The 0.55 cap cannot be reached with the prototype's data, where each weapon has
 one 0.18 reduction. Build it anyway.
@@ -207,29 +211,40 @@ gives 18, 40, 52, 62, and a hive mind gives the Quantum Spy 10.
 A strike is never at 0% against an ordinary signal or a Hunter; the lowest are 40
 and 50.
 
-### R6. Detection increase of a weapon
+### R6. Detection increase of a strike
 
-(Source: `DarkForestGame.use_weapon`. The Stealth Probe is changed by
-`hub/decisions.md`, "Reconnaissance and the intel readout".)
+(Source: `DarkForestGame.use_weapon`. Changed for the Stealth Probe and the
+Quantum Spy, and for a suppressed target, by `hub/decisions.md`, "Reconnaissance
+and the intel readout".)
 
-**The Stealth Probe never raises detection.** Its increase is always 0, with no
-roll: for any signal, powerful or not, and with any upgrades. Nor does it have a
-fixed amount for a failure. This differs from `reference/`.
+**The Stealth Probe and the Quantum Spy never raise detection.** For both the
+increase is always 0, with no roll: for any signal, powerful or not, and with any
+upgrades. Nor does either have a fixed amount for a failure. This differs from
+`reference/`.
 
-The rest of this rule is for the **other three weapons**: the Quantum Spy and the
-two strikes. For them the increase is worked out before the hit roll, in this
-order:
+The rest of this rule is for the **two strikes**. The increase is worked out
+before the hit roll, in this order:
 
-1. If the signal is powerful, the increase is 30, and no roll is made.
-2. Otherwise chance 0.3: the increase is 10 if true, 0 if not.
-3. Multiply by the weapon's detection multiplier (R3).
-4. If Improved Cloaking is owned, multiply by 0.9.
-5. Truncate to an integer, once, at the end.
+1. If the signal is suppressed, the increase is 0, and no roll is made. Stop here.
+2. If the signal is powerful, it is 30, and no roll is made.
+3. Otherwise chance 0.3: it is 10 if true, 0 if not.
+4. Multiply by the strike's detection multiplier (R3).
+5. If Improved Cloaking is owned, multiply by 0.9.
+6. Truncate to an integer, once, at the end.
 
-**This increase is applied only when the action succeeds.** If it fails the
-increase is thrown away, though its rolls have been made, and the fixed amounts
-in R10 and R12 (for the Quantum Spy, `reconnaissance.md`) are used instead.
-Multipliers, Improved Cloaking and "powerful" do not change the fixed amounts.
+**This increase is applied only when the strike hits.** If it misses the increase
+is thrown away, though its roll has been made, and the fixed amounts in R10 and
+R12 are used instead. Multipliers, Improved Cloaking, "powerful" and suppression
+do not change the fixed amounts.
+
+As step 1 comes before the hit roll, a strike on a suppressed target skips the
+detection roll on a miss as well as on a hit. Nothing is lost by that: on a miss
+the roll would have been thrown away.
+
+**Suppression changes nothing else about a strike:** not its cost (R4), its
+effectiveness (R5) or its salvage (R9), not the damage to the universe (R8), not
+the 20 of a first miss against a threat (R10), not the choice, not the 12 of Wait
+It Out (R11), and not the 25 of an emergency collapse that misses (R12).
 
 Any detection rise, here and in every other rule, is held at 100
 (`MAX_DETECTION_LEVEL`).
@@ -238,19 +253,18 @@ Before multipliers, a signal that is not powerful gives:
 
 | | +0 | +10 |
 |---|---|---|
-| Stealth Probe | always | never |
-| the other three | 0.70 | 0.30 |
+| Stealth Probe, Quantum Spy | always | never |
+| a strike, target suppressed | always | never |
+| a strike, target not suppressed | 0.70 | 0.30 |
 
-Worked examples for the other three. "Base" is the value after step 2:
+Worked examples for the strikes on a target that is not suppressed. "Base" is the
+value after step 3:
 
 | Weapon and upgrades | Improved Cloaking | Base | Product | Increase |
 |---|---|---|---|---|
-| any of the three, no upgrades | no | 30 | 30 | 30 |
-| any of the three, no upgrades | yes | 30 | 27 | 27 |
-| any of the three, no upgrades | yes | 10 | 9 | 9 |
-| Quantum Spy, Advanced, Singularity | no | 30 | 21.6 | **21** |
-| Quantum Spy, Advanced, Singularity | yes | 30 | 19.44 | **19** |
-| Quantum Spy, Advanced, Singularity | yes | 10 | 6.48 | **6** |
+| either strike, no upgrades | no | 30 | 30 | 30 |
+| either strike, no upgrades | yes | 30 | 27 | 27 |
+| either strike, no upgrades | yes | 10 | 9 | 9 |
 | Relativistic Strike, Precision | no | 30 | 25.5 | **25** |
 | Relativistic Strike, Precision | yes | 30 | 22.95 | **22** |
 | Relativistic Strike, Precision, Silent | no | 30 | 15.3 | **15** |
@@ -305,7 +319,7 @@ as the emergency collapse (R11):
 2. Refusals (R7).
 3. Pay: resources fall by the cost.
 4. Dimensional Collapse only: universe stability damage. Roll a uniform integer 5 to 15, multiply by the stability multiplier (R3), truncate, and take at least 1. Universe stability falls by that. Message: `Universe stability decreased by {damage}`. This is paid whether or not the strike then hits.
-5. Work out the detection increase (R6), with its roll.
+5. Work out the detection increase (R6), with its roll if it has one. On a suppressed signal it is 0 and there is no roll.
 6. Catalogue the signal's signature (`archive.md`), hit or miss.
 7. Hit roll: uniform integer 1 to 100. A hit if the roll is **less than or equal to** the effectiveness. The roll is made even at 100%.
 8. A hit: R9. A miss: R10, or R12 for an emergency collapse.
@@ -326,11 +340,13 @@ The rolls of one strike, complete:
 | # | Call | Made only if |
 |---|---|---|
 | 1 | `randi_range(5, 15)` | Dimensional Collapse |
-| 2 | `randf()` against 0.3 | the signal is not powerful |
+| 2 | `randf()` against 0.3 | the signal is neither powerful nor suppressed |
 | 3 | `randi_range(1, 100)` | always |
 | 4 | salvage, `randi_range` (R9) | a hit on a civilization that is not a Hunter |
 
-So a hit on a civilization makes exactly one salvage roll. This differs from
+A suppressed signal therefore takes the same rolls as a powerful one.
+
+A hit on a civilization makes exactly one salvage roll. This differs from
 `reference/`, which makes two (`hub/decisions.md`, "One resource").
 
 ### R9. A strike that hits
@@ -355,8 +371,9 @@ Take the first case that applies:
    4. If it is not (**harmless**): threats remaining does not change. Message: `Strike confirmed technosignature, but post-action review suggests limited strategic value.` Then internal stability falls by 5, held at 0 at least, with the message `Internal stability fell — possible false positive.`
 3. **Anything else (a natural source):** nothing is gained or lost beyond what was paid. Message: `Action completed. No technosignature confirmed — likely natural source.`
 
-Then, in all three cases, detection rises by the increase from R6. No message is
-shown for this. Then the next turn starts (R13).
+Then, in all three cases, detection rises by the increase from R6, which is 0 if
+the signal was suppressed. No message is shown for this, nor for its absence.
+Then the next turn starts (R13).
 
 The interface shows the count as `Confirmed strikes: {count}`. It starts at 0
 each game. (Source: `GameState.__init__`, `_update_ui`.)
@@ -371,7 +388,7 @@ For a strike that was not the emergency collapse:
 2. The choice is now pending.
 3. Message: `Failure! {weapon} did not neutralize the signal.`
 4. Message: `Command demands a decision: authorize emergency dimensional collapse or hold position and wait it out.`
-5. If the signal is a threat (a Hunter always is), detection rises by 20. Otherwise detection does not change.
+5. If the signal is a threat (a Hunter always is), detection rises by 20, suppressed or not. Otherwise detection does not change.
 
 The turn does not advance, the signal stays on the scope, and the ending check is
 **not** called (R13). What was paid stays paid.
@@ -386,6 +403,7 @@ The turn does not advance, the signal stays on the scope, and the ending check i
 - Queueing research and internal security stay available, and both spend resources as usual.
 - The cost and effectiveness of the emergency collapse are worked out when it is chosen, not at the miss, from the resources and the owned upgrades of that moment.
 - **Research queued now does not help with this choice.** An upgrade becomes owned in the research step of a new turn (`turn_and_endings.md` R4, step 7) or by a right answer on the analyzer. Making the choice comes before the next turn, and the analyzer is closed until it is made. The one exception is a turn started by the emergency teleport, which leaves the choice pending (edge cases 11 and 16).
+- **A suppressed signal is still suppressed while the choice is pending,** as nothing clears the spy's state before the next turn (`reconnaissance.md` R11, R13). The one exception is again the emergency teleport, whose new turn ends the suppression (edge case 16).
 - Making a choice when none is pending, or after the game is over, does nothing.
 - An ending clears a pending choice.
 
@@ -394,7 +412,7 @@ The turn does not advance, the signal stays on the scope, and the ending check i
 1. Work out the cost of a Dimensional Collapse (R4), Logistics included. There is no emergency surcharge.
 2. If resources < cost: message `Insufficient resources for emergency dimensional collapse.` Nothing else happens and **the choice is still pending**. The player may choose again.
 3. Otherwise the choice is no longer pending. Message: `EMERGENCY AUTHORIZATION — dimensional collapse initiated.`
-4. Carry out a Dimensional Collapse as in R8, stability damage included, with effectiveness = min(100, R5 result + 35). The 35 (`DESPERATION_COLLAPSE_BONUS`) is added after the upgrade bonus.
+4. Carry out a Dimensional Collapse as in R8, stability damage included, with effectiveness = min(100, R5 result + 35). The 35 (`DESPERATION_COLLAPSE_BONUS`) is added after the upgrade bonus. On a suppressed signal it makes no detection roll and a hit adds no detection, as in R8.
 5. A hit gives everything in R9, as for any Dimensional Collapse. A miss: R12.
 
 Its effectiveness with no upgrades: powerful and advanced without fragile 85
@@ -404,7 +422,7 @@ target that is both powerful and advanced can survive one.
 **Wait It Out:**
 
 1. The choice is no longer pending. Message: `You hold fire. The signal remains on scope — unresolved.`
-2. Detection rises by 12 (`FAILURE_WAIT_DETECTION_BONUS`), for any signal.
+2. Detection rises by 12 (`FAILURE_WAIT_DETECTION_BONUS`), for any signal, suppressed or not.
 3. Only if the signal is a threat: chance 0.55. If true, threats remaining rises by 1, with the message `The threat matrix worsens while you hesitate.`, and step 4 is skipped.
 4. Only if step 3 did not add a threat, and the signal is a civilization: chance 0.35. If true, threats remaining rises by 1, with the message `An uncatalogued technosignature gains strategic momentum.`
 5. Ending check. If the game is not over, the next turn starts.
@@ -424,7 +442,7 @@ every threat except some Hunters is. At most one threat is added.
 (Source: `DarkForestGame.use_weapon`, the `desperation` branch.)
 
 1. Message: `Emergency collapse failed. The target endures — the sector will not forget this energy signature.`
-2. Detection rises by 25, for any signal. The 20 from R10 is not added again.
+2. Detection rises by 25, for any signal, suppressed or not. The 20 from R10 is not added again.
 3. If the signal is a threat, threats remaining rises by 1.
 4. Ending check. If the game is not over, the next turn starts.
 
@@ -467,18 +485,22 @@ a line break in a description.
 | Weapon | Description |
 |---|---|
 | Stealth Probe | Immediate reconnaissance. Does not raise detection. |
-| Quantum Spy | Deploy entangled particles for intelligence and tech suppression. / Ineffective against hive-mind targets. |
+| Quantum Spy | Deploy entangled particles for intelligence and tech suppression. / Ineffective against hive-mind targets. / Does not raise detection. |
 | Relativistic Strike | Cost-efficient kill vehicle. Successful strikes on confirmed civilizations yield bonus resources. |
 | Dimensional Collapse | Ultimate erasure — high cost and universe stability damage. / Successful strikes on confirmed civilizations yield large resource bonuses. |
 
 The descriptions of the two strikes differ from `reference/`: they promise
 resources only, since a kill pays nothing else (`hub/decisions.md`, "One
 resource"). The Stealth Probe's differs too: the prototype's promises a detection
-risk, and there is none (R6).
+risk, and there is none (R6). The Quantum Spy's keeps the prototype's two lines and
+adds a third, for the same reason.
 
 - `Cost: {cost, 1 decimal} resources`, followed by ` ({reduction as a whole %}% logistics discount)` if the reduction is above 0.
 - `Effectiveness: {effectiveness}%`, followed by ` (includes +{bonus}% from upgrades)` if the bonus is not 0. The full bonus is named even when the 100 limit cut some of it.
-- `Detection on use: ×{detection multiplier, 2 decimals}`, only if it is below 1.0. Improved Cloaking is not included in it. It is never shown for the Stealth Probe, whose multiplier is always 1.0 (R3).
+- `Detection on use: ×{detection multiplier, 2 decimals}`, only if it is below 1.0. Improved Cloaking is not included in it. It is never shown for the Stealth Probe or the Quantum Spy, whose multipliers are always 1.0 (R3).
+
+These lines are the same whether or not the signal is suppressed (Open question
+12). The spy's block in the readout tells it (`reconnaissance.md` R10).
 
 A weapon's button is available when resources ≥ cost and the game is not over. It
 stays available at 0% effectiveness; using it then gives refusal 4.
@@ -546,6 +568,14 @@ stability 100.
 of 0.55 or more, then below 0.35: detection 52, threats 11, with the "strategic
 momentum" message.
 
+**D. A quiet strike.** Hostile civilization, powerful, no traits, distance 50, no
+upgrades. Resources 850, detection 10, threats 10. Quantum Spy, hit roll 10; then
+Relativistic Strike, hit roll 60, salvage roll 28.
+
+- Quantum Spy: cost 102, resources 748. Effectiveness 80 − 30 = 50; the roll of 10 succeeds. Detection still 10. The target is suppressed.
+- Relativistic Strike: cost 80, resources 668. The increase is 0 and no detection roll is made. Effectiveness 60; the roll of 60 hits.
+- Confirmed strikes 1, resources 668 + 28 = 696, threats 9, detection still 10. The next turn starts. Without the spy, detection would be 40 and resources 798.
+
 ## Numbers
 
 All belong in `scripts/sim/balance.gd`. These keep the prototype's names:
@@ -563,7 +593,7 @@ These are inline numbers in the prototype; the names are proposed:
 | Proposed name | Value | Prototype source |
 |---|---|---|
 | `STEALTH_PROBE_BASE_COST` | 30 | none: `hub/decisions.md`, "Reconnaissance and the intel readout". Half the value in `Civilization.get_weapon_cost`. |
-| `QUANTUM_SPY_BASE_COST` | 102 | `Civilization.get_weapon_cost` |
+| `QUANTUM_SPY_BASE_COST` | 51 | none: the same decision. Half the value in `Civilization.get_weapon_cost`. |
 | `RELATIVISTIC_STRIKE_BASE_COST` | 40 | `Civilization.get_weapon_cost` |
 | `DIMENSIONAL_COLLAPSE_BASE_COST` | 200 | `Civilization.get_weapon_cost` |
 | `WEAPON_COST_DISTANCE_DIVISOR` | 50.0 | `Civilization.get_weapon_cost` |
@@ -594,7 +624,7 @@ These are inline numbers in the prototype; the names are proposed:
 
 `STEALTH_PROBE_DETECTION_CHANCE` and `STEALTH_PROBE_DETECTION` have been removed:
 they only served the probe's own detection roll, which no longer exists (R6). The
-three `WEAPON_DETECTION_...` constants serve the Quantum Spy and the two strikes.
+three `WEAPON_DETECTION_...` constants serve the two strikes only.
 
 Every change to the count of threats or of confirmed strikes in this spec is by 1.
 The upgrade values in R3 are data owned by `research_and_upgrades.md`.
@@ -613,17 +643,20 @@ The upgrade values in R3 are data owned by `research_and_upgrades.md`.
 10. **The emergency collapse is unaffordable.** Trying it any number of times only repeats the message. A retrieval team (`internal_security.md`) can raise resources while the choice is pending, after which it works. Queueing Logistics does not cut the cost in time (R11). Wait It Out is always available, so the player is never stuck.
 11. **An upgrade that becomes owned while the choice is pending** counts for the emergency collapse: its cost, its effectiveness, its stability damage and its detection. In play this happens in one way only: the emergency teleport starts a turn, and the research step of that turn finishes a project. A right answer on the analyzer cannot do it, because the analyzer is closed while the choice is pending (R11), also after the teleport. The choice then applies to the new signal (edge case 16).
 12. **Missing a natural source.** The choice is still offered. The first miss adds no detection, waiting adds 12 and no threat, and a second miss, which needs a powerful and advanced source, adds 25 and no threat.
-13. **Powerful natural sources** cost 30 detection when hit.
+13. **Powerful natural sources** cost 30 detection when hit, unless they are suppressed.
 14. **Internal stability below 5** falls to 0 for a harmless hit.
 15. **A Hunter missed** follows R10 to R12 like any threat. Its Hunter turns go on counting only as turns start (`hunters.md`).
-16. **The emergency teleport used while a missed Hunter's choice is pending.** The teleport starts a new turn and nothing clears the choice, so it stays pending and applies to the new signal: its cost, its effectiveness and the Wait It Out rolls come from that signal. If the new signal is an anomaly, the emergency collapse is unaffordable (R7) and waiting adds 12 detection and no threat. (Source: `emergency_teleport`, `next_turn`, `_update_ui`.)
+16. **The emergency teleport used while a missed Hunter's choice is pending.** The teleport starts a new turn and nothing clears the choice, so it stays pending and applies to the new signal: its cost, its effectiveness and the Wait It Out rolls come from that signal. The new signal is not suppressed, whatever was spied on before. If the new signal is an anomaly, the emergency collapse is unaffordable (R7) and waiting adds 12 detection and no threat. (Source: `emergency_teleport`, `next_turn`, `_update_ui`.)
 17. **A repeat signature.** Cataloguing it again changes nothing. "An uncatalogued technosignature gains strategic momentum." is shown even though the strike has just catalogued it: the roll does not look at the archive.
 18. **Queueing research while the choice is pending can make the emergency collapse unaffordable.** The price is taken at once and is not refunded. At distance 50 the collapse costs 400: with 450 resources it can be paid for, but after queueing Precision for the Relativistic Strike (80) only 370 are left and it is refused, with the choice still pending. Nothing warns the player. Wait It Out is still available.
+19. **A miss on a suppressed target.** Detection rises by 20 if it is a threat. It stays suppressed for the emergency collapse: a hit then adds nothing to the 20. A second miss adds the 25.
+20. **A suppressed target with detection near the limit.** A hit at 95 on a powerful target leaves 95, where it would be 100 without the spy.
+21. **Hunters and hive minds are never suppressed.** A strike on a Hunter after a Quantum Spy adds detection as always. So does a strike on a hive mind that an upgraded spy succeeded against (`reconnaissance.md` R12, R13).
 
 ## How to test
 
 Requirements this puts on the build: signals, resources, detection, stability,
-threats and the owned upgrades can be set directly; cost, effectiveness and the
+threats, the owned upgrades and the reconnaissance states can be set directly; cost, effectiveness and the
 detection increase can each be called alone; a strike and a choice can be resolved
 without a scene and without the next turn starting (R13).
 
@@ -646,21 +679,28 @@ Signals are not powerful, have no traits, and there are no upgrades unless state
 "Hostile" is a civilization and a threat; "harmless" a civilization and not a
 threat; "natural" neither.
 
+No signal is suppressed unless a test says so. "**Suppressed by a spy**" means: use
+the Quantum Spy on the signal first, with a seed for a hit roll of 1 to 10, its
+only draw. That is a success on every target of these tests that is not a hive
+mind without upgrades or a Hunter, and at distance 50 it leaves 748 of 850
+resources. "**After a failed spy**" is the same with a hit roll of 86 to 100, on a
+target the spy has at most 85% against. Then set the seed for the strike.
+
 | Test | Rule | How the outcome is fixed | Expect |
 |---|---|---|---|
 | T1 | R2 | None needed | Labels and message names as in the tables |
-| T2 | R3 | Set the owned upgrades: none, then each upgrade in turn; then one in progress and one in the queue, none owned | Sums and products of R3; an upgrade of one weapon leaves the other three unchanged; the Stealth Probe's detection multiplier is 1.0 in every case; the last case gives the values of "With no upgrade" |
+| T2 | R3 | Set the owned upgrades: none, then each upgrade in turn; then one in progress and one in the queue, none owned | Sums and products of R3; an upgrade of one weapon leaves the other three unchanged; the detection multiplier of the Stealth Probe and of the Quantum Spy is 1.0 in every case; the last case gives the values of "With no upgrade" |
 | T3 | R3, R4 | Pass upgrade data (test data, not the game's) with reductions 0.3 and 0.4 on one weapon | Reduction 0.55, not 0.7 |
-| T4 | R4 | Set distance and Logistics; no rolls | All 24 costs in the table, ±0.001 |
+| T4 | R4 | Set distance and Logistics; no rolls | All 24 costs in the table and the three at distance 75 below it, ±0.001. The Quantum Spy's are 52.02, 102, 127.5 and 153 at distance 1, 50, 75 and 100, and with Logistics 42.6564, 83.64, 104.55 and 125.46 |
 | T5 | R4 | Distance 50; set powerful, each trait, and `is_hunter` in turn | Cost unchanged |
 | T6 | R5 | Set powerful and traits; no rolls | All 44 values of the no-upgrade table |
 | T7 | R5 | As T6, with the second, then second and third upgrades | The upgraded table and the values below it |
 | T8 | R5 | Set aggressive, then stealthy | Effectiveness unchanged for all four |
-| T9 | R5, R7 | Quantum Spy, hive mind, resources 850: no upgrade; Logistics only; Advanced; Advanced and Singularity | 0 and refused; 0 and refused; 10 and accepted; 30 and accepted |
-| T10 | R6 | Powerful signal; each row with base 30. The Stealth Probe has no row; it is in T66 | The increases in the table; no roll |
-| T11 | R6 | Seed: `randf() < 0.3`; each row with base 10. (The rows with base 8 were the Stealth Probe's and are gone; see T66.) | The increases in the table; also 5 for the Precision and Silent case without cloaking |
-| T12 | R6 | Quantum Spy, Relativistic Strike and Dimensional Collapse, not powerful; seeds: `randf() >= 0.3`, then `randf() < 0.3` | 0, then 10; exactly one roll each time. (The Stealth Probe, which made one or two, makes none; see T66.) |
-| T13 | R6 | Statistical, no upgrades: Quantum Spy and Relativistic Strike; the same number of samples of the Stealth Probe | Quantum Spy and Relativistic Strike: 0, 10 in 0.70, 0.30. Stealth Probe: 0 every time |
+| T9 | R5, R7 | Quantum Spy, hive mind, resources 850: no upgrade; Logistics only; Advanced; Advanced and Singularity | 0 and refused; 0 and refused; 10 and accepted; 30 and accepted. Resources 850 after a refusal and 748 after an accepted use at distance 50, whatever its result |
+| T10 | R6 | Powerful signal; each row with base 30. The Stealth Probe and the Quantum Spy have no row; they are in T66 and T68 | The increases in the table; no roll |
+| T11 | R6 | Seed: `randf() < 0.3`; each row with base 10. (The rows with base 8 were the Stealth Probe's and are gone, and so are the Quantum Spy's; see T66 and T68.) | The increases in the table; also 5 for the Precision and Silent case without cloaking |
+| T12 | R6 | Relativistic Strike and Dimensional Collapse, not powerful, not suppressed; seeds: `randf() >= 0.3`, then `randf() < 0.3` | 0, then 10; exactly one roll each time. (The Stealth Probe and the Quantum Spy make none; see T66 and T68.) |
+| T13 | R6 | Statistical, no upgrades: Relativistic Strike and Dimensional Collapse; the same number of samples of the Stealth Probe and of the Quantum Spy | The two strikes: 0, 10 in 0.70, 0.30. Stealth Probe and Quantum Spy: 0 every time |
 | T14 | R7 | Set in turn: game over; choice pending; resources just below the cost (cost − 0.01) | Refused with no message, no message, message 3. All state and `rng.state` unchanged. |
 | T15 | R7 | Quantum Spy, hive mind, resources 0; then 850 | Message 3; then message 4. Nothing else changes, archive included. |
 | T16 | R7 | Set resources to the value the cost function returns | Accepted; resources 0 before any salvage (use a natural source) |
@@ -703,7 +743,7 @@ threat; "natural" neither.
 | T53 | R1 | Collect the messages of every test above | Word for word as given; none contains `<` or `[` |
 | T54 | Edge case 16 | Choice pending on a Hunter; put a harmless signal on the scope as the teleport does; Wait It Out | One roll, against 0.35: the new signal is the one judged |
 | T55 | Numbers | None needed | A test reads each constant and compares it with the tables. The two salvage ranges are the only salvage constants. The two constants that "Numbers" says were removed are not defined. |
-| T56 | R14 | None needed | The four descriptions, word for word, with their line breaks. The Stealth Probe's is `Immediate reconnaissance. Does not raise detection.` |
+| T56 | R14 | None needed | The four descriptions, word for word, with their line breaks. The Stealth Probe's is `Immediate reconnaissance. Does not raise detection.` The Quantum Spy's has three lines, the last `Does not raise detection.` |
 | T57 | R14 | Relativistic Strike, distance 50: resources 80, then 79.99, then 80 with the game over. Quantum Spy, hive mind, resources 850. Choice pending, distance 100: resources 600, then 599.99. | Available, not, not. Available, at 0%. Emergency button available, then not; Wait It Out available both times. |
 | T58 | R9 | A new game, after one with confirmed strikes | Confirmed strikes 0 |
 | T59 | R9 | One upgrade owned, one in progress with progress 1, one in the queue. A hit on a hostile civilization with each strike, seed for a hit, without the next turn starting | **A kill changes no currency other than resources.** They change by −cost and + the amount in the salvage line: 28 to 50 for a Relativistic Strike, 45 to 75 for a Dimensional Collapse. The line is `Salvage from confirmed civilization: +{resources} resources.` The owned set, the item in progress, its progress and the queue are unchanged. |
@@ -715,12 +755,26 @@ threat; "natural" neither.
 | T65 | R11 | Choice pending on a hostile, powerful, advanced signal at distance 50, no upgrades owned, Void for Dimensional Collapse in progress with progress 2, `analyzer_attempts_left` 2: submit the signal's own type to the analyzer, then another of its answers. The same with a Hunter of the same fields | Refused with `CHOICE_PENDING` and `PLAYER_ACTS` every time; nothing logged; all state, both analyzer fields included, and `rng.state` unchanged; the choice still pending; Void still in progress with progress 2; the emergency collapse still costs 400 at 85% |
 | T66 | R6 | Work out the Stealth Probe's increase alone, any seed, on a signal that is not powerful and on a powerful one, with each upgrade set: none; Cloaked and Phantom; Improved Cloaking; all three | 0 in all eight cases; `rng.state` unchanged, so no roll. Whole uses of the probe, with success and failure, are in `reconnaissance.md` T34 to T37. |
 | T67 | R3, R14 | Stealth Probe, plain signal at distance 50: no upgrades; then Logistics, Cloaked and Phantom; then Improved Cloaking as well | `Cost: 60.0 resources`, `Effectiveness: 60%`; then `Cost: 49.2 resources (18% logistics discount)`, `Effectiveness: 83% (includes +23% from upgrades)`; the same after. No `Detection on use` line in any of the three. |
+| T68 | R6 | Work out the Quantum Spy's increase alone, any seed, on a signal that is not powerful and on a powerful one, with each upgrade set: none; Advanced and Singularity; Improved Cloaking; all three | 0 in all eight cases; `rng.state` unchanged, so no roll. Whole uses of the spy are in `reconnaissance.md` T38 to T41. |
+| T69 | R3, R14 | Quantum Spy, plain signal at distance 50: no upgrades; then Logistics, Advanced and Singularity; then Improved Cloaking as well | `Cost: 102.0 resources`, `Effectiveness: 80%`; then `Cost: 83.6 resources (18% logistics discount)`, `Effectiveness: 100% (includes +30% from upgrades)`; the same after. No `Detection on use` line in any of the three. |
+| T70 | R6 | Suppressed (set the spy's state directly to `SUCCEEDED`): work out the increase of each strike alone, any seed, on a hostile signal that is not powerful and on a powerful one, with no upgrades; with Precision and Silent; with Improved Cloaking; with all three. Then detection 95 and a whole Relativistic Strike that hits the powerful one | 0 every time; `rng.state` unchanged, so no roll. Then detection exactly 95. |
+| T71 | R6, R8, R11, worked run D | **A strike on a suppressed target is silent.** Hostile, distance 50, resources 850, detection 10, threats 10, universe stability 100; not powerful, then in fresh games powerful; suppressed by a spy each time. (a) Relativistic Strike, seed: hit roll 1–60, salvage 28. (b) Dimensional Collapse, seed: damage 10, hit roll 1–70, salvage 45. (c) Relativistic Strike with a seed for a hit roll 91–100, a miss; then the emergency collapse with the seed of (b). (d) As (a) on a natural signal, without salvage. On a second generator with the seed of the last strike make the calls of the R8 table without the `randf()` | For both kinds of target: (a) detection 10, resources 696, threats 9. (b) detection 10, resources 393, threats 9, universe stability 90. (c) detection 30 after the miss and still 30 after the hit, resources 313, threats 9, universe stability 90. (d) detection 10, resources 668, threats 10. `rng.state` equal on both generators every time: one draw and the salvage for (a), two and the salvage for (b) and the collapse of (c), one for (d) and for the miss of (c). |
+| T72 | R6, R8, R11 | **Without a spy a strike adds detection as before.** (a), (b) and (c) of T71 with no spy. First on a hostile, powerful signal, with the seeds of T71. Then on a hostile one that is not powerful, with seeds that include the `randf()` where the R8 table has it: once below 0.3 and once at 0.3 or above, in (a), in (b) and in the collapse of (c). In the miss of (c) it may be anything. | Powerful: (a) 40; (b) 40; (c) 30 after the miss, 60 after the hit. Not powerful, below 0.3 and then not: (a) 20, 10; (b) 20, 10; (c) 30 after the miss, then 40, 30. `rng.state` equals that of a second generator that made the calls of the R8 table, the `randf()` included when the signal is not powerful. Resources (a) 798, (b) 495, (c) 415. |
+| T73 | R6, R8 | **A failed spy suppresses nothing.** T72 again, each strike after a failed spy | The same detection and the same draws as in T72. Resources 696, 393 and 313, as in T71. |
+| T74 | R10, R11, R12 | **What a miss costs is the same on a suppressed target.** Distance 50, resources 850, detection 10, threats 10, universe stability 100, suppressed by a spy. (a) Hostile, Relativistic Strike, seed: hit roll 91–100; then Wait It Out, seed: `randf() >= 0.55`, then `>= 0.35`. (b) Hostile and powerful, Dimensional Collapse, seed: damage 10, hit roll 71–100. (c) Hostile, powerful and advanced, Relativistic Strike, seed: hit roll 41–100; then the emergency collapse, seed: damage 10, hit roll 86–100. (d) Harmless, as (a), with a seed for Wait It Out of `randf() >= 0.35` | (a) 30 after the miss, choice pending, both messages of R10; 42 after waiting; threats 10. (b) 30, resources 348, universe stability 90, choice pending. (c) 30, then 55; threats 11; resources 268; universe stability 90; choice not pending; next step `NEXT_TURN`. (d) 10, then 22; threats 10. |
+| T75 | R4, R5, R8, R14 | **Suppression changes nothing else.** Distance 50, no upgrades; a signal that is plain, powerful, and powerful and advanced. Read each strike's cost, effectiveness and texts and the emergency effectiveness, with the spy's state `UNUSED` and then set directly to `SUCCEEDED`. Then a Dimensional Collapse on the plain signal with each state, seeds for damage rolls 5, 10 and 15, with no upgrades and with Void and Oblivion. Then each strike on the powerful hostile signal with each state, from the same seed for a hit | Equal with both states: costs 80 and 400; effectiveness 90, 60, 40 and 100, 70, 50; emergency 100, 100, 85; every text of R14. Damage 5, 10, 15 and 2, 5, 8 with both. On the powerful signal everything the strike changes, salvage and `rng.state` included, is equal with both states, except detection: 40 without, 10 with. |
+| T76 | R6, R11, edge case 16 | **Suppression ends with the signal.** Hostile, suppressed by a spy; then the next turn starts, by taking no action; in a second game New Game instead. In a third set an active Hunter and Emergency Teleport as owned, a failed-strike choice as pending and the spy's state directly to `SUCCEEDED`, and use the teleport. Afterwards put a hostile, powerful signal at distance 50 on the scope directly, with no Hunter and no anomaly active, resources 850 and detection 10, and touch no reconnaissance state. In the first two games a Relativistic Strike with a seed for hit roll 1–60; in the third the emergency collapse with a seed for hit roll 1–70 | Detection 40 in all three games |
+| T77 | R6, `reconnaissance.md` R12, R13 | **A hive mind is not suppressed.** Hostile, hive mind, distance 50, resources 850, detection 10, the Quantum Spy's Advanced owned; the spy with a hit roll of 1–10 (its effectiveness is 10). Then a Relativistic Strike, seed: `randf() < 0.3`, hit roll 1–90, salvage 28. In a fresh game the same on a powerful one, seed: hit roll 1–60, salvage 28 | The spy succeeds both times; resources 748, detection 10. After the strike detection 20, with the detection roll made; on the powerful one 40. Resources 696 both times. |
+| T78 | R6, `reconnaissance.md` R8, R13 | **A Hunter is not suppressed.** A Hunter (powerful, advanced, aggressive) at distance 50, resources 850, detection 10; the Quantum Spy, any seed; then a Relativistic Strike, seed: hit roll 1–40. In a fresh game set the spy's state directly to `SUCCEEDED` instead of using it | Detection 10 after the spy and 40 after the strike; 40 in the second game as well |
 
 R15 is appearance only and is checked by looking at the interface.
 
+`reconnaissance.md` ("How the decision maps to this spec") names the tests of both
+files for each acceptance line of Stage 4b in `hub/roadmap.md`.
+
 ## Differences from the prototype
 
-1. **The Stealth Probe and Quantum Spy are not strikes.** In the prototype they go through the same steps as a strike: a success counts as a kill, and a failure offers the emergency choice. `hub/decisions.md` ("Reconnaissance and the intel readout") replaces that; see `reconnaissance.md`. Both keep the prototype's effectiveness, and the Quantum Spy its cost and detection as well. The Stealth Probe's cost and detection are changed (items 9 and 10).
+1. **The Stealth Probe and Quantum Spy are not strikes.** In the prototype they go through the same steps as a strike: a success counts as a kill, and a failure offers the emergency choice. `hub/decisions.md` ("Reconnaissance and the intel readout") replaces that; see `reconnaissance.md`. Both keep the prototype's effectiveness. Their costs and detection are changed (items 9 to 12).
 2. **No one-second pause** after a hit (`hub/decisions.md`, "No timers in the rules").
 3. **Plain values and plain text instead of HTML**, with the prototype's words except where item 7 says otherwise (`hub/decisions.md`, "Rules never return markup").
 4. **Ids instead of display texts.** The prototype identifies a choice by its button text (`hub/decisions.md`, "Display names and internal ids are distinct").
@@ -730,13 +784,16 @@ R15 is appearance only and is checked by looking at the interface.
 8. **An upgrade cannot become owned while a choice is pending**, except in a turn started by the emergency teleport (R11, edge case 11). The other way to finish a project, a right answer on the analyzer, is closed until the choice is made. In the prototype's research economy the player could get one at that moment and use it for the emergency collapse. (The same decision.)
 9. **The Stealth Probe's base cost is 30**, half the prototype's (R4). The formula and the effect of Logistics are the prototype's. (`hub/decisions.md`, "Reconnaissance and the intel readout".)
 10. **The Stealth Probe never raises detection** (R3, R6, R14). In the prototype it rolls for an increase like the other weapons, with a second chance of 8 when the first gives nothing. Here it makes no such roll, Cloaked and Phantom have no detection reduction, and its description says that it does not raise detection. (The same decision.)
+11. **The Quantum Spy's base cost is 51**, half the prototype's 102 (R4). The formula and the effect of Logistics are the prototype's. (The same decision, as changed for Stage 4b.)
+12. **The Quantum Spy never raises detection** (R3, R6, R14). In the prototype it rolls for an increase as the strikes do and adds 20 when it fails against a threat. Here it does neither, Advanced and Singularity have no detection reduction, and its description has a third line that says so. (The same decision.)
+13. **A strike on a suppressed target adds no detection and makes no detection roll** (R6, R8). The prototype's description of the Quantum Spy promises "tech suppression", but none of its rules looks at it. (The same decision.)
 
 ## Open questions
 
 Each has a default, which is what this spec says and what gets built.
 
-1. **Should a hive mind's immunity to the Quantum Spy be absolute?** Default: no, as in the prototype: Advanced makes the spy 10%, and Singularity 30%. Making it absolute means applying the override after the upgrade bonus.
-2. **Should the weapon's own detection increase be dropped on a miss?** This concerns the Quantum Spy and the strikes; the Stealth Probe adds nothing either way. Default: yes, as in the prototype. So missing a powerful threat costs 20 where hitting it costs 30, and missing anything that is not a threat costs nothing. Seeing detection rise by 20 also tells the player that the target is a threat.
+1. **Should a hive mind's immunity to the Quantum Spy be absolute?** Default: no, as in the prototype: Advanced makes the spy 10%, and Singularity 30%. Making it absolute means applying the override after the upgrade bonus. Even when an upgraded spy succeeds, the hive mind is not suppressed (`hub/roadmap.md`, Stage 4b; `reconnaissance.md`, Open question 12).
+2. **Should a strike's own detection increase be dropped on a miss?** This concerns the two strikes only; the Stealth Probe and the Quantum Spy add nothing either way. Default: yes, as in the prototype. So missing a powerful threat costs 20 where hitting it costs 30, and missing anything that is not a threat costs nothing. Seeing detection rise by 20 also tells the player that the target is a threat. On a suppressed target a hit costs nothing and a miss on a threat still 20, as the decision says that suppression changes nothing else.
 3. **Should the game end at once when a first miss takes detection to 100, or a collapse takes universe stability to 0?** Default: no, as in the prototype; the check comes after the choice or at the next turn (edge cases 5 and 6).
 4. **Should the emergency teleport cancel a pending choice?** Default: no, as in the prototype, although carrying the choice over to an unrelated signal looks unintended (edge case 16).
 5. **Should the second Wait It Out roll apply only to uncatalogued civilizations, as its message says?** Default: no, as in the prototype. The strike has always just catalogued the signature, so that condition would mean the roll never happened.
@@ -746,3 +803,5 @@ Each has a default, which is what this spec says and what gets built.
 9. **Are the new words of the two strike descriptions right?** The decision gives none. Default: the prototype's sentences with only the removed bonus taken out (R14).
 10. **Should two lines of Wait It Out stop telling what the missed signal is?** Neither names the modulation or the origin, but both can tell that the signal is a civilization. `An uncatalogued technosignature gains strategic momentum.` is logged only for a civilization. `The threat matrix worsens while you hesitate.` is logged only for a threat, and every threat except some Hunters is a civilization. An ordinary signal leaves the scope directly afterwards, so the player cannot use it. A Hunter stays, unless its time runs out and it takes a decoy (`hunters.md` R7), so the first line then tells that this Hunter is a civilization while it is still on the scope. The other lines after a miss (R10, R12) tell nothing of the kind; the detection rise is question 2. Default: keep both lines, as in the prototype.
 11. **Are the new words of the Stealth Probe's description right?** The decision gives none. Default: `Immediate reconnaissance. Does not raise detection.` (R14).
+12. **Should a strike's texts say that the target is suppressed?** Default: no. The spy's block in the readout says it, and suppression changes neither the cost nor the effectiveness. `Detection on use` goes on giving the multiplier of the upgrades, although on a suppressed target there is nothing to multiply.
+13. **Are the new words of the Quantum Spy's description right?** The decision gives none for the third line. Default: `Does not raise detection.`, the Stealth Probe's words (R14).
