@@ -6,12 +6,14 @@ run, and never affects a run.
 
 Written from `hub/decisions.md` ("The title screen, the field manual and
 music", "The scope and the frequency analyzer", "Reconnaissance and the intel
-readout") and Stage 4 of `hub/roadmap.md`. The prototype has no manual.
+readout") and Stage 4 of `hub/roadmap.md`. What it says of the Quantum Spy
+follows the owner's change of 2026-12-26 for Stage 4b. The prototype has no
+manual.
 
 Owned by other specs, and only referred to here:
 
 - `scope.md`: the shapes, the themes, how a scope moves, `trace_only`, and `ScopeTrace.example_signal`.
-- `analyzer.md`, `reconnaissance.md`, `signals.md`, `hunters.md`, `anomalies.md`: the rules the manual describes. "What each statement rests on" names the rule for every sentence. If one of those rules changes, the sentence here changes with it.
+- `analyzer.md`, `reconnaissance.md`, `weapons.md`, `signals.md`, `hunters.md`, `anomalies.md`: the rules the manual describes. "What each statement rests on" names the rule for every sentence. If one of those rules changes, the sentence here changes with it.
 - `title_screen.md`, `main_screen.md`: the two Field Manual buttons, and hiding and showing the screen behind the manual.
 - `music.md`: the music, which the manual does not touch.
 
@@ -23,7 +25,7 @@ a **Close** button at the top. Below, on one page that scrolls:
 1. the six trace shapes, each moving, with a name and what it suggests;
 2. the four colors of the Doppler shift and their meanings;
 3. how the frequency analyzer works;
-4. what the analyzer, the Stealth Probe and the Quantum Spy each reveal.
+4. what the analyzer, the Stealth Probe and the Quantum Spy each reveal, and what a Quantum Spy does to its target.
 
 At 1280×720 all six shapes are in view together when the manual opens. The rest
 is reached with the mouse wheel, the scroll bar or the keyboard. Close brings
@@ -44,7 +46,7 @@ back the screen the manual was opened from, as it was.
 | `close()` | R2 |
 | signal `closed`, without arguments | sent once for each closing |
 | `static func templates() -> Dictionary` | every text of R4 to R7 that is typed in the manual, with its placeholders unfilled, under the keys of those tables |
-| `static func numbers() -> Dictionary` | the three numbers of R3, by the name of their constant |
+| `static func numbers() -> Dictionary` | the four numbers of R3, by the name of their constant |
 | `static func fill(template: String, values: Dictionary) -> String` | the text with each `{NAME}` replaced by `values["NAME"]` |
 
 - **It knows nothing of the run.** It is given no game, no state and no generator, and asks for none. Of `scripts/sim/` it reads only constants: `Balance`, `Ids` and `Analyzer.ANSWER_LABELS`.
@@ -84,10 +86,12 @@ instance each, and neither instance knows of the other.
 | `{DECIPHER_ATTEMPTS_PER_SIGNAL}` | `DECIPHER_ATTEMPTS_PER_SIGNAL` | 2 |
 | `{DECIPHER_FAIL_DETECTION}` | `DECIPHER_FAIL_DETECTION` | 10 |
 | `{MAX_DETECTION_LEVEL}` | `MAX_DETECTION_LEVEL` | 100 |
+| `{QUANTUM_SPY_BASE_COST}` | `QUANTUM_SPY_BASE_COST` | 51 |
 
-- These three are the only numbers the player sees in the manual. They are whole and shown without decimals.
+- These four are the only numbers the player sees in the manual. They are whole and shown without decimals.
 - `numbers()` reads them from `Balance`. No text in the script or the scene contains a digit or a number written as a word. The sizes of R8 are layout, not text, and are typed in the usual way.
-- The sentences are worded so that they stay correct English for any value, 1 included.
+- The sentences are worded so that they stay correct English for any value. The one exception is the spy's cost, which would read wrongly at 1 ("1 resources"); a base cost of 1 is not to be expected.
+- **The order of building does not matter.** "Today" is the value the owner has decided. `QUANTUM_SPY_BASE_COST` stays 102 in `balance.gd` until the rules of Stage 4b are built, and until then the manual shows 102. It shows 51 from then on, with no change to the manual or its tests, because both take the number from the constant (T4, T5).
 
 ### R4. The shapes
 
@@ -156,16 +160,16 @@ One row each, in this order:
 |---|---|---|
 | `SourceAnalyzer` | `Frequency Analyzer` | `The modulation, and whether a technosignature is present.` |
 | `SourceProbe` | `Stealth Probe` | `The threat profile: whether there are hostile indicators.` |
-| `SourceSpy` | `Quantum Spy` | `The threat profile and the traits.` |
+| `SourceSpy` | `Quantum Spy` | `The threat profile and the traits. It also suppresses the target until the next signal: a strike that succeeds adds no detection. It cannot suppress a hive mind.` |
 
 Under them:
 
-| Key and node | Text |
-|---|---|
-| `SourcesNote` | `The Stealth Probe and the Quantum Spy cost resources and can fail. A failure adds nothing to the readout. Neither learns anything from a Hunter.` |
+| Key and node | Text | Today |
+|---|---|---|
+| `SourcesNote` | `The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is {QUANTUM_SPY_BASE_COST} resources, and it rises with distance.` | `The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is 51 resources, and it rises with distance.` |
 
 - The names of the probe and the spy are read from `Ids.WEAPON_LABELS`. `Frequency Analyzer` is typed, and `templates()` has it under `SourceAnalyzerName`.
-- Nothing is said about the spy suppressing technology, because no rule does that (`hub/decisions.md`, "Oddities kept for now").
+- The base cost is what `balance.gd` holds, before distance and before the Logistics upgrade. It is not what a spy costs on a given signal: the button on the play screen tells that.
 
 **All texts.** With the title `Field Manual` and the button `Close`, R4 to R7 are
 every word of the manual. There are no tooltips. `templates()` has 28 entries:
@@ -225,7 +229,11 @@ spacing may be added.
 
 **Measured** in a trial of this tree with these texts in Godot 4.8. `ManualLayout`
 needs 980×72. The trial had a `trace_only` of its own, since `scope.md` did not have
-one yet; no figure here depends on what the scope draws.
+one yet; no figure here depends on what the scope draws. The trial was made before
+Stage 4b lengthened two texts of R7, `SourceSpy` and `SourcesNote`. **The page is
+now a little longer** than the table says, and scrolls a little further where it
+scrolls. Both texts stand below the shapes, so the shapes are where they were, and
+all six are still in view when the manual opens at 1280×720.
 
 | Window | `Scroll` | `ShapeScope` | Both rows of shapes end at y | Height of `Page` | It scrolls by |
 |---|---|---|---|---|---|
@@ -260,7 +268,7 @@ pixels.
 
 ## Numbers
 
-No number of the rules is new. The three that are shown are in R3. The sizes of
+No number of the rules is new. The four that are shown are in R3. The sizes of
 R8 and the 40 pixels of R10 belong to the layout and stand beside the code that
 uses them, not in `balance.gd`.
 
@@ -284,7 +292,12 @@ uses them, not in `balance.gd`.
 | Distant signals are noisier | `analyzer.md` R4 |
 | Closed on an anomaly, on a Hunter, and while a failed strike waits | `analyzer.md` R7 |
 | What the probe and the spy reveal; a failure adds nothing | `reconnaissance.md` R5, R10 |
-| They cost resources, can fail, and learn nothing from a Hunter | `reconnaissance.md` R5, R8 |
+| The spy suppresses the target until the next signal | `reconnaissance.md` R13 (suppression), R11 (when it is cleared) |
+| A strike that succeeds on a suppressed target adds no detection | `weapons.md` R6 (the detection increase of a strike), R8 |
+| The spy cannot suppress a hive mind | `reconnaissance.md` R12, R13 (the Quantum Spy and a hive mind) |
+| The probe and the spy cost resources, can fail, and learn nothing from a Hunter | `reconnaissance.md` R5, R8 |
+| Neither ever raises detection | `reconnaissance.md` R2, R5; `weapons.md` R6 |
+| The base cost of the spy, and that the cost rises with distance | `weapons.md` R4 (cost) and its "Numbers" |
 | What is learned stays until the next signal | `reconnaissance.md` R11; `analyzer.md` R8 |
 
 ## Edge cases
@@ -325,11 +338,11 @@ Tests are headless. No test plays sound or waits for a length of real time;
 | T1 | R4 | Open a manual. List the children of `Shapes`, and count each answer label of `Analyzer.ANSWER_LABELS` among every text | Six children: `Shape_` with `NATURAL`, `SIMPLE`, `COMPLEX`, `MATHEMATICAL`, `BROADCAST`, `REPEATING_ECHO`, in that order. Each `ShapeName` equals the answer label of its id. Each of the six labels is the whole text of exactly one node |
 | T2 | R4 | A still manual, after two frames. For each shape compare `ShapeScope` with the reference scopes of all six ids | It is a `ScopeView` with `trace_only` true, and `texts()` is empty. Its points equal those of its own id's reference and of none of the other five |
 | T3 | R5 | Open a manual. List the nodes whose name begins with `Phase_`; read each `PhaseLabel`, its font color and the color of `PhaseSample` | Four: `BLUE_SHIFT`, `RED_SHIFT`, `NEUTRAL`, `ANOMALOUS`, in that order. Label, font color and box equal `label`, `trace_color` and `wash` of `ScopeTrace.theme(phase, false)`. Each of the four labels is the whole text of exactly one node |
-| T4 | R4 to R7 | Open a manual; compare every text with the tables, written out in the test with today's numbers | All equal, character for character: the 14 texts, the six lines, the four meanings, the three names and what each reveals, `Field Manual` and `Close`. There is no other text, no tooltip, and exactly one `Button` |
+| T4 | R3 to R7 | Open a manual; compare every text with the tables, written out in the test with today's numbers. The one exception is the spy's cost in `SourcesNote`: the test writes the words before and after it and puts `Balance.QUANTUM_SPY_BASE_COST` between them, so that it passes with 102 and with 51 | All equal, character for character: the 14 texts, the six lines, the four meanings, the three names and what each reveals, `Field Manual` and `Close`. There is no other text, no tooltip, and exactly one `Button` |
 | **Numbers** | | | |
-| T5 | R3 | `numbers()`; then `fill` each of `templates()` with `numbers()` and compare with the open manual | Exactly the three keys of R3, equal to `Balance.DECIPHER_ATTEMPTS_PER_SIGNAL`, `Balance.DECIPHER_FAIL_DETECTION` and `Balance.MAX_DETECTION_LEVEL`. `templates()` has 28 entries, and each filled one is the text of its node |
-| T6 | R3 | `fill` the templates `AnalyzerAttempts` and `AnalyzerWrong` with 7, 33 and 444 for the three names in the order of R3 | `Attempts on each signal: 7. Each attempt …`, the rest as in R6; `A wrong answer uses up an attempt and raises detection by 33. If that takes detection to 444, the run is over.` |
-| T7 | R3 | **The numbers are not typed again.** Look through every value of `templates()`, every string in `field_manual.gd`, and every `text = ` in `field_manual.tscn`. Then look in the code of `field_manual.gd`, without comments and strings, for the three constants | No string or text contains a digit, or one of these as a whole word in any case: zero, one, two, three, four, five, six, seven, eight, nine, ten, hundred, once, twice, first, second, both, double, half. The code contains `Balance.` followed by each of the three names |
+| T5 | R3 | `numbers()`; then `fill` each of `templates()` with `numbers()` and compare with the open manual | Exactly the four keys of R3, equal to `Balance.DECIPHER_ATTEMPTS_PER_SIGNAL`, `Balance.DECIPHER_FAIL_DETECTION`, `Balance.MAX_DETECTION_LEVEL` and `Balance.QUANTUM_SPY_BASE_COST`. `templates()` has 28 entries, and each filled one is the text of its node |
+| T6 | R3 | `fill` the templates `AnalyzerAttempts`, `AnalyzerWrong` and `SourcesNote` with 7, 33, 444 and 68 for the four names in the order of R3 | `Attempts on each signal: 7. Each attempt …`, the rest as in R6; `A wrong answer uses up an attempt and raises detection by 33. If that takes detection to 444, the run is over.`; `The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is 68 resources, and it rises with distance.` |
+| T7 | R3 | **The numbers are not typed again.** Look through every value of `templates()`, every string in `field_manual.gd`, and every `text = ` in `field_manual.tscn`. Then look in the code of `field_manual.gd`, without comments and strings, for the four constants | No string or text contains a digit, or one of these as a whole word in any case: zero, one, two, three, four, five, six, seven, eight, nine, ten, hundred, once, twice, first, second, both, double, half. The code contains `Balance.` followed by each of the four names |
 | **Opening and closing** | | | |
 | T8 | R2 | Add an instance and do not open it; wait two frames | `visible` is false. `Page` has no children. Every text is `Field Manual` or `Close` |
 | T9 | R2, edge cases 1, 2 | Count `closed`. `close()`; `open()`; two frames; scroll to 200; `open()`; press `Close`; `close()`; send `pressed` from `Close` by code | After the first `close()` the count is 0. The second `open()` leaves the scroll position at 200. After the press the manual is hidden and the count is 1, and it stays 1. When `closed` arrives, `visible` is already false |
@@ -373,10 +386,17 @@ the same for the title screen in `title_screen.md`.
 | For each of the six modulations a small live scope drawing that shape, its name and one line | R4, R9 | T1, T2, T4, T11 |
 | The four Doppler themes with their colours and meanings | R5 | T3, T4 |
 | How the analyzer works: two attempts, what a wrong and a right answer do | R6 | T4, T5 |
-| What the analyzer, the Stealth Probe and the Quantum Spy each reveal | R7 | T4 |
+| What the analyzer, the Stealth Probe and the Quantum Spy each reveal | R7 | T4, T5 |
 | Every number is read from `scripts/sim/balance.gd`, not typed again | R3 | T5, T6, T7 |
 | Each modulation and each Doppler phase appears once | R4, R5 | T1, T3 |
 | Opening or closing it during a run changes nothing: no turn, no random draw, no log line; the state is compared before and after | R1 | T17, T18; with the play screen's own button: `main_screen.md` |
+
+### Stage 4b acceptance
+
+| Line in `hub/roadmap.md`, Stage 4b | Rules | Tests |
+|---|---|---|
+| The field manual says what the spy now reveals and does | R7 | T4, T5 |
+| Its numbers are read from `scripts/sim/balance.gd` | R3 | T5, T6, T7 |
 
 ### For a person to look at
 
@@ -398,4 +418,5 @@ Each has a default, which is what this spec says and what gets built.
 4. **Should `Echo decay` be shown at all,** since it is never a right answer? Default: yes, as the roadmap asks, with a line that says so. If the owner takes the sixth answer away (`analyzer.md`, Open question 1), its line changes too.
 5. **Should each shape also be shown under a blue and a red shift?** Default: no. One sentence says what changes, and the six stay comparable.
 6. **Should the manual open where the player left it?** Default: no, at the top, where the shapes are.
-7. **Should the manual describe strikes, detection, research and the endings as well?** Default: no. The roadmap asks for the shapes, the colors, the analyzer and the three sources.
+7. **Should the manual describe strikes, detection, research and the endings as well?** Default: no. The roadmap asks for the shapes, the colors, the analyzer and the three sources. A strike is mentioned only where a Quantum Spy changes what it does.
+8. **Are the new words about the Quantum Spy right?** The owner has decided the rules but not the wording. Default: `SourceSpy` and `SourcesNote` as they stand in R7. They do not say that a Hunter cannot be suppressed either, only that the spy learns nothing from one; nor that a strike that misses costs what it always did.

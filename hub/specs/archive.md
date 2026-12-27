@@ -97,8 +97,9 @@ the target, a failed-strike choice pending, a weapon already used on this signal
 game over.
 
 For a strike or reconnaissance, the signature is added after the cost has been
-paid and the detection increase worked out, and before the success roll. So the
-result never decides whether it is catalogued. No log line says that a strike or
+paid and before the success roll. For a strike that is also after its detection
+increase has been worked out; reconnaissance has none. So the result never decides
+whether it is catalogued. No log line says that a strike or
 reconnaissance catalogued anything.
 
 A signal that leaves the scope without the player acting on it is not catalogued.
