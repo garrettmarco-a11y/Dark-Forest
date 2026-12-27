@@ -297,7 +297,7 @@ uses them, not in `balance.gd`.
 6. **During a Hunter.** Its turns remaining do not change. Reading takes no time in the game.
 7. **With the analyzer panel open.** After closing, the panel is still open with the same bars and the same attempts, because the play screen only hid its content. This is the case the manual is for: the player looks a shape up and comes back to answer.
 8. **After the game is over.** Whether the play screen offers the manual then is up to `main_screen.md`. If it does, nothing changes in the ended run.
-9. **A double click on Close.** The second click lands on whatever the screen behind has at the top right corner. On the title screen nothing is there. A Field Manual button placed just there on the play screen would open the manual again; that is harmless.
+9. **A double click on Close** closes the manual, and it stays closed. The second click lands on whatever the screen behind has at the top right corner. On the title screen nothing is there. On the play screen `FieldManualButton` is there, and the screen drops the second click (`main_screen.md` R18). Without that rule the second click would open the manual again.
 10. **The window is resized while the manual is open.** The page is laid out anew. At 1280×720 more lines wrap than at larger sizes. The scroll position is left to Godot, held to the ends of the page.
 11. **Everything fits without scrolling,** as at 2560×1440. The scroll bar has nothing to move, and the scroll keys do nothing.
 12. **The font has no `◀`, `▶` or `▲`.** As in `scope.md`, edge case 6.
