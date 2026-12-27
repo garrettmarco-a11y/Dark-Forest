@@ -184,40 +184,41 @@ does the code that makes nodes. "Plain" means the type itself, without a variati
 | `GameOverTitle` | 32 |
 
   This screen sets these sizes itself: they are layout and not a color of the look. Godot's default of 16 does not fit.
-- **`ScramblerStatus` has two lines.** It wraps, and is at least 168 wide, so it always breaks before the level: `Signal Scrambler Level:` and under it `3 / 3`. Its `text` has no line break. 168 is also a little more than the longest of the other three, `Secret Police: Inactive`, so the panel does not change its width when the police are established.
-- **Why the small details and the second line.** The console font is wider than the default font: a letter takes 8.4 pixels at size 14 and 7.2 at size 12. In the trial below, with all details and status lines at 14, the screen needed **1339×713** and did not fit. What it takes to fit, one step after the other:
+- **`ScramblerStatus` has two lines.** It wraps, and is at least 168 wide, so it always breaks before its third word: `Signal Scrambler` and under it `Level: 3 / 3`. Its `text` has no line break. 168 is also a little more than the longest of the other three, `Secret Police: Inactive`, so the panel does not change its width when the police are established.
+- **Why the small details and the second line.** The console font is wider than the default font: a letter takes 8.4 pixels at size 14 and 7.2 at size 12. With all details and status lines at 14, the screen needed **1323×707** in the trial below and did not fit. What each step gives, one after the other:
 
 | Step | Least width |
 |---|---|
-| everything at 14 | 1339 |
-| the detail labels at 12 | 1323 |
-| the four defense status lines at 12 as well | 1288 |
-| `ScramblerStatus` on two lines as well | **1247** |
+| everything at 14 | 1323 |
+| the detail labels at 12 | 1307 |
+| the four defense status lines at 12 as well | 1272 |
+| `ScramblerStatus` on two lines as well | **1231** |
 
-- **Measured** in Godot 4.8, on 2026-12-27, in a temporary copy of the game with this tree, these variations and a trial of the theme: the two fonts, panels with a border of 1 and nothing between it and their content but the margins of the scene, buttons with 4 around their text, and no margin inside the text areas. Every upgrade button was shown and carried the longest of its labels (R9), and all five security buttons were shown. That is wider than play can get, as only one upgrade is in progress at a time. The minimum size of the whole screen:
+  The third step already fits, with 8 pixels to spare. The second line makes that 49.
+- **Measured** in Godot 4.8, on 2026-12-27, in a temporary copy of the game with this tree, these variations and the theme exactly as `console_theme.md` R3 gives it: 3 at the sides of a button's text and 4 above and below, 6 and 3 inside the text areas, and nothing between a panel and its content but the margins of the scene. Every upgrade button was shown and carried the longest of its labels (R9), and all five security buttons were shown. That is wider than play can get, as only one upgrade is in progress at a time. The minimum size of the whole screen:
 
 | Analyzer panel | Special Projects shown | Special Projects hidden |
 |---|---|---|
-| closed | 1247×671 | 1247×577 |
-| open | **1247×707** | 1247×613 |
+| closed | 1231×665 | 1231×571 |
+| open | **1231×701** | 1231×607 |
 
-- **These figures, and those below, are orientation.** The final margins are in `console_theme.md`. The tests check that everything fits (T3), and not the figures.
-- **What this screen needs from the theme to fit:** at most 6 pixels, border included, at the left and at the right of a button's text, and 4 above and below it. With 6 at the sides the screen needed 1271, with 7 it needed 1283. More above and below makes a button higher than the 28 of `Header` and `TitleRow`. The theme gives no font size to the type `Button`, only its default size, so that the 12 of this screen holds.
+- **These figures, and those below, are orientation.** The tests check that everything fits (T3), and not the figures.
+- **What this screen needs from the theme to fit:** at most 7 pixels, border included, at the left and at the right of a button's text, and 4 above and below it. With 7 at the sides the screen needed 1279, with 8 it needed 1291. More above and below makes a button higher than the 28 of `Header` and `TitleRow`. The theme gives no font size to the type `Button`, only its default size, so that the 12 of this screen holds.
 - What the parts get, width × height. The analyzer panel has exactly the readout's place, and the scope is the same size with the panel open or closed:
 
 | Window | Special Projects | Scope | Readout, panel closed | Analyzer panel, open | `Spectrum` in it |
 |---|---|---|---|---|---|
-| 1280×720 | shown | 374×**149** | 562×**149** | 562×149 (readout hidden) | 376×96 |
-| 1280×720 | hidden | 374×243 | 562×243 | 562×243 (readout hidden) | 376×190 |
-| 1920×1080 | shown | 577×509 | 867×509 | 867×509 (readout hidden) | 681×456 |
+| 1280×720 | shown | 375×**155** | 563×**155** | 563×155 (readout hidden) | 381×102 |
+| 1280×720 | hidden | 375×249 | 563×249 | 563×249 (readout hidden) | 381×196 |
+| 1920×1080 | shown | 578×515 | 868×515 | 868×515 (readout hidden) | 686×462 |
 
 - The analyzer panel needs 438×136: `AttemptsLabel` is the widest thing in it, `Spectrum` is at least 200×60, an answer button is 25 high, `CloseAnalyzer` too.
-- **Why the scope is beside the readout and not above it.** With the scope above, full width and 100 high, an early trial left the readout 53 pixels at 1280×720, less than three lines, and with the analyzer panel open the screen did not fit. Side by side, the scope still starts at the top of the Signal Analysis panel, is 149 high instead of 100, and stays in view next to the spectrum.
+- **Why the scope is beside the readout and not above it.** With the scope above, full width and 100 high, an early trial left the readout 53 pixels at 1280×720, less than three lines, and with the analyzer panel open the screen did not fit. Side by side, the scope still starts at the top of the Signal Analysis panel, is 155 high instead of 100, and stays in view next to the spectrum.
 - The labels of R9 have two lines because one line does not fit: with price and state behind the name, the first trial needed 1668 pixels of width. An upgrade button is 42 high.
-- **A line of the readout is 20 high,** so 149 shows seven whole lines and the top of an eighth. At 1280×720 the seven lines of an ordinary signal took nine lines in each of 1,313 signals tried, 180 high: the radial readout and the operator note wrap. So while Special Projects is shown, the operator note has to be scrolled to. At 243 all of it is visible.
-- **The suppression line of the spy's block** (R4) is about 650 wide in the console font and the readout has about 554 beside its scroll bar, so at 1280×720 it **takes two lines**. The spy's block is then five lines, 100 high, and is whole on the screen when the readout is at its end, also with the two longest traits on one signal.
-- **The two intel blocks no longer fit together in 149.** The probe's block has two lines once the spy has succeeded (`reconnaissance.md` R10), so with the empty line between them the two are eight lines, 160 high. With the readout at its end the player sees everything from the probe's `Threat profile` down. Only the probe's heading is cut off at the top, and one turn of the wheel brings it back. Nothing is lost by it: the spy's block has the same threat profile and more. In 243 both are whole.
-- With the verified block above them, the three are twelve lines, 240 high. In 243 they just fit if the text area has no margin of its own; in 149 the player scrolls, as before.
+- **A line of the readout is 20 high.** The text area keeps 3 above and 3 below its text, so of the 155 there are **149 for text**: seven whole lines and the upper part of an eighth. With Special Projects hidden there are 243 for text. At 1280×720 the seven lines of an ordinary signal took nine lines in each of 1,313 signals tried, 180 high: the radial readout and the operator note wrap. So while Special Projects is shown, the operator note has to be scrolled to. With it hidden all of it is visible.
+- **The suppression line of the spy's block** (R4) is about 650 wide in the console font and a line of the readout has about 543, beside its scroll bar and inside its margins, so at 1280×720 it **takes two lines**: it breaks after `strikes on this signal`. The spy's block is then five lines, 100 high, and is whole on the screen when the readout is at its end, also with the two longest traits on one signal.
+- **The two intel blocks do not fit together in 149.** The probe's block has two lines once the spy has succeeded (`reconnaissance.md` R10), so with the empty line between them the two are eight lines, 160 high. With the readout at its end the player sees everything from the probe's `Threat profile` down. Only the probe's heading is cut through at the top edge, and one turn of the wheel brings it back. Nothing is lost by it: the spy's block has the same threat profile and more. In 243 both are whole.
+- **With the verified block above them,** the three are twelve lines, 240 high. With Special Projects hidden they fit in the 243, with 3 to spare: after the last of the three has come, in any order, the player sees all twelve lines. In 149 the player scrolls, as before: after a right answer the verified block is at the top with the first lines of the next block under it, and after a probe or a spy the readout is at its end.
 - No text may widen the window. Long lines in the readout and the log wrap. `QueueLabel` is cut with an ellipsis if it is too long; its `text` is still the whole queue.
 - `GameOver` and `GameOverShade` have the rectangle of the screen, at every size of the window.
 - `GameOverPanel` is centred in the window, at most 560 wide and opaque. Its content has a margin of 20 at the sides and 16 above and below, and 16 between title, text, summary and buttons. The title is centred; the text and the summary begin at the left. In the trial the panel was 560×290, and 560×267 with the one-line text of Universe Collapse.
