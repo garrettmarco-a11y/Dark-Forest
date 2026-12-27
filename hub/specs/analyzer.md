@@ -450,11 +450,11 @@ everything stays forbidden in every other file.
 1. **The project's last turn.** With progress 2, a right answer finishes it at once. The next in the queue starts with progress 0 and gains nothing from this answer.
 2. **A project queued on this very turn**, with nothing else in progress, gains from a right answer: progress 0 becomes 1, and it finishes one turn earlier than it would have. So queueing first and answering afterwards is worth a turn; the other way round is worth nothing.
 3. **Decode Ghost Signal finishing by a right answer.** The log has the success line, the technosignature line if there is one, `Research complete: Decode Ghost Signal.`, then the Nemesis line. Threats remaining rise by 1. No ending check is made.
-4. **An upgrade finishing this way** changes the cost, effectiveness or detection of the next action on the same signal.
+4. **An upgrade finishing this way** changes the cost or effectiveness of the next action on the same signal, or what a strike on it adds to detection.
 5. **The same signature twice.** Two signals with the same phase, source and modulation have different spectra unless their distance, threat level, range error and confidence are the same as well. The archive does not matter: a catalogued signature is not verified in advance, and its modulation is `unresolved` again.
-6. **Before and after the probe or the spy.** Neither opens, closes or changes the analyzer, and it does not change them. A failed probe leaves both attempts. If all three have succeeded, the verified block comes first, then the probe's, then the spy's.
+6. **Before and after the probe or the spy.** Neither opens, closes or changes the analyzer, and it does not change them. A failed probe leaves both attempts. If all three have succeeded, the verified block comes first, then the probe's, then the spy's, which may end with a suppression line (`reconnaissance.md` R10). An answer, right or wrong, does not end the suppression.
 7. **Closed and opened again.** The attempts left and the ten bands are the same as before, since neither depends on the panel. After one wrong answer, reopening shows the second spectrum, not the first.
-8. **Detection already at 100** from reconnaissance, which makes no ending check. The analyzer is still open. A right answer leaves the game going until the next turn's check. A wrong one ends it now.
+8. **Detection already at 100.** Ordinary play cannot bring this about with the analyzer open. Reconnaissance never raises detection, a wrong answer makes the ending check itself, a missed strike leaves a choice pending, which closes the analyzer, and every other rise is followed by an ending check before the player acts again. The rule is kept for a state set directly: the analyzer is still open, a right answer leaves the game going until the next turn's check, and a wrong one ends it now.
 9. **The second wrong answer also ends the game.** The log has the mismatch, then `Analyzer exhausted on this signature.`, then the ending's line.
 10. **After an ending** the refusal is `GAME_OVER`, whatever else holds. The readout stays as it was: a signal that was verified stays verified, and one that was not stays `unresolved`.
 11. **A failed strike after a right answer.** The verified block stays while the choice is pending. After a wrong answer, a pending choice closes the analyzer with the attempt still left; the choice then ends the turn or the game.
@@ -501,7 +501,7 @@ after.
 | T16 | R8 | M, Relativistic Precision in progress with progress 0, 1; right | Progress 1, 2; not owned; no research line |
 | T17 | R8 | M, Precision with progress 2, Relativistic Logistics in the queue; right | Precision owned; Logistics in progress with progress 0; the three log lines of "What the player sees", in that order; the strike's effectiveness on M now includes Precision's 12; turn still 6 |
 | T18 | R8 | M, Decode Ghost Signal revealed, in progress with progress 2, threats 3; right | Four lines in the order of edge case 3; threats 4 |
-| T19 | R8 | M, detection 100; right. Then take no action. | `PLAYER_ACTS`, not over, detection 100; then the next turn's check ends the game as Detected |
+| T19 | R8, edge case 8 | M, detection 100 (set directly; play cannot reach it); right. Then take no action. | `PLAYER_ACTS`, not over, detection 100; then the next turn's check ends the game as Detected |
 | T20 | R9 | M, wrong | Returns `PLAYER_ACTS`. Attempts 1, detection 30, the mismatch line only, not verified, no block, readout `unresolved`; the view shows the second spectrum. Archive, resources, research, turn and `rng.state` unchanged. |
 | T21 | R9 | M, wrong twice | Attempts 0, detection 40, the three lines of "What the player sees"; the view is closed with `NO_ATTEMPTS_LEFT` |
 | T22 | R9 | M, wrong once, then right | Verified; detection 30; attempts 1 |
@@ -517,7 +517,7 @@ after.
 | T32 | R2, edge case 12 | M, attempts 1, a failed-strike choice pending, an active Hunter, Emergency Teleport owned; teleport; any seed that brings an ordinary signal | The teleport returns `NEXT_TURN`; turn 7; attempts 2; the choice still pending; `CHOICE_PENDING` |
 | T33 | R3 | M with each of the five ordinary modulations; answer `REPEATING_ECHO` | Wrong every time |
 | T34 | R10 | M with each of the five ordinary modulations, not verified; collect all texts of the view, the base readout, the block and the log | No signal type's display name in any. The view has only the keys of R10, and `answers` is the same for all five. |
-| T35 | Edge case 6 | M; the probe and the spy both succeeded (states set); right | The probe and spy blocks are the same as before; both states unchanged. In a fresh game, answer first and then use the probe: it is accepted, and the verified block stays. |
+| T35 | Edge case 6 | M; the probe and the spy both succeeded (states set); right | The probe and spy blocks are the same as before, the suppression line at the end of the spy's included, as M is not a hive mind; both states unchanged. In a fresh game, answer first and then use the probe: it is accepted, and the verified block stays. |
 | T36 | Edge case 5 | M and a copy with threat level 58 | The same signature, different spectra. With the signature in the archive the readout is still `unresolved`. |
 | T37 | R12 | M; a right answer, a wrong one, and each refusal, all through the game object | The turn number never changes |
 | T38 | R13 | Seed 55 for each distance | Prints the three shares; at distance 1 at least 99%, at distance 100 below that |

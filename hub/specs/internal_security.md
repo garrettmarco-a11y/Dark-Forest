@@ -347,6 +347,7 @@ What follows from step 6:
 - The next turn's stability step sees the loss immediately. From stability 80 with no scramblers, the new turn adds 1 to detection.
 - The Hunter being gone, the new turn brings a new signal or an anomaly.
 - If detection is still high enough, the ordinary arrival check of the new turn can bring a new Hunter at once.
+- The new turn brings a new signal, so any suppression by a Quantum Spy is gone (`reconnaissance.md` R11, R13).
 
 ### R13. The teleport while a failed-strike choice is pending
 
@@ -515,7 +516,7 @@ The log lines, all of them:
 8. **On the turn the game ends** the stability step has still run in full, including the decay and its roll, with or without the secret police.
 9. **A Hunter that arrived with an anomaly.** Both are present: the Hunter is on the scope and the anomaly's choice is waiting. The teleport is allowed. The next turn removes the anomaly unanswered, as every new turn does (`next_turn`). If the pair arrives through a teleport made while a failed-strike choice was pending, that choice is also waiting; it comes first and is about the Hunter (R13).
 10. **Teleport at stability below 20.** Allowed; stability becomes 0.
-11. **Teleport with detection already 100** (possible after reconnaissance, `reconnaissance.md` R7). Allowed; the check at the end of the new turn then ends the game.
+11. **Teleport with detection already 100.** Possible after a first miss on the Hunter with detection at 80 or more: a Hunter counts as a threat, so the miss adds 20, and no ending is checked while the choice is pending (`weapons.md` R10 and its edge case 5). Reconnaissance cannot bring it about, as it never raises detection (`reconnaissance.md` R7). Allowed; the check at the end of the new turn then ends the game (T52).
 12. **Teleport and a new Hunter in the same turn.** Possible, and the teleport is then spent. The new Hunter has its full countdown. A failed-strike choice still pending is then about the new Hunter, also when an anomaly arrived with it (R13).
 13. **Retrieval while a choice is pending.** The resources can make the emergency collapse affordable. The choice's cost is compared with resources when the choice is made, not when the strike failed.
 14. **An upgrade whose project is queued or in progress** does not unlock its action. The action is open from the moment the project finishes, at the start of a turn, also against a Hunter already on the scope.
@@ -637,6 +638,7 @@ and the secret police active.
 | T49 | R6 | Statistical: turn 6, secret police active, 2,000 stability steps, stability reset to 100 before each, one `rng` with a fixed seed | Every fall is 0 or 1; both occur; each has a share of 0.5 ± 0.05 |
 | T50 | R6, R9 | Turn 6, stability 50, no secret police: establish them, then take no action, `rng.seed` set just before that. Do this in fresh copies of the state with seeds 1 to 200. | After establishing: stability 70 and `rng.state` unchanged. After the new turn has started: turn 7, detection 10.5 (the penalty at 70), and stability 70 or 69 for every seed, never 68 or 67. Both values occur. |
 | T51 | R4, R6 | Turn 6, secret police active, stability 80, detection 10; one stability step with POLICE-1; then another with POLICE-1 | After the first: stability 79, detection 10, no line. After the second: stability 78, detection 10.05 (from 79, not from 78), and the line with `0.1`. |
+| T52 | R12, R13, edge case 11 | HUNTER state, resources 5,000, detection 85, no upgrade of the strike: a Relativistic Strike on the Hunter, `rng.seed` set just before it: int 1 to 100, equal to 100; then the teleport, any seed | After the miss: detection 100, the choice pending, the game not over, turn 6. The teleport is accepted; then turn 7, the game over, "Detected", nothing pending. |
 
 `PENALTY_TENTHS` for T44 was made with the prototype's own expression in Python.
 There is one list for each scrambler level, 0 to 3. The first entry is for
