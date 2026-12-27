@@ -6,7 +6,8 @@ readout the player reads.
 
 Written from `reference/darkforest.py`. Names in backticks followed by "(proto)"
 or listed under "Prototype source" are found there.
-`hub/decisions.md` overrides the prototype.
+`hub/decisions.md` overrides the prototype. Known worlds are not in the prototype:
+what concerns them comes from `hub/decisions.md`, "Worlds that remember".
 
 Owned by other specs, and only referred to here:
 
@@ -17,6 +18,8 @@ Owned by other specs, and only referred to here:
 - `reconnaissance.md`: the probe and spy blocks, which come after that one.
 - `anomalies.md`: ghost signal, spy probe, tomb world: their fields and their texts.
 - `hunters.md`: when a Hunter appears, how long it stays, what it does.
+- `known_worlds.md`: which civilizations are remembered, when one returns to the scope, its stages, and the values the readout gets for it.
+- `main_screen.md`: where the lines about a returning world are shown, and their words.
 
 ## What the player sees and does
 
@@ -51,6 +54,15 @@ a threat, whether it is powerful, or its traits. The technosignature index is an
 automated estimate and can be wrong. Reading has no cost and takes no action.
 What the player can do about the signal is in the other specs.
 
+Now and then the signal is not new: a civilization the player left alone is back
+(`known_worlds.md`). The seven lines are made in the same way. The origin, the
+radial readout and the nominal distance are as they were. The archive status is
+looked up as always, and is now almost always "Catalogued" (`archive.md`, edge case
+11). The range, the confidence and the index have been read anew and may differ from
+last time, and the modulation is `unresolved` again. Beside these lines the screen
+says that it is a known world, which one, when it was first logged and its stage.
+Those are not part of the base readout (R12).
+
 ## Rules
 
 ### R1. Conventions
@@ -61,6 +73,7 @@ What the player can do about the signal is in the other specs.
 - Rules return plain values, never markup.
 - Code compares internal ids, never display names.
 - `Signal` is a built-in Godot type, so the class for a signal needs another name. This spec calls the object "the signal".
+- "**A returning world**" is the signal on the scope when it is a known world that has come back. It is an ordinary signal: neither a Hunter nor an anomaly. It is made by R13 and not by R4. The shares in R4 to R8 are those of generated signals and do not count it.
 
 ### R2. Fields of a signal
 
@@ -79,10 +92,19 @@ What the player can do about the signal is in the other specs.
 | `is_powerful` | bool | R8 |
 | `range_error` | int, -8 to 8 | R4 |
 | `confidence` | `HIGH` or `MODERATE` | R4 |
+| `known_world` | int, 0 or above | R13 for a returning world: the number of its record. Always 0 for a generated signal, a Hunter and an anomaly. |
 
 `range_error` and `confidence` are not fields in the prototype; see "Differences
 from the prototype". `threat_level` is generated and never read by any prototype
 rule; it plays no part in `is_threat`.
+
+`known_world` is new and has no counterpart in the prototype
+(`known_worlds.md` R4). It is 0 unless R13 sets it, so R4 and R9 have no step for
+it and make no roll for it. It is a link and not something the player reads. The
+rules of this spec never look at it: the threat rule, the signature, the estimate
+and the base readout are the same for any value. The function that gives every
+field by name (`to_dict()`) includes it. It has nothing to do with `stage`, which
+belongs to anomalies.
 
 (Source: `Civilization.__init__`.)
 
@@ -314,6 +336,13 @@ low, moderate or elevated, or the anomaly text if it replaced an anomaly. From
 the next turn it shows "anomalous — priority track". (Source: `next_turn`, which
 calls `assess_technosignature` before `_process_turn_events`.)
 
+**A returning world gets its estimate in the same way as any civilization,** at the
+same point of the turn and with the same rolls: low 0.1485, moderate 0.2870,
+elevated 0.5645. The estimate of an earlier visit is not kept and has no influence.
+It can be wrong again, and can read "low" beside a line that calls the signal a
+known world. If a Hunter replaces a returning world on arrival, the Hunter's first
+turn shows the estimate made for that world.
+
 ### R12. The base readout
 
 (Source: `Civilization.get_signal_description`, called from
@@ -360,6 +389,13 @@ particular `technosignature` stays the turn's estimate, right or wrong. The
 verified technosignature is in the analyzer's own block (`analyzer.md`), which is
 not part of these values.
 
+**A returning world changes nothing here.** The keys, their values and the eight
+lines below are the same for any value of `known_world`, and no key is added. What
+the player is told beyond them, the designation, the turn the world was first
+logged and the name of its stage, comes from a function of its own,
+`KnownWorlds.readout_values(state)` (`known_worlds.md` R13). It is empty for every
+other signal. `main_screen.md` says where and in what words it is shown.
+
 Texts:
 
 | Which | Text |
@@ -403,6 +439,41 @@ The prototype's look, for the interface only: banner bold `#FF4444`; labels up t
 and including the colon bold; archive status `#88AAFF` when catalogued and
 `#FFAA44` when not; technosignature `#CCCCFF`; operator note italic.
 
+### R13. A returning world
+
+(Source: `hub/decisions.md`, "Worlds that remember"; `hub/roadmap.md`, Stage 6. Not
+in the prototype.)
+
+When a world returns, and which one, is in `known_worlds.md` R7. This rule says how
+its signal is made from the record. It replaces R4 for that turn. The result is a
+**new object**: the record and the signal it holds are not put on the scope and are
+not changed by anything that later happens to the one that is.
+
+| Field | Value | Kept or new |
+|---|---|---|
+| `threat_level`, `phase`, `source`, `signal_type`, `distance` | the record's | kept |
+| `traits` | the record's, in the same order, as a list of its own | kept |
+| `is_civilization`, `is_threat` | the record's. Both are always true, as only a threat returns. R6 and R7 are not worked out again. | kept |
+| `is_powerful` | true if the record's is true **or** the world's stage is `ADVANCED`, otherwise false | kept, or raised by the stage |
+| `range_error` | uniform integer -8 to 8 | **new, first roll** |
+| `confidence` | `HIGH` if `rng.randf() > 0.25`, otherwise `MODERATE` | **new, second roll** |
+| `known_world` | the number of the record, 1 or above | new |
+| `is_hunter`, `is_event` and the fields of an anomaly | as for any ordinary signal | |
+
+- **Exactly two rolls, in this order.** They are steps 10 and 11 of R4, with the same ranges and chances, and should be the same code. None of steps 1 to 9 is made, so there is no roll for "powerful".
+- The new values do not depend on the old ones and may happen to be equal to them.
+- Then, in step 4 of the turn (`turn_and_endings.md`), the estimate is rolled by R11, as for any civilization: the pick, the error roll, and a third call only when a "moderate" is changed.
+- **What is powerful:**
+
+  | The record's `is_powerful` | `EMERGING` | `DEVELOPING` | `ADVANCED` |
+  |---|---|---|---|
+  | false | false | false | **true** |
+  | true | true | true | true |
+
+  The stage is the one the world has on the turn it returns. It does not change while the world is on the scope. The trait `TECHNOLOGICALLY_ADVANCED` has nothing to do with the stage `ADVANCED`: neither gives the other.
+- The signature (R10) is the same as before, since its three values are kept.
+- What the player learned on an earlier visit is not on the signal: `analyzer_verified` is false again and the modulation is `unresolved` (R12, edge case 12).
+
 ## Numbers
 
 Names in the first table are the prototype's. All others are proposed names for
@@ -438,6 +509,10 @@ numbers written inline. All of them belong in `scripts/sim/balance.gd`.
 If the repeated estimate weights are added together, the constants hold the
 merged values from R11.
 
+R13 has no numbers of its own: it uses `RANGE_ERROR_MAX` and
+`CONFIDENCE_MODERATE_CHANCE`. The constants of known worlds are in
+`known_worlds.md`.
+
 ## Edge cases
 
 1. **Score of exactly 60.** Not a threat (examples 1 and 4). Only a civilization at distance 60, without stealthy, blue shift or broadcast, gets there.
@@ -454,12 +529,28 @@ merged values from R11.
 12. **A new signal with a modulation, or a whole signature, verified earlier.** It is `unresolved` again. `analyzer_verified` is about the signal on the scope only and is false at the start of each turn; the archive does not record what was verified.
 13. **Other actions after a right answer.** The modulation stays named while the same signal is on the scope, for example after a Stealth Probe or a failed strike.
 14. **The estimate and the verified technosignature disagree.** Both are shown: the index can read "low" above a block that confirms an artificial origin. Keep it; the index is only an estimate.
+15. **The spectrum of a returning world is usually not the same as before.** The analyzer makes its seed from the phase, the source, the signal type, the distance, the threat level, the range error, the confidence and the attempt number (`Analyzer.spectrum_seed`; `analyzer.md` R5). R13 keeps the first five and rolls the range error and the confidence anew. So:
+    - The bands lie around the same profile with the same amount of noise, since the signal type and the distance are kept. The right answer is the same.
+    - The noise itself is drawn anew, unless both rolls repeat those of the earlier visit. That has a chance of 1/17 × (0.75² + 0.25²) = 0.0368, about 1 in 27. Then the spectrum of each attempt is exactly the one of that visit.
+    - The traits, `is_powerful`, `known_world` and the turn are not in the seed, so a stage gained changes nothing in the spectrum.
+    - The details of the trace on the scope follow in the same way from the range error alone (`scope.md` R5), and repeat with a chance of 1/17.
+16. **A world that became advanced while it was away.** Its signal is powerful although it was not before. Nothing in the base readout says so.
+17. **A returning world can look less clear than before.** The confidence can go from high to moderate and the range can move by up to 16 light years. The world has not moved: the nominal distance is the same.
+18. **Two signals alike in every field but `known_world`,** one new and one returning, have equal base readouts. Only the values of `known_worlds.md` tell them apart.
 
 ## How to test
 
 Requirements this puts on the build: a signal's fields can be set directly;
 `is_civilization`, the threat rule, the signature and the readout can each be
 called on such a signal without a random generator or a scene.
+
+For T30 to T37 a test can also set the fields of a record and make the returning
+signal from it with a given generator, without a whole turn (`known_worlds.md`,
+"How to test"). "**The record W**" is number 1: blue shift, habitable planet,
+complex, distance 50, `threat_level` 50, traits `FRAGILE` and
+`NATURALLY_STEALTHY` in this order, a civilization, a threat, not powerful,
+`range_error` 3, confidence high, `known_world` 0, stage `EMERGING`, first logged on
+turn 5.
 
 "Statistical" means: a `RandomNumberGenerator` with a seed fixed in the test,
 20,000 samples, and each measured share within ±0.015 of the target unless
@@ -497,10 +588,29 @@ every run. Tolerances are at least about four standard errors.
 | T27 | R3, R12 | Not verified. Set a signal of each of the six types: the five of R3, and `REPEATING_ECHO`, which is never generated here and is set only to cover every type. Read each one catalogued and not, with each of the estimates low, moderate and elevated | `modulation_family` is exactly `unresolved`. Every value of the readout, turned into text and compared without regard to case, contains none of the six display names ("Repeating Echo" is the sixth) and none of the six ids. For the same archive answer and estimate, the six readouts are equal. |
 | T28 | R3, R12 | Set a signal of each of the five types of R3; read it with `analyzer_verified` false, then true | Verified, `modulation_family` is that type's display name in R3; every other value is the same as before, and none contains a display name or id of a type |
 | T29 | R12 | Set a Hunter of each of the five types; read it with `analyzer_verified` false, then true (set by hand; play cannot reach it), with the estimates low and `HUNTER` | `modulation_family` is `unresolved` every time, and no value contains a display name or id of a type |
+| T30 | R2 | A generator with a fixed seed: 1,000 generated signals, 1,000 Hunters, each anomaly; then set the field to 3 on one signal | `known_world` 0 every time; `to_dict()` has the key, with 0 and then 3 |
+| T31 | R13 | **What is kept.** W, any seed; then W with each other phase, each of the three modulations of a civilization, distance 1 and 100, `threat_level` 1 and 100, no traits | `threat_level`, `phase`, `source`, `signal_type`, `distance`, `traits` with their order, `is_civilization`, `is_threat` equal the record's; `known_world` 1; `is_hunter` and `is_event` false. The signature is the record's. |
+| T32 | R13 | W, any seed; then change the new signal: distance 1, a trait added | It is another object than the record's signal, and so is its list of traits. The record is unchanged in every field. |
+| T33 | R13 | **What is powerful.** W with `is_powerful` false and true, at each of the three stages, with and without the trait `TECHNOLOGICALLY_ADVANCED`; any seed | The table of R13, the same with and without the trait. The record's own `is_powerful` is unchanged. |
+| T34 | R13 | **What is new, and in which order.** W, seeds 1 to 200. On a second generator with the same seed: `randi_range(-8, 8)`, then `randf()` | `range_error` is the first result; `confidence` is `HIGH` exactly when the second is above 0.25; `rng.state` equal on both. Both confidences, and at least 10 values of the range error, occur among the seeds. |
+| T35 | R11, R13 | Statistical, 20,000 times W made anew with its estimate, from one generator | `range_error` each value 1/17 ± 0.01; confidence high 0.75; estimate low 0.1485, moderate 0.2870, elevated 0.5645 |
+| T36 | R12, edge case 18 | A returning signal, and a new one equal to it but for `known_world` 0; catalogued and not, verified and not, with each of the estimates low, moderate and elevated; the world at each stage | The two readouts are equal every time. They have exactly the twelve keys of R12's table (`range_low`, `range_high` and `range_nominal` counted singly). No value contains `KW-`, `emerging`, `developing` or `advanced`. |
+| T37 | Edge case 15 | No chance: a signal like W without traits, with (`range_error`, confidence) set to (3, high), (3, moderate) and (4, high); its spectrum for both attempts. Then the first again with `known_world` 1, powerful, and with a trait | The seeds for attempt 1 are 1696576, 1696578 and 1696580, one more for attempt 2; six different spectra. The last three changes leave the seed and the spectrum of (3, high) as they are. |
 
 T27 is the test asked for by the first acceptance line of Stage 2 in
 `hub/roadmap.md`: the readout names no modulation before it is verified, checked
 for every modulation.
+
+**Existing tests that change,** all because of the new field:
+
+| Test | Why |
+|---|---|
+| `test_to_dict_holds_every_field` in `tests/test_signal_data.gd` | It counts the fields: 16 instead of 15. |
+| `test_to_dict_is_a_copy` and `test_reading_changes_nothing` in the same file | They compare the whole signal with a written list of fields, which needs `known_world`. Its filled signal should have a value other than 0. |
+| `test_t24_example_signal_fields` in `tests/test_scope_trace.gd` (`scope.md` T24) | It compares every field of the example signals. Theirs is 0. |
+
+T1 compares every field too, and passes as it is. No other test above changes, and
+no expected value of a generated signal does.
 
 ## Differences from the prototype
 
@@ -510,6 +620,7 @@ for every modulation.
 4. **Random sequences need not match Python's**, only the rules and probabilities (`hub/decisions.md`, "Randomness is injected").
 5. **The analyzer's "DECIPHERED INTELLIGENCE" block**, which `_format_signal_readout` adds to the same text, is not part of the base readout. It is in `analyzer.md`; the probe and spy blocks are in `reconnaissance.md`.
 6. **The modulation is not named until the analyzer has verified it**, and never for a Hunter. `Civilization.get_signal_description` always prints it. (`hub/decisions.md`, "The scope and the frequency analyzer": "The modulation is read, not told.")
+7. **A signal can be a known world that has returned** (R2, R13). In the prototype every signal is generated anew. (`hub/decisions.md`, "Worlds that remember".)
 
 ## Open questions
 
@@ -521,3 +632,5 @@ Each has a default, which is what this spec says and what gets built.
 4. **Should the readout give the exact distance as "nominal"?** Default: yes, as in the prototype, although it makes the estimated range beside it pointless.
 5. **`threat_level` is generated but nothing reads it.** Default: keep the field, so the generated signal matches the prototype's.
 6. **Should the archive status be allowed to hint at the modulation?** A signature includes the modulation (R10), so "Catalogued" tells a player who kept notes that it is one met before with this phase and origin. Default: yes, unchanged; it names nothing, and the interface has no list of signatures.
+7. **Should the automated index be more certain for a returning world?** The screen says that it is a known world, so the player knows that it is a civilization, and an index of "low" is plainly wrong. Default: no. The roadmap says that the estimate is rolled anew, and the index is advisory.
+8. **Should a returning world show the same spectrum and trace as before?** Default: no; both follow from the new reading (edge case 15). A player who noted the modulation knows the answer anyway.
