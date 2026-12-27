@@ -85,6 +85,8 @@ What is there for tests (R10): `track_list_path`, `settings_path`,
 in its `_ready` as soon as it has added the player: `add_child` runs the player's
 `_ready` before it returns. This does not hold in `_enter_tree`, where the
 player's `_ready` comes only later. Both were seen in a trial in Godot 4.8.
+One test, T34, calls `play_gameplay()` on purpose while the player is outside the
+tree, to make a start fail. The game never does.
 
 ### R2. The track list
 
@@ -194,7 +196,7 @@ Each time the first line that fits applies:
 | 2 | Was playing or held a paused track when the default `output_step` stopped it, less than `RELEASE_WAIT_MSEC` ago | Leaving waits only for what is left of that time |
 | 3 | Anything else | No wait |
 
-- Line 3 includes a player that never started a track, one that was only told to stop while nothing played, one whose `Output.stream_paused` was set with no track started, one stopped `RELEASE_WAIT_MSEC` ago or longer, one whose track ended by itself with nothing started after it, and one with a replaced `output_step`, which plays nothing on `Output`. It is the same whether `Output` leaves with its player or is freed alone.
+- Line 3 includes a player that never started a track, one that was only told to stop while nothing played, one whose `Output.stream_paused` was set with no track started, one stopped `RELEASE_WAIT_MSEC` ago or longer, one whose track ended by itself with nothing started after it, one whose last start failed because `Output` was outside the tree, and one with a replaced `output_step`, which plays nothing on `Output`. It is the same whether `Output` leaves with its player or is freed alone.
 - The time in line 2 counts from the stop that ended the track. A further `null` while nothing plays does not start it again.
 - **Paused:** `Output.playing` is false while a track is paused, so asking for `playing` is not enough. `Output.has_stream_playback()` is true for a playing and for a paused track, and false after a stop. Pausing the scene tree pauses `Output` too. Nothing in the game pauses the music today, and this adds no pause.
 - **`Output` itself freed:** here `has_stream_playback()` no longer helps either. Godot then stops the track before it sends `tree_exiting`, so at that signal `playing` and `has_stream_playback()` are both already false. When the player or the whole tree goes, `Output` leaves the tree first, and `has_stream_playback()` is still true at the signal.
@@ -312,7 +314,7 @@ gives it to `App.music` before App enters the tree (`title_screen.md` R1).
 **Every test that puts a `MusicPlayer` or `scenes/app.tscn` in the tree sets
 `settings_path` first**, so that none reads or writes the player's settings, and
 replaces `output_step`. Only T21 and the tests of leaving the tree that need a
-sounding player, T25 to T28 and T30 to T33, keep the player's own `output_step`.
+sounding player, T25 to T28 and T30 to T34, keep the player's own `output_step`.
 They use volume 0, a silent track and a settings file of their own.
 
 ## Numbers
@@ -390,12 +392,12 @@ tree's root, and freed at the end. "End" means
 | L11 | `{"title":"t.tres","gameplay":["a.tres",5]}` | R2.7 |
 | L12 | `{"title":"t.tres","gameplay":["a.tres",""]}` | R2.7 |
 
-- **Counting warnings:** a `Logger` added with `OS.add_logger` for the length of the test, which keeps each `code` that begins with `Music: ` and has `error_type` `ERROR_TYPE_WARNING`. `tests/run_tests.gd` shows a `Logger`. Godot's own errors for `bad.tres` and a broken `settings.cfg` appear in the output and fail no test.
+- **Counting warnings:** a `Logger` added with `OS.add_logger` for the length of the test, which keeps each `code` that begins with `Music: ` and has `error_type` `ERROR_TYPE_WARNING`. `tests/run_tests.gd` shows a `Logger`. Godot's own errors for `bad.tres` and a broken `settings.cfg` appear in the output and fail no test. Nor does its error `Playback can only happen when a node is inside the scene tree`, which T34 brings about once for each of its three players.
 
-- **A sounding player** (T21, T25 to T28, T30 to T33): as "a player", but it keeps its own `output_step`, and `settings.cfg` holds `volume=0` in `[music]` before it is made. With the good tracks nothing is heard.
-- **Leaving the tree** (T24 to T28): `remove_child(player)` on the tree's root. The player is freed afterwards as usual.
-- **Freeing `Output` alone** (T30 to T33): `free()` on the child `Output`, while its player stays in the tree. The player is freed afterwards as usual. `queue_free()` does the same at the end of the frame, too late to be timed within a test, so a person checks it (below). After the free a test touches `Output` no more, and asks the player only for `current_track()` and `start_number()`.
-- **Timing** (T25 to T28, T30 to T33): `Time.get_ticks_msec()` before and after. A wait has a lower limit of 99 ms: `RELEASE_WAIT_MSEC`, less 1 for rounding. It has no upper limit, since a busy computer may take longer. "Fastest of three" means: do the whole case three times, each with a new player, and take the shortest time.
+- **A sounding player** (T21, T25 to T28, T30 to T34): as "a player", but it keeps its own `output_step`, and `settings.cfg` holds `volume=0` in `[music]` before it is made. With the good tracks nothing is heard.
+- **Leaving the tree** (T24 to T28, T34): `remove_child(player)` on the tree's root. The player is freed afterwards as usual. Only T34 first puts it back, with `add_child(player)` on the root.
+- **Freeing `Output` alone** (T30 to T34): `free()` on the child `Output`, while its player stays in the tree. The player is freed afterwards as usual. `queue_free()` does the same at the end of the frame, too late to be timed within a test, so a person checks it (below). After the free a test touches `Output` no more, and asks the player only for `current_track()` and `start_number()`.
+- **Timing** (T25 to T28, T30 to T34): `Time.get_ticks_msec()` before and after. A wait has a lower limit of 99 ms: `RELEASE_WAIT_MSEC`, less 1 for rounding. It has no upper limit, since a busy computer may take longer. "Fastest of three" means: do the whole case three times, each with a new player, and take the shortest time.
 - These tests let no frame pass between starting the track and leaving the tree or freeing `Output`. The good tracks are only 0.1 seconds long and would end. A pause between two steps is `OS.delay_msec`.
 
 Nothing here is up to chance, so no test needs a seed.
@@ -437,6 +439,7 @@ Nothing here is up to chance, so no test needs a seed.
 | T31 | R5 | Free `Output` alone, timed, fastest of three, with: (a) a sounding player that never started a track; (b) one with `play_gameplay()`, `output_step.call(null)`, 150 ms pause; (c) a player that records, with `play_gameplay()` | Less than 100 ms for each of the three. `start_number()` is 0, 1, 1, and `current_track()` is `""`, `a.tres`, `a.tres`. The player in c has recorded a and nothing more. No warning |
 | T32 | R5 | A track that ended by itself, with nothing after it. Gameplay `["a.tres","none.tres"]`, a sounding player: `play_gameplay()`; call `Output.stop()` and then emit `finished` on `Output`, both by hand, in place of the track's own end; free `Output` alone, timed. Fastest of three | Less than 100 ms. `current_track()` is `""`, `start_number()` is 1. One warning for each player, beginning `Music: cannot play user://music_test/none.tres` |
 | T33 | R5 | A sounding player: `play_gameplay()`; take the time; `output_step.call(null)`, 60 ms pause; free `Output` alone, timed. Three times | From the time taken to the end of freeing: at least 99 ms, each time. Freeing itself takes less than 100 ms in the fastest of three. `current_track()` is `a.tres`, `start_number()` is 1. No warning |
+| T34 | R5 | A start that failed. A sounding player: `play_gameplay()`, and check that `Output.playing` is true; leave the tree; `play_gameplay()` again while the player is outside, which R1 rules out for the game and is done here on purpose, and check that `Output.has_stream_playback()` is false; put the player back in the tree, and check that `Output.playing` and `Output.has_stream_playback()` are both false; free `Output` alone, timed. Only the freeing is timed: leaving the tree has its own wait of 100 ms. Fastest of three | Less than 100 ms. `current_track()` is `a.tres` and `start_number()` is 2, because both are set before `output_step` is called. No warning beginning `Music: `. Godot prints its own error `Playback can only happen when a node is inside the scene tree` once for each of the three players, which is expected and fails no test |
 
 ### Stage 4 acceptance
 
@@ -451,14 +454,14 @@ Nothing here is up to chance, so no test needs a seed.
 | The value is kept in `user://settings.cfg` and read back at the next launch | R8, R9 | T15, T17, T18, T19, T22 |
 | With no file it is `DEFAULT_MUSIC_VOLUME` (55) | R8 | T17, T22 |
 | A missing or unreadable track or track list never stops the game: logged once, and silent | R2, R5, R6 | T2, T13, T14 |
-| No test plays sound or waits for a track to end | R10 | All. Only T21, T25 to T28 and T30 to T33 start playback. They are silent, at volume 0 with a silent track, and wait for no track to end |
+| No test plays sound or waits for a track to end | R10 | All. Only T21, T25 to T28 and T30 to T34 start playback. They are silent, at volume 0 with a silent track, and wait for no track to end |
 | The choice of the next track is a plain function that tests call | R3 | T3, T4 |
 | Nothing under `audio/` is changed | - | The pull request's list of files |
 
 ### For a person to check: the leak message
 
 The message that R5 prevents cannot be tested in the test runner: Godot writes it
-only after the engine has shut down, when no test runs any more. T24 to T33 test
+only after the engine has shut down, when no test runs any more. T24 to T34 test
 the stop and the wait instead. A person checks the message itself with a script
 outside the repository:
 
