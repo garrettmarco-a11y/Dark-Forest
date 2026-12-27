@@ -7,8 +7,8 @@ const SCENE := "res://scenes/main_screen.tscn"
 
 ## Each named node, by the path of named regions above it.
 const REGIONS := {
-	"": ["Content"],
-	"Content": ["Header", "Meters", "Centre", "Bottom", "GameOver"],
+	"": ["Content", "GameOver"],
+	"Content": ["Header", "Meters", "Centre", "Bottom"],
 	"Header": [
 		"TurnLabel", "ResourcesLabel", "ThreatsLabel", "ArchiveLabel", "FieldManualButton",
 	],
@@ -51,8 +51,13 @@ const REGIONS := {
 	],
 	"Bottom/ResearchPanel/UpgradeTrees/Defensive": ["Heading", "CORE_SYSTEMS"],
 	"Bottom/ResearchPanel/UpgradeTrees/SpecialProjects": ["Heading", "UNIQUE_SIGNALS"],
-	"GameOver": ["GameOverPanel"],
-	"GameOver/GameOverPanel": ["GameOverTitle", "GameOverText", "NewGameButton", "MainMenuButton"],
+	"GameOver": ["GameOverShade", "GameOverPanel"],
+	"GameOver/GameOverPanel": [
+		"GameOverTitle", "GameOverText", "GameOverSummary", "NewGameButton", "MainMenuButton",
+	],
+	"GameOver/GameOverPanel/GameOverSummary": [
+		"SummaryTurn", "SummaryDetection", "SummaryInternal", "SummaryResources",
+	],
 }
 
 ## The text of each fixed heading, label and button.
@@ -123,7 +128,10 @@ const STAND_INS := {
 }
 
 ## Empty in the scene by itself (R13).
-const EMPTY := ["Readout", "LogText", "GameOverTitle", "GameOverText"]
+const EMPTY := [
+	"Readout", "LogText", "GameOverTitle", "GameOverText",
+	"SummaryTurn", "SummaryDetection", "SummaryInternal", "SummaryResources",
+]
 
 ## Every button of the scene by itself, in tree order.
 const BUTTONS := [
@@ -370,9 +378,20 @@ func test_sizes_and_overlay() -> String:
 			return "the log can be less than 300 wide"
 		if _find(screen, "QueueLabel").text_overrun_behavior != TextServer.OVERRUN_TRIM_ELLIPSIS:
 			return "QueueLabel is not cut with an ellipsis"
-		if _find(screen, "GameOver").mouse_filter != Control.MOUSE_FILTER_IGNORE:
-			return "the area around GameOverPanel catches the mouse"
+		var shade := _find(screen, "GameOverShade") as Panel
+		if shade == null or shade.mouse_filter != Control.MOUSE_FILTER_STOP:
+			return "GameOverShade is not a Panel that stops the mouse"
+		if shade.theme_type_variation != &"ShadePanel":
+			return "GameOverShade has the variation '%s'" % shade.theme_type_variation
 		var panel: Control = _find(screen, "GameOverPanel")
+		# So that the mouse reaches the shade beside the panel.
+		if panel.get_parent().mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			return "the container that centres GameOverPanel catches the mouse"
+		if _find(screen, "GameOverTitle").get_theme_font_size("font_size") != 32:
+			return "GameOverTitle does not have font size 32"
+		for label in ["GameOverTitle", "GameOverText"]:
+			if _find(screen, label).custom_minimum_size.x < 500.0:
+				return "%s has no fixed least width" % label
 		var style := panel.get("theme_override_styles/panel") as StyleBoxFlat
 		if style == null or style.bg_color.a != 1.0:
 			return "GameOverPanel is not opaque"
@@ -417,14 +436,15 @@ func test_scope_t20_standby_in_the_scene_by_itself() -> String:
 		return "it moves" if scope.scroll_value() != 0.0 else _check_standby(scope))
 
 
-## Content holds the margin and every region, so that hiding it hides the whole screen and
-## a later child of MainScreen can reach the edges of the window.
+## Content holds the margin and every region of a run, so that hiding it hides them all and
+## its later siblings, such as GameOver, can reach the edges of the window.
 func test_content_holds_every_region() -> String:
 	return await _in_the_tree(func(screen: Control) -> String:
 		var content: Control = screen.get_node("Content")
-		if screen.get_child_count() != 1:
-			return "MainScreen has %d children" % screen.get_child_count()
-		for wanted in ["Header", "Meters", "Centre", "Bottom", "GameOver"]:
+		var children := screen.get_children().map(func(n): return String(n.name))
+		if children != ["Content", "GameOver"]:
+			return "the children of MainScreen are %s" % [children]
+		for wanted in ["Header", "Meters", "Centre", "Bottom"]:
 			if not content.is_ancestor_of(_find(screen, wanted)):
 				return "%s is not below Content" % wanted
 		if content.get_global_rect() != screen.get_global_rect():
@@ -435,13 +455,15 @@ func test_content_holds_every_region() -> String:
 		return "")
 
 
+## While GameOver is hidden, as it is whenever the manual can be opened.
 func test_hidden_content_leaves_nothing_visible() -> String:
 	return await _in_the_tree(func(screen: Control) -> String:
-		_find(screen, "GameOver").show()
 		var shown := func() -> Array: return screen.find_children("*", "Control", true, false).filter(
 				func(node): return node.is_visible_in_tree())
-		if not shown.call().has(_find(screen, "MainMenuButton")):
+		if not shown.call().has(_find(screen, "FieldManualButton")):
 			return "the buttons are not shown before"
+		if _find(screen, "GameOver").visible:
+			return "GameOver is not hidden"
 		screen.get_node("Content").hide()
 		return "" if shown.call().is_empty() else "still visible: %s" % [shown.call()])
 

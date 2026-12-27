@@ -125,7 +125,8 @@ class Fixture:
 
 	## Hidden ones too, but not the manual's own.
 	func buttons() -> Array:
-		return screen.content.find_children("*", "BaseButton", true, false)
+		return screen.content.find_children("*", "BaseButton", true, false) \
+				+ screen.game_over.find_children("*", "BaseButton", true, false)
 
 	func shown() -> Array:
 		return _names(buttons().filter(func(b): return b.is_visible_in_tree()))
@@ -501,6 +502,10 @@ func test_t3_everything_fits() -> String:
 					or fixture.shown_in("SecurityActions").size() != security \
 					or fixture.screen.analyzer_panel.visible != case.ends_with("open"):
 				problem = "not everything is shown"
+			# _check_layout takes in whatever is visible.
+			elif ["GameOverShade", "GameOverPanel", "SummaryResources", "MainMenuButton"].any(
+					func(part): return fixture.find(part).is_visible_in_tree() != (mode == "game over")):
+				problem = "the overlay is shown: %s" % (mode != "game over")
 			elif problem == "":
 				problem = _check_layout(fixture)
 			fixture.close()

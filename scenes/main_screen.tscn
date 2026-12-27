@@ -568,38 +568,61 @@ text = "Unique Signals"
 unique_name_in_owner = true
 theme = SubResource("SmallTheme")
 
-[node name="GameOver" type="CenterContainer" parent="Content"]
+[node name="GameOver" type="MarginContainer" parent="."]
 unique_name_in_owner = true
 visible = false
 mouse_filter = 2
 
-[node name="GameOverPanel" type="PanelContainer" parent="Content/GameOver"]
+[node name="GameOverShade" type="Panel" parent="GameOver"]
+unique_name_in_owner = true
+theme_type_variation = &"ShadePanel"
+
+[node name="Centring" type="CenterContainer" parent="GameOver"]
+mouse_filter = 2
+
+[node name="GameOverPanel" type="PanelContainer" parent="GameOver/Centring"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(560, 0)
 theme_override_styles/panel = SubResource("GameOverStyle")
 
-[node name="Column" type="VBoxContainer" parent="Content/GameOver/GameOverPanel"]
+[node name="Column" type="VBoxContainer" parent="GameOver/Centring/GameOverPanel"]
 theme_override_constants/separation = 16
 
-[node name="GameOverTitle" type="Label" parent="Content/GameOver/GameOverPanel/Column"]
+[node name="GameOverTitle" type="Label" parent="GameOver/Centring/GameOverPanel/Column"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(520, 0)
+theme_override_font_sizes/font_size = 32
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="GameOverText" type="Label" parent="Content/GameOver/GameOverPanel/Column"]
+[node name="GameOverText" type="Label" parent="GameOver/Centring/GameOverPanel/Column"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(520, 0)
 autowrap_mode = 3
 
-[node name="LastRow" type="HBoxContainer" parent="Content/GameOver/GameOverPanel/Column"]
+[node name="GameOverSummary" type="VBoxContainer" parent="GameOver/Centring/GameOverPanel/Column"]
+unique_name_in_owner = true
+
+[node name="SummaryTurn" type="Label" parent="GameOver/Centring/GameOverPanel/Column/GameOverSummary"]
+unique_name_in_owner = true
+
+[node name="SummaryDetection" type="Label" parent="GameOver/Centring/GameOverPanel/Column/GameOverSummary"]
+unique_name_in_owner = true
+
+[node name="SummaryInternal" type="Label" parent="GameOver/Centring/GameOverPanel/Column/GameOverSummary"]
+unique_name_in_owner = true
+
+[node name="SummaryResources" type="Label" parent="GameOver/Centring/GameOverPanel/Column/GameOverSummary"]
+unique_name_in_owner = true
+
+[node name="LastRow" type="HBoxContainer" parent="GameOver/Centring/GameOverPanel/Column"]
 size_flags_horizontal = 4
 theme_override_constants/separation = 16
 
-[node name="NewGameButton" type="Button" parent="Content/GameOver/GameOverPanel/Column/LastRow"]
+[node name="NewGameButton" type="Button" parent="GameOver/Centring/GameOverPanel/Column/LastRow"]
 unique_name_in_owner = true
 text = "New Game"
 
-[node name="MainMenuButton" type="Button" parent="Content/GameOver/GameOverPanel/Column/LastRow"]
+[node name="MainMenuButton" type="Button" parent="GameOver/Centring/GameOverPanel/Column/LastRow"]
 unique_name_in_owner = true
 text = "Main Menu"

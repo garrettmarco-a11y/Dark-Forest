@@ -5,7 +5,7 @@ extends MarginContainer
 ## holds no rules. The labels that a redraw sets hold neutral stand-ins in the
 ## scene, which the first redraw of the connected screen replaces.
 
-## Holds every region, and the margin around them.
+## Holds every region of a run, and the margin around them. The game-over overlay is beside it.
 @onready var content: Container = %Content
 
 # Header
@@ -67,6 +67,10 @@ extends MarginContainer
 @onready var game_over: Container = %GameOver
 @onready var game_over_title: Label = %GameOverTitle
 @onready var game_over_text: Label = %GameOverText
+@onready var summary_turn: Label = %SummaryTurn
+@onready var summary_detection: Label = %SummaryDetection
+@onready var summary_internal: Label = %SummaryInternal
+@onready var summary_resources: Label = %SummaryResources
 @onready var new_game_button: Button = %NewGameButton
 @onready var main_menu_button: Button = %MainMenuButton
 
