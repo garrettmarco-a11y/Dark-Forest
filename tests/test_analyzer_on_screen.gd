@@ -406,7 +406,8 @@ func test_t49_wrong_answer_that_ends_the_run() -> String:
 						f.compare_texts({"GameOverTitle": "Detected", "TurnLabel": "Turn: 1"})])
 			if found != "":
 				return found
-			if not f.screen.game_over.is_visible_in_tree() or f.enabled() != ["NewGameButton"]:
+			if not f.screen.game_over.is_visible_in_tree() \
+					or f.enabled() != ["NewGameButton", "MainMenuButton"]:
 				return "the message is shown: %s, enabled are %s" % [
 						f.screen.game_over.is_visible_in_tree(), f.enabled()]
 			if f.log_lines()[-1] != DETECTED:
@@ -1058,7 +1059,7 @@ func test_t60_no_decoy_when_time_runs_out() -> String:
 			return "the log has the decoy's line"
 		if f.log_lines()[-1] != "Turn 13: DISASTER! A powerful civilization has detected you!":
 			return "the last line is '%s'" % f.log_lines()[-1]
-		if f.enabled() != ["NewGameButton"]:
+		if f.enabled() != ["NewGameButton", "MainMenuButton"]:
 			return "enabled are %s" % [f.enabled()]
 		return _first_problem([
 			f.compare_texts({"GameOverTitle": "Detected",

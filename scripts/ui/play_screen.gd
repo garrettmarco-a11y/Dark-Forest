@@ -2,8 +2,11 @@ class_name PlayScreen
 extends MainScreen
 ## The main screen with a running game (hub/specs/main_screen.md R1, R2, R11, R17).
 ## Each press calls one method of Game and then redraws everything, also if the rules
-## refused the action. Only opening and closing the analyzer panel calls none. Nothing is
-## decided here.
+## refused the action. Opening and closing the analyzer panel calls none, and Main Menu only
+## sends a signal, without a redraw. Nothing is decided here.
+
+## The player pressed Main Menu after an ending. Sent once for each press.
+signal main_menu_requested
 
 ## May be set before the screen enters the tree. It is then used as it is. Otherwise
 ## the screen makes one and randomizes it once.
@@ -35,12 +38,13 @@ func _ready() -> void:
 			func(choice: StringName): _act(game.choose_anomaly.bind(choice)))
 	_research_view.setup(self,
 			func(upgrade: Array): _act(game.queue_research.bind(upgrade)))
-	_connect_press(scramblers, game.upgrade_scramblers)
-	_connect_press(secret_police, game.establish_secret_police)
-	_connect_press(retrieval_team, game.deploy_retrieval_team)
-	_connect_press(build_decoy, game.build_decoy)
-	_connect_press(emergency_teleport, game.emergency_teleport)
-	_connect_press(new_game_button, game.new_game)
+	_connect_press(scramblers, _act.bind(game.upgrade_scramblers))
+	_connect_press(secret_police, _act.bind(game.establish_secret_police))
+	_connect_press(retrieval_team, _act.bind(game.deploy_retrieval_team))
+	_connect_press(build_decoy, _act.bind(game.build_decoy))
+	_connect_press(emergency_teleport, _act.bind(game.emergency_teleport))
+	_connect_press(new_game_button, _act.bind(game.new_game))
+	_connect_press(main_menu_button, main_menu_requested.emit)
 
 	_act(game.new_game)
 
@@ -64,12 +68,12 @@ func _act(action: Callable) -> void:
 	redraw()
 
 
-func _connect_press(button: Button, action: Callable) -> void:
-	button.pressed.connect(_press.bind(button, action))
+func _connect_press(button: Button, on_press: Callable) -> void:
+	button.pressed.connect(_press.bind(button, on_press))
 
 
-func _press(button: Button, action: Callable) -> void:
+func _press(button: Button, on_press: Callable) -> void:
 	# The signal can also be emitted by code, on a button that is disabled or hidden. New
-	# Game is never disabled, only hidden while a run goes on.
+	# Game and Main Menu are never disabled, only hidden while a run goes on.
 	if not button.disabled and button.is_visible_in_tree():
-		_act(action)
+		on_press.call()

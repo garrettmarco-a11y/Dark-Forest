@@ -1,13 +1,14 @@
 extends RefCounted
 ## Each method starting with "test_" returns "" to pass, or a message to fail.
-## Names and texts are literals copied from hub/specs/. Only T39 and
-## scope.md T20 add the scene to the scene tree. In the other tests _ready does not run and nothing is laid out.
+## Names and texts are literals copied from hub/specs/. Only T39,
+## scope.md T20 and the tests of Content add the scene to the scene tree. In the other tests _ready does not run and nothing is laid out.
 
 const SCENE := "res://scenes/main_screen.tscn"
 
 ## Each named node, by the path of named regions above it.
 const REGIONS := {
-	"": ["Header", "Meters", "Centre", "Bottom", "GameOver"],
+	"": ["Content"],
+	"Content": ["Header", "Meters", "Centre", "Bottom", "GameOver"],
 	"Header": [
 		"TurnLabel", "ResourcesLabel", "ThreatsLabel", "ArchiveLabel",
 	],
@@ -51,7 +52,7 @@ const REGIONS := {
 	"Bottom/ResearchPanel/UpgradeTrees/Defensive": ["Heading", "CORE_SYSTEMS"],
 	"Bottom/ResearchPanel/UpgradeTrees/SpecialProjects": ["Heading", "UNIQUE_SIGNALS"],
 	"GameOver": ["GameOverPanel"],
-	"GameOver/GameOverPanel": ["GameOverTitle", "GameOverText", "NewGameButton"],
+	"GameOver/GameOverPanel": ["GameOverTitle", "GameOverText", "NewGameButton", "MainMenuButton"],
 }
 
 ## The text of each fixed heading, label and button.
@@ -88,6 +89,7 @@ const TEXTS := {
 	"Defensive/Heading": "Defensive",
 	"SpecialProjects/Heading": "Special Projects",
 	"NewGameButton": "New Game",
+	"MainMenuButton": "Main Menu",
 }
 
 ## What each label that a redraw sets says in the scene by itself (R13).
@@ -128,7 +130,7 @@ const BUTTONS := [
 	"NATURAL", "SIMPLE", "COMPLEX", "MATHEMATICAL", "BROADCAST", "REPEATING_ECHO",
 	"DoNothing", "QuantumSpy", "StealthProbe", "RelativisticStrike", "DimensionalCollapse",
 	"Scramblers", "SecretPolice", "RetrievalTeam", "BuildDecoy", "EmergencyTeleport",
-	"NewGameButton",
+	"NewGameButton", "MainMenuButton",
 ]
 
 const GROUP_TITLES := {
@@ -413,6 +415,35 @@ func test_scope_t20_standby_in_the_scene_by_itself() -> String:
 		return "it moves" if scope.scroll_value() != 0.0 else _check_standby(scope))
 
 
+## Content holds the margin and every region, so that hiding it hides the whole screen and
+## a later child of MainScreen can reach the edges of the window.
+func test_content_holds_every_region() -> String:
+	return await _in_the_tree(func(screen: Control) -> String:
+		var content: Control = screen.get_node("Content")
+		if screen.get_child_count() != 1:
+			return "MainScreen has %d children" % screen.get_child_count()
+		for wanted in ["Header", "Meters", "Centre", "Bottom", "GameOver"]:
+			if not content.is_ancestor_of(_find(screen, wanted)):
+				return "%s is not below Content" % wanted
+		if content.get_global_rect() != screen.get_global_rect():
+			return "Content is at %s, the screen at %s" % [content.get_global_rect(), screen.get_global_rect()]
+		var header: Control = _find(screen, "Header")
+		if header.global_position - screen.global_position != Vector2(8, 6):
+			return "the first region starts at %s" % header.global_position
+		return "")
+
+
+func test_hidden_content_leaves_nothing_visible() -> String:
+	return await _in_the_tree(func(screen: Control) -> String:
+		_find(screen, "GameOver").show()
+		var shown := func() -> Array: return screen.find_children("*", "Control", true, false).filter(
+				func(node): return node.is_visible_in_tree())
+		if not shown.call().has(_find(screen, "MainMenuButton")):
+			return "the buttons are not shown before"
+		screen.get_node("Content").hide()
+		return "" if shown.call().is_empty() else "still visible: %s" % [shown.call()])
+
+
 ## Runs the check on the scene in the scene tree, two frames after it was added.
 func _in_the_tree(check: Callable) -> String:
 	var tree := Engine.get_main_loop() as SceneTree
@@ -462,6 +493,8 @@ func _check_neutral(screen: Control) -> String:
 	for wanted in ["OpenAnalyzer", "AnalyzerPanel"]:
 		if _find(screen, wanted).visible:
 			return "%s is shown" % wanted
+	if _find(screen, "MainMenuButton").is_visible_in_tree():
+		return "MainMenuButton is shown"
 	if not _find(screen, "Spectrum").get_levels().is_empty():
 		return "Spectrum has bars"
 	return _check_standby(_find(screen, "Scope"))
