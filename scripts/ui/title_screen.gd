@@ -2,10 +2,8 @@ class_name TitleScreen
 extends Control
 ## The title screen: the title, three buttons and the volume slider over a dimmed scope
 ## that shows each modulation in turn (hub/specs/title_screen.md R3 to R9). It only sends
-## signals: it knows neither the music nor the run.
-##
-## FieldManualButton is disabled in the scene, and nothing listens to it, until there is
-## a manual to open (Open question 7).
+## signals: it knows neither the music nor the run. It holds a field manual of its own,
+## which takes the place of the content while it is open.
 
 signal begin_requested
 signal quit_requested
@@ -29,10 +27,12 @@ var _shape_seconds := 0.0
 @onready var content: Control = %Content
 @onready var scope: ScopeView = %Scope
 @onready var begin_monitoring: Button = %BeginMonitoring
+@onready var field_manual_button: Button = %FieldManualButton
 @onready var quit_button: Button = %Quit
 @onready var volume_slider: HSlider = %VolumeSlider
 @onready var volume_value: Label = %VolumeValue
 @onready var version_label: Label = %VersionLabel
+@onready var field_manual: FieldManual = %FieldManual
 
 
 func _ready() -> void:
@@ -43,8 +43,10 @@ func _ready() -> void:
 	volume_slider.value = initial_volume
 	_show_volume()
 	volume_slider.value_changed.connect(_on_slider_moved)
-	begin_monitoring.pressed.connect(_press.bind(begin_monitoring, begin_requested))
-	quit_button.pressed.connect(_press.bind(quit_button, quit_requested))
+	begin_monitoring.pressed.connect(_press.bind(begin_monitoring, begin_requested.emit))
+	field_manual_button.pressed.connect(_press.bind(field_manual_button, _open_manual))
+	quit_button.pressed.connect(_press.bind(quit_button, quit_requested.emit))
+	field_manual.closed.connect(_on_manual_closed)
 	begin_monitoring.grab_focus()
 
 
@@ -85,6 +87,18 @@ func _on_slider_moved(value: float) -> void:
 
 
 ## Code can emit the button's own signal also when the button is hidden or out of the tree.
-func _press(button: Button, request: Signal) -> void:
+func _press(button: Button, action: Callable) -> void:
 	if button.is_visible_in_tree():
-		request.emit()
+		action.call()
+
+
+## The content goes first, so that nothing behind the manual can be pressed or have the
+## focus.
+func _open_manual() -> void:
+	content.hide()
+	field_manual.open()
+
+
+func _on_manual_closed() -> void:
+	content.show()
+	field_manual_button.grab_focus()

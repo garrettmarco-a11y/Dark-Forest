@@ -80,8 +80,8 @@ func test_t3_texts() -> String:
 		var version: String = "v" + ProjectSettings.get_setting(VERSION_SETTING)
 		if stage.find("VersionLabel").text != version:
 			return "the version is '%s'" % stage.find("VersionLabel").text
-		# R3: there are no other texts and no tooltips.
-		for node: Control in stage.title.find_children("*", "Control", true, false):
+		# R3: there are no other texts and no tooltips. The manual's own are in field_manual.md.
+		for node: Control in stage.find("Content").find_children("*", "Control", true, false):
 			if node.tooltip_text != "":
 				return "%s has a tooltip" % node.name
 			if "text" in node and not TEXTS.has(String(node.name)) and node.name != &"VersionLabel":
@@ -170,8 +170,7 @@ func test_t6_everything_fits() -> String:
 
 func _check_layout(stage: TitleStage, size: Vector2) -> String:
 	var window := Rect2(Vector2.ZERO, size)
-	# Interim result, hub/specs/title_screen.md, Open question 7: the name FieldManual waits.
-	for wanted in PARTS + ["Content", "Scope", "Shade", "Layout", "VolumeRow"]:
+	for wanted in PARTS + ["Content", "Scope", "Shade", "Layout", "VolumeRow", "FieldManual"]:
 		if stage.find(wanted) == null:
 			return "there is no %s" % wanted
 	for node: Control in stage.title.find_children("*", "Control", true, false):
@@ -352,12 +351,14 @@ func test_t15_focus_and_keys() -> String:
 
 func test_t25_the_title_screen_by_itself() -> String:
 	return await _on_title(func(stage: TitleStage) -> String:
-		# Interim result, hub/specs/title_screen.md, Open question 7: Field Manual is not
-		# pressed, because there is no manual to open and close yet.
-		for wanted in ["BeginMonitoring", "Quit"]:
+		var manual := stage.find("FieldManual") as FieldManual
+		for wanted in BUTTONS:
 			var problem := Helpers.press(stage.find(wanted))
 			if problem != "":
 				return problem
+			if manual.visible != (wanted == "FieldManualButton"):
+				return "after %s the manual is %s" % [wanted, "open" if manual.visible else "closed"]
+			manual.close()
 		if stage.sent != ["begin", "quit"]:
 			return "it sent %s" % [stage.sent]
 		if stage.title.get_parent() != stage.holder or not stage.title.content.is_visible_in_tree():
@@ -366,7 +367,8 @@ func test_t25_the_title_screen_by_itself() -> String:
 		stage.title.hide()
 		for wanted in BUTTONS:
 			stage.find(wanted).pressed.emit()
-		return "" if stage.sent.size() == 2 else "a hidden button sent something")
+		return "" if stage.sent.size() == 2 and not manual.visible \
+				else "a hidden button did something")
 
 
 func test_t25_the_play_screen_by_itself() -> String:
