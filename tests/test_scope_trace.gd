@@ -1,6 +1,6 @@
 extends RefCounted
-## Tests of scripts/ui/scope_trace.gd: T1 to T10 of hub/specs/scope.md, whose numbers
-## these are. Ids, colours and values are literals copied from it.
+## Tests of scripts/ui/scope_trace.gd: T1 to T10, T24 and T25 of hub/specs/scope.md,
+## whose numbers these are. Ids, colours and values are literals copied from it.
 
 const TYPES: Array[StringName] = [
 	&"NATURAL", &"SIMPLE", &"COMPLEX", &"MATHEMATICAL", &"BROADCAST", &"REPEATING_ECHO",
@@ -38,6 +38,21 @@ const THEMES := {
 }
 const HUNTER := [[255, 70, 70], [40, 8, 12], "◀◀ HOSTILE TRACK"]
 const STANDBY := [[160, 160, 170], [12, 12, 18], "— STANDBY —", 0.0]
+
+## T24: the seed of an example signal, by phase.
+const EXAMPLE_SEEDS := {
+	&"BLUE_SHIFT": 4249, &"RED_SHIFT": 12749, &"NEUTRAL": 21249, &"ANOMALOUS": 29749,
+}
+## T24: positions and times, and the heights there of an example signal in NEUTRAL.
+const EXAMPLE_PLACES := [[0.2, 0.0], [0.8, 0.3], [0.35, 2.0], [0.47, 10.0]]
+const EXAMPLE_HEIGHTS := {
+	&"NATURAL": [-0.194752, 0.152550, 0.118160, -0.004055],
+	&"SIMPLE": [0.85, 0.85, -0.85, 0.85],
+	&"COMPLEX": [0.970264, -0.566876, -0.532929, -0.016809],
+	&"MATHEMATICAL": [-0.3, 0.9, 0.4, 0.75],
+	&"BROADCAST": [-0.668869, -0.055125, -0.581616, 0.348938],
+	&"REPEATING_ECHO": [-0.861888, 0.002172, -0.519851, 0.639602],
+}
 
 
 # --- Helpers ---
@@ -153,6 +168,7 @@ func _all_results(type: StringName, phase: StringName, position: float, time: fl
 		ScopeTrace.theme_for(target),
 		ScopeTrace.marker_color(target.distance),
 		ScopeTrace.marker_fraction(target.distance),
+		ScopeTrace.example_signal(type, phase).to_dict(),
 	]
 	if target.to_dict() != before:
 		result.append("the signal was changed")
@@ -167,7 +183,7 @@ func test_t4_same_values_give_same_results() -> String:
 			for phase in PHASES:
 				for time: float in [-3.7, 0.0, 12.9]:
 					var results := _all_results(type, phase, 0.37, time)
-					if results.size() != 9:
+					if results.size() != 10:
 						return results.back()
 					if round_number == 0:
 						first.append(results)
@@ -379,3 +395,82 @@ func test_t10_marker() -> String:
 		if color != case[1] or not is_equal_approx(fraction, case[2]):
 			return "distance %d: %s at %f" % [case[0], color, fraction]
 	return ""
+
+
+# --- The example signals (R14) ---
+
+func test_t24_example_signal_fields() -> String:
+	for type in TYPES:
+		for phase in PHASES:
+			var fields := ScopeTrace.example_signal(type, phase).to_dict()
+			var expected := {
+				"signal_type": type, "phase": phase, "distance": 50, "range_error": 0,
+				"source": &"NEUTRON_STAR", "is_hunter": false, "is_event": false,
+				"is_civilization": false, "is_threat": false, "is_powerful": false,
+				"threat_level": 0, "stage": 0, "traits": [], "confidence": &"", "anomaly_type": &"",
+			}
+			if fields != expected:
+				return "%s, %s: %s" % [type, phase, fields]
+	return ""
+
+
+func test_t24_example_signal_seed_and_theme() -> String:
+	for type in TYPES:
+		for phase in PHASES:
+			var example := ScopeTrace.example_signal(type, phase)
+			var seed_value := ScopeTrace.seed_for(example)
+			if seed_value != EXAMPLE_SEEDS[phase]:
+				return "%s, %s: seed %d" % [type, phase, seed_value]
+			if ScopeTrace.is_standby(example):
+				return "%s, %s is standby" % [type, phase]
+			var look: Array = THEMES[phase]
+			var problem := _compare_theme(ScopeTrace.theme_for(example), look, look[3])
+			if problem != "":
+				return "%s, %s: %s" % [type, phase, problem]
+	return ""
+
+
+func test_t24_example_signal_heights() -> String:
+	var problems := []
+	for type in TYPES:
+		var example := ScopeTrace.example_signal(type, &"NEUTRAL")
+		for i in EXAMPLE_PLACES.size():
+			var value := ScopeTrace.height(example.signal_type, example.phase,
+					ScopeTrace.seed_for(example), EXAMPLE_PLACES[i][0], EXAMPLE_PLACES[i][1])
+			if absf(value - EXAMPLE_HEIGHTS[type][i]) > TOLERANCE:
+				problems.append("%s at %s: %f, not %f" % [
+						type, EXAMPLE_PLACES[i], value, EXAMPLE_HEIGHTS[type][i]])
+	return "; ".join(problems)
+
+
+func test_t24_example_shapes_differ() -> String:
+	for phase in PHASES:
+		var traces := []
+		for type in TYPES:
+			var example := ScopeTrace.example_signal(type, phase)
+			traces.append(range(40).map(func(i): return ScopeTrace.height(example.signal_type,
+					example.phase, ScopeTrace.seed_for(example), (i + 0.5) / 40, 0.3)))
+		for a in TYPES.size():
+			for b in range(a + 1, TYPES.size()):
+				var largest := 0.0
+				for i in 40:
+					largest = maxf(largest, absf(traces[a][i] - traces[b][i]))
+				if largest <= 0.5:
+					return "%s and %s, %s, differ by only %f" % [TYPES[a], TYPES[b], phase, largest]
+	return ""
+
+
+func test_t25_a_new_example_signal_each_time() -> String:
+	var first := ScopeTrace.example_signal(&"BROADCAST", &"NEUTRAL")
+	var second := ScopeTrace.example_signal(&"BROADCAST", &"NEUTRAL")
+	var before := second.to_dict()
+	if first == second:
+		return "both calls gave the same object"
+	if first.to_dict() != before:
+		return "the two differ: %s and %s" % [first.to_dict(), before]
+	first.distance = 7
+	first.traits.append(&"HIVE_MIND")
+	if second.to_dict() != before:
+		return "a change to the first changed the second"
+	var third := ScopeTrace.example_signal(&"BROADCAST", &"NEUTRAL")
+	return "" if third.to_dict() == before else "the third is %s" % third.to_dict()

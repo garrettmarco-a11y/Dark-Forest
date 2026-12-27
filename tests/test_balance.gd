@@ -39,7 +39,6 @@ const EXPECTED_NUMBERS := {
 	"INCOME_MESSAGE_FIRST_TURNS": 2,
 	"INCOME_MESSAGE_INTERVAL": 10,
 	"VICTORY_THREATS": 0,
-	"EXHAUSTED_RESOURCES": 0.0,
 	"COLLAPSE_UNIVERSE_STABILITY": 0,
 	# signals.md
 	"SOURCE_WEIGHTS": [4, 1, 1, 1, 1],
@@ -69,8 +68,8 @@ const EXPECTED_NUMBERS := {
 	"NO_ACTION_COST": 0,
 	"INACTION_THREATS_ADDED": 1,
 	# weapons.md
-	"STEALTH_PROBE_BASE_COST": 60,
-	"QUANTUM_SPY_BASE_COST": 102,
+	"STEALTH_PROBE_BASE_COST": 30,
+	"QUANTUM_SPY_BASE_COST": 51,
 	"RELATIVISTIC_STRIKE_BASE_COST": 40,
 	"DIMENSIONAL_COLLAPSE_BASE_COST": 200,
 	"WEAPON_COST_DISTANCE_DIVISOR": 50.0,
@@ -93,8 +92,6 @@ const EXPECTED_NUMBERS := {
 	"WEAPON_DETECTION_POWERFUL": 30,
 	"WEAPON_DETECTION_CHANCE": 0.3,
 	"WEAPON_DETECTION_NORMAL": 10,
-	"STEALTH_PROBE_DETECTION_CHANCE": 0.4,
-	"STEALTH_PROBE_DETECTION": 8,
 	"IMPROVED_CLOAKING_DETECTION_MULTIPLIER": 0.9,
 	"HIT_ROLL_MIN": 1,
 	"HIT_ROLL_MAX": 100,
@@ -113,6 +110,8 @@ const EXPECTED_NUMBERS := {
 	"STABILITY_DECAY_MIN": 1,
 	"STABILITY_DECAY_MAX": 3,
 	"STABILITY_DECAY_FIRST_TURN": 2,
+	"SECRET_POLICE_DECAY_MIN": 0,
+	"SECRET_POLICE_DECAY_MAX": 1,
 	"SCRAMBLER_COST": 75,
 	"MAX_SCRAMBLER_LEVEL": 3,
 	"SECRET_POLICE_COST": 150,
@@ -128,7 +127,7 @@ const EXPECTED_NUMBERS := {
 	# hunters.md
 	"HUNTER_COUNTDOWN_STEP": 1,
 	"HUNTER_EXPIRED_TURNS": 0,
-	"HUNTER_DECOYS_PER_HIT": 1,
+	"HUNTER_DECOYS_PER_ARRIVAL": 1,
 	# anomalies.md
 	"GHOST_SIGNAL_WEIGHT": 0.5,
 	"SPY_PROBE_WEIGHT": 0.4,
@@ -159,6 +158,12 @@ const EXPECTED_NUMBERS := {
 	"SPECTRUM_NOISE_DISTANCE_DIVISOR": 10,
 	"SPECTRUM_BAND_MIN": 5,
 	"SPECTRUM_BAND_MAX": 100,
+	# music.md
+	"DEFAULT_MUSIC_VOLUME": 55,
+	"MUSIC_VOLUME_MIN": 0,
+	"MUSIC_VOLUME_MAX": 100,
+	# title_screen.md
+	"TITLE_SCOPE_SECONDS": 8,
 }
 
 const EXPECTED_TREE := [
@@ -169,13 +174,13 @@ const EXPECTED_TREE := [
 	},
 	{
 		"category": &"WEAPONS", "group": &"QUANTUM_SPY", "id": &"ADVANCED", "name": "Advanced",
-		"price": 150, "prerequisite": &"BASIC", "effectiveness_bonus": 10, "detection_multiplier": 0.9,
-		"tooltip": "Enhanced quantum arrays: +10% effectiveness, −10% detection on use, sharper intel.",
+		"price": 150, "prerequisite": &"BASIC", "effectiveness_bonus": 10,
+		"tooltip": "Enhanced quantum arrays: +10% effectiveness, sharper intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"QUANTUM_SPY", "id": &"SINGULARITY", "name": "Singularity",
-		"price": 400, "prerequisite": &"ADVANCED", "effectiveness_bonus": 20, "detection_multiplier": 0.8,
-		"tooltip": "Singularity emitters: +20% effectiveness (stacks), −20% detection, elite suppression.",
+		"price": 400, "prerequisite": &"ADVANCED", "effectiveness_bonus": 20,
+		"tooltip": "Singularity emitters: +20% effectiveness (stacks), elite suppression.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"LOGISTICS", "name": "Logistics",
@@ -184,13 +189,13 @@ const EXPECTED_TREE := [
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"CLOAKED", "name": "Cloaked",
-		"price": 100, "prerequisite": &"BASIC", "effectiveness_bonus": 8, "detection_multiplier": 0.75,
-		"tooltip": "Masked probes: +8% effectiveness, −25% detection, improved survey intel.",
+		"price": 100, "prerequisite": &"BASIC", "effectiveness_bonus": 8,
+		"tooltip": "Masked probes: +8% effectiveness, improved survey intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"PHANTOM", "name": "Phantom",
-		"price": 300, "prerequisite": &"CLOAKED", "effectiveness_bonus": 15, "detection_multiplier": 0.5,
-		"tooltip": "Phantom profile: +15% effectiveness (stacks), −50% detection, deep recon intel.",
+		"price": 300, "prerequisite": &"CLOAKED", "effectiveness_bonus": 15,
+		"tooltip": "Phantom profile: +15% effectiveness (stacks), deep recon intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"RELATIVISTIC_STRIKE", "id": &"LOGISTICS", "name": "Logistics",
@@ -230,7 +235,7 @@ const EXPECTED_TREE := [
 	{
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"ADVANCED_DECOYS", "name": "Advanced Decoys",
 		"price": 250, "prerequisite": &"IMPROVED_CLOAKING",
-		"tooltip": "Unlocks construction of high-energy decoys that can absorb Hunter strikes.",
+		"tooltip": "Unlocks construction of high-energy decoys. A decoy saves you when a Hunter's time runs out.",
 	},
 	{
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"EMERGENCY_TELEPORT", "name": "Emergency Teleport",
@@ -276,6 +281,16 @@ func test_no_constant_is_unchecked() -> String:
 		var key := String(constant_name)
 		if not EXPECTED_NUMBERS.has(key) and not TREE_CONSTANTS.has(key):
 			return "%s is not checked by this test" % key
+	return ""
+
+
+# weapons.md T55
+func test_the_probe_costs_30_and_has_no_detection_numbers() -> String:
+	if BalanceScript.STEALTH_PROBE_BASE_COST != 30:
+		return "the base cost is %s" % BalanceScript.STEALTH_PROBE_BASE_COST
+	for removed in ["STEALTH_PROBE_DETECTION_CHANCE", "STEALTH_PROBE_DETECTION"]:
+		if _constants().has(removed):
+			return "%s is still defined" % removed
 	return ""
 
 

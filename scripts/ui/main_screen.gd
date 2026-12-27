@@ -5,11 +5,15 @@ extends MarginContainer
 ## holds no rules. The labels that a redraw sets hold neutral stand-ins in the
 ## scene, which the first redraw of the connected screen replaces.
 
+## Holds every region, and the margin around them.
+@onready var content: Container = %Content
+
 # Header
 @onready var turn_label: Label = %TurnLabel
 @onready var resources_label: Label = %ResourcesLabel
 @onready var threats_label: Label = %ThreatsLabel
 @onready var archive_label: Label = %ArchiveLabel
+@onready var field_manual_button: Button = %FieldManualButton
 
 # Meters
 @onready var detection_bar: ProgressBar = %DetectionMeter/Bar
@@ -64,6 +68,7 @@ extends MarginContainer
 @onready var game_over_title: Label = %GameOverTitle
 @onready var game_over_text: Label = %GameOverText
 @onready var new_game_button: Button = %NewGameButton
+@onready var main_menu_button: Button = %MainMenuButton
 
 
 ## The detail label of one of the action or security buttons.

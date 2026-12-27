@@ -35,6 +35,10 @@ const WINDOW_WIDTH := 1920
 const WINDOW_HEIGHT := 1080
 const MIN_WINDOW_WIDTH := 1280
 const MIN_WINDOW_HEIGHT := 720
+const DEFAULT_MUSIC_VOLUME := 55  # In percent, like the next two.
+const MUSIC_VOLUME_MIN := 0
+const MUSIC_VOLUME_MAX := 100
+const TITLE_SCOPE_SECONDS := 8  # How long the title screen shows each modulation.
 
 # --- Turn and endings (turn_and_endings.md) ---
 
@@ -43,7 +47,6 @@ const INITIAL_UNIVERSE_STABILITY := 100
 const INCOME_MESSAGE_FIRST_TURNS := 2  # Logged up to and including this turn,
 const INCOME_MESSAGE_INTERVAL := 10  # then on every multiple of this.
 const VICTORY_THREATS := 0  # At or below.
-const EXHAUSTED_RESOURCES := 0.0  # Below, not at.
 const COLLAPSE_UNIVERSE_STABILITY := 0  # At or below.
 
 # --- Signals (signals.md) ---
@@ -81,8 +84,8 @@ const INACTION_THREATS_ADDED := 1
 
 # --- Weapons and reconnaissance (weapons.md, reconnaissance.md) ---
 
-const STEALTH_PROBE_BASE_COST := 60
-const QUANTUM_SPY_BASE_COST := 102
+const STEALTH_PROBE_BASE_COST := 30
+const QUANTUM_SPY_BASE_COST := 51
 const RELATIVISTIC_STRIKE_BASE_COST := 40
 const DIMENSIONAL_COLLAPSE_BASE_COST := 200
 const WEAPON_COST_DISTANCE_DIVISOR := 50.0
@@ -107,11 +110,9 @@ const COLLAPSE_STABILITY_DAMAGE_FLOOR := 1
 const WEAPON_DETECTION_POWERFUL := 30
 const WEAPON_DETECTION_CHANCE := 0.3
 const WEAPON_DETECTION_NORMAL := 10
-const STEALTH_PROBE_DETECTION_CHANCE := 0.4
-const STEALTH_PROBE_DETECTION := 8
 const IMPROVED_CLOAKING_DETECTION_MULTIPLIER := 0.9
 const STRIKE_HARMLESS_STABILITY_LOSS := 5
-const FAILURE_THREAT_DETECTION := 20  # FAILED_ACTION_THREAT_DETECTION in reconnaissance.md.
+const FAILURE_THREAT_DETECTION := 20  # After a first miss of a strike.
 const DESPERATION_FAILURE_DETECTION := 25
 const FAILURE_WAIT_THREAT_CHANCE := 0.55
 const FAILURE_WAIT_CIV_CHANCE := 0.35
@@ -129,6 +130,8 @@ const SCRAMBLER_PENALTY_REDUCTION := 0.5  # Per level.
 const STABILITY_DECAY_MIN := 1
 const STABILITY_DECAY_MAX := 3
 const STABILITY_DECAY_FIRST_TURN := 2
+const SECRET_POLICE_DECAY_MIN := 0  # The decay while the secret police are active.
+const SECRET_POLICE_DECAY_MAX := 1
 const SCRAMBLER_COST := 75
 const MAX_SCRAMBLER_LEVEL := 3
 const SECRET_POLICE_COST := 150
@@ -146,7 +149,7 @@ const EMERGENCY_TELEPORT_STABILITY_COST := 20
 
 const HUNTER_COUNTDOWN_STEP := 1
 const HUNTER_EXPIRED_TURNS := 0  # Out of time at or below this.
-const HUNTER_DECOYS_PER_HIT := 1
+const HUNTER_DECOYS_PER_ARRIVAL := 1  # Spent when a Hunter's time runs out.
 
 # --- Anomalies (anomalies.md) ---
 
@@ -217,14 +220,14 @@ const UPGRADE_TREE := [
 	{
 		"category": &"WEAPONS", "group": &"QUANTUM_SPY", "id": &"ADVANCED",
 		"name": "Advanced", "price": 150,
-		"prerequisite": &"BASIC", "effectiveness_bonus": 10, "detection_multiplier": 0.9,
-		"tooltip": "Enhanced quantum arrays: +10% effectiveness, −10% detection on use, sharper intel.",
+		"prerequisite": &"BASIC", "effectiveness_bonus": 10,
+		"tooltip": "Enhanced quantum arrays: +10% effectiveness, sharper intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"QUANTUM_SPY", "id": &"SINGULARITY",
 		"name": "Singularity", "price": 400,
-		"prerequisite": &"ADVANCED", "effectiveness_bonus": 20, "detection_multiplier": 0.8,
-		"tooltip": "Singularity emitters: +20% effectiveness (stacks), −20% detection, elite suppression.",
+		"prerequisite": &"ADVANCED", "effectiveness_bonus": 20,
+		"tooltip": "Singularity emitters: +20% effectiveness (stacks), elite suppression.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"LOGISTICS",
@@ -235,14 +238,14 @@ const UPGRADE_TREE := [
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"CLOAKED",
 		"name": "Cloaked", "price": 100,
-		"prerequisite": &"BASIC", "effectiveness_bonus": 8, "detection_multiplier": 0.75,
-		"tooltip": "Masked probes: +8% effectiveness, −25% detection, improved survey intel.",
+		"prerequisite": &"BASIC", "effectiveness_bonus": 8,
+		"tooltip": "Masked probes: +8% effectiveness, improved survey intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"PHANTOM",
 		"name": "Phantom", "price": 300,
-		"prerequisite": &"CLOAKED", "effectiveness_bonus": 15, "detection_multiplier": 0.5,
-		"tooltip": "Phantom profile: +15% effectiveness (stacks), −50% detection, deep recon intel.",
+		"prerequisite": &"CLOAKED", "effectiveness_bonus": 15,
+		"tooltip": "Phantom profile: +15% effectiveness (stacks), deep recon intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"RELATIVISTIC_STRIKE", "id": &"LOGISTICS",
@@ -290,7 +293,7 @@ const UPGRADE_TREE := [
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"ADVANCED_DECOYS",
 		"name": "Advanced Decoys", "price": 250,
 		"prerequisite": &"IMPROVED_CLOAKING",
-		"tooltip": "Unlocks construction of high-energy decoys that can absorb Hunter strikes.",
+		"tooltip": "Unlocks construction of high-energy decoys. A decoy saves you when a Hunter's time runs out.",
 	},
 	{
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"EMERGENCY_TELEPORT",

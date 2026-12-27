@@ -3,7 +3,7 @@ extends RefCounted
 ## T-numbers these are. The numbers and texts are written out here on purpose, so that
 ## a wrong constant is noticed.
 ## In other files: T1 and T37 in test_balance.gd; T5, T6 and T14 in test_turn.gd;
-## T21 to T24 in test_weapon_math.gd; T28 in test_reconnaissance.gd.
+## T21 to T24 in test_weapon_math.gd.
 ## T43 to T55 answer on the frequency analyzer, always through the game's own action.
 
 const STRIKE_LOGISTICS := [&"RELATIVISTIC_STRIKE", &"LOGISTICS"]
@@ -15,10 +15,13 @@ const PROBE_LOGISTICS := [&"STEALTH_PROBE", &"LOGISTICS"]
 const COLLAPSE_LOGISTICS := [&"DIMENSIONAL_COLLAPSE", &"LOGISTICS"]
 const VOID := [&"DIMENSIONAL_COLLAPSE", &"VOID"]
 const CLOAKED := [&"STEALTH_PROBE", &"CLOAKED"]
+const PHANTOM := [&"STEALTH_PROBE", &"PHANTOM"]
 const CLOAKING := [&"CORE_SYSTEMS", &"IMPROVED_CLOAKING"]
 const DECOYS := [&"CORE_SYSTEMS", &"ADVANCED_DECOYS"]
 const TELEPORT := [&"CORE_SYSTEMS", &"EMERGENCY_TELEPORT"]
 const GHOST := [&"UNIQUE_SIGNALS", &"DECODE_GHOST_SIGNAL"]
+
+const Helpers := preload("res://tests/helpers.gd")
 
 const WEAPONS := [&"QUANTUM_SPY", &"STEALTH_PROBE", &"RELATIVISTIC_STRIKE", &"DIMENSIONAL_COLLAPSE"]
 const GROUPS := WEAPONS + [&"CORE_SYSTEMS", &"UNIQUE_SIGNALS"]
@@ -505,8 +508,122 @@ func test_reconnaissance_makes_no_progress() -> String:  # T15
 	Reconnaissance.use(state, &"STEALTH_PROBE", _rng())
 	return _first([
 		_same("refusal of the probe", refusal, &""),
-		_check(state, "after the probe", [660.0, STRIKE_LOGISTICS, 0, [], []]),
+		_check(state, "after the probe", [720.0, STRIKE_LOGISTICS, 0, [], []]),
 	])
+
+
+# --- What detection the upgrades leave alone ---
+
+## "Hostile" of reconnaissance.md, a threat at distance 50.
+func _hostile() -> SignalData:
+	var result := _signal()
+	result.phase = &"BLUE_SHIFT"
+	result.source = &"HABITABLE_PLANET"
+	result.signal_type = &"COMPLEX"
+	result.traits.assign([&"NATURALLY_STEALTHY", &"AGGRESSIVE"])
+	result.is_civilization = true
+	result.is_threat = true
+	return result
+
+
+func test_improved_cloaking_does_not_reduce_the_rise_of_a_failure() -> String:  # T28
+	var problems := []
+	var powerful := _hostile()
+	powerful.traits.clear()
+	powerful.is_powerful = true
+	for case in [
+		[&"RELATIVISTIC_STRIKE", _hostile(),
+				[{"randf": [0.0, 0.3]}, {"randi": [1, 100], "in": [91, 100]}]],
+		[&"DIMENSIONAL_COLLAPSE", powerful,
+				[{"randi": [5, 15], "in": [5, 15]}, {"randi": [1, 100], "in": [71, 100]}]],
+	]:
+		var state := _game(6, 850.0)
+		state.current_signal = case[1]
+		_own(state, [CLOAKING])
+		problems.append(_same("%s" % case[0],
+				Strikes.strike(state, case[0], Helpers.rng_for(case[2])), &"CHOICE_PENDING"))
+		problems.append(_same("detection after %s" % case[0], state.detection, 20.0))
+	return _first(problems)
+
+
+func test_the_spys_upgrades_say_nothing_of_detection() -> String:  # T60
+	var tooltips := {
+		&"LOGISTICS": "Streamlines entangled particle deployment. Reduces Quantum Spy resource cost by 18%.",
+		&"ADVANCED": "Enhanced quantum arrays: +10% effectiveness, sharper intel.",
+		&"SINGULARITY": "Singularity emitters: +20% effectiveness (stacks), elite suppression.",
+	}
+	var prices := {&"LOGISTICS": 95, &"ADVANCED": 150, &"SINGULARITY": 400}
+	var problems := []
+	var seen := []
+	for upgrade in Balance.UPGRADE_TREE:
+		if upgrade["group"] != &"QUANTUM_SPY":
+			continue
+		var id: StringName = upgrade["id"]
+		seen.append(id)
+		problems.append(_same("%s: has a detection multiplier" % id,
+				upgrade.has("detection_multiplier"), false))
+		problems.append(_same("%s: speaks of detection" % id, str(upgrade).containsn("detection"), false))
+		problems.append(_same("%s: tooltip" % id, upgrade["tooltip"], tooltips[id]))
+		problems.append(_same("%s: price" % id, upgrade["price"], prices[id]))
+	problems.append(_same("the upgrades", seen, [&"LOGISTICS", &"ADVANCED", &"SINGULARITY"]))
+	for ids in [[], [&"LOGISTICS"], [&"ADVANCED"], [&"LOGISTICS", &"ADVANCED"],
+			[&"ADVANCED", &"SINGULARITY"], [&"LOGISTICS", &"ADVANCED", &"SINGULARITY"]]:
+		var state := _game(6, 850.0)
+		_own(state, ids.map(func(id): return [&"QUANTUM_SPY", id]))
+		problems.append(_same("the multiplier with %s" % [ids],
+				WeaponMath.detection_multiplier(&"QUANTUM_SPY", state.owned_upgrades), 1.0))
+	return _first(problems)
+
+
+func test_no_upgrade_gives_the_probe_a_detection_increase() -> String:  # T56
+	var problems := []
+	var all_but_ghost := _all_upgrades().filter(func(upgrade): return upgrade != GHOST)
+	problems.append(_same("upgrades in the last set", all_but_ghost.size(), 15))
+	for upgrades in [[], [CLOAKING], [CLOAKED, PHANTOM], all_but_ghost]:
+		# Effectiveness is 30, or 53 with Cloaked and Phantom.
+		for case in [[[1, 30], &"SUCCEEDED"], [[54, 100], &"FAILED"]]:
+			var state := _game(6, 850.0)
+			state.detection = 20.0
+			state.internal_stability = 80
+			state.current_signal = _hostile()
+			state.current_signal.traits.clear()
+			state.current_signal.is_powerful = true
+			_own(state, upgrades)
+			Reconnaissance.use(state, &"STEALTH_PROBE",
+					Helpers.rng_for([{"randi": [1, 100], "in": case[0]}]))
+			var what := " with %s, hit roll %s" % [upgrades, case[0]]
+			problems.append(_same("state" + what, state.recon_states[&"STEALTH_PROBE"], case[1]))
+			problems.append(_same("detection" + what, state.detection, 20.0))
+	return _first(problems)
+
+
+func test_probe_upgrades_say_nothing_of_detection() -> String:  # T57
+	var problems := []
+	for upgrade in [PROBE_LOGISTICS, CLOAKED, PHANTOM]:
+		var data := Research.upgrade_data(upgrade)
+		problems.append_array([
+			_same("%s is in the tree" % [upgrade], data.is_empty(), false),
+			_same("%s has a detection_multiplier" % [upgrade], data.has("detection_multiplier"), false),
+			_same("%s mentions detection" % [upgrade], str(data).containsn("detection"), false),
+		])
+	problems.append_array([
+		_same("Cloaked", Research.upgrade_data(CLOAKED)["tooltip"],
+				"Masked probes: +8% effectiveness, improved survey intel."),
+		_same("Phantom", Research.upgrade_data(PHANTOM)["tooltip"],
+				"Phantom profile: +15% effectiveness (stacks), deep recon intel."),
+	])
+	for upgrades in [[], [CLOAKED], [CLOAKED, PHANTOM]]:
+		for more in [[], [PROBE_LOGISTICS]]:
+			var state := _game()
+			_own(state, upgrades + more)
+			problems.append(_same("multiplier with %s" % [upgrades + more],
+					WeaponMath.detection_multiplier(&"STEALTH_PROBE", state.owned_upgrades), 1.0))
+	return _first(problems)
+
+
+func test_advanced_decoys_tooltip_says_what_a_decoy_does() -> String:  # T58
+	return _same("tooltip", Research.upgrade_data(DECOYS)["tooltip"],
+			"Unlocks construction of high-energy decoys. A decoy saves you when a Hunter's time runs out.")
 
 
 func test_advance_without_research_changes_nothing() -> String:

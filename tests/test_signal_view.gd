@@ -28,9 +28,9 @@ const PROBE_BLOCKS := {
 }
 const SUGGESTION := "\nObserved traits: unknown — Quantum Spy recommended"
 const SPY_BLOCKS := {
-	"hostile": "── QUANTUM SPY INTEL ──\nThreat profile: HOSTILE indicators\nObserved traits: Naturally Stealthy, Aggressive",
-	"harmless": "── QUANTUM SPY INTEL ──\nThreat profile: no hostile indicators\nObserved traits: none observed",
-	"natural": "── QUANTUM SPY INTEL ──\nThreat profile: no hostile indicators\nObserved traits: Aggressive",
+	"hostile": "── QUANTUM SPY INTEL ──\nThreat profile: HOSTILE indicators\nObserved traits: Naturally Stealthy, Aggressive\nTech suppression: target suppressed — strikes on this signal add no detection",
+	"harmless": "── QUANTUM SPY INTEL ──\nThreat profile: no hostile indicators\nObserved traits: none observed\nTech suppression: target suppressed — strikes on this signal add no detection",
+	"natural": "── QUANTUM SPY INTEL ──\nThreat profile: no hostile indicators\nObserved traits: Aggressive\nTech suppression: target suppressed — strikes on this signal add no detection",
 }
 
 const VERIFIED_HEADING := "── DECIPHERED INTELLIGENCE ──"

@@ -1,5 +1,5 @@
 extends RefCounted
-## Reaches each of the six endings through the rules: an action or a turn, with the
+## Reaches each of the five endings through the rules: an action or a turn, with the
 ## next turn started where the rules start it (hub/specs/turn_and_endings.md R5, R6).
 ## T-numbers without a file name are those of turn_and_endings.md, "W" is weapons.md.
 ## Expected numbers and texts are literals copied from the specs.
@@ -7,6 +7,7 @@ extends RefCounted
 ## Each test resolves the action alone, checks the state, and only then passes the
 ## action's outcome to Turn.after_action. The same generator goes on into the turn.
 
+const GameScript := preload("res://scripts/sim/game.gd")
 const TurnScript := preload("res://scripts/sim/turn.gd")
 const StrikesScript := preload("res://scripts/sim/strikes.gd")
 const AnomaliesScript := preload("res://scripts/sim/anomalies.gd")
@@ -31,9 +32,6 @@ const ENDINGS := {
 	&"DETECTED": ["Detected", false,
 		"A superior civilization has fixed your coordinates. There is no second chance in the dark.",
 		"DISASTER! A powerful civilization has detected you!"],
-	&"RESOURCES_EXHAUSTED": ["Resources Exhausted", false,
-		"Your empire can no longer fund the watch. The silence you kept breaks.",
-		"GAME OVER! You have exhausted your resources."],
 	&"UNIVERSE_COLLAPSE": ["Universe Collapse", false,
 		"Too many dimensional wounds. Reality unraveled — everyone loses.",
 		"UNIVERSE COLLAPSE TRIGGERED! Your actions have doomed everyone."],
@@ -196,7 +194,7 @@ func _count(state: GameState, message: String) -> int:
 	return count
 
 
-# --- The six endings ---
+# --- The five endings ---
 
 # T16
 func test_mission_complete() -> String:
@@ -245,24 +243,6 @@ func test_detected_by_waiting_it_out() -> String:
 		_same(problems, label + ": detection", state.detection, 100.0)
 		_same(problems, label + ": resources", state.resources, 850.0)
 		_ended(problems, label, state, &"DETECTED", 12, rng)
-	return _result(problems)
-
-
-# T19. The resources are set directly, because ordinary play cannot reach this ending:
-# every purchase that cannot be afforded is refused, so resources never fall below 0.
-func test_resources_exhausted() -> String:
-	var problems := []
-	for seed_value in ANY_SEEDS:
-		for case in [[-7.5, -0.5, true], [-7.0, 0.0, false], [-8.0, -1.0, true]]:
-			var label := "seed %d, resources %s" % [seed_value, case[0]]
-			var state := _state(_natural(), {"resources": case[0]})
-			var rng := _rng(seed_value)
-			_next_turn(problems, label, state, &"NEXT_TURN", rng)
-			_same(problems, label + ": resources with the income", state.resources, case[1])
-			if case[2]:
-				_ended(problems, label, state, &"RESOURCES_EXHAUSTED", 13, rng)
-			else:
-				_same(problems, label + ": game over", state.game_over, false)
 	return _result(problems)
 
 
@@ -322,6 +302,76 @@ func test_a_new_path() -> String:
 ## The amounts are still those of _state.
 func _no_income(problems: Array, label: String, state: GameState) -> void:
 	_same(problems, label + ": resources", state.resources, 850.0)
+
+
+# --- Resources, which end nothing ---
+
+## The purchases of T19 (a): name, price, the call of Game, its arguments, and the fields
+## that must be set for only the price to stand in the way.
+const PURCHASES := [
+	["Relativistic Strike", 80.0, "use_weapon", [&"RELATIVISTIC_STRIKE"], {}],
+	["Dimensional Collapse", 400.0, "use_weapon", [&"DIMENSIONAL_COLLAPSE"], {}],
+	["Stealth Probe", 60.0, "use_weapon", [&"STEALTH_PROBE"], {}],
+	["Quantum Spy", 102.0, "use_weapon", [&"QUANTUM_SPY"], {}],
+	["Precision", 80.0, "queue_research", [[&"RELATIVISTIC_STRIKE", &"PRECISION"]], {}],
+	["scramblers", 75.0, "upgrade_scramblers", [], {}],
+	["secret police", 150.0, "establish_secret_police", [], {"secret_police_active": false}],
+	["retrieval team", 50.0, "deploy_retrieval_team", [], {}],
+	["decoy", 100.0, "build_decoy", [],
+		{"owned_upgrades": {[&"CORE_SYSTEMS", &"ADVANCED_DECOYS"]: true}}],
+]
+
+
+func _game(fields: Dictionary) -> Game:
+	var game := GameScript.new(_rng(1))
+	game.state = _state(_natural(), fields)
+	return game
+
+
+## Everything but the log, where a refusal may add a line, with the generator's state.
+func _all_but_the_log(game: Game) -> Dictionary:
+	var result := game.state.snapshot()
+	result.erase("log_entries")
+	result["rng.state"] = game.rng.state
+	return result
+
+
+# T19 (a)
+func test_t19_each_purchase_is_refused_just_below_its_price() -> String:
+	var problems := []
+	for purchase in PURCHASES:
+		var label: String = purchase[0]
+		var price: float = purchase[1]
+		var game := _game(purchase[4].merged({"resources": price - 0.01}))
+		var before := _all_but_the_log(game)
+		_same(problems, label + ": outcome", game.callv(purchase[2], purchase[3]), &"PLAYER_ACTS")
+		_same(problems, label + ": resources", game.state.resources, price - 0.01)
+		_not_over(problems, label, game.state)
+		# So nothing was bought either.
+		_same(problems, label + ": the state", _all_but_the_log(game), before)
+
+		# With the price in hand it is accepted, so only the price stood in the way.
+		game = _game(purchase[4].merged({"resources": price}))
+		before = _all_but_the_log(game)
+		game.callv(purchase[2], purchase[3])
+		if _all_but_the_log(game) == before:
+			problems.append(label + ": refused with the price in hand")
+	return _result(problems)
+
+
+# T19 (b)
+func test_t19_the_emergency_collapse_is_refused_just_below_its_price() -> String:
+	var problems := []
+	var game := _game({
+		"resources": 399.99, "failure_choice_pending": true, "failed_weapon": RELATIVISTIC,
+	})
+	var before := _all_but_the_log(game)
+	_same(problems, "outcome", game.choose_after_failure(&"EMERGENCY_COLLAPSE"), &"CHOICE_PENDING")
+	_same(problems, "resources", game.state.resources, 399.99)
+	_same(problems, "choice pending", game.state.failure_choice_pending, true)
+	_not_over(problems, "collapse", game.state)
+	_same(problems, "the state", _all_but_the_log(game), before)
+	return _result(problems)
 
 
 # --- Limits, and two results at once ---

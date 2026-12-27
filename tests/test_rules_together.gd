@@ -1,7 +1,7 @@
 extends RefCounted
 ## Checks the cases that need two or more rule areas and a real next turn: strikes,
 ## reconnaissance, Hunters, the emergency teleport and the turn together. The specs
-## are reconnaissance.md (R), hunters.md (H), internal_security.md (S) and
+## are reconnaissance.md (R), weapons.md (W), hunters.md (H), internal_security.md (S) and
 ## turn_and_endings.md (E), all in hub/specs/; T-numbers are those specs' tests.
 ## Expected numbers and texts are literals copied from the specs.
 ##
@@ -46,12 +46,14 @@ const ANOMALY_LINES := {
 
 const CONFIRM := "Intel confirm: Threat profile: HOSTILE indicators"
 const TRAITS := "Observed traits: Naturally Stealthy, Aggressive"
-const RECON_FAILURE := "Failure! Stealth probe returned no usable intelligence."
+const RECON_FAILURE := "Failure! Quantum spy device returned no usable intelligence."
+const PROBE_FAILURE := "Failure! Stealth probe returned no usable intelligence."
 const RECON_USED := "Stealth probe has already been used on this signal."
 const FROM_HUNTER := {
 	PROBE: "Stealth probe returned nothing from the Hunter.",
 	SPY: "Quantum spy device returned nothing from the Hunter.",
 }
+const RECON_USED_SPY := "Quantum spy device has already been used on this signal."
 const FOUND_NOTHING := "Retrieval team found nothing of value."
 const NO_ACTION := "No action taken. Signal logged to archive."
 const ESCALATED := "Inaction has allowed a latent threat to escalate!"
@@ -59,6 +61,9 @@ const CANNOT_IGNORE := "You cannot ignore a Hunter! It continues its approach."
 const SALVAGED := "Salvage from confirmed civilization: +28 resources."
 const NEUTRALIZED := "Strike confirmed technosignature. Relativistic strike neutralized a hostile civilization."
 const NATURAL_SOURCE := "Action completed. No technosignature confirmed — likely natural source."
+const COLLAPSE_SALVAGED := "Salvage from confirmed civilization: +45 resources."
+const COLLAPSE_NEUTRALIZED := "Strike confirmed technosignature. Dimensional collapse neutralized a hostile civilization."
+const MISMATCH := "Decipher mismatch — spectrogram does not fit that class. +10 detection."
 const MISSED := "Failure! Relativistic strike did not neutralize the signal."
 const DECISION := "Command demands a decision: authorize emergency dimensional collapse or hold position and wait it out."
 const INSUFFICIENT := "Insufficient resources for emergency dimensional collapse."
@@ -90,10 +95,17 @@ const PROBE_INTEL := {
 	"suggestion": "unknown — Quantum Spy recommended",
 }
 
+## The spy's intel on the same signal.
+const SPY_INTEL := {
+	"heading": "── QUANTUM SPY INTEL ──",
+	"is_threat": true,
+	"threat_profile": "HOSTILE indicators",
+	"traits": "Naturally Stealthy, Aggressive",
+	"suppression": "target suppressed — strikes on this signal add no detection",
+}
+
 # Draws, for tests/helpers.gd.
-const RAISES := {"randf": [0.0, 0.3]}  # The detection roll of a weapon.
-const QUIET := {"randf": [0.3, 1.0]}
-const NO_PROBE_RISE := {"randf": [0.4, 1.0]}  # The probe's second detection roll.
+const QUIET := {"randf": [0.3, 1.0]}  # A strike's detection roll that adds nothing.
 const GOOD_HIT := {"randi": [1, 100], "in": [1, 10]}
 const BAD_HIT := {"randi": [1, 100], "in": [91, 100]}
 const TEN_DAMAGE := {"randi": [5, 15], "in": [10, 10]}
@@ -362,6 +374,14 @@ func _find_turn(set_up: Callable, wanted: Callable) -> Dictionary:
 	return {}
 
 
+## Checks internal stability after a turn with the secret police active, whose decay
+## takes 0 or 1 from what it was before.
+func _decayed(problems: Array, label: String, state: GameState, before: int) -> void:
+	if not state.internal_stability in [before, before - 1]:
+		_problem(problems, "%s: internal_stability is %d, expected %d or %d" \
+				% [label, state.internal_stability, before, before - 1])
+
+
 ## Checks that the game was lost by detection on the turn, word for word.
 func _detected(problems: Array, label: String, state: GameState, turn: int) -> void:
 	_fields(problems, label, state, {
@@ -379,30 +399,34 @@ func _report(problems: Array) -> String:
 
 # --- Steps shared by several tests ---
 
-## A probe on "Hostile" that succeeds and raises nothing (WIN-0).
+## A probe on "Hostile" that succeeds (HIT).
 func _probe_hostile(problems: Array, state: GameState) -> void:
 	var states := state.recon_states.duplicate()
 	states[PROBE] = &"SUCCEEDED"
-	_resolve(problems, "probe", state, _use(PROBE), [QUIET, NO_PROBE_RISE, GOOD_HIT], &"PLAYER_ACTS",
-			{"resources": state.resources - 120, "recon_states": states, "archive": _catalogued(state)},
+	_resolve(problems, "probe", state, _use(PROBE), [GOOD_HIT], &"PLAYER_ACTS",
+			{"resources": state.resources - 60, "recon_states": states, "archive": _catalogued(state)},
 			[CONFIRM])
 
 
-## The same for the spy, or with a rise of 10 (WIN-10).
-func _spy_hostile(problems: Array, state: GameState, detection_roll := QUIET) -> void:
+## The same for the spy, which suppresses the target.
+func _spy_hostile(problems: Array, state: GameState) -> void:
 	var states := state.recon_states.duplicate()
 	states[SPY] = &"SUCCEEDED"
-	var rise := 10.0 if detection_roll == RAISES else 0.0
-	_resolve(problems, "spy", state, _use(SPY), [detection_roll, GOOD_HIT], &"PLAYER_ACTS", {
-		"resources": state.resources - 204, "recon_states": states, "archive": _catalogued(state),
-		"detection": minf(state.detection + rise, 100.0),
+	_resolve(problems, "spy", state, _use(SPY), [GOOD_HIT], &"PLAYER_ACTS", {
+		"resources": state.resources - 102, "recon_states": states, "archive": _catalogued(state),
 	}, [CONFIRM, TRAITS])
+	_same(problems, "suppressed after the spy", _is_suppressed(state), true)
 
 
-## A Relativistic Strike that destroys "Hostile".
-func _destroy_hostile(problems: Array, state: GameState) -> StringName:
-	return _resolve(problems, "strike", state, _strike(RELATIVISTIC), [
-		QUIET, {"randi": [1, 100], "in": [1, 90]},
+func _is_suppressed(state: GameState) -> bool:
+	return Reconnaissance.is_suppressed(state, state.current_signal)
+
+
+## A Relativistic Strike that destroys "Hostile". It makes no detection roll if a spy has
+## suppressed the target.
+func _destroy_hostile(problems: Array, state: GameState, suppressed := false) -> StringName:
+	return _resolve(problems, "strike", state, _strike(RELATIVISTIC), ([] if suppressed else [QUIET]) + [
+		{"randi": [1, 100], "in": [1, 90]},
 		{"randi": [28, 50], "in": [28, 28]},
 	], &"NEXT_TURN", {
 		"resources": state.resources - 80 + 28,
@@ -419,21 +443,16 @@ func _miss(problems: Array, state: GameState, draws: Array, cost := 80.0) -> voi
 	}, [MISSED, DECISION])
 
 
-## A strike without upgrades that hits the set Hunter with a roll of 1. A decoy, if
-## there is one, is used up. Every other field must stay: no salvage, no confirmed
-## strike, no change of the threats or of internal stability.
+## A strike without upgrades that hits the set Hunter with a roll of 1. Every other
+## field must stay: no decoy spent, no salvage, no confirmed strike, no change of the
+## threats or of internal stability.
 func _hit_hunter(problems: Array, state: GameState, weapon: StringName) -> StringName:
 	var changes := {
 		"resources": state.resources - (80 if weapon == RELATIVISTIC else 400),
 		"detection": minf(state.detection + 30, 100.0), "archive": _catalogued(state),
-	}
+	}.merged(NO_HUNTER)
 	var draws := [_roll(1)]
 	var lines := [DESTROYED]
-	if state.decoys > 0:
-		changes["decoys"] = state.decoys - 1
-		lines = [DECOY_LOST]
-	else:
-		changes.merge(NO_HUNTER)
 	if weapon == DIMENSIONAL:
 		changes["universe_stability"] = state.universe_stability - 10
 		draws.push_front(TEN_DAMAGE)
@@ -463,14 +482,14 @@ func test_strike_after_a_probe() -> String:
 		var target := state.current_signal
 		_probe_hostile(problems, state)
 		_fields(problems, "after the probe", state, {
-			"turn": 6, "resources": 730,
+			"turn": 6, "resources": 790,
 			"research_progress": 1, "current_estimate": &"ELEVATED",
 		})
 		var outcome := _destroy_hostile(problems, state)
 		_same(problems, "turn after the strike", state.turn, 6)
 		_follow(state, outcome, _rng(seed_value))
 		_fields(problems, "next turn", state, {
-			"turn": 7, "resources": 685,
+			"turn": 7, "resources": 745,
 			"research_progress": 2, "threats_remaining": 9, "detection": 10,
 			"recon_states": UNUSED, "game_over": false,
 		})
@@ -490,7 +509,7 @@ func test_no_action_after_a_probe() -> String:
 				[{"randf": case[0]}], &"NEXT_TURN", {"threats_remaining": case[1]}, case[2])
 		_follow(state, outcome, _rng(1))
 		_fields(problems, "next turn", state, {
-			"turn": 7, "resources": 737,
+			"turn": 7, "resources": 797,
 			"threats_remaining": case[1], "detection": 10, "game_over": false,
 		})
 		_same(problems, "a new signal", state.current_signal != target, true)
@@ -501,6 +520,7 @@ func _has_no_intel(problems: Array, label: String, state: GameState) -> void:
 	_same(problems, "%s: recon states" % label, state.recon_states, UNUSED)
 	_same(problems, "%s: probe block" % label, Reconnaissance.probe_block(state), {})
 	_same(problems, "%s: spy block" % label, Reconnaissance.spy_block(state), {})
+	_same(problems, "%s: suppressed" % label, _is_suppressed(state), false)
 
 
 ## "Hostile" with the intel of both weapons.
@@ -526,9 +546,9 @@ func test_intel_is_cleared_however_the_turn_ends() -> String:
 				"no action":
 					_follow(state, Archive.take_no_action(state, rng), rng)
 				"strike":
-					_follow(state, _destroy_hostile(problems, state), rng)
+					_follow(state, _destroy_hostile(problems, state, true), rng)
 				"Wait It Out":
-					_miss(problems, state, [QUIET, BAD_HIT])
+					_miss(problems, state, [BAD_HIT])
 					_same(problems, "the probe block stays while the choice is pending",
 							Reconnaissance.probe_block(state).is_empty(), false)
 					_same(problems, "the spy block stays while the choice is pending",
@@ -573,7 +593,7 @@ func test_intel_stays_through_a_missed_strike() -> String:
 	_same(problems, "block after the probe", Reconnaissance.probe_block(state), PROBE_INTEL)
 	_resolve(problems, "retrieval team", state,
 			func(on, rng): return InternalSecurity.deploy_retrieval_team(on, rng),
-			[{"randf": [0.6, 1.0]}], &"PLAYER_ACTS", {"resources": 680}, [FOUND_NOTHING])
+			[{"randf": [0.6, 1.0]}], &"PLAYER_ACTS", {"resources": 740}, [FOUND_NOTHING])
 	_same(problems, "block after the retrieval team", Reconnaissance.probe_block(state), PROBE_INTEL)
 	Research.queue_research(state, PROBE_LOGISTICS)
 	_note(state)
@@ -583,7 +603,7 @@ func test_intel_stays_through_a_missed_strike() -> String:
 	_same(problems, "block after the refusal", Reconnaissance.probe_block(state), PROBE_INTEL)
 	_miss(problems, state, [QUIET, BAD_HIT])
 	_fields(problems, "after the miss", state, {
-		"turn": 6, "resources": 515, "detection": 30, "failure_choice_pending": true,
+		"turn": 6, "resources": 575, "detection": 30, "failure_choice_pending": true,
 	})
 	_same(problems, "block after the miss", Reconnaissance.probe_block(state), PROBE_INTEL)
 	return _report(problems)
@@ -597,18 +617,18 @@ func test_a_hunter_can_be_probed_again_on_its_next_turn() -> String:
 		var hunter := _hunter()
 		_set_hunter(state, hunter, 5)
 		_resolve(problems, "probe", state, _use(PROBE), [], &"PLAYER_ACTS", {
-			"resources": 730, "recon_states": {PROBE: &"FAILED", SPY: &"UNUSED"},
+			"resources": 790, "recon_states": {PROBE: &"FAILED", SPY: &"UNUSED"},
 			"archive": {[&"NEUTRAL", &"GAS_GIANT", &"SIMPLE"]: true},
 		}, [FROM_HUNTER[PROBE]])
 		_resolve(problems, "spy", state, _use(SPY), [], &"PLAYER_ACTS", {
-			"resources": 526, "recon_states": {PROBE: &"FAILED", SPY: &"FAILED"},
+			"resources": 688, "recon_states": {PROBE: &"FAILED", SPY: &"FAILED"},
 		}, [FROM_HUNTER[SPY]])
 		_refused(problems, "second probe", state, _use(PROBE), RECON_USED)
 		var rng := _rng(seed_value)
 		_follow(state, Archive.take_no_action(state, rng), rng)
 		_same(problems, "last line of turn 6", _lines(state, 6).back(), CANNOT_IGNORE)
 		_fields(problems, "next turn", state, {
-			"turn": 7, "resources": 533, "detection": 60, "decoys": 1, "hunter_active": true,
+			"turn": 7, "resources": 695, "detection": 60, "decoys": 1, "hunter_active": true,
 			"hunter_turns_remaining": 4,
 		})
 		_same(problems, "the same Hunter", [state.current_signal, state.hunter_signal] == [hunter, hunter], true)
@@ -617,21 +637,129 @@ func test_a_hunter_can_be_probed_again_on_its_next_turn() -> String:
 	return _report(problems)
 
 
-# R T24, into the next turn
-func test_detection_100_by_a_probe_ends_the_game_on_the_next_turn() -> String:
+# R T24, into the next turn. Detection is set directly to 100: neither weapon can take it
+# there, and after a missed strike, which can, both weapons are refused.
+func test_reconnaissance_at_detection_100_ends_the_game_on_the_next_turn() -> String:
 	var problems := []
 	for seed_value in range(1, ANY_SEEDS + 1):
-		var state := _recon_state({"detection": 95.0})
-		_resolve(problems, "probe", state, _use(PROBE),
-				[RAISES, {"randi": [1, 100], "in": [86, 100]}], &"PLAYER_ACTS", {
-			"resources": 730, "detection": 100, "archive": _catalogued(state),
-			"recon_states": {PROBE: &"FAILED", SPY: &"UNUSED"},
-		}, [RECON_FAILURE])
-		_spy_hostile(problems, state, RAISES)
-		_fields(problems, "after the spy", state, {"detection": 100, "game_over": false, "turn": 6})
-		var rng := _rng(seed_value)
-		_follow(state, Archive.take_no_action(state, rng), rng)
-		_detected(problems, "after no action", state, 7)
+		for use in ["probe hits", "probe misses", "spy hits", "spy misses"]:
+			var state := _recon_state({"detection": 100.0})
+			match use:
+				"probe hits":
+					_probe_hostile(problems, state)
+				"spy hits":
+					_spy_hostile(problems, state)
+				_:
+					var weapon := PROBE if use == "probe misses" else SPY
+					var states := UNUSED.duplicate()
+					states[weapon] = &"FAILED"
+					_resolve(problems, use, state, _use(weapon), [{"randi": [1, 100], "in": [86, 100]}],
+							&"PLAYER_ACTS", {
+						"resources": 790 if weapon == PROBE else 748, "archive": _catalogued(state),
+						"recon_states": states,
+					}, [PROBE_FAILURE if weapon == PROBE else RECON_FAILURE])
+			_fields(problems, use, state, {"detection": 100, "game_over": false, "turn": 6})
+			var rng := _rng(seed_value)
+			_follow(state, Archive.take_no_action(state, rng), rng)
+			_detected(problems, "%s, then no action" % use, state, 7)
+	return _report(problems)
+
+
+# --- Suppression, from a spy to the next signal ---
+
+# R T43. For the teleport the spy's state is set directly, as in play a spy never succeeds
+# while a Hunter is active.
+func test_suppression_ends_with_the_signal() -> String:
+	var problems := []
+	for seed_value in range(1, ANY_SEEDS + 1):
+		for way in ["no action", "New Game", "teleport"]:
+			var state := _security_state() if way == "teleport" else _recon_state()
+			var rng := _rng(seed_value)
+			if way == "teleport":
+				state.recon_states[SPY] = &"SUCCEEDED"
+				_follow(state, _escape(problems, state), rng)
+			else:
+				_spy_hostile(problems, state)
+				if way == "no action":
+					_follow(state, Archive.take_no_action(state, rng), rng)
+				else:
+					Turn.new_game(state, rng)
+					_note(state)
+			_same(problems, "%s: turn" % way, state.turn, 1 if way == "New Game" else 7)
+			_has_no_intel(problems, way, state)
+	return _report(problems)
+
+
+# R T44
+func test_suppression_lasts_while_the_signal_stays() -> String:
+	var problems := []
+	var state := _recon_state()
+	var still := func(after: String) -> void:
+		_same(problems, "suppressed after %s" % after, _is_suppressed(state), true)
+		_same(problems, "spy block after %s" % after, Reconnaissance.spy_block(state), SPY_INTEL)
+	_spy_hostile(problems, state)
+	still.call("the spy")
+	_probe_hostile(problems, state)
+	still.call("the probe")
+	_refused(problems, "second spy", state, _use(SPY), RECON_USED_SPY)
+	still.call("the second spy")
+	_resolve(problems, "retrieval team", state,
+			func(on, rng): return InternalSecurity.deploy_retrieval_team(on, rng),
+			[{"randf": [0.6, 1.0]}], &"PLAYER_ACTS",
+			{"resources": 638}, [FOUND_NOTHING])
+	still.call("the retrieval team")
+	Research.queue_research(state, PROBE_LOGISTICS)
+	_note(state)
+	_same(problems, "research in progress", state.current_research, PROBE_LOGISTICS)
+	still.call("the research")
+	_resolve(problems, "wrong answer", state,
+			func(on, _rng_unused): return Analyzer.submit_answer(on, &"SIMPLE"), [], &"PLAYER_ACTS",
+			{"detection": 20, "analyzer_attempts_left": 1}, [MISMATCH])
+	still.call("the wrong answer")
+	_miss(problems, state, [BAD_HIT])
+	still.call("the miss")
+	state.resources = 0.0
+	_refused(problems, "emergency collapse", state, _after_miss(EMERGENCY), INSUFFICIENT, &"CHOICE_PENDING")
+	still.call("the refused collapse")
+	return _report(problems)
+
+
+# W T76
+func test_a_strike_on_the_next_signal_adds_detection_again() -> String:
+	var problems := []
+	for seed_value in range(1, 6):
+		for way in ["no action", "New Game", "teleport"]:
+			var state := _recon_state()
+			var rng := _rng(seed_value)
+			match way:
+				"no action":
+					_spy_hostile(problems, state)
+					_follow(state, Archive.take_no_action(state, rng), rng)
+				"New Game":
+					_spy_hostile(problems, state)
+					Turn.new_game(state, rng)
+				"teleport":
+					state = _security_state({"failure_choice_pending": true, "failed_weapon": RELATIVISTIC})
+					state.recon_states[SPY] = &"SUCCEEDED"
+					_follow(state, _escape(problems, state), rng)
+			var target := _target("hostile")
+			target.is_powerful = true
+			_with(state, {"current_signal": target, "active_event": null, "resources": 850.0,
+					"detection": 10.0}.merged(NO_HUNTER))
+			var hit := {
+				"detection": 40, "threats_remaining": state.threats_remaining - 1,
+				"confirmed_strikes": state.confirmed_strikes + 1, "archive": _catalogued(state),
+			}
+			if way == "teleport":
+				_resolve(problems, way, state, _after_miss(EMERGENCY), [
+					TEN_DAMAGE, {"randi": [1, 100], "in": [1, 70]}, {"randi": [45, 75], "in": [45, 45]},
+				], &"NEXT_TURN", hit.merged({"resources": 495,
+					"universe_stability": state.universe_stability - 10}).merged(NOT_PENDING),
+						[AUTHORIZED, DAMAGED, COLLAPSE_SALVAGED, COLLAPSE_NEUTRALIZED])
+			else:
+				_resolve(problems, way, state, _strike(RELATIVISTIC), [
+					{"randi": [1, 100], "in": [1, 60]}, {"randi": [28, 50], "in": [28, 28]},
+				], &"NEXT_TURN", hit.merged({"resources": 798}), [SALVAGED, NEUTRALIZED])
 	return _report(problems)
 
 
@@ -708,38 +836,42 @@ func test_a_destroyed_hunter_is_replaced_by_a_new_signal() -> String:
 			var state: GameState = found["state"]
 			_fields(problems, "after %s" % weapon, state, {
 				"turn": 13, "resources": 4927 if weapon == RELATIVISTIC else 4607, "detection": 90,
-				"internal_stability": 80, "threats_remaining": 10,
+				"threats_remaining": 10,
 				"confirmed_strikes": 0, "hunter_signal": null, "game_over": false,
 			})
+			_decayed(problems, "after %s" % weapon, state, 80)
 			_same(problems, "a new signal", state.current_signal != found["old"], true)
 			_same(problems, "a Hunter is on the scope", state.current_signal.is_hunter, false)
 	return _report(problems)
 
 
-# H T23. A decoy absorbs a Hunter, which is still there on the next turn. The turn makes
-# no roll, so the seed does not matter.
-func test_a_decoy_absorbs_a_hunter_that_then_stays() -> String:
+# H T23
+func test_a_hit_destroys_a_hunter_although_there_is_a_decoy() -> String:
 	var problems := []
 	for weapon in STRIKES:
-		var state := _hunted_state({"decoys": 1})
-		var hunter := state.hunter_signal
-		var outcome := _hit_hunter(problems, state, weapon)
-		_fields(problems, "after %s" % weapon, state, {
-			"turn": 12, "decoys": 0, "detection": 90, "hunter_active": true, "hunter_turns_remaining": 5,
-			"threats_remaining": 10, "confirmed_strikes": 0,
-		})
-		_follow(state, outcome, _rng(1))
+		var found := _find_turn(func() -> GameState:
+			var state := _hunted_state({"decoys": 1})
+			_hit_hunter(problems, state, weapon)
+			_fields(problems, "after %s" % weapon, state, {
+				"turn": 12, "decoys": 1, "detection": 90, "hunter_active": false,
+				"threats_remaining": 10, "confirmed_strikes": 0,
+			})
+			return state, func(state: GameState) -> bool: return not state.hunter_active)
+		if found.is_empty():
+			return "no seed found for %s" % weapon
+		var state: GameState = found["state"]
 		_fields(problems, "the turn after %s" % weapon, state, {
-			"turn": 13, "decoys": 0, "detection": 90, "hunter_active": true, "hunter_turns_remaining": 4,
-			"threats_remaining": 10, "confirmed_strikes": 0,
-			"resources": 4927 if weapon == RELATIVISTIC else 4607, "game_over": false,
+			"turn": 13, "decoys": 1, "detection": 90, "hunter_signal": null, "threats_remaining": 10,
+			"confirmed_strikes": 0, "resources": 4927 if weapon == RELATIVISTIC else 4607,
+			"game_over": false,
 		})
-		_same(problems, "the same Hunter", [state.current_signal, state.hunter_signal] == [hunter, hunter], true)
-		_same(problems, "lines of turn 13", _lines(state, 13), [])
+		_same(problems, "something new is on the scope", state.current_signal != found["old"], true)
+		_same(problems, "a Hunter is on the scope", state.current_signal.is_hunter, false)
+		_same(problems, "the decoy's line", _lines(state, 13).has(DECOY_LOST), false)
 	return _report(problems)
 
 
-# H T27, after the miss of T26
+# H T26, and T27 after it
 func test_waiting_after_missing_a_hunter_costs_one_turn() -> String:
 	var problems := []
 	for case in [[THREAT_ADDED, 11, [HOLD_FIRE, MATRIX]], [NO_THREAT_ADDED, 10, [HOLD_FIRE]]]:
@@ -748,16 +880,54 @@ func test_waiting_after_missing_a_hunter_costs_one_turn() -> String:
 		_miss(problems, state, [_roll(41)])
 		_fields(problems, "after the miss", state, {
 			"turn": 12, "detection": 80, "decoys": 1, "hunter_turns_remaining": 5,
+			"failure_choice_pending": true,
 		})
+		_same(problems, "the pending title", ReadoutFormat.panel_title(state.failure_choice_pending,
+				state.hunter_active, state.hunter_turns_remaining)["text"],
+				"HUNTER — OPERATION FAILED — CHOOSE")
 		var outcome := _resolve(problems, "Wait It Out", state, _after_miss(WAIT), [case[0]], &"NEXT_TURN",
 				{"detection": 92, "threats_remaining": case[1]}.merged(NOT_PENDING), case[2])
-		_follow(state, outcome, _rng(1))
+		var rng := _rng(1)
+		var second := _rng(1)
+		var fall := second.randi_range(0, 1)
+		_follow(state, outcome, rng)
+		_same(problems, "the turn rolls only for the decay", rng.state == second.state, true)
+		_same(problems, "internal stability", state.internal_stability, 100 - fall)
 		_fields(problems, "next turn", state, {
 			"turn": 13, "detection": 92, "threats_remaining": case[1], "decoys": 1,
 			"hunter_active": true, "hunter_turns_remaining": 4, "failure_choice_pending": false,
 			"game_over": false,
 		})
 		_same(problems, "the same Hunter", [state.current_signal, state.hunter_signal] == [hunter, hunter], true)
+	return _report(problems)
+
+
+# H T49. A decoy is a way out after a miss.
+func test_waiting_a_hunter_out_after_a_miss() -> String:
+	var problems := []
+	for seed_value in range(1, ANY_SEEDS + 1):
+		var state := _hunted_state({"hunter_turns_remaining": 2, "decoys": 1})
+		_miss(problems, state, [_roll(41)])
+		var rng := _rng(seed_value)
+		_follow(state, Strikes.choose_after_failure(state, WAIT, rng), rng)
+		_fields(problems, "after Wait It Out", state, {
+			"turn": 13, "hunter_active": true, "hunter_turns_remaining": 1, "decoys": 1, "detection": 92,
+		})
+		_follow(state, Archive.take_no_action(state, rng), rng)
+		_fields(problems, "at the end", state, {
+			"turn": 14, "decoys": 0, "detection": 92, "game_over": false,
+		})
+		_same(problems, "first line of turn 14", _lines(state, 14).front(), DECOY_LOST)
+		_same(problems, "out of time", _lines(state, 14).has(OUT_OF_TIME), false)
+
+		# Edge case 2: with neither a decoy nor the teleport, the same way is lost.
+		var lost := _hunted_state({"hunter_turns_remaining": 2})
+		_miss(problems, lost, [_roll(41)])
+		rng = _rng(seed_value)
+		_follow(lost, Strikes.choose_after_failure(lost, WAIT, rng), rng)
+		_follow(lost, Archive.take_no_action(lost, rng), rng)
+		_same(problems, "no decoy: first line of turn 14", _lines(lost, 14).front(), OUT_OF_TIME)
+		_detected(problems, "no decoy", lost, 14)
 	return _report(problems)
 
 
@@ -866,20 +1036,20 @@ func test_after_one_miss_on_a_hunter_every_way_ends_in_detection() -> String:
 	return _report(problems)
 
 
-# H T39
+# H T39. A hit on the last turn is in time, with and without a decoy.
 func test_the_last_turn_against_a_hunter() -> String:
 	var problems := []
 	for weapon in STRIKES:
-		for seed_value in range(1, ANY_SEEDS + 1):
-			var saved := _hunted_state({"hunter_turns_remaining": 1})
-			_follow(saved, _hit_hunter(problems, saved, weapon), _rng(seed_value))
-			_fields(problems, "no decoy", saved, {"turn": 13, "detection": 90, "game_over": false})
-			_same(problems, "no decoy: out of time", _lines(saved, 13).has(OUT_OF_TIME), false)
-			var lost := _hunted_state({"hunter_turns_remaining": 1, "decoys": 1})
-			_follow(lost, _hit_hunter(problems, lost, weapon), _rng(seed_value))
-			_same(problems, "one decoy: first line of turn 13", _lines(lost, 13)[0], OUT_OF_TIME)
-			_same(problems, "one decoy: decoys", lost.decoys, 0)
-			_detected(problems, "one decoy", lost, 13)
+		for decoys in [0, 1]:
+			for seed_value in range(1, ANY_SEEDS + 1):
+				var label := "%s, %d decoys" % [weapon, decoys]
+				var state := _hunted_state({"hunter_turns_remaining": 1, "decoys": decoys})
+				_follow(state, _hit_hunter(problems, state, weapon), _rng(seed_value))
+				_fields(problems, label, state, {
+					"turn": 13, "detection": 90, "game_over": false, "decoys": decoys,
+				})
+				for line in [OUT_OF_TIME, DECOY_LOST]:
+					_same(problems, "%s: '%s'" % [label, line], _lines(state, 13).has(line), false)
 	return _report(problems)
 
 
@@ -893,9 +1063,11 @@ func test_the_emergency_teleport_works_once() -> String:
 		var first := state.hunter_signal
 		_follow(state, _escape(problems, state), _rng(seed_value))
 		_fields(problems, "after the first", state, {
-			"turn": 7, "resources": 607, "internal_stability": 60, "detection": 11,
+			"turn": 7, "resources": 607, "detection": 11,
 			"teleport_used": true, "hunter_active": false,
 		})
+		_decayed(problems, "after the first", state, 60)
+		var stability := state.internal_stability
 		_same(problems, "the first Hunter is gone", state.current_signal != first, true)
 
 		state.active_event = null
@@ -903,7 +1075,7 @@ func test_the_emergency_teleport_works_once() -> String:
 		_set_hunter(state, _hunter(), 5)
 		_refused(problems, "with a second Hunter", state, _teleport, TELEPORT_REFUSED)
 		_fields(problems, "with a second Hunter", state, {
-			"turn": 7, "resources": 850, "internal_stability": 60, "hunter_active": true,
+			"turn": 7, "resources": 850, "internal_stability": stability, "hunter_active": true,
 			"hunter_turns_remaining": 5,
 		})
 		_with(state, NO_HUNTER)
@@ -928,10 +1100,11 @@ func _teleported_while_pending(problems: Array, detection: float, resources: flo
 func _still_pending(problems: Array, label: String, state: GameState, detection: float,
 		resources: float) -> void:
 	_fields(problems, label, state, {
-		"turn": 7, "internal_stability": 80, "detection": detection, "resources": resources,
+		"turn": 7, "detection": detection, "resources": resources,
 		"failure_choice_pending": true, "failed_weapon": RELATIVISTIC, "teleport_used": true,
 		"game_over": false,
 	})
+	_decayed(problems, label, state, 80)
 
 
 # S T33
@@ -979,6 +1152,7 @@ func test_a_pending_choice_comes_before_an_anomalys() -> String:
 		_still_pending(problems, type, state, 10, 607)
 		_same(problems, "%s is on the scope" % type, state.current_signal == anomaly, true)
 		state.resources = 1000000.0
+		state.internal_stability = 80  # So that the next turn has no penalty.
 		for choice in ANOMALY_CHOICES[type]:
 			_refused(problems, "%s: %s" % [type, choice], state, _answer(choice))
 		_refused(problems, "%s: collapse" % type, state, _after_miss(EMERGENCY), INSUFFICIENT,
@@ -1052,6 +1226,7 @@ func test_a_collapse_with_an_anomaly_and_a_new_hunter() -> String:
 			"turn": 7, "resources": 10, "failure_choice_pending": true,
 		})
 		state.resources = 4757.0
+		state.internal_stability = 80  # So that the next turn has no penalty.
 		var logged := _lines(state, 7).size()
 		var rng := _rng(seed_value)
 		var outcome := Strikes.choose_after_failure(state, EMERGENCY, rng)
@@ -1088,6 +1263,7 @@ func test_waiting_with_an_anomaly_and_a_new_hunter() -> String:
 			return "no seed found"
 		var state: GameState = found["state"]
 		var hunter := state.hunter_signal
+		state.internal_stability = 80  # So that the next turn has no penalty.
 		var rng: RandomNumberGenerator = Helpers.rng_for(case[0])
 		if rng == null:
 			return "no seed found for the rolls of Wait It Out"

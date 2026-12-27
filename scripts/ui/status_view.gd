@@ -15,6 +15,7 @@ static func show_header(screen: MainScreen, state: GameState) -> void:
 	screen.threats_label.text = "Latent threats: %d" % state.threats_remaining
 	screen.archive_label.text = "Catalogued: %d · Confirmed strikes: %d" % [
 			Archive.catalogued_count(state), state.confirmed_strikes]
+	screen.field_manual_button.disabled = state.game_over
 
 
 static func show_meters(screen: MainScreen, state: GameState) -> void:

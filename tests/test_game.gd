@@ -13,7 +13,7 @@ const TELEPORT_UPGRADE := [&"CORE_SYSTEMS", &"EMERGENCY_TELEPORT"]
 const GHOST_PROJECT := [&"UNIQUE_SIGNALS", &"DECODE_GHOST_SIGNAL"]
 
 const ENDINGS := [
-	&"MISSION_COMPLETE", &"DETECTED", &"RESOURCES_EXHAUSTED", &"UNIVERSE_COLLAPSE",
+	&"MISSION_COMPLETE", &"DETECTED", &"UNIVERSE_COLLAPSE",
 	&"FIRST_CONTACT", &"NEW_PATH",
 ]
 
@@ -147,9 +147,9 @@ func _rows() -> Array:
 				[DAMAGE, _hit_roll(1, 70)], &"NEXT_TURN", NATURAL_HIT),
 		_row("strike hits a Hunter", _hunter, "use_weapon", [&"RELATIVISTIC_STRIKE"],
 				[_hit_roll(1, 60)], &"NEXT_TURN", "HUNTER DESTROYED! You are safe... for now."),
-		_row("strike hits a decoy", _hunter_and_decoy, "use_weapon", [&"RELATIVISTIC_STRIKE"],
-				[_hit_roll(1, 60)], &"NEXT_TURN",
-				"A decoy was destroyed, saving you from the Hunter's attack!"),
+		_row("strike hits a Hunter, with a decoy", _hunter_and_decoy, "use_weapon",
+				[&"RELATIVISTIC_STRIKE"], [_hit_roll(1, 60)], &"NEXT_TURN",
+				"HUNTER DESTROYED! You are safe... for now."),
 		_row("strike misses", _plain, "use_weapon", [&"RELATIVISTIC_STRIKE"],
 				[_hit_roll(61, 100)], &"CHOICE_PENDING",
 				"Failure! Relativistic strike did not neutralize the signal."),

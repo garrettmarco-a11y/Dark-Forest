@@ -161,16 +161,10 @@ static func _fire(state: GameState, weapon: StringName, effectiveness: int,
 	return true
 
 
-## hunters.md R8.
+## hunters.md R8. Decoys play no part in it.
 static func _hit_hunter(state: GameState) -> void:
-	if state.decoys > 0:
-		state.decoys -= Balance.HUNTER_DECOYS_PER_HIT
-		state.add_log("A decoy was destroyed, saving you from the Hunter's attack!")
-		return
 	state.add_log("HUNTER DESTROYED! You are safe... for now.")
-	state.hunter_active = false
-	state.hunter_signal = null
-	state.hunter_turns_remaining = 0
+	Hunters.remove(state)
 
 
 ## Case 2 of R9.

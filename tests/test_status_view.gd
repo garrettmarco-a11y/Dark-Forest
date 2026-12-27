@@ -20,9 +20,6 @@ const ENDINGS := {
 	&"DETECTED": ["Detected",
 		"A superior civilization has fixed your coordinates. There is no second chance in the dark.",
 		"DISASTER! A powerful civilization has detected you!", false],
-	&"RESOURCES_EXHAUSTED": ["Resources Exhausted",
-		"Your empire can no longer fund the watch. The silence you kept breaks.",
-		"GAME OVER! You have exhausted your resources.", false],
 	&"UNIVERSE_COLLAPSE": ["Universe Collapse",
 		"Too many dimensional wounds. Reality unraveled — everyone loses.",
 		"UNIVERSE COLLAPSE TRIGGERED! Your actions have doomed everyone.", false],
@@ -193,6 +190,22 @@ func test_t5_header_and_meters_later() -> String:
 			}),
 			_check_bars(screen, [99.0, 0.0, 41.0]),
 		]))
+
+
+## main_screen.md R18: off after an ending, but still shown.
+func test_field_manual_button_is_off_after_an_ending() -> String:
+	return await _with_screen(func(screen: MainScreen, state: GameState) -> String:
+		var button := screen.field_manual_button
+		for ended in [false, true, false]:
+			if ended:
+				Endings.finish(state, &"DETECTED")
+			else:
+				state.reset()
+			StatusView.show_header(screen, state)
+			if button.disabled != ended or not button.is_visible_in_tree():
+				return "ended: %s, but disabled: %s, shown: %s" % [
+						ended, button.disabled, button.is_visible_in_tree()]
+		return "")
 
 
 func test_meters_are_held_at_0_to_100() -> String:

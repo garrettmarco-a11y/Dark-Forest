@@ -4,7 +4,6 @@ extends RefCounted
 ## pressed as a player could. Names and texts are written out here on purpose.
 
 const Helpers := preload("res://tests/helpers.gd")
-const MAIN_SCENE_SETTING := "application/run/main_scene"
 const SEED_LIMIT := 1000
 
 const PRECISION := [&"RELATIVISTIC_STRIKE", &"PRECISION"]
@@ -71,7 +70,7 @@ class CountingScreen extends PlayScreen:
 		super()
 
 
-## The project's main scene inside a plain 1280x720 Control, with its scope stopped.
+## The play scene inside a plain 1280x720 Control, with its scope stopped.
 class Fixture:
 	var window := Control.new()
 	var screen: PlayScreen
@@ -83,7 +82,7 @@ class Fixture:
 	func _init(rng: RandomNumberGenerator, counting := false) -> void:
 		_root.min_size = Vector2i.ZERO
 		window.size = Vector2(1280, 720)
-		var node: Node = load(ProjectSettings.get_setting(MAIN_SCENE_SETTING)).instantiate()
+		var node: Node = load("res://scenes/play.tscn").instantiate()
 		if counting:
 			node.set_script(CountingScreen)
 		screen = node
@@ -124,8 +123,9 @@ class Fixture:
 		var button := find(wanted) as Button
 		return button != null and button.is_visible_in_tree() and not button.disabled
 
+	## Hidden ones too, but not the manual's own.
 	func buttons() -> Array:
-		return window.find_children("*", "BaseButton", true, false)
+		return screen.content.find_children("*", "BaseButton", true, false)
 
 	func shown() -> Array:
 		return _names(buttons().filter(func(b): return b.is_visible_in_tree()))
@@ -290,11 +290,11 @@ func _compare(fixture: Fixture, other: Game) -> String:
 
 # --- Start ---
 
-func test_t1_main_scene_starts_a_run() -> String:
+func test_t1_play_scene_starts_a_run() -> String:
 	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
 		var screen := fixture.screen
 		if screen.scene_file_path != "res://scenes/play.tscn" or screen.name != &"MainScreen":
-			return "the main scene is %s with the root %s" % [screen.scene_file_path, screen.name]
+			return "the scene is %s with the root %s" % [screen.scene_file_path, screen.name]
 		if screen.turn_label.text != "Turn: 1":
 			return "it starts with '%s'" % screen.turn_label.text
 		if screen.readout.get_parsed_text() == "":
@@ -322,7 +322,10 @@ func test_t40_first_redraw_replaces_every_stand_in() -> String:
 		for wanted in STAND_INS:
 			if fixture.text(wanted) == STAND_INS[wanted]:
 				left.append(wanted)
-		return "" if left.is_empty() else "still with their stand-ins: %s" % [left])
+		if not left.is_empty():
+			return "still with their stand-ins: %s" % [left]
+		var manual := fixture.screen.get_node_or_null("FieldManual") as FieldManual
+		return "" if manual != null and not manual.visible else "FieldManual is missing or shown")
 
 
 func test_given_generator_is_not_seeded() -> String:
@@ -556,15 +559,15 @@ func test_press_actions() -> String:
 				func(game: Game): game.take_no_action(),
 				{"TurnLabel": "Turn: 2", "ArchiveLabel": "Catalogued: 1 · Confirmed strikes: 0"},
 				"Turn 1: No action taken. Signal logged to archive."),
-		_check_press("QuantumSpy", plain, [ANY_CHANCE, HIT],
+		_check_press("QuantumSpy", plain, [HIT],
 				func(game: Game): game.use_weapon(&"QUANTUM_SPY"),
-				{"TurnLabel": "Turn: 1", "ResourcesLabel": "Resources: 646.0"},
+				{"TurnLabel": "Turn: 1", "ResourcesLabel": "Resources: 748.0",
+					"DetectionMeter/ValueLabel": "0%"},
 				"Turn 1: Intel confirm: Threat profile: no hostile indicators"),
-		# The first draw brings detection, so that there is no second one before the hit.
-		_check_press("StealthProbe", plain, [{"randf": [0.0, 0.3]}, HIT],
+		_check_press("StealthProbe", plain, [HIT],
 				func(game: Game): game.use_weapon(&"STEALTH_PROBE"),
-				{"TurnLabel": "Turn: 1", "ResourcesLabel": "Resources: 730.0",
-					"DetectionMeter/ValueLabel": "10%"},
+				{"TurnLabel": "Turn: 1", "ResourcesLabel": "Resources: 790.0",
+					"DetectionMeter/ValueLabel": "0%"},
 				"Turn 1: Intel confirm: Threat profile: no hostile indicators"),
 		_check_press("RelativisticStrike", plain, [ANY_CHANCE, HIT],
 				func(game: Game): game.use_weapon(&"RELATIVISTIC_STRIKE"),
@@ -582,8 +585,8 @@ func test_press_reconnaissance_shows_intel() -> String:
 	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
 		_put_plain_signal(fixture.state)
 		fixture.screen.redraw()
-		for weapon in [["StealthProbe", "STEALTH PROBE INTEL", [{"randf": [0.0, 0.3]}, HIT]],
-				["QuantumSpy", "QUANTUM SPY INTEL", [ANY_CHANCE, HIT]]]:
+		for weapon in [["StealthProbe", "STEALTH PROBE INTEL", [HIT]],
+				["QuantumSpy", "QUANTUM SPY INTEL", [HIT]]]:
 			fixture.screen.generator.seed = Helpers.seed_for(weapon[2])
 			var problem := fixture.press(weapon[0])
 			if problem != "":
@@ -593,6 +596,51 @@ func test_press_reconnaissance_shows_intel() -> String:
 			if fixture.can_press(weapon[0]):
 				return "%s can be pressed again" % weapon[0]
 		return "")
+
+
+func test_t15_reconnaissance_by_presses() -> String:
+	const NO_PROBE := ["DoNothing", "QuantumSpy", "RelativisticStrike", "DimensionalCollapse"]
+	const NEITHER := ["DoNothing", "RelativisticStrike", "DimensionalCollapse"]
+	for hit in [[1, 60], [61, 100]]:
+		var ordinary := 0
+		for next_seed in range(1, 11):
+			var problem := ""
+			var fixture := Fixture.new(_rng(1))
+			_put_plain_signal(fixture.state)
+			fixture.state.detection = 25.0
+			fixture.screen.redraw()
+			var in_panel := func() -> Array: return fixture.shown_in("ActionsPanel").filter(fixture.can_press)
+			fixture.screen.generator.seed = Helpers.seed_for([{"randi": [1, 100], "in": hit}])
+			problem = fixture.press("StealthProbe")
+			if problem == "":
+				problem = fixture.compare_texts({"ResourcesLabel": "Resources: 790.0",
+					"TurnLabel": "Turn: 1", "DetectionMeter/ValueLabel": "25%"})
+			# No choice button is shown either.
+			if problem == "" and fixture.shown_in("ActionsPanel") != ACTIONS:
+				problem = "%s are shown" % [fixture.shown_in("ActionsPanel")]
+			if problem == "" and in_panel.call() != NO_PROBE:
+				problem = "%s are enabled after the probe" % [in_panel.call()]
+			if problem == "":
+				problem = fixture.press("QuantumSpy")
+			if problem == "":
+				problem = fixture.compare_texts({"ResourcesLabel": "Resources: 688.0",
+					"TurnLabel": "Turn: 1", "DetectionMeter/ValueLabel": "25%"})
+			if problem == "" and in_panel.call() != NEITHER:
+				problem = "%s are enabled after the spy" % [in_panel.call()]
+			if problem == "":
+				fixture.screen.generator.seed = next_seed
+				problem = fixture.press("DoNothing")
+			if problem == "" and _mode(fixture.state) == "ordinary signal":
+				ordinary += 1
+				# The Dimensional Collapse may cost too much there.
+				if not (fixture.can_press("StealthProbe") and fixture.can_press("QuantumSpy")):
+					problem = "%s are enabled on the next signal" % [in_panel.call()]
+			fixture.close()
+			if problem != "":
+				return "hit roll %s, seed %d: %s" % [hit, next_seed, problem]
+		if ordinary == 0:
+			return "no ordinary signal followed"
+	return ""
 
 
 func test_press_choices() -> String:
@@ -679,10 +727,11 @@ func test_press_security_and_new_game() -> String:
 func test_press_disables_what_cannot_be_paid_for() -> String:
 	# Each run of presses, with the buttons that each press leaves.
 	var runs := [
-		[["SecretPolice", ["OpenAnalyzer", "DoNothing"]]],
+		[["SecretPolice", ["FieldManualButton", "OpenAnalyzer", "DoNothing"]]],
 		[["RELATIVISTIC_STRIKE_PRECISION",
-				["OpenAnalyzer", "DoNothing", "RetrievalTeam", "RELATIVISTIC_STRIKE_LOGISTICS"]],
-			["RELATIVISTIC_STRIKE_LOGISTICS", ["OpenAnalyzer", "DoNothing"]]],
+				["FieldManualButton", "OpenAnalyzer", "DoNothing", "StealthProbe", "RetrievalTeam",
+					"RELATIVISTIC_STRIKE_LOGISTICS"]],
+			["RELATIVISTIC_STRIKE_LOGISTICS", ["FieldManualButton", "OpenAnalyzer", "DoNothing"]]],
 	]
 	for steps in runs:
 		var problem := _on_screen(_rng(1), func(fixture: Fixture) -> String:
@@ -691,7 +740,8 @@ func test_press_disables_what_cannot_be_paid_for() -> String:
 			state.owned_upgrades[ADVANCED_DECOYS] = true
 			state.resources = 150.0
 			fixture.screen.redraw()
-			var affordable := ["OpenAnalyzer", "DoNothing", "StealthProbe", "RelativisticStrike",
+			var affordable := ["FieldManualButton", "OpenAnalyzer", "DoNothing", "QuantumSpy",
+				"StealthProbe", "RelativisticStrike",
 				"Scramblers", "SecretPolice", "RetrievalTeam", "BuildDecoy",
 				"QUANTUM_SPY_LOGISTICS", "QUANTUM_SPY_ADVANCED", "STEALTH_PROBE_LOGISTICS",
 				"STEALTH_PROBE_CLOAKED", "RELATIVISTIC_STRIKE_LOGISTICS", "RELATIVISTIC_STRIKE_PRECISION",
@@ -717,9 +767,9 @@ func test_t42_one_press_pays_once() -> String:
 		_put_plain_signal(state)
 		state.resources = 150.0
 		fixture.screen.redraw()
-		var six := ["StealthProbe", "RelativisticStrike", "Scramblers", "SecretPolice",
+		var seven := ["QuantumSpy", "StealthProbe", "RelativisticStrike", "Scramblers", "SecretPolice",
 			"RetrievalTeam", "STEALTH_PROBE_LOGISTICS"]
-		for wanted in six:
+		for wanted in seven:
 			if not fixture.can_press(wanted):
 				return "%s cannot be pressed at first" % wanted
 		var problem := fixture.press("RELATIVISTIC_STRIKE_PRECISION")
@@ -733,8 +783,8 @@ func test_t42_one_press_pays_once() -> String:
 			return problem
 		if fixture.log_lines()[-1] != "Turn 1: Queued research: Precision":
 			return "the last line is '%s'" % fixture.log_lines()[-1]
-		if six.filter(fixture.can_press) != ["RetrievalTeam"]:
-			return "%s can be pressed afterwards" % [six.filter(fixture.can_press)]
+		if seven.filter(fixture.can_press) != ["StealthProbe", "RetrievalTeam"]:
+			return "%s can be pressed afterwards" % [seven.filter(fixture.can_press)]
 		var before := state.snapshot()
 		var texts := fixture.texts_without_log()
 		var log_lines := fixture.log_lines()
@@ -838,7 +888,22 @@ func test_t19_both_failed_strike_choices() -> String:
 
 # --- Internal security ---
 
+## The turn that the teleport starts takes 0 or 1 from the 80 it leaves.
 func test_t25_security_buttons() -> String:
+	var seen := {}
+	for teleport_seed in range(1, 21):
+		var problem := _press_security_buttons(teleport_seed, seen)
+		if problem != "":
+			return "seed %d: %s" % [teleport_seed, problem]
+	for loyalty in ["Loyalty: 80%", "Loyalty: 79%"]:
+		if not seen.has(loyalty):
+			return "never seen after the teleport: %s" % loyalty
+	return "" if seen.size() == 2 else "after the teleport: %s" % [seen.keys()]
+
+
+## Presses each button once, the teleport with the given seed, and adds the loyalty
+## shown after it to seen.
+func _press_security_buttons(teleport_seed: int, seen: Dictionary) -> String:
 	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
 		var state := fixture.state
 		_put_hunter(state)
@@ -862,12 +927,13 @@ func test_t25_security_buttons() -> String:
 				"ResourcesLabel": "Resources: 1658.0", "TurnLabel": "Turn: 1"},
 				"Turn 1: Constructed one high-energy decoy."],
 			# The new turn brings 7 resources.
-			["EmergencyTeleport", {"InternalMeter/ValueLabel": "Loyalty: 80%",
+			["EmergencyTeleport", {"DecoyStatus": "Decoys Available: 1",
 				"ResourcesLabel": "Resources: 1415.0", "TurnLabel": "Turn: 2"},
 				"Turn 1: Emergency Teleport Activated! The Hunter has lost your trail, but the massive energy expenditure has destabilized your society."],
 		]
 		for step in steps:
-			fixture.screen.generator.seed = Helpers.seed_for([RETRIEVAL_FINDS, RETRIEVAL_33])
+			fixture.screen.generator.seed = teleport_seed if step[0] == "EmergencyTeleport" \
+					else Helpers.seed_for([RETRIEVAL_FINDS, RETRIEVAL_33])
 			var problem := fixture.press(step[0])
 			if problem == "":
 				problem = fixture.compare_texts(step[1])
@@ -877,6 +943,7 @@ func test_t25_security_buttons() -> String:
 				return "%s: the log does not show its line" % step[0]
 		if fixture.screen.emergency_teleport.visible:
 			return "the used teleport is still shown"
+		seen[fixture.text("InternalMeter/ValueLabel")] = true
 		return "")
 
 
@@ -989,7 +1056,7 @@ func test_t30_ghost_project_and_new_game() -> String:
 
 # --- Game over ---
 
-func test_only_new_game_after_an_ending() -> String:
+func test_only_new_game_and_main_menu_after_an_ending() -> String:
 	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
 		# Everything could be paid for, and a Hunter keeps the teleport on the screen.
 		var state := fixture.state
@@ -1004,7 +1071,7 @@ func test_only_new_game_after_an_ending() -> String:
 			problem = fixture.compare_texts({"GameOverTitle": "Detected"})
 		if problem != "":
 			return problem
-		if fixture.enabled() != ["NewGameButton"]:
+		if fixture.enabled() != ["NewGameButton", "MainMenuButton"]:
 			return "%s can be pressed" % [fixture.enabled()]
 		for wanted in ["DoNothing", "EmergencyTeleport", "RELATIVISTIC_STRIKE_PRECISION"]:
 			if not fixture.shown().has(wanted):
@@ -1027,8 +1094,10 @@ func test_t33_new_game_after_an_ending() -> String:
 			problem = fixture.compare_texts(TURN_1_TEXTS)
 		if problem != "":
 			return problem
-		if fixture.screen.game_over.visible:
-			return "the message is still shown"
+		if fixture.screen.game_over.visible or fixture.screen.main_menu_button.is_visible_in_tree():
+			return "the message or Main Menu is still shown"
+		if not fixture.can_press("FieldManualButton"):
+			return "Field Manual cannot be pressed again"
 		if fixture.log_lines() != PackedStringArray(["Turn 1: Income: +7.0 res."]):
 			return "the log shows %s" % [fixture.log_lines()]
 		if fixture.shown_in("UpgradeTrees").size() != 15:
@@ -1051,9 +1120,6 @@ const ENDINGS := {
 	&"DETECTED": ["Detected",
 		"A superior civilization has fixed your coordinates. There is no second chance in the dark.",
 		"DISASTER! A powerful civilization has detected you!"],
-	&"RESOURCES_EXHAUSTED": ["Resources Exhausted",
-		"Your empire can no longer fund the watch. The silence you kept breaks.",
-		"GAME OVER! You have exhausted your resources."],
 	&"UNIVERSE_COLLAPSE": ["Universe Collapse",
 		"Too many dimensional wounds. Reality unraveled — everyone loses.",
 		"UNIVERSE COLLAPSE TRIGGERED! Your actions have doomed everyone."],
@@ -1079,10 +1145,6 @@ func test_t32_each_ending() -> String:
 			_put_plain_signal(state)
 			state.detection = 90.0, "SIMPLE",
 			func(game: Game): game.submit_analyzer_answer(&"SIMPLE")],
-		&"RESOURCES_EXHAUSTED": [func(state: GameState):
-			_put_plain_signal(state)
-			state.resources = -7.5, "DoNothing",
-			func(game: Game): game.take_no_action()],
 		&"UNIVERSE_COLLAPSE": [func(state: GameState):
 			_put_plain_signal(state)
 			state.universe_stability = 5, "DimensionalCollapse",
@@ -1130,13 +1192,136 @@ func _reach_ending(fixture: Fixture, ending: StringName, case: Array) -> String:
 		return "the message is not shown"
 	# Hidden buttons too.
 	var enabled := fixture.buttons().filter(func(b): return not b.disabled)
-	if enabled != [fixture.screen.new_game_button] or fixture.enabled() != ["NewGameButton"]:
+	if enabled != [fixture.screen.new_game_button, fixture.screen.main_menu_button] \
+			or fixture.enabled() != ["NewGameButton", "MainMenuButton"]:
 		return "enabled are %s" % [enabled]
 	if fixture.screen.open_analyzer.visible or fixture.screen.analyzer_panel.visible \
 			or not fixture.screen.readout.is_visible_in_tree():
 		return "the analyzer is still there, or the readout is not back"
 	if not fixture.log_lines()[-1].ends_with(": " + ENDINGS[ending][2]):
 		return "the last line is '%s'" % fixture.log_lines()[-1]
+	return ""
+
+
+# --- The Main Menu button ---
+
+## T68, and edge case 32: with this screen by itself, a second press sends a second signal.
+func test_t68_main_menu_only_sends_its_signal() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		# A lambda cannot change a number outside it.
+		var sent := []
+		fixture.screen.main_menu_requested.connect(func(): sent.append(true))
+		var button := fixture.screen.main_menu_button
+		button.pressed.emit()
+		if not sent.is_empty():
+			return "it was sent during the run"
+		var problem := _end_by_press(fixture)
+		if problem != "":
+			return problem
+		# While it is shown but off nothing is sent either.
+		button.disabled = true
+		button.pressed.emit()
+		button.disabled = false
+		if not sent.is_empty():
+			return "the disabled button sent it"
+		var before := _picture(fixture)
+		var redraws: int = fixture.screen.redraws
+		for count in [1, 2]:
+			problem = fixture.press("MainMenuButton")
+			if problem != "":
+				return problem
+			if sent.size() != count:
+				return "after press %d it was sent %d times" % [count, sent.size()]
+			if _picture(fixture) != before or fixture.screen.redraws != redraws:
+				return "the press changed the run or the screen, or redrew it"
+		if not fixture.screen.game_over.is_visible_in_tree() \
+				or fixture.enabled() != ["NewGameButton", "MainMenuButton"]:
+			return "the message is gone, or enabled are %s" % [fixture.enabled()]
+		fixture.screen.generator.seed = _ordinary_seed()
+		problem = fixture.press("NewGameButton")
+		if problem == "":
+			problem = fixture.compare_texts(TURN_1_TEXTS)
+		if problem != "":
+			return problem
+		if fixture.screen.game_over.visible or fixture.log_lines().size() != 1:
+			return "something of the old run is left"
+		button.pressed.emit()
+		return "" if sent.size() == 2 else "New Game or the hidden button sent it", true)
+
+
+## T68 with nobody listening.
+func test_t68_main_menu_without_a_listener() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		var problem := _end_by_press(fixture)
+		var before := _picture(fixture)
+		if problem == "":
+			problem = fixture.press("MainMenuButton")
+		if problem != "":
+			return problem
+		return "" if _picture(fixture) == before else "the press changed something")
+
+
+## T62, the part of the Main Menu button.
+func test_t62_main_menu_is_shown_only_after_an_ending() -> String:
+	var modes := _modes()
+	for mode: String in modes:
+		var problem := _on_screen(_rng(1), func(fixture: Fixture) -> String:
+			var found := _enter_mode(fixture, mode, modes[mode])
+			if found != "":
+				return found
+			if fixture.text("MainMenuButton") != "Main Menu":
+				return "it says '%s'" % fixture.text("MainMenuButton")
+			var over := mode.begins_with("game over")
+			if fixture.screen.main_menu_button.is_visible_in_tree() != over \
+					or fixture.can_press("MainMenuButton") != over:
+				return "it is shown or enabled: %s" % (not over)
+			return "")
+		if problem != "":
+			return "%s: %s" % [mode, problem]
+	return ""
+
+
+## T69, the places of the two buttons.
+func test_t69_places_of_the_two_buttons() -> String:
+	for size in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		var fixture := Fixture.new(_rng(1))
+		fixture.window.size = size
+		var problem := _end_by_press(fixture)
+		for frame in 3:
+			await fixture.window.get_tree().process_frame
+		var panel: Rect2 = fixture.find("GameOverPanel").get_global_rect()
+		var left := fixture.screen.new_game_button.get_global_rect()
+		var right := fixture.screen.main_menu_button.get_global_rect()
+		fixture.close()
+		if problem == "":
+			if not panel.encloses(left) or not panel.encloses(right):
+				problem = "%s or %s is outside the panel at %s" % [left, right, panel]
+			elif left.position.y != right.position.y or left.size.y != right.size.y:
+				problem = "%s and %s are not in one row" % [left, right]
+			elif right.position.x - left.end.x != 16.0:
+				problem = "there are %s between them, not 16" % (right.position.x - left.end.x)
+			# One pixel, as positions are whole numbers.
+			elif absf(left.merge(right).get_center().x - panel.get_center().x) > 1.0:
+				problem = "%s and %s are not centred in %s" % [left, right, panel]
+		if problem != "":
+			return "%s: %s" % [size, problem]
+	return ""
+
+
+## T69, the code: the screen knows neither the music nor the launch scene.
+func test_t69_code_names_neither_music_nor_app() -> String:
+	var names := RegEx.create_from_string("\\b(MusicPlayer|App)\\b")
+	if names.search("App.show()") == null or names.search("Append") != null:
+		return "the check does not work"
+	# Neither file has a # inside a string.
+	var comments := RegEx.create_from_string("#[^\\n]*")
+	for path in ["res://scripts/ui/main_screen.gd", "res://scripts/ui/play_screen.gd"]:
+		var source := FileAccess.get_file_as_string(path)
+		if source == "":
+			return "cannot read %s" % path
+		var found := names.search(comments.sub(source, "", true))
+		if found != null:
+			return "%s names %s" % [path, found.get_string()]
 	return ""
 
 
@@ -1159,7 +1344,7 @@ const UPGRADES_OFF := [
 
 
 ## The columns of R12: how the mode is made, whether the panel is opened, the buttons
-## that are enabled and those that are shown but off, without the upgrades.
+## that are enabled and those that are shown but off, without the upgrades and Field Manual.
 func _modes() -> Dictionary:
 	var over := func(put: Callable) -> Callable: return func(state: GameState):
 		put.call(state)
@@ -1189,8 +1374,9 @@ func _modes() -> Dictionary:
 			["Investigate", "Ignore"] + SECURITY + ["EmergencyTeleport"], []],
 		"failed-strike choice": [_put_failed_strike, false,
 				["EmergencyCollapse", "WaitItOut"] + SECURITY, []],
-		"game over": [over.call(_put_plain_signal), false, ["NewGameButton"], ACTIONS + SECURITY],
-		"game over, with a Hunter": [over.call(_put_hunter), false, ["NewGameButton"],
+		"game over": [over.call(_put_plain_signal), false, ["NewGameButton", "MainMenuButton"],
+				ACTIONS + SECURITY],
+		"game over, with a Hunter": [over.call(_put_hunter), false, ["NewGameButton", "MainMenuButton"],
 				ACTIONS + SECURITY + ["EmergencyTeleport"]],
 	}
 
@@ -1222,8 +1408,9 @@ func test_t34_buttons_in_each_mode() -> String:
 				return found
 			var enabled: Array = modes[mode][2].duplicate()
 			if not mode.begins_with("game over"):
-				enabled += UPGRADES_AVAILABLE
-			var shown: Array = modes[mode][2] + modes[mode][3] + UPGRADES_AVAILABLE + UPGRADES_OFF
+				enabled += UPGRADES_AVAILABLE + ["FieldManualButton"]
+			var shown: Array = modes[mode][2] + modes[mode][3] + UPGRADES_AVAILABLE + UPGRADES_OFF \
+					+ ["FieldManualButton"]
 			if _sorted(fixture.shown()) != _sorted(shown):
 				return "shown are %s, not %s" % [_sorted(fixture.shown()), _sorted(shown)]
 			if _sorted(fixture.enabled()) != _sorted(enabled):
@@ -1379,6 +1566,8 @@ func _run_to_an_ending(with_panel: bool, ends: Array) -> String:
 				return "%s: %s" % [where, problem]
 		if not fixture.screen.game_over.is_visible_in_tree() or fixture.text("GameOverTitle") == "":
 			return "no message at the end: %s" % _where(fixture.state)
+		if fixture.enabled() != ["NewGameButton", "MainMenuButton"]:
+			return "at the end enabled are %s" % [fixture.enabled()]
 		if opened != with_panel or fixture.screen.analyzer_panel.visible:
 			return "the panel was never opened, or is still open at the end"
 		ends.append([fixture.state.snapshot(), fixture.screen.generator.state])

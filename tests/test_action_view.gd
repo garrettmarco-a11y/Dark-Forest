@@ -28,8 +28,8 @@ const ACTION_CALLS := {
 ## Name, label and detail of the five actions against the plain signal.
 const PLAIN_ROWS := [
 	["DoNothing", "Do Nothing", "No cost"],
-	["QuantumSpy", "Quantum Spy", "Cost: 204.0 resources\nEffectiveness: 80%"],
-	["StealthProbe", "Stealth Probe", "Cost: 120.0 resources\nEffectiveness: 60%"],
+	["QuantumSpy", "Quantum Spy", "Cost: 102.0 resources\nEffectiveness: 80%"],
+	["StealthProbe", "Stealth Probe", "Cost: 60.0 resources\nEffectiveness: 60%"],
 	["RelativisticStrike", "Relativistic Strike", "Cost: 80.0 resources\nEffectiveness: 90%"],
 	["DimensionalCollapse", "Dimensional Collapse", "Cost: 400.0 resources\nEffectiveness: 100%"],
 ]
@@ -220,10 +220,13 @@ func test_unaffordable_weapons() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
 		f.state.resources = 80.0
 		f.redraw()
-		var at_80 := f.check(ACTIONS, ["DoNothing", "RelativisticStrike"])
-		f.state.resources = 79.0
-		f.redraw()
-		return _first_problem([at_80, f.check(ACTIONS, ["DoNothing"])]))
+		var problems := [f.check(ACTIONS, ["DoNothing", "StealthProbe", "RelativisticStrike"])]
+		for case in [[79.0, ["DoNothing", "StealthProbe"]], [60.0, ["DoNothing", "StealthProbe"]],
+				[59.0, ["DoNothing"]]]:
+			f.state.resources = case[0]
+			f.redraw()
+			problems.append(f.check(ACTIONS, case[1]))
+		return _first_problem(problems))
 
 
 ## T15, with the states of the two weapons set directly.
@@ -256,7 +259,7 @@ func test_ineffective_weapon_can_be_pressed() -> String:
 		f.on_press = func():
 			Reconnaissance.use(f.state, &"QUANTUM_SPY", rng)
 			f.redraw()
-		var texts := ["QuantumSpy", "Quantum Spy", "Cost: 204.0 resources\nEffectiveness: 0%"]
+		var texts := ["QuantumSpy", "Quantum Spy", "Cost: 102.0 resources\nEffectiveness: 0%"]
 		var problem := _first_problem([
 			f.check(ACTIONS, ACTIONS),
 			f.check_texts(texts[0], texts[1], texts[2]),
@@ -444,6 +447,32 @@ func test_disabled_buttons_call_nothing() -> String:
 			for action in ACTIONS:
 				f.button(action).pressed.emit()
 		return "" if f.calls.is_empty() else "calls: %s" % [f.calls])
+
+
+## R18: a button stays enabled while something above the panel is hidden, but calls nothing.
+func test_hidden_buttons_call_nothing() -> String:
+	return await _with_screen(func(f: Fixture) -> String:
+		# The mode, its buttons, the one to press at the end and what that calls.
+		for row in [
+			["ordinary", ACTIONS, "DoNothing", ["no_action"]],
+			["failure", FAILURE_CHOICES, "WaitItOut", ["failure", &"WAIT_IT_OUT"]],
+			["anomaly", ANOMALY_CHOICES[&"SPY_PROBE"], "Attack", ["anomaly", &"ATTACK"]],
+		]:
+			f.set_mode(row[0])
+			var problem := f.check(row[1], row[1])
+			if problem != "":
+				return "%s: %s" % [row[0], problem]
+			f.calls.clear()
+			f.screen.content.hide()
+			for button: Button in f.buttons():
+				button.pressed.emit()
+				if not f.calls.is_empty():
+					return "%s: %s called %s while hidden" % [row[0], button.name, f.calls]
+			f.screen.content.show()
+			problem = f.check_press(row[2], row[3])
+			if problem != "":
+				return "%s, shown again: %s" % [row[0], problem]
+		return "")
 
 
 ## Each press redraws into another mode, the button that was pressed being removed

@@ -17,7 +17,7 @@ Owned by other specs, and only referred to here:
 ## What the player sees and does
 
 A bar headed **Internal Stability** reads `Loyalty: 80%` at the start. It falls a
-little every turn. Below 80, each new turn raises detection and says so in the
+little on most turns. Below 80, each new turn raises detection and says so in the
 log:
 
 ```
@@ -37,9 +37,9 @@ Decoys Available: 0
 | Button | Cost | What it does |
 |---|---|---|
 | Upgrade Scramblers | 75 | Weakens the effect of low stability on detection. Three levels. |
-| Secret Police | 150 | Stability +20 and no more decay. Once. |
+| Secret Police | 150 | Stability +20 once, and slower decay from then on. Once per game. |
 | Retrieval Team | 50 | 60% chance to bring back 20 to 80 resources. Any number of times. |
-| Build Decoy | 100 | Adds a decoy. Any number of times, once Advanced Decoys is owned. |
+| Build Decoy | 100 | Adds a decoy, which saves the player when a Hunter's time runs out. Any number of times, once Advanced Decoys is owned. |
 | Emergency Teleport | 250 | Shakes off an active Hunter, for 20 stability. Once per game, once Emergency Teleport is owned. |
 
 The first four do not use up the turn. The teleport brings the next turn at once.
@@ -80,7 +80,8 @@ Stability is always a whole number. Every loss stops at 0 and the gain stops at
 
 | Cause | Change | Source |
 |---|---|---|
-| Decay, each turn | −1, −2 or −3 (R6) | `_process_turn_events` |
+| Decay, each turn from turn 2, without the secret police | −1, −2 or −3 (R6) | `_process_turn_events` |
+| Decay, each turn from turn 2, with the secret police active | 0 or −1 (R6) | `hub/decisions.md`, "The oddities, settled" |
 | Establishing the secret police | +20 (R9) | `establish_secret_police` |
 | Emergency teleport | −20 (R12) | `emergency_teleport` |
 | Striking a harmless civilization | in `weapons.md` | `use_weapon` |
@@ -94,7 +95,7 @@ The secret police are the only thing that ever raises it.
 
 Every turn has one stability step: **first the penalty (R5), then the decay
 (R6).** So a turn's penalty is worked out from stability as it was before that
-turn's decay.
+turn's decay. This holds with and without the secret police.
 
 It is the last thing that happens to the state in a new turn before the ending
 check. In particular it comes after the check for a Hunter's arrival. The full
@@ -125,7 +126,7 @@ What follows from the formula:
 - The largest penalty is 4 a turn.
 - **The penalty is a fraction, and so detection is a fractional number.** Keep detection as a `float` and add the penalty unrounded. In GDScript, dividing two ints drops the fraction, so divide by `20.0`.
 - The rule has no turn condition. Turn 1 has no penalty only because stability is then 80.
-- The secret police do not stop the penalty. They stop only the decay.
+- The secret police do not stop the penalty or make it smaller. They only slow the decay.
 - Everything that compares detection with a limit uses the unrounded number: 99.95 is not 100.
 
 **What is shown.** `{penalty}` has exactly one decimal place: 1 is shown as
@@ -161,20 +162,30 @@ The detection meter shows detection with the fraction dropped, `int(detection)`:
 
 ### R6. Decay
 
-(Source: `_process_turn_events`.)
+(Source: `_process_turn_events` for the decay without the secret police;
+`hub/decisions.md`, "The oddities, settled", for the decay with them.)
 
-After the penalty, if the turn number is more than 1 **and** the secret police
-are not active, subtract a uniform integer 1 to 3 from stability, to not less
-than 0.
+After the penalty, if the turn number is `STABILITY_DECAY_FIRST_TURN` (2) or
+more, make one roll and subtract it from stability, to not less than 0:
 
-- On turn 1 there is no decay and no roll.
-- Once the secret police are active there is no decay and no roll, for the rest of the game. `hub/decisions.md` lists this under "Oddities kept for now".
+| Secret police | Roll | Result |
+|---|---|---|
+| not active | `rng.randi_range(STABILITY_DECAY_MIN, STABILITY_DECAY_MAX)` | 1, 2 or 3, with equal chance |
+| active | `rng.randi_range(SECRET_POLICE_DECAY_MIN, SECRET_POLICE_DECAY_MAX)` | 0 or 1, with equal chance |
+
+- **On turn 1 there is no decay and no roll,** with or without the secret police.
+- **From turn 2 on there is exactly one roll a turn,** with or without them. It is the only roll in the stability step.
+- Which roll is made depends on whether the secret police are active when the step runs. Established during a turn, they count from the next turn's step.
+- A roll of 0 leaves stability as it is.
 - At stability 0 the roll is still made and changes nothing.
-- Decay is not logged.
+- Decay is not logged, whatever the roll.
 
-So in a game where nothing else touches stability: turn 1 leaves it at 80; turn 2
-has no penalty and leaves it at 77 to 79; the first penalty, 0.05 to 0.15,
-comes on turn 3.
+The roll with the secret police differs from `reference/`, where they stop the
+decay and its roll for the rest of the game.
+
+So in a game without the secret police, where nothing else touches stability:
+turn 1 leaves it at 80; turn 2 has no penalty and leaves it at 77 to 79; the first
+penalty, 0.05 to 0.15, comes on turn 3.
 
 ### R7. When the five actions are allowed
 
@@ -245,8 +256,9 @@ Otherwise: subtract 150 from resources, make the secret police active, add 20 to
 stability, to at most 100, and log `Secret police established. Internal stability
 increased.`
 
-They stay active for the rest of the game. They stop the decay (R6) and nothing
-else: losses from strikes, the tomb world and the teleport are unchanged.
+They stay active for the rest of the game. From the next turn's stability step on
+they slow the decay to 0 or 1 a turn (R6). They change nothing else: losses
+from strikes, the tomb world and the teleport are unchanged.
 
 ### R10. Retrieval team
 
@@ -282,8 +294,14 @@ Nothing done earlier in the game affects it, although the tooltip speaks of
 Otherwise: subtract 100 from resources, add 1 to the decoys, log `Constructed one
 high-energy decoy.`
 
-There is no maximum. A decoy can be built with or without a Hunter active. What a
-decoy does, and when it is used up, is in `hunters.md`.
+There is no maximum. A decoy can be built with or without a Hunter active.
+
+**What it is for.** When an active Hunter's countdown runs out and the player has
+a decoy, one decoy is spent, the Hunter leaves, detection does not change by it,
+and the game goes on. So a decoy built while a Hunter is active still counts
+against that Hunter. A strike that hits a Hunter destroys it and spends no decoy.
+`hunters.md` (R7, R8) owns this rule. It differs from `reference/`, where a
+successful strike on a Hunter spent the decoy and the Hunter stayed.
 
 In the prototype `build_decoy` never looks at the upgrade. The button is simply
 not created until the player has Advanced Decoys. Here it is a rule. It has no
@@ -329,6 +347,7 @@ What follows from step 6:
 - The next turn's stability step sees the loss immediately. From stability 80 with no scramblers, the new turn adds 1 to detection.
 - The Hunter being gone, the new turn brings a new signal or an anomaly.
 - If detection is still high enough, the ordinary arrival check of the new turn can bring a new Hunter at once.
+- The new turn brings a new signal, so any suppression by a Quantum Spy is gone (`reconnaissance.md` R11, R13).
 
 ### R13. The teleport while a failed-strike choice is pending
 
@@ -436,6 +455,14 @@ All of these belong in `scripts/sim/balance.gd`.
 | `INITIAL_INTERNAL_STABILITY` | 80 | `GameConstants` |
 | `MAX_DETECTION_LEVEL` | 100 | `GameConstants` |
 
+The owner's numbers, which are not in the prototype. They come from
+`hub/decisions.md`, "The oddities, settled":
+
+| Name | Value | What it is |
+|---|---|---|
+| `SECRET_POLICE_DECAY_MIN` | 0 | the least decay in a turn with the secret police active |
+| `SECRET_POLICE_DECAY_MAX` | 1 | the most |
+
 Proposed names for numbers written inline in the prototype:
 
 | Proposed name | Value | Prototype source |
@@ -444,8 +471,8 @@ Proposed names for numbers written inline in the prototype:
 | `STABILITY_PENALTY_THRESHOLD` | 80. Not the same constant as the starting value, though equal to it. | `calculate_detection_penalty` |
 | `STABILITY_PENALTY_DIVISOR` | 20.0 | `calculate_detection_penalty` |
 | `SCRAMBLER_PENALTY_REDUCTION` | 0.5 per level | `calculate_detection_penalty` |
-| `STABILITY_DECAY_MIN`, `STABILITY_DECAY_MAX` | 1, 3 | `_process_turn_events` |
-| `STABILITY_DECAY_FIRST_TURN` | 2 (the prototype tests `turns > 1`) | `_process_turn_events` |
+| `STABILITY_DECAY_MIN`, `STABILITY_DECAY_MAX` | 1, 3, without the secret police | `_process_turn_events` |
+| `STABILITY_DECAY_FIRST_TURN` | 2, with and without the secret police (the prototype tests `turns > 1`) | `_process_turn_events` |
 | `SCRAMBLER_COST` | 75 | `upgrade_scramblers` |
 | `MAX_SCRAMBLER_LEVEL` | 3 | `upgrade_scramblers` |
 | `SECRET_POLICE_COST` | 150 | `establish_secret_police` |
@@ -481,15 +508,15 @@ The log lines, all of them:
 
 1. **Spending the last resource.** An action that brings resources to exactly 0 is allowed, and 0 is not an ending (`turn_and_endings.md`). None of these actions can bring resources below 0.
 2. **A retrieval team must be paid for in advance.** With 49 resources it is refused, although it might have brought back 80.
-3. **Secret police at the starting 80** give exactly 100. With stability above 80 the gain would stop at 100; ordinary play cannot get there first, because only the police raise stability.
-4. **Secret police on turn 1** mean that stability never decays at all.
-5. **Secret police bought late.** At stability 30 they give 50, where it then stays. With no scramblers the penalty of 1.5 a turn then continues for the rest of the game.
+3. **Secret police at the starting 80** give exactly 100, until the next turn's decay. With stability above 80 the gain would stop at 100; ordinary play cannot get there first, because only the police raise stability.
+4. **Secret police on turn 1.** Turn 1 has no decay. From turn 2 on stability falls by 0 or 1 a turn, on average by a half. From 100, with no other loss and no scramblers, the first penalty comes on turn 23 at the earliest, when all 21 rolls of turns 2 to 22 were 1 and stability is 79.
+5. **Secret police bought late.** At stability 30 they give 50, and it goes on falling from there by 0 or 1 a turn. With no scramblers the next turn's penalty is 1.5. After that each turn's penalty is the same as the last or 0.05 higher, up to 4 at stability 0. The purchase does not end the penalty; it slows its growth.
 6. **Penalty and Hunter arrival.** The arrival check comes before the penalty in the same turn. Detection that the penalty lifts to the arrival threshold can bring a Hunter from the next turn on, not in this one.
 7. **The penalty can end the game.** Detection at 99 with a penalty of 1 becomes 100, and the ending check of the same turn finds it. At 99.5 with a penalty of 0.05 it is 99.55 and the game goes on.
-8. **On the turn the game ends** the stability step has still run in full, including the decay.
+8. **On the turn the game ends** the stability step has still run in full, including the decay and its roll, with or without the secret police.
 9. **A Hunter that arrived with an anomaly.** Both are present: the Hunter is on the scope and the anomaly's choice is waiting. The teleport is allowed. The next turn removes the anomaly unanswered, as every new turn does (`next_turn`). If the pair arrives through a teleport made while a failed-strike choice was pending, that choice is also waiting; it comes first and is about the Hunter (R13).
 10. **Teleport at stability below 20.** Allowed; stability becomes 0.
-11. **Teleport with detection already 100** (possible after reconnaissance, `reconnaissance.md` R7). Allowed; the check at the end of the new turn then ends the game.
+11. **Teleport with detection already 100.** Possible after a first miss on the Hunter with detection at 80 or more: a Hunter counts as a threat, so the miss adds 20, and no ending is checked while the choice is pending (`weapons.md` R10 and its edge case 5). Reconnaissance cannot bring it about, as it never raises detection (`reconnaissance.md` R7). Allowed; the check at the end of the new turn then ends the game (T52).
 12. **Teleport and a new Hunter in the same turn.** Possible, and the teleport is then spent. The new Hunter has its full countdown. A failed-strike choice still pending is then about the new Hunter, also when an anomaly arrived with it (R13).
 13. **Retrieval while a choice is pending.** The resources can make the emergency collapse affordable. The choice's cost is compared with resources when the choice is made, not when the strike failed.
 14. **An upgrade whose project is queued or in progress** does not unlock its action. The action is open from the moment the project finishes, at the start of a turn, also against a Hunter already on the scope.
@@ -531,15 +558,24 @@ func seed_for(draws: Array) -> int:
 Set up the state first, then set `rng.seed` just before the action or step, so
 that its rolls are the first draws. A test fails if the helper returns -1.
 
+DECAY-n fixes the decay without the secret police, POLICE-n the decay with them.
+The penalty makes no roll, so in a stability step run on its own the decay is the
+first draw. For a police decay of exactly 0 use
+`seed_for([["int", 0, 1, 0, 0]])`, and of exactly 1
+`seed_for([["int", 0, 1, 1, 1]])`.
+
 | Name | Draws |
 |---|---|
 | DECAY-n (n is 1, 2 or 3) | int 1 to 3, equal to n |
+| POLICE-n (n is 0 or 1) | int 0 to 1, equal to n |
 | FOUND-n | randf 0.0–0.6, then int 20 to 80, equal to n |
 | NOTHING | randf 0.6–1.0 |
 
 A teleport starts a whole turn, whose draws belong to other specs. Tests of it
 keep detection low enough that no Hunter arrives, and make the secret police
-active so that there is no decay; what they check then holds for any seed. Where
+active, so that the new turn's decay is only 0 or 1. It comes after that turn's
+penalty, so the detection they check holds for any seed, and the stability they
+check is given as the two values it can have. Where
 the new turn must bring something in particular, try seeds 1, 2, 3, … in fresh
 copies of the same state until one does, and fail after 5,000.
 
@@ -552,15 +588,15 @@ and the secret police active.
 | Test | Rule | How the outcome is fixed | Expect |
 |---|---|---|---|
 | T1 | R2 | None needed: start a game; then change all six fields and choose New Game | Both times the values in R2 |
-| T2 | R5 | Secret police active, so no draw. Stability step at each stability and scrambler level in the table, detection 10 | Detection is 10 plus the table's value, within 0.0001. A log line exactly when the value is not 0. Also stability 100: no change. |
+| T2 | R5 | Secret police active, any seed; the decay comes after the penalty, so detection does not depend on it. Set stability afresh before each step. Stability step at each stability and scrambler level in the table, detection 10 | Detection is 10 plus the table's value, within 0.0001. A log line exactly when the value is not 0. Also stability 100: detection 10, no line. |
 | T3 | R5 | The same, at stability 79, 60 and 40 with level 0, and 40 with level 3 | The number in the line is `0.1`, `1.0`, `2.0`, `0.5`. T44 covers every other case. |
-| T4 | R5 | Secret police active; stability 60; detection 99.5, then in a fresh game 98.5 | 100 exactly, with the line still saying `1.0`; then 99.5. |
-| T5 | R5 | Secret police active; stability 70, 60, 50 with levels 1, 2, 3; then 69, 59, 49 | No penalty; then 0.05 each |
+| T4 | R5 | Secret police active, any seed; stability 60; detection 99.5, then in a fresh game 98.5 | 100 exactly, with the line still saying `1.0`; then 99.5. |
+| T5 | R5 | Secret police active, any seed, stability set afresh before each step: stability 70, 60, 50 with levels 1, 2, 3; then 69, 59, 49 | No penalty; then 0.05 each |
 | T6 | R4 | Stability 80; step with DECAY-3; then again with DECAY-3 | After the first: stability 77, detection 10, no line. After the second: stability 74, detection 10.15 (from 77, not from 74). |
 | T7 | R6 | DECAY-1, DECAY-2, DECAY-3 on turn 2 | Stability 79, 78, 77; nothing logged |
 | T8 | R6 | Turn 1, any seed | Stability 80; `rng.state` unchanged |
-| T9 | R6 | Secret police active, turn 6, any seed, 50 steps | Stability unchanged; `rng.state` unchanged |
-| T10 | R6 | Stability 2 with DECAY-3; then stability 0 with any seed | 0 both times; in the second, `rng.state` equals that of a second generator with the same seed after one `randi_range(1, 3)` |
+| T9 | R6 | Secret police active, turn 6, stability 80, any seed, 50 steps. (Replaced: this test used to expect no decay and no draw.) | After every step stability is lower by the next `randi_range(0, 1)` of a second generator with the same seed. At the end stability is 80 minus the sum of those 50 draws, and so between 30 and 80, and the two `rng.state` are equal. |
+| T10 | R6 | No secret police. Stability 2 with DECAY-3; then stability 0 with any seed | 0 both times; in the second, `rng.state` equals that of a second generator with the same seed after one `randi_range(1, 3)` |
 | T11 | R6 | Statistical: 20,000 steps from stability 80, one `rng` with a fixed seed | Falls of 1, 2 and 3 each have a share of 0.333 ± 0.015; no other value |
 | T12 | R8 | None needed: upgrade four times | Levels 1, 2, 3, 3; resources 775, 700, 625, 625; three upgraded lines, then the maximum line; stability 80 |
 | T13 | R8 | None needed: resources 75; then 74.9; then level 3 with resources 0 | Accepted, resources 0; refused with "Not enough resources."; refused with the maximum line only |
@@ -574,7 +610,7 @@ and the secret police active.
 | T21 | R10 | Statistical: 20,000 uses, resources reset to 850 before each, one `rng` with a fixed seed | Success share 0.60 ± 0.015; mean amount 50 ± 1; smallest 20 and largest 80 |
 | T22 | R11 | None needed: build without the upgrade; with its project in the queue behind another; with its project in progress; with it owned (each set directly) | Refused with no line and no change until it is owned; then accepted: decoys 1, resources 750, the decoy line |
 | T23 | R11 | None needed: upgrade owned (set directly), resources 1,000, build ten; then an eleventh; and without the upgrade at resources 0 | Decoys 10, resources 0; refused with the decoy resources line; refused with no line |
-| T24 | R12 | HUNTER state, stability 80, any seed | Turn 7; resources 850 − 250 + 7 = 607; stability 60; detection 11 (10, plus the new turn's penalty of 1); teleport used; no Hunter active; the old Hunter not on the scope; decoys unchanged. The teleport line is stamped turn 6 and the penalty line turn 7. |
+| T24 | R12 | HUNTER state, stability 80, any seed | Turn 7; resources 850 − 250 + 7 = 607; stability 60 or 59 (60 after the loss, then the new turn's decay of 0 or 1); detection 11 (10, plus the new turn's penalty of 1); teleport used; no Hunter active; the old Hunter not on the scope; decoys unchanged. The teleport line is stamped turn 6 and the penalty line turn 7. |
 | T25 | R12 | After T24, set a Hunter active again and resources to 850, and teleport again; then with no Hunter active | **The first use worked; the second is refused** with "Cannot activate teleport. …". Resources, stability, turn, the Hunter and `rng.state` unchanged. The same line without a Hunter. |
 | T26 | R12 | None needed. HUNTER state changed so that: the upgrade is not owned; no Hunter is active; resources 249.9; no Hunter is active and resources 0 | Refused with no line; no line; the teleport line; no line. Nothing changed, `teleport_used` false. |
 | T27 | R12 | HUNTER state, resources 250, stability 15, any seed | Accepted; resources 7; stability 0; detection 14 |
@@ -583,18 +619,26 @@ and the secret police active.
 | T30 | R7 | None needed, except NOTHING for the retrieval team. Both upgrades owned (set directly). With a failed-strike choice pending, and with each of the three anomalies on the scope: scramblers, police, retrieval, decoy, then teleport with no Hunter active | The four are accepted with their usual effects; the same signal, turn 6, the choice or anomaly still waiting. The teleport is refused with no line. |
 | T31 | R7 | None needed. HUNTER state, secret police off, game over; all five actions | All refused; log, all fields, resources, turn and `rng.state` unchanged |
 | T32 | R7 | None needed. Ask whether each action would be refused in the states of T13, T15, T19, T22, T23, T26 and T31 | The reason of the first check that fails; no line and no change |
-| T33 | R13 | HUNTER state, stability 100, a failed-strike choice pending; try seeds until the new signal is ordinary and not a civilization | Turn 7; stability 80; detection 10; the choice still pending. A strike, a probe and taking no action are refused; scramblers are accepted. Then "Wait It Out" is accepted: turn 8, nothing pending, detection 22 (the 12 of `weapons.md`, and no penalty at 80). |
+| T33 | R13 | HUNTER state, stability 100, a failed-strike choice pending; try seeds until the new signal is ordinary and not a civilization | Turn 7; stability 80 or 79; detection 10; the choice still pending. A strike, a probe and taking no action are refused; scramblers are accepted, which makes the level 1. Then "Wait It Out" is accepted: turn 8, nothing pending, detection 22 (the 12 of `weapons.md`, and no penalty at 80 or at 79, since the level is 1). |
 | T34 | R13 | The same (detection 10, so no Hunter can arrive), trying seeds until the new turn brings an anomaly; resources set to 1,000,000 after the teleport | The anomaly's own choices are refused. The emergency collapse is refused with the insufficient-resources line and stays pending. "Wait It Out": threats remaining unchanged, turn 8. |
 | T35 | R13 | As T33, detection 60, trying seeds until a new Hunter is active and no anomaly is | The choice is pending and the new Hunter is on the scope |
 | T36 | R13 | As T33, stability 0, detection 99, any seed | The game is over, "Detected"; nothing pending |
 | T37 | R7, R12 | HUNTER state with an anomaly's choice also waiting, any seed | Teleport accepted; turn 7; the old anomaly's choice is gone |
 | T38 | R14 | None needed. Advanced Decoys owned (set directly). Read the status values at the start, and after buying two scrambler levels, the police and three decoys | `Signal Scrambler Level: 0 / 3`, `Secret Police: Inactive`, `Retrieval Teams: 1`, `Decoys Available: 0`; then `2 / 3`, `Active`, `1`, `3` |
 | T39 | R1, Numbers | None needed. Collect all log lines from all the other tests; read each constant | The texts equal the table exactly; no line contains `<` or `[`; the constants equal the tables |
-| T40 | R13 | As T33, detection 60, resources 5,000, trying seeds until an anomaly **and** a new Hunter are both active. This state is the start of T41 and T42. | Turn 7; resources 4,757; stability 80; detection 60; the choice pending; the new Hunter, not the anomaly, on the scope, with `HUNTER_DURATION_TURNS` turns left. The anomaly's own choices are refused and change nothing. |
+| T40 | R13 | As T33, detection 60, resources 5,000, trying seeds until an anomaly **and** a new Hunter are both active. This state is the start of T41 and T42. | Turn 7; resources 4,757; stability 80 or 79; detection 60; the choice pending; the new Hunter, not the anomaly, on the scope, with `HUNTER_DURATION_TURNS` turns left. The anomaly's own choices are refused and change nothing. |
 | T41 | R13 | From T40, the emergency collapse: with resources set to 10; then with resources 4,757, any seed | First: refused with the insufficient-resources line, still pending, turn 7, nothing spent. Second: accepted; turn 8; nothing pending; resources 4,757 − the collapse's cost against the Hunter + 7; universe stability lower; the old anomaly no longer active and never answered. |
-| T42 | R13 | From T40, "Wait It Out", `rng.seed` set just before it: randf 0.0–0.55; then in a fresh copy randf 0.55–1.0 followed by randf 0.35–1.0 | Threats remaining 1 higher; then unchanged. Both times: turn 8, detection 72, nothing pending, no anomaly active, the same Hunter on the scope with one turn less left. |
+| T42 | R13 | From T40, with stability set to 80 so that the next turn has no penalty: "Wait It Out", `rng.seed` set just before it: randf 0.0–0.55; then in a fresh copy randf 0.55–1.0 followed by randf 0.35–1.0 | Threats remaining 1 higher; then unchanged. Both times: turn 8, detection 72, nothing pending, no anomaly active, the same Hunter on the scope with one turn less left. |
 | T43 | R7 | NOTHING for the retrieval team, otherwise none needed. HUNTER state, secret police off: scramblers, police, retrieval, decoy | All accepted; the Hunter still active and on the scope with 5 turns left; turn 6; `teleport_used` false |
-| T44 | R5 | Secret police active, so no draw. At each scrambler level, the stability step at every stability from the highest that has a penalty (79, 69, 59, 49) down to 0, detection 10 | The number in the line is the entry of `PENALTY_TENTHS` below, divided by 10 and written with one decimal place. Among them, at level 0: stability 75 `0.2`, 65 `0.8`, 55 `1.2`, 51 `1.4`, 41 `1.9`, 35 `2.2`, 15 `3.2`; and at stability 31: level 1 `2.0`, level 2 `1.5`. The same on Windows and on Linux. |
+| T44 | R5 | Secret police active, any seed; the decay comes after the penalty, so the line does not depend on it. Set stability and detection afresh before each step. At each scrambler level, the stability step at every stability from the highest that has a penalty (79, 69, 59, 49) down to 0, detection 10 | The number in the line is the entry of `PENALTY_TENTHS` below, divided by 10 and written with one decimal place. Among them, at level 0: stability 75 `0.2`, 65 `0.8`, 55 `1.2`, 51 `1.4`, 41 `1.9`, 35 `2.2`, 15 `3.2`; and at stability 31: level 1 `2.0`, level 2 `1.5`. The same on Windows and on Linux. |
+| T45 | R6 | Secret police active, stability 80. One stability step with POLICE-0, then in a fresh game with POLICE-1; both on turn 2 and on turn 6 | POLICE-0: stability 80. POLICE-1: stability 79. Each time detection 10 and nothing logged. |
+| T46 | R6 | Secret police active, stability 80. One stability step with POLICE-0, then in a fresh game with POLICE-1; both on turn 2 and on turn 6 | `rng.state` equals that of a second generator with the same seed after one `randi_range(0, 1)` |
+| T47 | R6 | Turn 1, secret police active (set directly), stability 80, then in a fresh game 100; any seed; one stability step | Stability unchanged, 80 and 100; `rng.state` unchanged; nothing logged |
+| T48 | R6 | Turn 6, secret police active, stability 0, detection 10, POLICE-1; one stability step | Stability 0; detection 14, with the line's number `4.0`; `rng.state` equals that of a second generator with the same seed after one `randi_range(0, 1)` |
+| T49 | R6 | Statistical: turn 6, secret police active, 2,000 stability steps, stability reset to 100 before each, one `rng` with a fixed seed | Every fall is 0 or 1; both occur; each has a share of 0.5 ± 0.05 |
+| T50 | R6, R9 | Turn 6, stability 50, no secret police: establish them, then take no action, `rng.seed` set just before that. Do this in fresh copies of the state with seeds 1 to 200. | After establishing: stability 70 and `rng.state` unchanged. After the new turn has started: turn 7, detection 10.5 (the penalty at 70), and stability 70 or 69 for every seed, never 68 or 67. Both values occur. |
+| T51 | R4, R6 | Turn 6, secret police active, stability 80, detection 10; one stability step with POLICE-1; then another with POLICE-1 | After the first: stability 79, detection 10, no line. After the second: stability 78, detection 10.05 (from 79, not from 78), and the line with `0.1`. |
+| T52 | R12, R13, edge case 11 | HUNTER state, resources 5,000, detection 85, no upgrade of the strike: a Relativistic Strike on the Hunter, `rng.seed` set just before it: int 1 to 100, equal to 100; then the teleport, any seed | After the miss: detection 100, the choice pending, the game not over, turn 6. The teleport is accepted; then turn 7, the game over, "Detected", nothing pending. |
 
 `PENALTY_TENTHS` for T44 was made with the prototype's own expression in Python.
 There is one list for each scrambler level, 0 to 3. The first entry is for
@@ -622,9 +666,8 @@ const PENALTY_TENTHS := [
 7. **Random sequences need not match Python's** (`hub/decisions.md`, "Randomness is injected").
 8. **An anomaly's own choices are refused by rule while a failed-strike choice is pending** (R13). In the prototype `handle_event_choice` does not check this; only the buttons shown by `_update_ui` hold it. Same decision as item 1.
 
-Kept although it looks unintended, by `hub/decisions.md`, "Oddities kept for now":
-stability decays every turn until the secret police are bought and never by
-itself afterwards.
+9. **The secret police slow the decay and do not stop it** (R6; `hub/decisions.md`, "The oddities, settled"). In the prototype `_process_turn_events` makes no decay roll once they are active, so stability never falls by itself again. Here it falls by 0 or 1 a turn, with one roll.
+10. **A decoy is spent when a Hunter's time runs out, not by a strike that hits** (R11; `hunters.md`; same decision). What a decoy costs and needs is unchanged.
 
 ## Open questions
 
@@ -634,5 +677,5 @@ Each has a default, which is what this spec says and what gets built.
 2. **Should the refusals the prototype holds only by hiding a button have a message?** This covers a missing upgrade, no active Hunter, and the game being over. Default: no message, since the prototype has no words for them and the button is not shown.
 3. **Should the retrieval team count mean anything?** Default: no. It is shown as 1 and never changes, as in the prototype.
 4. **Should decoys have a maximum?** Default: none, as in the prototype.
-5. **The Secret Police tooltip promises "slower loyalty decay", but the decay stops altogether.** Default: keep both the words and the rule.
+5. **Answered: the Secret Police tooltip promises "slower loyalty decay", but in the prototype the decay stops altogether.** The owner settled it on 2026-12-26 (`hub/decisions.md`, "The oddities, settled"): the decay is slowed to 0 or 1 a turn (R6), so the tooltip is true and its words stay. The owner may tune the two numbers after playing.
 6. **Should the retrieval team be worth using?** It loses 20 resources on average, so its only use is a gamble when a little more is needed. Default: keep the prototype's numbers.

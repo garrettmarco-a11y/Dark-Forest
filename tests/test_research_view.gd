@@ -329,6 +329,23 @@ func test_disabled_buttons_call_nothing() -> String:
 		return "" if f.calls.is_empty() else "calls after the end: %s" % [f.calls])
 
 
+## R18: a button stays enabled while something above the panel is hidden, but calls nothing.
+func test_hidden_buttons_call_nothing() -> String:
+	return await _with_screen(func(f: Fixture) -> String:
+		if f.enabled().size() != 9:
+			return "enabled: %s" % [f.enabled()]
+		f.screen.content.hide()
+		for button: Button in f.buttons():
+			button.pressed.emit()
+			if not f.calls.is_empty():
+				return "%s called %s while hidden" % [button.name, f.calls]
+		f.screen.content.show()
+		var problem := Helpers.press(f.button(PRECISION))
+		if problem != "":
+			return problem
+		return "" if f.calls == [PRECISION] else "shown again, calls: %s" % [f.calls])
+
+
 func test_modes() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
 		var rng := RandomNumberGenerator.new()

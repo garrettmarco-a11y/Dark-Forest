@@ -1,9 +1,13 @@
 class_name PlayScreen
 extends MainScreen
-## The main screen with a running game (hub/specs/main_screen.md R1, R2, R11, R17).
+## The main screen with a running game (hub/specs/main_screen.md R1, R2, R11, R17, R18).
 ## Each press calls one method of Game and then redraws everything, also if the rules
-## refused the action. Only opening and closing the analyzer panel calls none. Nothing is
-## decided here.
+## refused the action. Opening and closing the analyzer panel calls none. Main Menu only
+## sends a signal and Field Manual only opens the manual, both without a redraw. Nothing
+## is decided here.
+
+## The player pressed Main Menu after an ending. Sent once for each press.
+signal main_menu_requested
 
 ## May be set before the screen enters the tree. It is then used as it is. Otherwise
 ## the screen makes one and randomizes it once.
@@ -16,6 +20,12 @@ var _signal_view := SignalView.new()
 var _analyzer_view := AnalyzerView.new()
 var _action_view := ActionView.new()
 var _research_view := ResearchView.new()
+
+## True from an opening or closing of the manual until the next press of a mouse button.
+var _awaits_first_press := false
+
+## Lies over Content, which is hidden while it is open.
+@onready var field_manual: FieldManual = %FieldManual
 
 
 func _ready() -> void:
@@ -35,14 +45,32 @@ func _ready() -> void:
 			func(choice: StringName): _act(game.choose_anomaly.bind(choice)))
 	_research_view.setup(self,
 			func(upgrade: Array): _act(game.queue_research.bind(upgrade)))
-	_connect_press(scramblers, game.upgrade_scramblers)
-	_connect_press(secret_police, game.establish_secret_police)
-	_connect_press(retrieval_team, game.deploy_retrieval_team)
-	_connect_press(build_decoy, game.build_decoy)
-	_connect_press(emergency_teleport, game.emergency_teleport)
-	_connect_press(new_game_button, game.new_game)
+	_connect_press(scramblers, _act.bind(game.upgrade_scramblers))
+	_connect_press(secret_police, _act.bind(game.establish_secret_police))
+	_connect_press(retrieval_team, _act.bind(game.deploy_retrieval_team))
+	_connect_press(build_decoy, _act.bind(game.build_decoy))
+	_connect_press(emergency_teleport, _act.bind(game.emergency_teleport))
+	_connect_press(new_game_button, _act.bind(game.new_game))
+	_connect_press(main_menu_button, main_menu_requested.emit)
+	_connect_press(field_manual_button, _open_manual)
+	field_manual.closed.connect(_on_manual_closed)
 
 	_act(game.new_game)
+
+
+## Drops the second half of a double click whose first half opened or closed the manual.
+## The manual's Close lies where the Field Manual button is, so it would undo the first.
+func _input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if not _awaits_first_press or click == null or not click.pressed:
+		return
+	# The four directions of the wheel, which are between these, count as buttons in Godot.
+	# Turning it is no press.
+	if click.button_index > MOUSE_BUTTON_MIDDLE and click.button_index < MOUSE_BUTTON_XBUTTON1:
+		return
+	_awaits_first_press = false
+	if click.double_click:
+		get_viewport().set_input_as_handled()
 
 
 ## Makes the whole screen match the state. May be repeated any number of times.
@@ -59,17 +87,30 @@ func redraw() -> void:
 	_research_view.redraw(game.state)
 
 
+## Content goes first: nothing in it may keep the focus or be pressed behind the manual.
+func _open_manual() -> void:
+	content.hide()
+	field_manual.open()
+	_awaits_first_press = true
+
+
+func _on_manual_closed() -> void:
+	content.show()
+	field_manual_button.grab_focus()
+	_awaits_first_press = true
+
+
 func _act(action: Callable) -> void:
 	action.call()
 	redraw()
 
 
-func _connect_press(button: Button, action: Callable) -> void:
-	button.pressed.connect(_press.bind(button, action))
+func _connect_press(button: Button, on_press: Callable) -> void:
+	button.pressed.connect(_press.bind(button, on_press))
 
 
-func _press(button: Button, action: Callable) -> void:
+func _press(button: Button, on_press: Callable) -> void:
 	# The signal can also be emitted by code, on a button that is disabled or hidden. New
-	# Game is never disabled, only hidden while a run goes on.
+	# Game and Main Menu are never disabled, only hidden while a run goes on.
 	if not button.disabled and button.is_visible_in_tree():
-		_act(action)
+		on_press.call()

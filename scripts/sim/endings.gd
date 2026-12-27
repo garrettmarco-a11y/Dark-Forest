@@ -1,6 +1,6 @@
 class_name Endings
 extends RefCounted
-## The six ways a run ends, and the ending check (hub/specs/turn_and_endings.md, R6).
+## The five ways a run ends, and the ending check (hub/specs/turn_and_endings.md, R6).
 
 
 ## Ends the game with an id from Ids.ENDINGS. The ending's line is the last of the
@@ -28,8 +28,6 @@ static func check(state: GameState) -> bool:
 		finish(state, Ids.MISSION_COMPLETE)
 	elif state.detection >= Balance.MAX_DETECTION_LEVEL:
 		finish(state, Ids.DETECTED)
-	elif state.resources < Balance.EXHAUSTED_RESOURCES:
-		finish(state, Ids.RESOURCES_EXHAUSTED)
 	elif state.universe_stability <= Balance.COLLAPSE_UNIVERSE_STABILITY:
 		finish(state, Ids.UNIVERSE_COLLAPSE)
 	return state.game_over

@@ -81,7 +81,7 @@ Acceptance:
 Out of scope for Stage 1b: any other change to numbers, the oddities listed in
 `hub/decisions.md`, the scope, the analyzer, presentation.
 
-## Stage 2: the scope and the frequency analyzer (current)
+## Stage 2: the scope and the frequency analyzer (finished 2026-12-26)
 
 **Goal:** the modulation family becomes something the player reads from an
 animated scope and commits to on a frequency analyzer, and the analyzer, the
@@ -117,8 +117,117 @@ Acceptance:
 
 Out of scope for Stage 2: music, the title screen, console styling, any change to strikes, research prices or internal security, and the oddities listed in `hub/decisions.md`.
 
+## Stage 2b: a quiet, cheap probe (finished 2026-12-26)
+
+**Goal:** the Stealth Probe becomes worth using. It costs half as much and
+never raises detection. The rule and the reasons are in `hub/decisions.md`,
+"Reconnaissance and the intel readout".
+
+Order of work:
+
+1. **Specs.** Revise `reconnaissance.md` and `weapons.md`, and any other spec that states the probe's cost or its detection.
+2. **The rules.** The new base cost; no detection from a Stealth Probe on success or on failure; the constants that only served the probe's detection removed; the probe's two upgrade tooltips corrected.
+3. **The screen.** Nothing but the numbers it already shows.
+
+Acceptance:
+
+- `STEALTH_PROBE_BASE_COST` is 30, with a test. The cost still grows with distance and falls with Probe Logistics as before.
+- A Stealth Probe never changes detection: not on a success, not on a failure against a threat, not against a powerful target, with or without upgrades. Tests cover each case.
+- A Stealth Probe makes one random draw, for its hit. A test checks the draw count.
+- The Quantum Spy's cost, odds and detection are unchanged, on success and on failure.
+- The Cloaked and Phantom upgrades keep their effectiveness bonuses. Their tooltips no longer mention detection.
+- Both blocks of the balance check are still printed, and neither count changes, since neither policy probes.
+
+Out of scope for Stage 2b: any other number, a bonus to a strike that follows a probe, and the oddities listed in `hub/decisions.md`.
+
+## Stage 3: the oddities (finished 2026-12-26)
+
+**Goal:** three things the prototype did by accident are put right. The rules
+are in `hub/decisions.md`, "The oddities, settled".
+
+Order of work:
+
+1. **Specs.** Revise `hunters.md` and `internal_security.md` (the decoy), `internal_security.md` (stability after the secret police), `turn_and_endings.md` and `main_screen.md` (five endings), and any other spec that mentions these.
+2. **The rules**, with the numbers in `scripts/sim/balance.gd`.
+3. **The screen:** only what follows from the rules (the game-over messages; the decoy's log lines).
+
+Acceptance:
+
+- **Decoy.** When a Hunter's countdown runs out and the player has a decoy, one decoy is spent, the Hunter is gone, detection does not change, the game goes on, and the log says so. With no decoy the game ends as Detected, as before.
+- A successful strike on a Hunter destroys the Hunter whether or not the player has decoys, and spends none.
+- A decoy still costs `DECOY_COST` and still needs Advanced Decoys.
+- **Stability.** With the secret police established, internal stability falls each turn by a whole number drawn evenly from `SECRET_POLICE_DECAY_MIN` (0) to `SECRET_POLICE_DECAY_MAX` (1). Without them it falls as before. Establishing them still gives its one-time bonus.
+- **Endings.** There are five: Mission Complete, Detected, Universe Collapse, First Contact, A New Path. "Resources Exhausted" is gone from the rules, the ids, the screen, the specs and the tests. A test checks that the scripts and scenes no longer name it.
+- Resources can still never go below zero; the test that shows every purchase is refused when it cannot be afforded stays.
+- The balance check still prints both blocks. The fixed policy's counts do not change. The sensible policy's may, because it establishes the secret police; the order that changes stability records the new counts in its ledger entry.
+- Every earlier test that does not concern these three rules still passes.
+
+Out of scope for Stage 3: the Quantum Spy (see "Not yet decided"), any other number, presentation.
+
+## Stage 4: the title screen, the field manual and music (finished 2026-12-26)
+
+**Goal:** the game opens on a title screen with the scope alive behind the
+title and music playing, the player can read a field manual that teaches the
+six trace shapes, and a run has music. The rules are in `hub/decisions.md`,
+"The title screen, the field manual and music". No rule of the simulation
+changes in this stage.
+
+Order of work:
+
+1. **Specs.** New `title_screen.md`, `field_manual.md` and `music.md`. Revise `main_screen.md` (a Field Manual button during a run; a Main Menu button on the game-over message) and `turn_and_endings.md` only if it names the launch scene.
+2. **Music**, with no screen: which track plays when, the volume and where it is kept, as code that tests can call without sound.
+3. **The title screen**, as the scene the game launches into.
+4. **The field manual**, opened from the title screen and from a run.
+5. **The game-over message's Main Menu button**, and music following the player between the title and a run.
+
+Acceptance:
+
+- The game launches into the title screen. `scenes/play.tscn` is reached from it by Begin Monitoring and still works when loaded by itself, as the tests do.
+- The title screen shows, as text a test can read: the title `THE DARK FOREST`; the tagline `Deep-space monitoring station · Classify signals · Choose silence or strike`; buttons `Begin Monitoring`, `Field Manual` and `Quit`; a music volume slider from 0 to 100 with its value as a percentage; the credit `Music by DSTechnician · Pixabay`; and the version as `v` followed by the project's version.
+- A scope is drawn behind or above the title. It shows each of the six modulations in turn for `TITLE_SCOPE_SECONDS` (8) each, in the stable-drift theme, with no label that names the modulation. A test steps its clock and checks the order.
+- Begin Monitoring starts a new run. Quit asks the scene tree to quit. Field Manual opens the manual and closing it returns to where it was opened from.
+- The field manual shows, for each of the six modulations, a small live scope drawing that shape, its name and one line on what it suggests; the four Doppler themes with their colours and meanings; how the analyzer works (two attempts, what a wrong and a right answer do); and what each of the analyzer, the Stealth Probe and the Quantum Spy reveals. Every number in it is read from `scripts/sim/balance.gd`, not typed again. A test checks that each modulation and each Doppler phase appears once.
+- Opening or closing the manual during a run changes nothing in the run: no turn, no random draw, no log line. A test compares the state before and after.
+- The game-over message has a Main Menu button beside New Game. It returns to the title screen.
+- **Music.** The title track plays on the title screen and repeats. Begin Monitoring starts the gameplay tracks in the order of `audio/music/tracks.json`, each following the last and the list repeating. Returning to the title screen brings the title track back. New Game from the game-over message does not restart the music.
+- The slider sets the music's loudness at once. 0 is silent. The value is kept in `user://settings.cfg` and is read back at the next launch; with no file it is `DEFAULT_MUSIC_VOLUME` (55).
+- A missing or unreadable track or track list never stops the game: it is logged once and the game is silent.
+- No test plays sound or waits for a track to end. The choice of the next track is a plain function that tests call.
+- Both blocks of the balance check are printed and unchanged, since no rule changed.
+- Nothing under `audio/` is changed by any order. The tracks, `tracks.json` and `CREDITS.md` were put there by the owner.
+
+**For the owner to judge by playing:** how the title screen looks and whether the moving scope helps or distracts; whether the manual teaches the shapes well enough to use the analyzer; the music's loudness against silence and whether the change of track on Begin Monitoring is too abrupt.
+
+Out of scope for Stage 4: console styling of the main screen, a styled game-over overlay, sound effects, options other than music volume, and any rule of the simulation.
+
+## Stage 4b: a quiet spy that suppresses (current)
+
+**Goal:** the Quantum Spy becomes worth its price and does what its
+description says. The rule and the reasons are in `hub/decisions.md`,
+"Reconnaissance and the intel readout".
+
+Order of work:
+
+1. **Specs.** Revise `reconnaissance.md` and `weapons.md`, then every spec that states the spy's cost, its detection or what its intel block shows, and `field_manual.md` for what the manual says of the spy.
+2. **The rules.** The new base cost; no detection from a Quantum Spy; suppression; the two upgrade tooltips.
+3. **The screen and the manual.** The spy's intel block gains its suppression line; the field manual's entry for the spy says what it now does.
+
+Acceptance:
+
+- `QUANTUM_SPY_BASE_COST` is 51, with a test. The cost still grows with distance and falls with its Logistics upgrade as before.
+- A Quantum Spy never changes detection: not on a success, not on a failure against a threat, not against a powerful target, with or without upgrades. It makes one random draw, for its hit. Tests cover each case and the draw count.
+- After a successful Quantum Spy the signal is **suppressed** until the next signal arrives. A strike that succeeds against a suppressed target adds no detection and makes no detection draw, whichever strike weapon it is and whether or not the target is powerful.
+- Suppression changes nothing else: not a strike's cost or its chance to hit, not what a failed strike does, not the failed-strike choice, not a Dimensional Collapse's damage to the universe.
+- A failed Quantum Spy suppresses nothing. A hive mind is still immune to the Quantum Spy and cannot be suppressed.
+- The spy's intel block shows a line saying the target is suppressed and that strikes on this signal add no detection. The readout shows nothing of the kind before a successful spy.
+- The Advanced and Singularity upgrades keep their effectiveness bonuses. Their tooltips no longer mention detection.
+- The field manual says what the spy now reveals and does, with its numbers read from `scripts/sim/balance.gd`.
+- Both blocks of the balance check are printed and unchanged, since neither policy spies.
+- The Stealth Probe is unchanged.
+
+Out of scope for Stage 4b: any other number, and anything that lets the player see "powerful" without a Quantum Spy.
+
 ## Later stages
 
-- **Stage 3: presentation.** Title screen, music, console styling, game-over overlay.
-- **Stage 4: first changes after the playtest.** Whatever the owner's playtest of Stages 1 to 3 turns up, including the oddities listed in `hub/decisions.md`.
+- **Stage 5: console styling and the game-over overlay.** The dark console look across the main screen, and the game-over message as an overlay.
 - **After that:** the galactic map; civilizations that develop and react; more technologies; diplomacy; crisis events; lore and endings.

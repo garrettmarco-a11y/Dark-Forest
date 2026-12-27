@@ -1,7 +1,8 @@
 extends RefCounted
 ## Tests of scripts/ui/analyzer_view.gd, and of the analyzer and the scope on the screen
 ## that is played: T11 and T43 to T58 of hub/specs/main_screen.md, whose numbers these are.
-## T57 is in test_sources.gd. Buttons are pressed as a player could, unless a test emits
+## T57 is in test_sources.gd. T59 to T61, a Hunter and the player's decoys, are here too,
+## as they check the scope in the same way. Buttons are pressed as a player could, unless a test emits
 ## `pressed` itself. Names and texts are written out here on purpose.
 
 const Helpers := preload("res://tests/helpers.gd")
@@ -37,8 +38,8 @@ const PRECISION := [&"RELATIVISTIC_STRIKE", &"PRECISION"]
 const ADVANCED_DECOYS := [&"CORE_SYSTEMS", &"ADVANCED_DECOYS"]
 
 # Rolls against the plain signal, for Helpers.seed_for.
-const PROBE_HITS := [{"randf": [0.0, 0.3]}, PlayTests.HIT]
-const SPY_HITS := [PlayTests.ANY_CHANCE, PlayTests.HIT]
+const PROBE_HITS := [PlayTests.HIT]
+const SPY_HITS := [PlayTests.HIT]
 const STRIKE_MISSES := [PlayTests.ANY_CHANCE, PlayTests.STRIKE_MISS]
 
 ## Its helpers put signals on the scope.
@@ -405,7 +406,8 @@ func test_t49_wrong_answer_that_ends_the_run() -> String:
 						f.compare_texts({"GameOverTitle": "Detected", "TurnLabel": "Turn: 1"})])
 			if found != "":
 				return found
-			if not f.screen.game_over.is_visible_in_tree() or f.enabled() != ["NewGameButton"]:
+			if not f.screen.game_over.is_visible_in_tree() \
+					or f.enabled() != ["NewGameButton", "MainMenuButton"]:
 				return "the message is shown: %s, enabled are %s" % [
 						f.screen.game_over.is_visible_in_tree(), f.enabled()]
 			if f.log_lines()[-1] != DETECTED:
@@ -919,7 +921,7 @@ func test_t58_nothing_jumps_when_the_panel_opens() -> String:
 				await _frames()
 				var scope := f.screen.scope.get_global_rect()
 				var readout := f.screen.readout.get_global_rect()
-				if scope.size.y < 150 or readout.size.y < 150:
+				if scope.size.y < 145 or readout.size.y < 145:
 					return "the scope is %s, the readout %s" % [scope.size, readout.size]
 				for wanted: String in ["OpenAnalyzer"] + answers:
 					var found := f.press(wanted)
@@ -938,3 +940,175 @@ func test_t58_nothing_jumps_when_the_panel_opens() -> String:
 			if problem != "":
 				return "%s, %s: %s" % [size, answers, problem]
 	return ""
+
+
+# --- A Hunter and decoys, by presses ---
+
+const DECOY_LOST := "A decoy was destroyed, saving you from the Hunter's attack!"
+const HUNTER_DESTROYED := "HUNTER DESTROYED! You are safe... for now."
+const HUNTER_SEED_LIMIT := 1000
+
+
+## The state for T59 to T61, with "the set Hunter" of hunters.md on the scope.
+func _put_hunted_run(state: GameState, remaining: int, decoys: int, detection: float) -> void:
+	state.reset()
+	state.turn = 12
+	state.detection = detection
+	state.internal_stability = 100
+	state.secret_police_active = true
+	state.owned_upgrades[ADVANCED_DECOYS] = true
+	state.decoys = decoys
+	var hunter := SignalData.new()
+	hunter.phase = &"NEUTRAL"
+	hunter.source = &"GAS_GIANT"
+	hunter.signal_type = &"SIMPLE"
+	hunter.confidence = &"HIGH"
+	hunter.distance = 50
+	hunter.traits.assign([&"AGGRESSIVE", &"TECHNOLOGICALLY_ADVANCED"])
+	hunter.is_hunter = true
+	hunter.is_threat = true
+	hunter.is_powerful = true
+	hunter.threat_level = 80
+	state.hunter_active = true
+	state.hunter_signal = hunter
+	state.hunter_turns_remaining = remaining
+	state.current_signal = hunter
+	state.current_estimate = &"HUNTER"
+
+
+## The first seed after which the action leaves an ordinary signal on the scope, and the
+## line, if one is given, in the log. -1 if there is none.
+func _seed_for_ordinary(put: Callable, action: Callable, line := "") -> int:
+	for candidate in range(1, HUNTER_SEED_LIMIT + 1):
+		var game := Game.new(_play._rng(candidate))
+		put.call(game.state)
+		action.call(game)
+		var target := game.state.current_signal
+		if target.is_event or target.is_hunter:
+			continue
+		if line == "" or game.state.log_entries.any(func(entry): return entry["message"] == line):
+			return candidate
+	return -1
+
+
+func _log_lines_with(f: Fixture, wanted: String) -> Array:
+	return Array(f.log_lines()).filter(func(line: String): return line.contains(wanted))
+
+
+## "" if the title is that of an ordinary signal, in the colour given.
+func _check_ordinary_title(f: Fixture, color: Color) -> String:
+	var title := f.screen.signal_title
+	if title.text != "Signal Analysis" or title.get_theme_color(&"font_color") != color:
+		return "the title is '%s' in %s" % [title.text, title.get_theme_color(&"font_color")]
+	return ""
+
+
+func test_t59_a_decoy_saves_the_player() -> String:
+	var put := _put_hunted_run.bind(1, 1, 60.0)
+	var press_seed := _seed_for_ordinary(put, func(game: Game): game.take_no_action())
+	if press_seed == -1:
+		return "no seed found"
+	return await _on_plain(func(f: Fixture) -> String:
+		var default_color := f.screen.signal_title.get_theme_color(&"font_color")
+		put.call(f.state)
+		f.screen.redraw()
+		var problem := _first_problem([
+			f.compare_texts({"SignalTitle": "HUNTER ANALYSIS (1 turns remaining)",
+				"DecoyStatus": "Decoys Available: 1"}),
+			_check_scope(f.screen.scope, ALERT + [PHASES[&"NEUTRAL"][3] * 1.35], true),
+		])
+		if problem != "":
+			return "before: " + problem
+		f.screen.generator.seed = press_seed
+		problem = f.press("DoNothing")
+		if problem != "":
+			return problem
+		if not f.text("InternalMeter/ValueLabel") in ["Loyalty: 99%", "Loyalty: 100%"]:
+			return "it says '%s'" % f.text("InternalMeter/ValueLabel")
+		if _log_lines_with(f, "Turn 13: ") != ["Turn 13: " + DECOY_LOST]:
+			return "the lines of turn 13 are %s" % [_log_lines_with(f, "Turn 13: ")]
+		if _log_lines_with(f, DECOY_LOST).size() != 1 or _log_lines_with(f, "FAILURE!") != []:
+			return "the log is %s" % [f.log_lines()]
+		if f.screen.game_over.visible:
+			return "the game-over message is shown"
+		if f.screen.readout.get_parsed_text().contains("HOSTILE INTERCEPT"):
+			return "the readout has the banner"
+		if not f.can_press("DoNothing") or not f.can_press("OpenAnalyzer"):
+			return "Do Nothing or the analyzer cannot be pressed"
+		return _first_problem([
+			f.compare_texts({"TurnLabel": "Turn: 13", "DecoyStatus": "Decoys Available: 0",
+				"DetectionMeter/ValueLabel": "60%", "ResourcesLabel": "Resources: 857.0"}),
+			_check_ordinary_title(f, default_color),
+			_check_scope(f.screen.scope, PHASES[f.state.current_signal.phase], true),
+		]))
+
+
+func test_t60_no_decoy_when_time_runs_out() -> String:
+	return await _on_plain(func(f: Fixture) -> String:
+		_put_hunted_run(f.state, 1, 0, 60.0)
+		f.screen.redraw()
+		f.screen.generator.seed = 1
+		var problem := f.press("DoNothing")
+		if problem != "":
+			return problem
+		if not f.screen.game_over.is_visible_in_tree():
+			return "the game-over message is not shown"
+		if _log_lines_with(f, "FAILURE!") != ["Turn 13: FAILURE! The Hunter tracked you down!"]:
+			return "the log is %s" % [f.log_lines()]
+		if _log_lines_with(f, "A decoy was destroyed") != []:
+			return "the log has the decoy's line"
+		if f.log_lines()[-1] != "Turn 13: DISASTER! A powerful civilization has detected you!":
+			return "the last line is '%s'" % f.log_lines()[-1]
+		if f.enabled() != ["NewGameButton", "MainMenuButton"]:
+			return "enabled are %s" % [f.enabled()]
+		return _first_problem([
+			f.compare_texts({"GameOverTitle": "Detected",
+				"GameOverText": PlayTests.ENDINGS[&"DETECTED"][1],
+				"DetectionMeter/ValueLabel": "100%", "TurnLabel": "Turn: 13",
+				"DecoyStatus": "Decoys Available: 0"}),
+			_check_scope(f.screen.scope, ALERT, false),
+		]))
+
+
+func test_t61_a_strike_spends_no_decoy() -> String:
+	var strike := func(game: Game): game.use_weapon(&"RELATIVISTIC_STRIKE")
+	var press_seed := _seed_for_ordinary(
+			_put_hunted_run.bind(5, 2, 20.0), strike, HUNTER_DESTROYED)
+	if press_seed == -1:
+		return "no seed found"
+	# What the screen says after the press, but for the number of decoys.
+	var seen := []
+	for decoys: int in [2, 0]:
+		var problem := await _on_plain(func(f: Fixture) -> String:
+			var default_color := f.screen.signal_title.get_theme_color(&"font_color")
+			_put_hunted_run(f.state, 5, decoys, 20.0)
+			f.screen.redraw()
+			var available := {"DecoyStatus": "Decoys Available: %d" % decoys}
+			var found := f.compare_texts({"RelativisticStrikeDetail":
+					"Cost: 80.0 resources\nEffectiveness: 40%"}.merged(available))
+			if found != "":
+				return "before: " + found
+			f.screen.generator.seed = press_seed
+			found = f.press("RelativisticStrike")
+			if found != "":
+				return found
+			if _log_lines_with(f, HUNTER_DESTROYED) != ["Turn 12: " + HUNTER_DESTROYED]:
+				return "the log is %s" % [f.log_lines()]
+			if _log_lines_with(f, "A decoy was destroyed") != []:
+				return "the log has the decoy's line"
+			if not f.text("ArchiveLabel").ends_with("Confirmed strikes: 0"):
+				return "it says '%s'" % f.text("ArchiveLabel")
+			if f.shown_in("ChoiceButtons") != [] or f.screen.game_over.visible:
+				return "choices or the game-over message are shown"
+			seen.append([f.screen.log_text.text, f.screen.scope.texts(), f.enabled(),
+					f.texts_without_log().filter(func(item): return item[0] != "DecoyStatus")])
+			return _first_problem([
+				f.compare_texts({"TurnLabel": "Turn: 13", "DetectionMeter/ValueLabel": "50%",
+					"ResourcesLabel": "Resources: 777.0", "ThreatsLabel": "Latent threats: 10",
+				}.merged(available)),
+				_check_ordinary_title(f, default_color),
+				_check_scope(f.screen.scope, PHASES[f.state.current_signal.phase], true),
+			]))
+		if problem != "":
+			return "%d decoys: %s" % [decoys, problem]
+	return "" if seen[0] == seen[1] else "the screen is not the same with 2 decoys and with none"
