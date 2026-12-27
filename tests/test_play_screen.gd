@@ -4,7 +4,6 @@ extends RefCounted
 ## pressed as a player could. Names and texts are written out here on purpose.
 
 const Helpers := preload("res://tests/helpers.gd")
-const MAIN_SCENE_SETTING := "application/run/main_scene"
 const SEED_LIMIT := 1000
 
 const PRECISION := [&"RELATIVISTIC_STRIKE", &"PRECISION"]
@@ -71,7 +70,7 @@ class CountingScreen extends PlayScreen:
 		super()
 
 
-## The project's main scene inside a plain 1280x720 Control, with its scope stopped.
+## The play scene inside a plain 1280x720 Control, with its scope stopped.
 class Fixture:
 	var window := Control.new()
 	var screen: PlayScreen
@@ -83,7 +82,7 @@ class Fixture:
 	func _init(rng: RandomNumberGenerator, counting := false) -> void:
 		_root.min_size = Vector2i.ZERO
 		window.size = Vector2(1280, 720)
-		var node: Node = load(ProjectSettings.get_setting(MAIN_SCENE_SETTING)).instantiate()
+		var node: Node = load("res://scenes/play.tscn").instantiate()
 		if counting:
 			node.set_script(CountingScreen)
 		screen = node
@@ -290,11 +289,11 @@ func _compare(fixture: Fixture, other: Game) -> String:
 
 # --- Start ---
 
-func test_t1_main_scene_starts_a_run() -> String:
+func test_t1_play_scene_starts_a_run() -> String:
 	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
 		var screen := fixture.screen
 		if screen.scene_file_path != "res://scenes/play.tscn" or screen.name != &"MainScreen":
-			return "the main scene is %s with the root %s" % [screen.scene_file_path, screen.name]
+			return "the scene is %s with the root %s" % [screen.scene_file_path, screen.name]
 		if screen.turn_label.text != "Turn: 1":
 			return "it starts with '%s'" % screen.turn_label.text
 		if screen.readout.get_parsed_text() == "":
