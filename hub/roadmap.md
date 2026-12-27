@@ -164,7 +164,7 @@ Acceptance:
 
 Out of scope for Stage 3: the Quantum Spy (see "Not yet decided"), any other number, presentation.
 
-## Stage 4: the title screen, the field manual and music (current)
+## Stage 4: the title screen, the field manual and music (finished 2026-12-26)
 
 **Goal:** the game opens on a title screen with the scope alive behind the
 title and music playing, the player can read a field manual that teaches the
@@ -200,7 +200,7 @@ Acceptance:
 
 Out of scope for Stage 4: console styling of the main screen, a styled game-over overlay, sound effects, options other than music volume, and any rule of the simulation.
 
-## Stage 4b: a quiet spy that suppresses (after Stage 4)
+## Stage 4b: a quiet spy that suppresses (current)
 
 **Goal:** the Quantum Spy becomes worth its price and does what its
 description says. The rule and the reasons are in `hub/decisions.md`,
