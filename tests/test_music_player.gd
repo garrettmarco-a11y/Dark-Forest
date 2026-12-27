@@ -2,7 +2,7 @@ extends "res://tests/test_music_support.gd"
 ## Which track plays, what follows it, and what happens when one cannot be read.
 ## T-numbers and R-numbers are those of hub/specs/music.md. Nothing is heard: the
 ## players record, except in T21 and in the tests of sounding players that leave the
-## tree, which play silence at volume 0.
+## tree or lose their Output, which play silence at volume 0.
 
 ## The least a wait of RELEASE_WAIT_MSEC can measure: 1 ms is lost to rounding.
 const FULL_WAIT_MSEC := MusicPlayer.RELEASE_WAIT_MSEC - 1
@@ -366,6 +366,138 @@ func test_leaving_the_tree_does_not_wait_long_after_the_stop() -> String:
 		var times := players.map(leave_tree)
 		return "" if times.min() < NO_WAIT_MSEC else "leaving took %s ms" % [times]
 	)
+
+
+# T26, R5
+func test_a_player_paused_with_the_tree_is_stopped_when_it_leaves_the_tree() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		var player := new_sounding_player()
+		player.play_gameplay()
+		var tree := player.get_tree()
+		tree.paused = true
+		# On its own, so that the tree goes on also if a script error ends it.
+		var problem: Variant = _leave_while_paused(player)
+		tree.paused = false
+		return problem if problem is String else "the test was aborted"
+	)
+
+
+func _leave_while_paused(player: MusicPlayer) -> String:
+	var output := output_of(player)
+	if output.playing or not output.stream_paused or not output.has_stream_playback():
+		return "it does not hold a paused track"
+	var seen := []
+	output.tree_exiting.connect(func() -> void:
+		seen.append([output.playing, output.has_stream_playback()]))
+	var msec := leave_tree(player)
+	if seen != [[false, false]]:
+		return "playing and holding a track while it leaves: %s, expected both false, once" % [seen]
+	if msec < FULL_WAIT_MSEC:
+		return "it has left after %d ms" % msec
+	if output.playing:
+		return "it plays after it has left the tree"
+	return _check_first_gameplay_track(player)
+
+
+# T27 d, R5
+func test_leaving_the_tree_waits_after_a_paused_track_was_stopped() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		var player := new_sounding_player()
+		player.play_gameplay()
+		var output := output_of(player)
+		output.stream_paused = true
+		if output.playing or not output.has_stream_playback():
+			return "it does not hold a paused track"
+		var start := Time.get_ticks_msec()
+		player.output_step.call(null)
+		leave_tree(player)
+		var msec := Time.get_ticks_msec() - start
+		if msec < FULL_WAIT_MSEC:
+			return "it has left %d ms after the stop" % msec
+		return _check_first_gameplay_track(player)
+	)
+
+
+# R5
+func test_freeing_only_the_output_waits_until_the_track_is_let_go() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		for case in ["playing", "paused"]:
+			var player := new_sounding_player()
+			player.play_gameplay()
+			var output := output_of(player)
+			output.stream_paused = case == "paused"
+			if output.playing != (case == "playing") or not output.has_stream_playback():
+				return "%s: it does not hold such a track" % case
+			var msec := free_output(player)
+			if msec < FULL_WAIT_MSEC:
+				return "%s: Output was freed after %d ms" % [case, msec]
+			var problem := _check_first_gameplay_track(player)
+			if problem != "":
+				return "%s: %s" % [case, problem]
+			# with_files frees the player.
+			leave_tree(player)
+		return ""
+	)
+
+
+# R5
+func test_freeing_only_the_output_does_not_wait_without_a_track() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		for case in ["never started", "stopped long ago", "replaced"]:
+			var players: Array[MusicPlayer] = []
+			for i in 3:
+				var player := new_player() if case == "replaced" else new_sounding_player()
+				if case != "never started":
+					player.play_gameplay()
+				if case == "stopped long ago":
+					if not output_of(player).playing:
+						return "%s: it does not play" % case
+					player.output_step.call(null)
+				players.append(player)
+			if case == "stopped long ago":
+				OS.delay_msec(MusicPlayer.RELEASE_WAIT_MSEC + 10)
+			var times := players.map(free_output)
+			if times.min() >= NO_WAIT_MSEC:
+				return "%s: freeing Output took %s ms" % [case, times]
+		return ""
+	)
+
+
+# R5. Output's report of the end is sent by hand, so no track has to end.
+func test_freeing_only_the_output_after_the_end_of_a_track() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		var times: Array[int] = []
+		for i in 3:
+			var player := new_sounding_player()
+			player.play_title()
+			if not output_of(player).playing:
+				return "it does not play"
+			# The next track is started on nothing, so none follows on Output.
+			player.output_step = func(_stream: AudioStream) -> void: pass
+			output_of(player).finished.emit()
+			times.append(free_output(player))
+		if times.min() >= NO_WAIT_MSEC:
+			return "nothing follows: freeing Output took %s ms" % [times]
+		var followed := new_sounding_player()
+		followed.play_title()
+		output_of(followed).finished.emit()
+		if followed.start_number() != 2 or not output_of(followed).playing:
+			return "no track follows"
+		var msec := free_output(followed)
+		return "" if msec >= FULL_WAIT_MSEC else "a track follows: Output was freed after %d ms" % msec
+	)
+
+
+## That a sounding player still names the track of play_gameplay, and has logged nothing.
+func _check_first_gameplay_track(player: MusicPlayer) -> String:
+	if player.current_track() != "a.tres" or player.start_number() != 1:
+		return "the track is '%s', number %d" % [player.current_track(), player.start_number()]
+	return check_warnings("")
 
 
 func test_t22_constants_and_paths() -> String:
