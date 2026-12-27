@@ -23,6 +23,7 @@ where they appear and which buttons can be pressed:
 - `internal_security.md`: the five security actions and their status texts.
 - `hunters.md`: Hunters and the signal panel's title. `anomalies.md`: anomalies and their choices.
 - `turn_and_endings.md`: the turn, the log's entries, the endings and their words.
+- `known_worlds.md`: which worlds are on the list, how they develop, broadcast and return, and which of it may be shown.
 - `title_screen.md`: the launch scene, the title screen, and the ways between the screens.
 - `field_manual.md`: everything inside the manual, and how it is closed.
 - `console_theme.md`: the look. The palette, the two fonts, the theme and its type variations: what a color, a font or a variation is stands there, and here only which part has which.
@@ -34,8 +35,8 @@ The game opens on the title screen. Begin Monitoring brings the player here, wit
 run already started: turn 1, a signal on the scope.
 
 From top to bottom the player sees the figures of the run, three meters, the
-signal with the event log beside it, the actions, and at the bottom internal
-security and research. The signal is shown twice: as a moving trace on the scope,
+signal with the event log and the list of known worlds beside it, the actions, and
+at the bottom internal security and research. The signal is shown twice: as a moving trace on the scope,
 and beside it as text in the readout. Everything is on one screen. Only one part
 opens and closes: the frequency analyzer, which takes the readout's place while
 the scope stays in view beside it.
@@ -54,6 +55,13 @@ The screen has the look of a dark console. What is read as data, the readout, th
 log and the figures, is in a monospace font; headings, buttons and running text are
 not. The detection meter changes color at 50 and again at 75. Dimensional Collapse
 is the one action marked as dangerous.
+
+A civilization that is left alone appears under **Known Worlds**, below the log: its
+designation, the turn it was first logged, and that it has been quiet since. The
+list never says whether a quiet world is dangerous. If a world comes back to the
+scope, the readout begins with a line that says which one it is, when it was first
+logged and how far it has developed, the list says that it returned, and a strike
+on it may cost more.
 
 When the run ends, a dark shade falls over the whole screen. On it stands a
 message: a large title, a text, four figures of the finished run and two buttons.
@@ -97,7 +105,9 @@ MainScreen                       fills the window
 │  │  │  └─ ActionsPanel         heading "Operations"
 │  │  │     ├─ ActionButtons     DoNothing, QuantumSpy, StealthProbe, RelativisticStrike, DimensionalCollapse
 │  │  │     └─ ChoiceButtons     the failed-strike or anomaly choices
-│  │  └─ LogPanel                heading "Event Log", LogText
+│  │  └─ (right column)
+│  │     ├─ LogPanel             heading "Event Log", LogText; takes the column's spare height
+│  │     └─ KnownWorldsPanel     heading "Known Worlds", KnownWorldsText; always the same height
 │  └─ Bottom                     one row
 │     ├─ SecurityPanel           heading "Internal Security"
 │     │  ├─ SecurityActions      heading "Actions"; Scramblers, SecretPolice, RetrievalTeam, BuildDecoy, EmergencyTeleport
@@ -115,7 +125,7 @@ MainScreen                       fills the window
 └─ FieldManual                   only in scenes/play.tscn (R18); fills the window; hidden until opened
 ```
 
-- `Readout` is a `RichTextLabel` with BBCode on. `LogText` is a `RichTextLabel` with BBCode off. Both scroll.
+- `Readout` is a `RichTextLabel` with BBCode on. `LogText` and `KnownWorldsText` are `RichTextLabel`s with BBCode off. All three scroll.
 - Each action, choice and security action is a `Button` with a **detail label** beside or under it, named after the button with `Detail` added: `StealthProbe` and `StealthProbeDetail`.
 - `Scope` is the view of `scope.md` R9. `Spectrum` is a `Control` that draws the ten bars (R16). `OpenAnalyzer`, `CloseAnalyzer` and the six in `Answers` are `Button`s. An answer's node is named by its id (`analyzer.md` R3), and `Answers` is a grid of two columns, filled row by row in that order.
 - An upgrade's button is named by its two ids (`research_and_upgrades.md` R2), as in `RELATIVISTIC_STRIKE_PRECISION`.
@@ -135,7 +145,7 @@ does the code that makes nodes. "Plain" means the type itself, without a variati
 |---|---|
 | **Surfaces** | |
 | `Background` | `ScreenBackground` |
-| `SignalPanel`, `ActionsPanel`, `LogPanel`, `SecurityPanel`, `ResearchPanel`, `GameOverPanel` | plain `PanelContainer` |
+| `SignalPanel`, `ActionsPanel`, `LogPanel`, `KnownWorldsPanel`, `SecurityPanel`, `ResearchPanel`, `GameOverPanel` | plain `PanelContainer` |
 | `GameOverShade` | `ShadePanel` |
 | **Labels** | |
 | `TurnLabel`, `ResourcesLabel`, `ThreatsLabel`, `ArchiveLabel` | `DataLabel` |
@@ -146,12 +156,13 @@ does the code that makes nodes. "Plain" means the type itself, without a variati
 | `SummaryTurn`, `SummaryDetection`, `SummaryInternal`, `SummaryResources` | `DataLabel` |
 | Every detail label: of the five actions, of the five security actions, and of the choices | `DetailLabel` |
 | The sub-headings `Actions` and `Defense Status`; the group titles `Quantum`, `Stealth`, `Relativistic`, `Dimensional`, `Core Systems`, `Unique Signals` | `CaptionLabel` |
-| The headings of the meters and of the panels; `Weapons`, `Defensive`, `Special Projects`; `AnalyzerTitle` | plain `Label` |
+| The headings of the meters and of the panels, `Known Worlds` included; `Weapons`, `Defensive`, `Special Projects`; `AnalyzerTitle` | plain `Label` |
 | `SignalTitle` | plain `Label`, with the colors of R4 |
 | `GameOverTitle` | plain `Label`, with the colors of R11 |
 | `GameOverText` | plain `Label` |
 | **Text areas** | |
 | `Readout`, `LogText` | `ConsoleText` |
+| `KnownWorldsText` | `ConsoleText`, at size 12 (Sizes) |
 | **Buttons** | |
 | `DimensionalCollapse` | `DangerButton` (R5) |
 | `NewGameButton` | `PrimaryButton` |
@@ -169,7 +180,7 @@ does the code that makes nodes. "Plain" means the type itself, without a variati
 
 - The window opens at 1280×720, can be resized and maximized, and cannot be made smaller than 1280×720 (`MIN_WINDOW_WIDTH`, `MIN_WINDOW_HEIGHT`). Nothing is scaled: a larger window gives larger regions and the same size of text.
 - At 1280×720 and at every larger size all regions are fully inside the window and none overlaps another, except the three layers that fill the window: `Background`, `GameOver` and the open `FieldManual`.
-- Extra height goes to `Centre`, and in it to `SignalBody` and the log. `Scope`, `Readout` and `AnalyzerPanel` are always as high as `SignalBody`, so each gets all of it. Extra width is shared by the left column and the log, about 17 to 5 (source: `create_dashboard`), and in `Bottom` goes to research. The log is at least 300 wide.
+- Extra height goes to `Centre`, and in it to `SignalBody` and the log. The known-worlds panel gets none of it. `Scope`, `Readout` and `AnalyzerPanel` are always as high as `SignalBody`, so each gets all of it. Extra width is shared by the left and the right column, about 17 to 5 (source: `create_dashboard`), and in `Bottom` goes to research. The log is at least 300 wide, and the known-worlds panel is always as wide as the log. In the trial the 300 stayed on `LogPanel`, where it was before the column.
 - **Width of `SignalBody`:** two parts for the scope, three for the readout or the analyzer panel, with 8 between them. The scope is at least 300×100 (`scope.md` R9).
 - `TitleRow` is at least 28 high, the height of its button, so that nothing moves when the button comes or goes.
 - `Header` is 28 high, the height of `FieldManualButton`. The right edge of the button is the right edge of `Header`. The button stands there and not in `TitleRow`, because the screen fits with it there.
@@ -180,6 +191,7 @@ does the code that makes nodes. "Plain" means the type itself, without a variati
 |---|---|
 | The upgrade buttons, `CloseAnalyzer`, the six answers | 12 |
 | Every detail label | 12 |
+| `KnownWorldsText` | 12 |
 | The four defense status lines | 12 |
 | `GameOverTitle` | 32 |
 
@@ -202,6 +214,7 @@ does the code that makes nodes. "Plain" means the type itself, without a variati
 | closed | 1231×665 | 1231×571 |
 | open | **1231×701** | 1231×607 |
 
+- **The known-worlds panel changes none of the four.** They were measured again on the same day with the panel in the right column, a list of 12 worlds and 60 log entries, and are the same: the width is decided by `Bottom`, and the height by the left column.
 - **These figures, and those below, are orientation.** The tests check that everything fits (T3), and not the figures.
 - **What this screen needs from the theme to fit:** at most 7 pixels, border included, at the left and at the right of a button's text, and 4 above and below it. With 7 at the sides the screen needed 1279, with 8 it needed 1291. More above and below makes a button higher than the 28 of `Header` and `TitleRow`. The theme gives no font size to the type `Button`, only its default size, so that the 12 of this screen holds.
 - What the parts get, width × height. The analyzer panel has exactly the readout's place, and the scope is the same size with the panel open or closed:
@@ -212,10 +225,22 @@ does the code that makes nodes. "Plain" means the type itself, without a variati
 | 1280×720 | hidden | 375×249 | 563×249 | 563×249 (readout hidden) | 381×196 |
 | 1920×1080 | shown | 578×515 | 868×515 | 868×515 (readout hidden) | 686×462 |
 
+- **The right column.** The log is above, the known-worlds panel below, with 6 between them, the gap between the regions. `KnownWorldsText` is **108 high** at every size of the window: 3 above and below, and 102 for six lines of 17, which is exactly **three worlds**. With its heading and the margins of the other panels, 6 at the sides, 4 above and 6 below, the panel is 142 high. The log takes the rest. All of it is the same with the analyzer panel open and closed:
+
+| Window | Special Projects | `LogPanel` | `LogText` | Whole lines of the log | `KnownWorldsPanel` | Worlds visible |
+|---|---|---|---|---|---|---|
+| 1280×720 | shown | 300×**158** | 288×124 | **5** | 300×**142** | 3 |
+| 1280×720 | hidden | 300×252 | 288×218 | 10 | 300×142 | 3 |
+| 1920×1080 | shown | 432×518 | 420×484 | 23 | 432×142 | 3 |
+| 1920×1080 | hidden | 432×612 | 420×578 | 28 | 432×142 | 3 |
+
+- **Why 108.** An average run has three to four spared worlds (`hub/decisions.md`, "Worlds that remember"), so an average list is seen whole or nearly so. A fourth world would cost the log one of its five lines in the tightest case.
+- **Why size 12 in the list.** At 12 a line has room for 37 letters. The longest line in use, `  Returned turn 234, developing`, has 31 and was 224 wide in the trial, of 268. At 14 it was 261 wide, so it just fits, but three worlds then need 126, and the log is left with exactly five lines and nothing over. The list is looked up now and then, like the details, while the log is read every turn.
 - The analyzer panel needs 438×136: `AttemptsLabel` is the widest thing in it, `Spectrum` is at least 200×60, an answer button is 25 high, `CloseAnalyzer` too.
 - **Why the scope is beside the readout and not above it.** With the scope above, full width and 100 high, an early trial left the readout 53 pixels at 1280×720, less than three lines, and with the analyzer panel open the screen did not fit. Side by side, the scope still starts at the top of the Signal Analysis panel, is 155 high instead of 100, and stays in view next to the spectrum.
 - The labels of R9 have two lines because one line does not fit: with price and state behind the name, the first trial needed 1668 pixels of width. An upgrade button is 42 high.
 - **A line of the readout is 20 high.** The text area keeps 3 above and 3 below its text, so of the 155 there are **149 for text**: seven whole lines and the upper part of an eighth. With Special Projects hidden there are 243 for text. At 1280×720 the seven lines of an ordinary signal took nine lines in each of 1,313 signals tried, 180 high: the radial readout and the operator note wrap. So while Special Projects is shown, the operator note has to be scrolled to. With it hidden all of it is visible.
+- **A returning world has one line more,** the first (R4). With the longest values, `KW-100`, a turn of three digits and `developing`, it is 63 letters and was 530 wide in the trial, of the 543 a line has: it stays **on one line** at 1280×720. In each of 189 civilizations tried the readout then took ten lines, 200 high. While Special Projects is shown, the seven whole lines are those from `Known world` to `Range estimate`. The technosignature index is cut through at the lower edge, and it and the operator note have to be scrolled to. With Special Projects hidden all ten are visible.
 - **The suppression line of the spy's block** (R4) is about 650 wide in the console font and a line of the readout has about 543, beside its scroll bar and inside its margins, so at 1280×720 it **takes two lines**: it breaks after `strikes on this signal`. The spy's block is then five lines, 100 high, and is whole on the screen when the readout is at its end, also with the two longest traits on one signal.
 - **The two intel blocks do not fit together in 149.** The probe's block has two lines once the spy has succeeded (`reconnaissance.md` R10), so with the empty line between them the two are eight lines, 160 high. With the readout at its end the player sees everything from the probe's `Threat profile` down. Only the probe's heading is cut through at the top edge, and one turn of the wheel brings it back. Nothing is lost by it: the spy's block has the same threat profile and more. In 243 both are whole.
 - **With the verified block above them,** the three are twelve lines, 240 high. With Special Projects hidden they fit in the 243, with 3 to spare: after the last of the three has come, in any order, the player sees all twelve lines. In 149 the player scrolls, as before: after a right answer the verified block is at the top with the first lines of the next block under it, and after a probe or a spy the readout is at its end.
@@ -242,7 +267,7 @@ and shows what they return. It works out no cost, chance, condition or effect.
 | Meters | detection, universe stability, internal stability |
 | Mode | whether the game is over; whether a failed-strike choice is pending; whether an anomaly is waiting for a choice; whether a Hunter is active, and its turns remaining |
 | Scope | the signal on the scope, and whether the game is over (R17) |
-| Readout | the values of the base readout; the values of the analyzer's verified block and of the probe's and the spy's block; or the three parts of an anomaly's readout |
+| Readout | for a returning world, `KnownWorlds.readout_values(state)`: designation, turn first logged, name of the stage; the values of the base readout; the values of the analyzer's verified block and of the probe's and the spy's block; or the three parts of an anomaly's readout |
 | Analyzer | the values of `analyzer.md` R10: whether it is open for answers, the attempts left, the ten bands, the six answers |
 | Actions | for each weapon, its cost and effectiveness against the signal on the scope |
 | Failed-strike choice | the cost and effectiveness of the emergency collapse |
@@ -250,6 +275,7 @@ and shows what they return. It works out no cost, chance, condition or effect.
 | Security | scrambler level, secret police active, retrieval teams, decoys, teleport used, whether Advanced Decoys and Emergency Teleport are owned, and the costs |
 | Research | each upgrade's ids, name, state, price, prerequisite name and turns left; the item in progress, its progress and the number of turns it takes; the queue |
 | Log | the entries: turn number and message |
+| Known worlds | `KnownWorlds.panel_entries(state)`: for each world the designation, the turn first logged, the status, the turn of the status, and the name of the stage at the last return |
 | Game over | the ending's title, text, and whether it is a victory; for the summary the turn number, detection, internal stability and resources |
 | Every button | **whether pressing it would be refused now, and why**, asked without attempting it, logging anything or making a roll |
 
@@ -259,7 +285,12 @@ New Game; take no action; use one of the four weapons; emergency collapse; wait
 it out; make one of the anomaly's choices; submit an answer to the analyzer;
 queue research; and the five security actions. Nothing else changes the game.
 Opening and closing the analyzer panel is not among them: it calls no action.
-Neither do the Field Manual button (R18) and the Main Menu button (R11).
+Neither do the Field Manual button (R18) and the Main Menu button (R11). The
+known-worlds panel has nothing to press.
+
+**The known worlds.** The two functions in the table are all that the screen reads of
+them (`known_worlds.md` R13). It never reads the list in the state, a record, or the
+`known_world` of a signal, and works out neither a stage nor a status.
 
 **The modulation.** Only the scope reads a signal's `signal_type`, to draw the
 shape of the trace. No other part of the screen reads it, and no part works out
@@ -278,7 +309,7 @@ action buttons: they depend only on whether the game is over (R12).
 2. **For tests**, a generator can be handed to the screen before it enters the tree. It then uses that one and does not seed or randomize it. The game object can be read from the screen, and a redraw can be asked for.
 3. **A press** calls one action of the rules and then redraws the whole screen, once, also if the action was refused. There is no pause and no timer (`hub/decisions.md`, "No timers in the rules"), and nothing but the scope moves without a press (R17). A press on `OpenAnalyzer` or `CloseAnalyzer` calls no action: it opens or closes the panel and redraws. A press on `FieldManualButton` (R18) or `MainMenuButton` (R11) calls no action and asks for no redraw. **A button that is disabled, or not visible in the tree, does nothing**, also when its `pressed` signal is sent by code. This holds for every button of `Content` and for the two of `GameOver`. So none reacts while the manual is open: `Content` is hidden then, and `GameOver` is hidden because the manual can only be opened during a run.
 4. **A redraw** makes every region match the present state. It may be repeated any number of times: it never uses the rules' generator, never changes the game, and gives the same screen each time, apart from how far the scope's trace has moved.
-5. **What the interface keeps** between redraws is only this: whether the analyzer panel is open (R15), how far the scope has scrolled (`scope.md` R6), and whether the manual is open (R18). To know when to close the panel and where to scroll, it also remembers which turn, signal and blocks the last redraw showed. A redraw that finds another turn number or another signal than the last one is a **new signal**: it closes the panel. A New Game is always a new signal, also from turn 1 to turn 1. Nothing else on the screen comes from an earlier signal or run. A redraw neither opens nor closes the manual.
+5. **What the interface keeps** between redraws is only this: whether the analyzer panel is open (R15), how far the scope has scrolled (`scope.md` R6), and whether the manual is open (R18). To know when to close the panel and where to scroll, it also remembers which turn, signal and blocks the last redraw showed. A redraw that finds another turn number or another signal than the last one is a **new signal**: it closes the panel. A New Game is always a new signal, also from turn 1 to turn 1. For the known-worlds panel nothing is kept: whether a world was added is seen from the text it still shows (R19). Nothing else on the screen comes from an earlier signal or run. A redraw neither opens nor closes the manual.
 
 ### R3. Header and meters
 
@@ -330,10 +361,24 @@ are whole. "·" is U+00B7.
 **`Readout`** shows what is on the scope. For an ordinary signal or a Hunter it
 is these parts, with one empty line before each block:
 
-1. the lines of `signals.md` R12 in that order, one per line. The modulation line is `Modulation family: unresolved` until the analyzer has verified the signal, and names the modulation from then on. For a Hunter it is always `unresolved`. The screen shows the value it is given and decides nothing here;
-2. the analyzer's verified block (`analyzer.md` R11), if there is one;
-3. the Stealth Probe's block, if there is one (`reconnaissance.md` R10);
-4. the Quantum Spy's block, if there is one (the same). When the target is suppressed, its last line is `Tech suppression: {suppression}`, that is `Tech suppression: target suppressed — strikes on this signal add no detection`.
+1. **for a returning world only,** the line that says which world it is, below. It is directly above the next part, without an empty line;
+2. the lines of `signals.md` R12 in that order, one per line. The modulation line is `Modulation family: unresolved` until the analyzer has verified the signal, and names the modulation from then on. For a Hunter it is always `unresolved`. The screen shows the value it is given and decides nothing here;
+3. the analyzer's verified block (`analyzer.md` R11), if there is one;
+4. the Stealth Probe's block, if there is one (`reconnaissance.md` R10);
+5. the Quantum Spy's block, if there is one (the same). When the target is suppressed, its last line is `Tech suppression: {suppression}`, that is `Tech suppression: target suppressed — strikes on this signal add no detection`.
+
+**The line of a returning world** (**new**; `hub/decisions.md`, "Worlds that remember"):
+
+`Known world: {designation} · first logged turn {n} · stage: {stage}`
+
+It is shown exactly when `KnownWorlds.readout_values(state)` is not empty. `{n}` is
+the turn first logged and `{stage}` is `emerging`, `developing` or `advanced`. So it
+is there as long as the world is on the scope, also while a failed-strike choice is
+pending and after an ending. **A new signal, a Hunter and an anomaly have no such
+line**, and nothing stands in its place: their readout is what it was without known
+worlds. That holds also for a Hunter that has replaced a returning world on the turn
+it returned. `SignalTitle` follows the table above as for any signal, and nothing else
+in the readout is different for a returning world.
 
 **The suppression line** is shown exactly when the spy's values have a `suppression`
 that is not `""`. The screen does not work out whether a target is suppressed. So
@@ -354,6 +399,7 @@ The interface builds the BBCode; the rules supply values only:
 | Part | BBCode |
 |---|---|
 | Hunter banner | `[color=#FF4444][b]{banner}[/b][/color]` |
+| The line of a returning world | `[b]Known world:[/b] {designation} · first logged turn {n} · stage: {stage}`: the first label is bold like every other, all the rest is plain, `stage:` too |
 | A label, up to and including its colon | `[b]{label}:[/b]` |
 | Archive status | `[color=#88AAFF]` when catalogued, `[color=#FFAA44]` when not |
 | Technosignature index | `[color=#CCCCFF]` |
@@ -364,14 +410,21 @@ The interface builds the BBCode; the rules supply values only:
 | The text after `Tech suppression:` in the spy's block | plain: it has no colour of its own. The label is bold like every other |
 | Everything else | plain |
 
-For example, the first and fifth lines of an ordinary signal:
+For example, the first and fifth lines of a new signal:
 
 ```
 [b]Archive status:[/b] [color=#FFAA44]Uncatalogued — not in mission archive[/color]
 [b]Range estimate:[/b] 40–50 ly (nominal 42 ly)
 ```
 
-The fourth line of a signal that is not verified, and the verified block and the
+The first two lines of a returning world:
+
+```
+[b]Known world:[/b] KW-01 · first logged turn 6 · stage: developing
+[b]Archive status:[/b] [color=#88AAFF]Catalogued — prior encounter on record[/color]
+```
+
+The modulation line of a signal that is not verified, and the verified block and the
 probe's block of one that is, a civilization and a threat:
 
 ```
@@ -440,6 +493,17 @@ Both are for the signal on the scope now, with every owned upgrade counted. So
 they change with each signal, and an upgrade counts from the moment its research
 finishes, also for a Hunter that was on the scope before.
 
+**A returning world that has developed costs more to strike**, and an advanced one is
+powerful (`known_worlds.md` R8, R9). The buttons show the cost and the effectiveness
+the rules return, as for any signal, and say nothing of the reason. For example at
+distance 50, without upgrades and traits:
+
+| Stage | Quantum Spy | Stealth Probe | Relativistic Strike | Dimensional Collapse |
+|---|---|---|---|---|
+| emerging, as for a new signal | 102.0, 80% | 60.0, 60% | 80.0, 90% | 400.0, 100% |
+| developing | 102.0, 80% | 60.0, 60% | 100.0, 90% | 500.0, 100% |
+| advanced | 102.0, 50% | 60.0, 30% | 100.0, 60% | 500.0, 70% |
+
 **Research can finish in the middle of a turn**, by a right answer on the
 analyzer (`analyzer.md` R8). The redraw after that press already shows the new
 cost and effectiveness for the same signal, enables a weapon that has become
@@ -482,7 +546,8 @@ left to right:
 | `EmergencyCollapse` | `Emergency Dimensional Collapse` | `Cost: {1 decimal} resources` and `Effectiveness: {n}%`, on two lines | the rules would refuse it: resources are less than its cost, or an anomaly is on the scope (edge case 4) |
 | `WaitItOut` | `Wait It Out` | empty | never |
 
-The effectiveness is the emergency one, with its bonus, as the rules return it.
+The effectiveness is the emergency one, with its bonus, as the rules return it. The
+cost is the higher one if the target is a returning world that has developed (R5).
 If resources change while the choice is pending, the button follows. Queueing
 research can therefore make the emergency collapse unaffordable. An upgrade can become
 owned while the choice is pending only when the emergency teleport starts a turn;
@@ -597,6 +662,11 @@ After a redraw that added entries, the log is scrolled to its end, wherever the
 player had scrolled it, so the newest entry is visible. A redraw that added none
 leaves the position alone. After New Game only the new run's entries are there.
 
+The two lines about known worlds, `Known worlds broadcasting: {count}. Detection
+increased by {amount}.` and `Known world {designation} has returned to the scope.`,
+come from the rules (`known_worlds.md` R6, R7) and are shown like any other. The
+screen adds no line of its own.
+
 The text is plain, in one colour. In Godot, `scroll_following` alone is not
 enough: it stops following once the player has scrolled up. Scroll to the last
 line explicitly.
@@ -631,8 +701,8 @@ shows whichever the rules return. When the game is over, `GameOver` is shown:
 
 **The shade covers the whole screen and takes the mouse.** `GameOverShade` fills the
 window and stops every click, every turn of the wheel and every movement of the
-pointer. So nothing in `Content` can be pressed, hovered or scrolled, the log and the
-readout included. It would be so even if a button behind it were enabled. In the trial
+pointer. So nothing in `Content` can be pressed, hovered or scrolled, the log, the
+readout and the list of known worlds included. It would be so even if a button behind it were enabled. In the trial
 it was enough that `GameOverShade` has the mouse filter `STOP` and that the container
 that centres the panel has `IGNORE`. A click on the shade or on the panel beside the
 two buttons does nothing and does not close the message.
@@ -710,6 +780,9 @@ else. Every other control keeps the rule in its row while the panel is open.
 the table is visible (R18). When it is closed the table holds again, for the same
 mode as before.
 
+**A returning world is an ordinary signal** here, with the same controls. **The
+known-worlds panel has no controls** and is shown in every mode, after an ending too.
+
 (a) "If allowed" when a Hunter is active as well: it arrived on the anomaly's
 turn, or it is the target of the failed strike.
 (b) "Off" if a Hunter is still active when the game ends.
@@ -748,7 +821,7 @@ Every label whose text a redraw sets holds a neutral stand-in in the scene:
 | | `QueueLabel` | `Queue: …` |
 
 - These are 25 labels. "—" is U+2014 and "…" is U+2026. `QueueLabel` differs from the others because `Queue: —` is a real text, that of an empty queue (R9).
-- `Readout`, `LogText`, `GameOverTitle`, `GameOverText` and the four labels of `GameOverSummary` are empty. The four are not among the 25: they hold no stand-in, because they are never seen before an ending.
+- `Readout`, `LogText`, `KnownWorldsText`, `GameOverTitle`, `GameOverText` and the four labels of `GameOverSummary` are empty. So `No known worlds.` is not in the scene; it comes with the first redraw. The four are not among the 25: they hold no stand-in, because they are never seen before an ending.
 - **The look is there.** The root has the shared theme when the scene is loaded alone, and `Background` is shown.
 - The three bars of the meters stand at 0, and that of `DetectionMeter` is a `CalmBar`.
 - `Scope` is on standby (`scope.md` R8), and `Spectrum` has no bars (R16).
@@ -929,7 +1002,7 @@ asks for a redraw. After closing, these are as they were before opening:
 
 - every text and bar in `Content`, and which of its buttons are shown and enabled;
 - the analyzer panel, open or closed, with its attempts and bars;
-- the scroll positions of the readout and of the log;
+- the scroll positions of the readout, of the log and of the list of known worlds;
 - the scroll value of the scope.
 
 In a trial in Godot 4.8, hiding and showing `Content` kept all of this without any
@@ -949,6 +1022,66 @@ may name the modulation of the signal on the scope before it is verified. The ma
 shows all six alike, is given no signal, and does not know which one is on the scope.
 Until it is first opened it holds no text but `Field Manual` and `Close`
 (`field_manual.md` R2).
+
+### R19. The known-worlds panel
+
+(**New.** Source: `hub/decisions.md`, "Worlds that remember"; `hub/roadmap.md`,
+Stage 6. The values are those of `known_worlds.md` R13.)
+
+`KnownWorldsPanel` is always shown with the rest of `Content`. Its heading is
+`Known Worlds`. At every redraw `KnownWorldsText` shows every entry of
+`KnownWorlds.panel_entries(state)`, in the order the rules give, which is the order
+in which the worlds were added. Each has two lines, and the second begins with two
+spaces:
+
+```
+{designation} · logged turn {turn first logged}
+  {status line}
+```
+
+| Status from the rules | Status line |
+|---|---|
+| `QUIET` | `Quiet since turn {n}` |
+| `RETURNED` | `Returned turn {n}, {stage}` |
+| `DESTROYED` | `Destroyed turn {n}` |
+
+`{n}` is the turn of the status. For example:
+
+```
+KW-01 · logged turn 6
+  Returned turn 14, developing
+KW-02 · logged turn 9
+  Quiet since turn 9
+KW-03 · logged turn 11
+  Destroyed turn 22
+```
+
+- With no entry the text is `No known worlds.`, on one line.
+- The lines are joined by `\n`. There is no empty line between two worlds, and none at the end. No line wraps at the least width, also with a designation and turns of three digits (Sizes).
+- The text is plain, in the one color of `ConsoleText`. A destroyed or returned world has no color of its own.
+- **The stage is that of the last return** and not the present one. It stays as it is while the world is away, whatever happens to it (Open question 25).
+- A world that is on the scope is listed as `Returned turn {n}, {stage}` with this turn's number. Nothing marks it further: the readout names it.
+
+**What it never tells.** Two quiet worlds differ in their designation and their turn
+and in nothing else: not in words, color, font, order or tooltip. The panel shows no
+stage for a quiet world, does not say which worlds are broadcasting, and does not
+count or sort the worlds. It has no tooltip and no accessible name of its own. The
+screen has no value from which it could do otherwise (R1).
+
+**Scrolling.** Three worlds are visible at a time. The first of these that applies:
+
+1. A redraw that finds the same text leaves the position alone.
+2. A redraw that **adds a world**, that is, one whose text has more lines than the text before, puts the list at its end, so the new world is visible.
+3. A redraw that only changes the status of worlds leaves the position alone.
+4. With a list of three worlds or fewer there is nothing to scroll. So after New Game the list is at its top.
+
+All four hold also behind the open manual. In the trial it was enough to turn
+`scroll_following` off, set the text only if it differs, and for rule 2 to scroll to
+the last line and turn `scroll_following` on, as for the log.
+
+**During the manual** the panel is hidden with `Content`, and it is the same
+afterwards (R18). **After an ending** it lies behind the shade with its last text and
+cannot be scrolled. **New Game** empties it: `No known worlds.`
 
 ## Edge cases
 
@@ -989,6 +1122,14 @@ Until it is first opened it holds no text but `Field Manual` and `Close`
 35. **The log or the readout was scrolled up when the run ended.** The ending's line brings the log to its end (R10), and it stays there, since it cannot be scrolled any more. The readout stays where R4 puts it.
 36. **A double click on the strike that ends the run.** The second half falls on the overlay. On the shade it does nothing. In a larger window it can fall on New Game or Main Menu: at 1920×1080 with Special Projects shown, both lie partly over the place of `RelativisticStrike`. At 1280×720 they lie over no action button. See Open question 22.
 37. **Detection falls back below a limit** and the bar goes back a band in the same redraw. The band of the last run is not left after New Game.
+
+38. **A Hunter arrives on the turn a world returns.** The title, the readout and the scope are the Hunter's, and the readout has no `Known world:` line. The log has the return line and then the Hunter's warning, and the panel says `Returned turn {n}, {stage}` with this turn's number. The player had no chance to act on the world (`known_worlds.md`, edge case 2).
+39. **A world is destroyed.** The redraw after the strike shows the next turn, so the panel says `Destroyed turn {n}` with a number one lower than `TurnLabel`. If the strike ended the run it is the same, behind the shade.
+40. **A world is added and another returns in the same redraw.** The list goes to its end, so the new world is visible and the one that returned may not be. The readout and the log name it.
+41. **A strike on a returning world misses.** The `Known world:` line stays while the choice is pending, and the panel still says `Returned`. After the choice the world is as it was, unless the emergency collapse has destroyed it.
+42. **The choice that ends the run adds a world** (`known_worlds.md`, edge case 16). It is in the panel behind the shade, and the list is at its end.
+43. **A world becomes advanced while it is away.** The log says that a world is broadcasting, and the panel does not change. If it had returned before, it still has the stage of that return.
+44. **A turn or a designation with four digits.** The list has room for it. In the readout `KW-100` with turn 1000 still fits on one line at 1280×720; anything longer wraps, and nothing is lost.
 
 ## How to test
 
@@ -1051,12 +1192,22 @@ inside the panel.
 "Start a turn" means to start the next turn directly in the rules, and to redraw.
 In the texts of upgrade buttons "/" stands for the line break.
 
+**Known worlds.** No test of this screen waits for chance to fill the list. "A list
+of" means that the test puts `KnownWorld` records with these fields directly into
+`GameState.known_worlds` (`known_worlds.md` R2), and redraws. A record that is not
+described further is that of the plain signal, made a threat, with stage and seen
+stage `EMERGING`, never seen again and not destroyed. "**A returning world**" is the
+plain signal with its `known_world` set to 1, together with record 1: first logged
+turn 6, last seen on the turn of the run, and both stages as the test says. For
+`ADVANCED` the signal is also powerful, as `known_worlds.md` R8 makes it. T94 and T95
+play the turns, with a seed found by result.
+
 | Test | Rule | Do | Expect |
 |---|---|---|---|
 | **Start** | | | |
 | T1 | R2 | Load `res://scenes/play.tscn` by itself, with seed 1 | It is this screen; `Turn: 1`; the readout is not empty; `GameOver` hidden; nothing was pressed |
 | T2 | Layout | Load it; look up every name in the tree of regions | All found, with the headings given, `Background`, `GameOverShade`, `GameOverSummary` with its four labels, and `FieldManual` included. The children of `MainScreen` are `Background`, `Content`, `GameOver`, `FieldManual`, in that order, and nothing of `GameOver` is inside `Content`; `Readout` has BBCode on, `LogText` off |
-| T3 | Layout | At 1280×720 and 1920×1080, with Advanced Decoys and Emergency Teleport owned, the ghost project revealed and a Hunter on the scope; redraw, then set the text of each of the 16 upgrade buttons to the longest of its labels in R9, `In progress: 3 turns left` included; again with the failed-strike choice, again after an ending, and again with a plain signal with the panel closed and open | Every visible region, button and label lies inside the screen, the overlay's included; no two of `Header`, `Meters`, `SignalPanel`, `ActionsPanel`, `LogPanel`, `SecurityPanel`, `ResearchPanel` overlap; the screen's combined minimum size is at most 1280×720. `Scope` is at least 300×100, starts directly under `TitleRow`, and overlaps neither the readout nor the panel; everything in the panel lies inside it. `ScramblerStatus` has two lines, and `SecurityPanel` is as wide with the secret police active as without |
+| T3 | Layout | At 1280×720 and 1920×1080, with Advanced Decoys and Emergency Teleport owned, the ghost project revealed and a Hunter on the scope; a list of 12 worlds as in T87; redraw, then set the text of each of the 16 upgrade buttons to the longest of its labels in R9, `In progress: 3 turns left` included; again with the failed-strike choice, again after an ending, and again with a plain signal with the panel closed and open | Every visible region, button and label lies inside the screen, the overlay's included; no two of `Header`, `Meters`, `SignalPanel`, `ActionsPanel`, `LogPanel`, `KnownWorldsPanel`, `SecurityPanel`, `ResearchPanel` overlap; the screen's combined minimum size is at most 1280×720. `Scope` is at least 300×100, starts directly under `TitleRow`, and overlaps neither the readout nor the panel; everything in the panel lies inside it. `ScramblerStatus` has two lines, and `SecurityPanel` is as wide with the secret police active as without |
 | **Header and meters** | | | |
 | T4 | R3 | A new run | The seven texts in the "On turn 1" columns (choose a seed whose first signal is ordinary) |
 | T5 | R3 | Set turn 37, resources 123.44, threats 11, detection 99.95, universe stability −3, internal stability 41; redraw | `Turn: 37`, `Resources: 123.4`, `Latent threats: 11`, `99%`, `Stability: 0%`, `Loyalty: 41%`; bars at 99, 0 and 41 |
@@ -1104,7 +1255,7 @@ In the texts of upgrade buttons "/" stands for the line break.
 | T38 | R1 | Read the source files | No file in `scripts/ui/` calls `randf`, `randi`, `randf_range`, `randi_range`, `randfn`, `rand_weighted`, `pick_random` or `shuffle`; no file in `scripts/sim/` mentions `scripts/ui` |
 | T41 | R14 | Read every `.gd` file under `scripts/` and every `.tscn` file under `scenes/`, with all folders below them, as plain text, comments and strings included. Also run the check on short samples written in the test: at least two for each of the four patterns (a constant's name, a variable, a node name, a text shown, a comment), and all the ordinary words of R14 | No file has a match, and the test fails if it finds no `.gd` or no `.tscn` file to read. The message names the file, the line and the match. Every bad sample is found and no ordinary one is |
 | **The layout scene** | | | |
-| T39 | R13 | Load `scenes/main_screen.tscn` without a game, add it to the tree and wait two frames. Walk every `Label`, `Button` and `RichTextLabel`, hidden ones included | No text contains a digit 0 to 9; the 25 stand-ins are exactly those of R13; the eight empty nodes are empty, the four summary labels among them; the three bars stand at 0; the scope is on standby and `Spectrum` has no bars; `OpenAnalyzer` and `AnalyzerPanel` are hidden; no upgrade and no choice buttons. `FieldManualButton` says `Field Manual` and is shown, `MainMenuButton` says `Main Menu` and is not visible, and there is no `FieldManual` in the scene |
+| T39 | R13 | Load `scenes/main_screen.tscn` without a game, add it to the tree and wait two frames. Walk every `Label`, `Button` and `RichTextLabel`, hidden ones included | No text contains a digit 0 to 9; the 25 stand-ins are exactly those of R13; the nine empty nodes are empty, the four summary labels and `KnownWorldsText` among them; the three bars stand at 0; the scope is on standby and `Spectrum` has no bars; `OpenAnalyzer` and `AnalyzerPanel` are hidden; no upgrade and no choice buttons. `FieldManualButton` says `Field Manual` and is shown, `MainMenuButton` says `Main Menu` and is not visible, and there is no `FieldManual` in the scene |
 | T40 | R13 | Load `scenes/play.tscn` with seed 1 and add it to the tree; press nothing | Each of the 25 labels, hidden ones included, has a text other than its stand-in. `FieldManual` is there and hidden |
 | **The analyzer and the scope** | | | |
 | T43 | R15 | Plain signal, redraw; take a snapshot; open the panel; press `CloseAnalyzer`; open it again | Before: `OpenAnalyzer` shown and enabled, the panel hidden, the readout shown. Open: the panel shown, the readout hidden, `OpenAnalyzer` shown and disabled; title, `Attempts remaining: 2 · Wrong match raises detection`, the six labels in order and equal to those the rules return, all enabled, `Close Analyzer`. Closed: as before. The second time the bars are the same as the first. The snapshot never changes, so no log line was added |
@@ -1154,6 +1305,21 @@ In the texts of upgrade buttons "/" stands for the line break.
 | T82 | R11 | An ending; read the font sizes of `GameOverTitle` and `GameOverText` | 32 and 14, so the title is at least twice as large. The title's color is `#88ff88` for each victory and `#ff8888` for each defeat |
 | T83 | R11 | Set turn 37, resources 123.44, detection 64.95, internal stability 41, and end the run with a victory. Again with turn 12, resources 0, detection 99.95, internal stability −3 and a defeat other than Detected. Then reach Detected by play, as in T60 | The four lines in order: `Turn: 37`, `Detection Level: 64%`, `Internal Stability: 41%`, `Resources: 123.4`; then `Turn: 12`, `Detection Level: 99%`, `Internal Stability: 0%`, `Resources: 0.0`; then `Turn: 13`, `Detection Level: 100%`, and the other two by the state. Each time the turn and resources lines equal `TurnLabel` and `ResourcesLabel`, and the two percentages those of the `ValueLabel`s |
 | T84 | R11, R2 | After an ending press `NewGameButton` by a real click; then Tab; then, if the signal is ordinary (choose the seed), a real click on `DoNothing` | `GameOver` is not visible, `Turn: 1`; the Tab puts the focus on a control in `Content`; the click brings turn 2. `pressed` sent by code from `NewGameButton` during that run changes nothing |
+| **Known worlds** | | | |
+| T85 | R19, Look | A new run | `KnownWorldsPanel` is shown with the heading `Known Worlds`. `KnownWorldsText` says `No known worlds.`, has BBCode off and the variation `ConsoleText`; its `normal_font` is the console font of `ConsoleTheme.shared()` and its size is 12. The heading is a plain `Label` at 14 |
+| T86 | R19 | Turn 30, a list of five: first logged 6 and quiet; first logged 9, last seen 14, seen stage `DEVELOPING`, stage `ADVANCED`; first logged 11, last seen 17, destroyed 22; first logged 12, last seen 25, both stages `EMERGING`; first logged 13, last seen 28, both stages `ADVANCED` | The text is exactly these ten lines: `KW-01 · logged turn 6`, `  Quiet since turn 6`, `KW-02 · logged turn 9`, `  Returned turn 14, developing`, `KW-03 · logged turn 11`, `  Destroyed turn 22`, `KW-04 · logged turn 12`, `  Returned turn 25, emerging`, `KW-05 · logged turn 13`, `  Returned turn 28, advanced` |
+| T87 | R19, Sizes | A list of 12 with `number` 89 to 100, first logged turns 101 to 112, last seen 223 to 234, seen stage `DEVELOPING`; 60 log entries. At 1280×720 and 1920×1080, with Special Projects shown and hidden and the analyzer panel closed and open, with the widest labels of T3 | The screen's combined minimum size is at most 1280×720 in all four cases. `KnownWorldsText` has 24 lines on the screen, so none wraps, and is at its end: the six lines from `KW-98` to the end of the text are whole inside it. The panel is under the log in the same column, with the same left and right edge, and 142 high each time. At least four lines of the log are whole inside `LogText`. `Scope` and `Readout` have the same rectangles as with an empty list |
+| T88 | R19, R1, `known_worlds.md` R13 | **A quiet threat and a quiet harmless world.** A natural signal on the scope. A list of two, both quiet: first a threat first logged on turn 6, then a world with `is_threat` false first logged on turn 9. Collect every text of the screen as in T54. Then change the two values of `is_threat` over; redraw; collect again. Then give the threat the stage `DEVELOPING`, then `ADVANCED`, the seen stage unchanged; redraw and collect after each | The panel says `KW-01 · logged turn 6`, `  Quiet since turn 6`, `KW-02 · logged turn 9`, `  Quiet since turn 9`. With designation and turns taken out, the two entries are equal. **All four collections are equal,** tooltips and accessible names included |
+| T89 | R19 | 1280×720. A list of 3; then of 12, redraw. Set the list's scroll bar to 40; redraw. Set the first world to last seen 14; redraw. Add a 13th; redraw. Then New Game | With 3 nothing to scroll; with 12 at its end; then at 40, and at 40 again with `Returned turn 14, emerging` in the text; then at its end; then `No known worlds.` and at its top |
+| T90 | R18, R19, R11 | 1280×720, a list of 12, the scroll bar at 40. Open the manual; two frames; close it; two frames. Then add a world, redraw, and open and close the manual in the same frame. Then the bar to 40 again, and an ending; redraw; turn the wheel over the middle of the panel by real input | While the manual is open the panel is not visible. After closing, the same text at 40. After the second time the list is at its end. After the ending the text is the last one, the position is 40, also after the wheel, and the panel lies behind the shade |
+| T91 | R4 | **The line of a returning world.** Turn 14; a returning world with each of the three stages, once with no block and once with the verified, the probe's and the spy's. Then in its place: the plain signal; a Hunter with record 1 last seen on this turn, seen stage `DEVELOPING`, as when it has just replaced the world; each anomaly | For the returning world the first line of the raw text is `[b]Known world:[/b] KW-01 · first logged turn 6 · stage: emerging`, then `developing`, then `advanced`. What follows is, word for word, the text of the same signal with `known_world` 0. The title is `Signal Analysis`, in no color of its own. The other readouts do not contain `Known world` or `KW-`, and are those of T6 and T8. The Hunter's begins with its banner, while the panel says `Returned turn 14, developing` |
+| T92 | Sizes, R4 | 1280×720, Special Projects shown, then hidden. A returning world, `DEVELOPING`, whose record has the number 100 and is first logged on turn 123 (put 99 other records before it, and set `known_world` to 100) | `Known world: KW-100 · first logged turn 123 · stage: developing` is one line on the screen. The readout has ten lines and is at its top. Shown, its first seven lines are whole inside the readout; hidden, all ten |
+| T93 | R5, R6 | A returning world with each stage, resources 850. Then `DEVELOPING` with resources 100, 99.9, 500 and 499.9. Then a failed-strike choice pending on it, resources 500 and 499.9. Redraw after each | The details are those of the table in R5, as `Cost: 100.0 resources` and `Effectiveness: 90%`. Relativistic Strike is enabled at 100 and disabled at 99.9, Dimensional Collapse enabled at 500 and disabled at 499.9. The emergency collapse says `Cost: 500.0 resources`, is enabled at 500 and disabled at 499.9, and Wait It Out is enabled both times |
+| T94 | R19, R10, R4, edge case 39 | **By play.** The state for T59 to T61, but no Hunter and detection 0; on the scope the plain signal, made a threat. (a) Press Do Nothing, with a seed after which a new signal is on the scope: no anomaly, no Hunter and no return. (b) Put the plain signal with a gas giant as source, not a civilization, on the scope; press Do Nothing with a seed that brings the world back while it is still emerging. (c) Press Relativistic Strike with a seed that hits | (a) `Turn: 13`, and the panel says `KW-01 · logged turn 12` and `  Quiet since turn 12`. (b) `Turn: 14`; the panel has the same world only, with `  Returned turn 14, emerging`; the readout's first line is `Known world: KW-01 · first logged turn 12 · stage: emerging`; the log has `Turn 14: Known world KW-01 has returned to the scope.` once. (c) `Turn: 15`; the panel says `  Destroyed turn 14`; the readout has no `Known world:` line |
+| T95 | R10, R19, edge case 43 | **A broadcast.** The state for T59 to T61, but no Hunter and detection 20; a list of one, first logged turn 6, stage `ADVANCED`, seen stage `EMERGING`; note the panel's text. Press Do Nothing on a signal that is not a civilization, with a seed after which the world has not returned | `21%`. The first line of turn 13 in the log is `Turn 13: Known worlds broadcasting: 1. Detection increased by 1.` The panel's text is unchanged. No text on the screen but that line speaks of broadcasting |
+
+That the screen reads known worlds through the two functions only is checked by K53 of
+`known_worlds.md`, and that neither function gives more than it may by K50 to K52.
 
 **The state for T59 to T61**, set through the screen's game object after it has started:
 turn 12, detection 60 unless stated, threats remaining 10, resources 850,
@@ -1236,6 +1402,25 @@ no least width (Sizes). These read a default color or a font size and need no ch
 `test_upgrade_groups` reads the size 12 from the containers of the upgrades, and changes
 only if the size is set in another way.
 
+**These change in Stage 6** with the panel and the line of a returning world. A trial
+with the panel, its text and the line, but without the rules, ran all 952 tests. Only
+the first of these failed. The others passed, but do not cover the new nodes:
+
+| Test | Why |
+|---|---|
+| `test_console_play_screen.gd`: `test_main_t76_theme_t18_look_of_every_node` | its table has no `KnownWorldsPanel`, `KnownWorldsText` and heading `Known Worlds` |
+| **They passed in the trial, and change all the same** | |
+| `test_console_play_screen.gd`: `test_main_t75_fonts_and_sizes`, `test_theme_t16_console_font_for_data_only` | `KnownWorldsText` belongs to the nodes with the console font, at size 12 |
+| `test_console_play_screen.gd`: `test_theme_t20_least_size_of_the_screen` | it is to be measured with a full list too (T87) |
+| `test_main_screen_layout.gd`: `test_every_named_node_is_in_its_region`, `test_texts`, `test_text_areas`, `test_t39_scene_by_itself_shows_no_sample_values` | `REGIONS`, `TEXTS` and `EMPTY` get the new nodes, and `KnownWorldsText` must have BBCode off |
+| `test_play_screen.gd`: `test_t3_everything_fits` | its list of regions lacks `KnownWorldsPanel`, and the list of worlds is to be full |
+| `test_status_view.gd`: `test_further_calls_change_nothing`, `test_each_function_works_alone` | the function that shows the panel is one more, if it stands in `StatusView` |
+| `test_readout_format.gd`: every test that builds the readout of a signal | only if the function that builds it gets the values of the returning world as an argument that cannot be left out |
+
+`test_main_screen_layout.gd`: `test_sizes_and_overlay` reads the least width of 300 from
+`LogPanel`. It passes as it is if the 300 stays there, and fails if it moves to the
+column.
+
 The Stage 2 acceptance lines of `hub/roadmap.md` that concern the screen:
 
 | Acceptance | Tests |
@@ -1294,6 +1479,17 @@ Those of Stage 5 that concern this screen:
 | The field manual opens and closes without changing a run | T62 to T67 |
 | The screen still fits in 1280×720 | T3, T11, T58, T73 |
 
+Those of Stage 6 that concern this screen:
+
+| Acceptance | Tests |
+|---|---|
+| The readout of a returning world says that it is a known world, with designation, turn and stage; a new signal shows none of this | T91, T92, T94 |
+| The panel lists every known world with one of the three statuses, and says so when there is none | T85, T86, T94 |
+| It is in the console theme | T76, T85 |
+| It never shows whether a quiet world is a threat | T88; the values: `known_worlds.md` K50 to K53 |
+| One log line says how many worlds broadcast, and not which | T95; the rule: `known_worlds.md` K16 |
+| A strike on a developing or advanced world costs 1.25 times as much | T93; the rule: `known_worlds.md` K36, K37 |
+
 The look of the colors and the window's smallest size are checked by a person.
 
 ### By a person
@@ -1314,6 +1510,7 @@ The look of the colors and the window's smallest size are checked by a person.
 14. After an ending press Main Menu. The title screen is back. Press Begin Monitoring: a new run starts at turn 1.
 
 15. Look at the console look: figures, readout and log in the monospace font, headings and buttons not. Miss a few strikes and watch the detection meter: green below 50, amber from 50, red from 75. Dimensional Collapse has its red accent when it can be used and when it cannot.
+16. Leave a few civilizations alone. Each appears at the end of Known Worlds, under the log, as quiet. Go on until one comes back: the readout begins with its designation, the turn it was first logged and its stage, the log and the list say that it returned, and if it is developing or advanced the strikes cost more than the distance alone would make them. Strike it: the list says `Destroyed`. With more than three worlds scroll the list up, queue some research, and open and close the manual: it stays where it was. No line in the list is broken in the middle.
 
 **For the owner to judge by playing** (`hub/roadmap.md`, Stage 2):
 
@@ -1328,6 +1525,13 @@ And for Stage 5:
 2. Does the console font help in the readout and the log? It takes more room: see "Sizes".
 3. Are the bands of the meter noticed at the right moment?
 4. Does the overlay read as an ending?
+
+And for Stage 6:
+
+1. Is the panel read at all, and are three worlds at a time enough?
+2. Is the list easy to read at size 12?
+3. Is the log still high enough at 1280×720 while Special Projects is shown? It has five lines there, and a long entry can take three.
+4. Is a returning world noticed at once, with a plain first line in the readout and an unchanged title?
 
 ## Differences from the prototype
 
@@ -1351,6 +1555,8 @@ And for Stage 5:
 18. **The bars are drawn with smaller margins** above and below than the prototype's.
 
 19. **The spy's block has a last line about suppression** (R4). The prototype has no such rule and no such line. The Quantum Spy also costs half as much, and pressing it never moves the detection meter. (`hub/decisions.md`, "Reconnaissance and the intel readout", changed by the owner on 2026-12-26 for Stage 4b.)
+
+20. **The known-worlds panel and the first line of a returning world** (R4, R19). The prototype forgets a signal once the player has decided. (`hub/decisions.md`, "Worlds that remember".) The log is lower for it.
 
 ## Open questions
 
@@ -1380,3 +1586,10 @@ Each has a default, which is what this spec says and what gets built.
 22. **Should the second half of a double click on the action that ends the run be dropped?** In a larger window it can press New Game or Main Menu before the message was read (edge case 36). Default: no, as nothing asks for it. If the owner wants it, the rule of R18 for the manual can be used here as well.
 23. **Should the summary show universe stability too?** Default: no; the decision names four values, and the `Internal Stability` of its heading in the meter is taken for "stability". After Universe Collapse the meter behind the shade shows it.
 24. **Are the bands also wanted for the two other meters?** Default: no; they have a neutral fill at every value.
+25. **Should the panel give the present stage of a world that has returned?** Default: no, the stage at its last return, as `known_worlds.md` gives it. The present one would show growth the post has not observed, and which world is broadcasting.
+26. **In which order should the list be?** Default: the order in which the worlds were added, the oldest at the top. Newest first, or the returned ones first, would keep what matters in view, but a world would then change its place.
+27. **Should the list go to a world that has just returned or was destroyed?** Default: no; it moves only when a world is added. The readout and the log name the world.
+28. **Should the readout's title or a color mark a returning world?** Default: no. The first line of the readout says it, and the log too.
+29. **Should the buttons say why a strike costs more?** Default: no, as they give no reason for any other cost. The field manual explains it.
+30. **Should the list be at size 14 like the log?** Default: no, 12. At 14 three worlds and five lines of the log fit as well, but with nothing to spare (Sizes).
+31. **Should the panel grow in a larger window?** Default: no, it always shows three worlds and the log takes the spare height. It is the simplest rule, and a long list scrolls.

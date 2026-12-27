@@ -9,7 +9,7 @@ Written from `hub/decisions.md` ("The console look"), Stage 5 of
 
 Owned by other specs, and only referred to here:
 
-- `main_screen.md`: the play screen's nodes and sizes, the game-over overlay and its run summary, and when the detection meter is redrawn.
+- `main_screen.md`: the play screen's nodes and sizes, the known-worlds panel, the game-over overlay and its run summary, and when the detection meter is redrawn.
 - `title_screen.md` and `field_manual.md`: the nodes, sizes and texts of those screens.
 - `scope.md`, and R16 of `main_screen.md`: the colors of the scope and of the spectrum.
 
@@ -20,8 +20,8 @@ What a variation looks like is decided only here.
 ## What the player sees
 
 A dark blue-black screen with slightly lighter panels in thin borders. What is
-read as data, that is the readout, the log and the values, is in a monospace
-font. Headings, buttons and running text are in the regular font. One button on
+read as data, that is the readout, the log, the list of known worlds and the
+values, is in a monospace font. Headings, buttons and running text are in the regular font. One button on
 a screen may be blue, the one that starts a run. Dimensional Collapse has a red
 border. The detection meter is green, then amber, then red. Nothing glows, moves
 or fades.
@@ -48,7 +48,7 @@ the prototype's; Calm, Amber and Danger are new.)
 | Constant | Value | As 0 to 255 | Used for |
 |---|---|---|---|
 | `BACKGROUND` | `#0e0e1a` | 14, 14, 26 | behind everything; an ordinary button while it is pressed |
-| `PANEL` | `#1c1c2c` | 28, 28, 44 | panels, the readout, the log, ordinary buttons, the empty part of a meter, of the slider and of a scroll bar |
+| `PANEL` | `#1c1c2c` | 28, 28, 44 | panels, the readout, the log, the list of known worlds, ordinary buttons, the empty part of a meter, of the slider and of a scroll bar |
 | `BORDER` | `#4a4a62` | 74, 74, 98 | borders of panels, buttons and meters; an ordinary button under the pointer; the filled part of the slider |
 | `TEXT` | `#ececf2` | 236, 236, 242 | running text, headings, button labels, values; the focus ring; a scroll bar's or the slider's part in use |
 | `DIM_TEXT` | `#a8a8bc` | 168, 168, 188 | captions, details under buttons; the fill of the universe and the internal stability meter; a scroll bar's grabber |
@@ -191,8 +191,8 @@ the focus is seen there.
 
 ### R4. Which font and color, where
 
-**The rule for fonts.** The console font is for the readout, the log, and every
-label that exists to show a value; such a label is **wholly** in it, words
+**The rule for fonts.** The console font is for the readout, the log, the list of
+known worlds, and every label that exists to show a value; such a label is **wholly** in it, words
 included (`Turn: 1`, `Loyalty: 80%`, a cost). A number inside a button label, a
 heading or a sentence keeps the font of that label. So the price on an upgrade
 button is in the default font.
@@ -206,7 +206,7 @@ on the node or by a small theme on a container.
 | Nodes | Type or variation | Font size |
 |---|---|---|
 | `Background`, behind every region | `ScreenBackground` | – |
-| `SignalPanel`, `ActionsPanel`, `LogPanel`, `SecurityPanel`, `ResearchPanel`, `GameOverPanel` | `PanelContainer` | – |
+| `SignalPanel`, `ActionsPanel`, `LogPanel`, `KnownWorldsPanel`, `SecurityPanel`, `ResearchPanel`, `GameOverPanel` | `PanelContainer` | – |
 | `TurnLabel`, `ResourcesLabel`, `ThreatsLabel`, `ArchiveLabel` | `DataLabel` | 14 |
 | the three `ValueLabel`s | `DataLabel` | 14 |
 | `AttemptsLabel` | `DataLabel` | 14 |
@@ -215,9 +215,10 @@ on the node or by a small theme on a container.
 | `SummaryTurn`, `SummaryDetection`, `SummaryInternal`, `SummaryResources` | `DataLabel` | 14 |
 | every detail label: of the five actions, of the choices and of the five security buttons | `DetailLabel` | **12** |
 | the sub-headings `Actions` and `Defense Status`; the group titles `Quantum`, `Stealth`, `Relativistic`, `Dimensional`, `Core Systems` and `Unique Signals` | `CaptionLabel` | 14 |
-| every other heading: of the meters and of the panels, `Weapons`, `Defensive`, `Special Projects`, `AnalyzerTitle`; `SignalTitle`, `GameOverText` | `Label` | 14 |
+| every other heading: of the meters and of the panels, `Known Worlds` included, `Weapons`, `Defensive`, `Special Projects`, `AnalyzerTitle`; `SignalTitle`, `GameOverText` | `Label` | 14 |
 | `GameOverTitle` | `Label` | 32 |
 | `Readout`, `LogText` | `ConsoleText` | 14 |
+| `KnownWorldsText` | `ConsoleText` | **12** |
 | `DimensionalCollapse` | `DangerButton` | 14 |
 | `NewGameButton` | `PrimaryButton` | 14 |
 | the upgrades, `CloseAnalyzer`, the six answers | `Button` | 12 |
@@ -271,9 +272,9 @@ behind them, and dim text is too weak there (see "Contrast").
 | Constant | Play screen | Title screen | Field manual |
 |---|---|---|---|
 | `BACKGROUND` | the background; a pressed button | the background, behind the scope; a pressed button | the background; `Close` pressed |
-| `PANEL` | panels, readout, log, buttons, empty meters, scroll bars | buttons, the empty part of the slider | `Close`, the scroll bar |
+| `PANEL` | panels, readout, log, list of known worlds, buttons, empty meters, scroll bars | buttons, the empty part of the slider | `Close`, the scroll bar |
 | `BORDER` | borders; a button under the pointer | the same; the filled part of the slider | the same as on the play screen |
-| `TEXT` | the plain headings, values, readout, log, button labels, focus ring | all six labels, button labels, focus ring, the slider in use | all text, focus ring |
+| `TEXT` | the plain headings, values, readout, log, list of known worlds, button labels, focus ring | all six labels, button labels, focus ring, the slider in use | all text, focus ring |
 | `DIM_TEXT` | detail labels, sub-headings and group titles, two meters, scroll grabbers | – | the scroll grabber |
 | `DISABLED_TEXT`, `DISABLED_FILL` | disabled buttons | – (all three are always enabled) | – |
 | `PRIMARY`, `PRIMARY_HOVER` | `NewGameButton` | `BeginMonitoring` | – |
@@ -333,6 +334,9 @@ than play can get.
 | closed | 1231×665 | 1231×571 |
 | open | **1231×701** | 1231×607 |
 
+The known-worlds panel in the right column, with a list of 12 worlds, changes none of
+the four (measured on the same day).
+
 **These figures, and those below, are orientation.** That the screen fits is checked by
 T20 and by T3 of `main_screen.md`, not by comparing with them.
 
@@ -360,6 +364,10 @@ is done to the labels, each step added to the one before:
 of the eighth. The log has room for about 31 letters a line. What this means for the
 suppression line and the blocks of intel is in `main_screen.md`, "Sizes", and is tested
 by its T11 and T73.
+
+**The list of known worlds** has room for 37 letters a line at size 12. The size is set
+on `KnownWorldsText`, as `theme_override_font_sizes/normal_font_size`, and not in the
+theme (R2).
 
 **The other two screens** need no more than before: `Layout` of the title screen
 611×409, `ManualLayout` 980×72. In the manual all six shapes are still in view at
@@ -445,11 +453,11 @@ manual uses them.
 | **On the screens** | | | | |
 | T14 | R2 | Instantiate `title_screen.tscn`, `main_screen.tscn`, `play.tscn` and `field_manual.tscn`, each by itself. Read `theme` of the root before it enters the tree and after. Read it also for the manual inside the first and the third | Always the object `ConsoleTheme.shared()` | T, P, P, M |
 | T15 | R5 | In `play.tscn` set detection to 0, 49, 49.9, 50, 74, 74.9, 75, 100, then 74, then 49, with a redraw each time; read the color of the `fill` box of the detection meter's `Bar`, and its `ValueLabel` | `#4caf7a` for 0, 49 and 49.9 (`49%`); `#e0a030` for 50, 74 and 74.9 (`74%`); `#d04848` for 75 and 100; then `#e0a030`, then `#4caf7a`. The fills of the two other bars are `#a8a8bc` throughout | P |
-| T16 | R4 | In `play.tscn` read the font of `Readout` and `LogText` (`normal_font`), `TurnLabel`, `ResourcesLabel`, the three `ValueLabel`s, `AttemptsLabel`, `StealthProbeDetail` and `ScramblersDetail`; then of `SignalTitle`, a panel's `Heading`, the group title `Quantum`, `StealthProbe` and an upgrade button | The Regular file for the first group, the default font for the second | P |
+| T16 | R4 | In `play.tscn` read the font of `Readout`, `LogText` and `KnownWorldsText` (`normal_font`), `TurnLabel`, `ResourcesLabel`, the three `ValueLabel`s, `AttemptsLabel`, `StealthProbeDetail` and `ScramblersDetail`; then of `SignalTitle`, a panel's `Heading`, the group title `Quantum`, `StealthProbe` and an upgrade button | The Regular file for the first group, the default font for the second | P |
 | T17 | R4 | In `play.tscn` collect every button that has a border in `#d04848`: on a plain signal with enough resources, with 0 resources, during a failed-strike choice, and after an ending | Only `DimensionalCollapse`, each time. In the second and the fourth it is disabled. `EmergencyCollapse` is not among them | P |
 | T18 | R4 | Read the variation and the font size of every node named in R4 | As in R4, where a node listed with its plain type has no variation. So `AttemptsLabel` and `VersionLabel` are `DataLabel`, the eight sub-headings and group titles of the play screen are the only `CaptionLabel`s, and no label of the title screen or the manual is one. `NewGameButton` and `BeginMonitoring` are the only primary buttons | P, T, M |
 | T19 | R2 | On the play screen and on the title screen compare `get_theme_default_font()` of `Scope` and `Spectrum` with that of a `Control` without any theme | The same | P, T |
-| T20 | R6 | Measure the minimum size of `main_screen.tscn` as R6 describes, in all four cases | At most 1280×720 each time | P |
+| T20 | R6 | Measure the minimum size of `main_screen.tscn` as R6 describes, in all four cases, with an empty list of known worlds and with one of 12 | At most 1280×720 each time | P |
 
 Tests of what the overlay, the title screen and the manual do are in their own
 specs.
