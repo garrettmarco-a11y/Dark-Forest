@@ -64,15 +64,18 @@ const SUGGESTION_LINE := "\nObserved traits: unknown — Quantum Spy recommended
 
 const HOSTILE_SPY := """── QUANTUM SPY INTEL ──
 Threat profile: HOSTILE indicators
-Observed traits: Naturally Stealthy, Aggressive"""
+Observed traits: Naturally Stealthy, Aggressive
+Tech suppression: target suppressed — strikes on this signal add no detection"""
 
 const HARMLESS_SPY := """── QUANTUM SPY INTEL ──
 Threat profile: no hostile indicators
-Observed traits: none observed"""
+Observed traits: none observed
+Tech suppression: target suppressed — strikes on this signal add no detection"""
 
 const NATURAL_SPY := """── QUANTUM SPY INTEL ──
 Threat profile: no hostile indicators
-Observed traits: Aggressive"""
+Observed traits: Aggressive
+Tech suppression: target suppressed — strikes on this signal add no detection"""
 
 
 # The values, as the rules will return them.
@@ -146,12 +149,13 @@ func _probe(is_threat: bool, suggested: bool) -> Dictionary:
 	}
 
 
-func _spy(is_threat: bool, traits: String) -> Dictionary:
+func _spy(is_threat: bool, traits: String, suppressed := true) -> Dictionary:
 	return {
 		"heading": "── QUANTUM SPY INTEL ──",
 		"is_threat": is_threat,
 		"threat_profile": "HOSTILE indicators" if is_threat else "no hostile indicators",
 		"traits": traits,
+		"suppression": "target suppressed — strikes on this signal add no detection" if suppressed else "",
 	}
 
 
@@ -336,9 +340,20 @@ func test_whole_raw_text() -> String:
 
 [color=#88ffcc][b]── QUANTUM SPY INTEL ──[/b][/color]
 [b]Threat profile:[/b] [color=red]HOSTILE indicators[/color]
-[b]Observed traits:[/b] Naturally Stealthy, Aggressive"""
+[b]Observed traits:[/b] Naturally Stealthy, Aggressive
+[b]Tech suppression:[/b] target suppressed — strikes on this signal add no detection"""
 	return _equal("raw", ReadoutFormatScript.signal_bbcode(
 			readout, _hostile_verified(), _hostile_probe(true), _hostile_spy()), expected)
+
+
+## The line follows the value alone: without it the block ends with the traits.
+func test_no_suppression_line_without_the_value() -> String:
+	var bbcode := ReadoutFormatScript.signal_bbcode(_readout(), {}, {}, _spy(true, "Hive Mind", false))
+	return _equal("the spy's block", bbcode.substr(bbcode.find("[/i]") + 4), """
+
+[color=#88ffcc][b]── QUANTUM SPY INTEL ──[/b][/color]
+[b]Threat profile:[/b] [color=red]HOSTILE indicators[/color]
+[b]Observed traits:[/b] Hive Mind""")
 
 
 ## The texts stay the same while each boolean changes, so only it can choose the colour.

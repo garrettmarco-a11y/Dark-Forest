@@ -840,6 +840,7 @@ func test_t35_probe_and_spy_do_not_mix_with_the_analyzer() -> String:
 	var spy := {
 		"heading": "── QUANTUM SPY INTEL ──", "is_threat": false,
 		"threat_profile": "no hostile indicators", "traits": "none observed",
+		"suppression": "target suppressed — strikes on this signal add no detection",
 	}
 	var both := {PROBE: &"SUCCEEDED", SPY: &"SUCCEEDED"}
 	var verified := _block("Mathematical sequences", true)
@@ -854,11 +855,10 @@ func test_t35_probe_and_spy_do_not_mix_with_the_analyzer() -> String:
 					[SUCCESS % "Mathematical sequences", CIVILIZATION])
 	_same(problems, "verified block", AnalyzerScript.verified_block(game.state), verified)
 
-	# The answer first. The probe hits at 60 or less. The spy rolls its increase, then hits
-	# at 80 or less.
+	# The answer first. The probe hits at 60 or less, the spy at 80 or less.
 	var seed_value := Helpers.seed_for([
 		{"randi": [1, 100], "in": [1, 60]},
-		{"randf": [0.0, 0.3]}, {"randi": [1, 100], "in": [1, 80]},
+		{"randi": [1, 100], "in": [1, 80]},
 	])
 	if seed_value == -1:
 		return "no seed for two successes"
@@ -1040,13 +1040,15 @@ func test_turn_t52_detected_by_a_wrong_answer() -> String:
 	return _result(problems)
 
 
-func test_turn_t53_full_detection_from_a_quantum_spy() -> String:
+func test_turn_t53_a_wrong_answer_at_full_detection() -> String:
 	var problems := []
 	for seed_value in range(1, ANY_SEEDS + 1):
 		var game := _turn_game(_hostile(true, []), {"detection": 95.0, "threats_remaining": 5}, seed_value)
 		_same(problems, "spy", game.use_weapon(SPY), &"PLAYER_ACTS")
-		_same(problems, "detection", game.state.detection, 100.0)
+		_same(problems, "detection", game.state.detection, 95.0)
 		_same(problems, "over after the spy", game.state.game_over, false)
+		# Set directly: play cannot reach this. Until Stage 4b the spy itself did.
+		game.state.detection = 100.0
 		_answer(problems, "seed %d" % seed_value, game, WRONG, &"GAME_OVER",
 				DETECTED.merged({"analyzer_attempts_left": 1}), [MISMATCH, DISASTER])
 		_same(problems, "turn", game.state.turn, 12)

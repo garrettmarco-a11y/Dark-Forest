@@ -28,7 +28,7 @@ const ACTION_CALLS := {
 ## Name, label and detail of the five actions against the plain signal.
 const PLAIN_ROWS := [
 	["DoNothing", "Do Nothing", "No cost"],
-	["QuantumSpy", "Quantum Spy", "Cost: 204.0 resources\nEffectiveness: 80%"],
+	["QuantumSpy", "Quantum Spy", "Cost: 102.0 resources\nEffectiveness: 80%"],
 	["StealthProbe", "Stealth Probe", "Cost: 60.0 resources\nEffectiveness: 60%"],
 	["RelativisticStrike", "Relativistic Strike", "Cost: 80.0 resources\nEffectiveness: 90%"],
 	["DimensionalCollapse", "Dimensional Collapse", "Cost: 400.0 resources\nEffectiveness: 100%"],
@@ -259,7 +259,7 @@ func test_ineffective_weapon_can_be_pressed() -> String:
 		f.on_press = func():
 			Reconnaissance.use(f.state, &"QUANTUM_SPY", rng)
 			f.redraw()
-		var texts := ["QuantumSpy", "Quantum Spy", "Cost: 204.0 resources\nEffectiveness: 0%"]
+		var texts := ["QuantumSpy", "Quantum Spy", "Cost: 102.0 resources\nEffectiveness: 0%"]
 		var problem := _first_problem([
 			f.check(ACTIONS, ACTIONS),
 			f.check_texts(texts[0], texts[1], texts[2]),

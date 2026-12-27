@@ -490,6 +490,10 @@ func test_turn_clears_intel_anomaly_and_analyzer() -> String:
 		"recon_states": {&"STEALTH_PROBE": &"UNUSED", &"QUANTUM_SPY": &"UNUSED"},
 		"active_event": null, "analyzer_attempts_left": 2, "analyzer_verified": false,
 	})
+	var after: GameState = found["state"]
+	_same(problems, "probe block", Reconnaissance.probe_block(after), {})
+	_same(problems, "spy block", Reconnaissance.spy_block(after), {})
+	_same(problems, "suppressed", Reconnaissance.is_suppressed(after, after.current_signal), false)
 	return "; ".join(problems)
 
 

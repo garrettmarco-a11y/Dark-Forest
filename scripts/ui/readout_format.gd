@@ -54,6 +54,8 @@ static func signal_bbcode(readout: Dictionary, verified_block: Dictionary,
 		lines.append("")
 		lines.append_array(_common_block_lines(spy_block))
 		lines.append(_line("Observed traits", _escape(spy_block["traits"])))
+		if spy_block["suppression"] != "":
+			lines.append(_line("Tech suppression", _escape(spy_block["suppression"])))
 	return "\n".join(lines)
 
 

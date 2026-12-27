@@ -16,6 +16,7 @@ const Helpers := preload("res://tests/helpers.gd")
 const RELATIVISTIC := &"RELATIVISTIC_STRIKE"
 const DIMENSIONAL := &"DIMENSIONAL_COLLAPSE"
 const EMERGENCY := &"EMERGENCY_COLLAPSE"
+const SPY := &"QUANTUM_SPY"
 const WAIT := &"WAIT_IT_OUT"
 
 const PRECISION := [&"RELATIVISTIC_STRIKE", &"PRECISION"]
@@ -55,7 +56,9 @@ const DISASTER := "DISASTER! A powerful civilization has detected you!"
 # Draws, for tests/helpers.gd.
 const RAISES := {"randf": [0.0, 0.3]}  # The detection roll of R6.
 const QUIET := {"randf": [0.3, 1.0]}
+const ANY_RANDF := {"randf": [0.0, 1.1]}
 const ANY_HIT_ROLL := {"randi": [1, 100], "in": [1, 100]}
+const ANY_DAMAGE := {"randi": [5, 15], "in": [5, 15]}
 const THREAT_ADDED := {"randf": [0.0, 0.55]}  # The rolls of Wait It Out.
 const NO_THREAT_ADDED := {"randf": [0.55, 1.0]}
 const CIV_ADDED := {"randf": [0.0, 0.35]}
@@ -1076,6 +1079,224 @@ func test_no_answer_is_taken_while_a_choice_is_pending() -> String:
 				and WeaponMath.emergency_effectiveness(state, target) == 85,
 				"the emergency collapse is not 400 at 85%"))
 	return _first(results)
+
+
+# --- After a Quantum Spy (W T70 to T78, but for T76, which is in test_rules_together.gd) ---
+
+## The start of these tests.
+func _spy_state(target: SignalData, upgrades := []) -> GameState:
+	return _state(target, {"resources": 850.0}, upgrades)
+
+
+## A Quantum Spy on the signal, which makes one draw and leaves detection alone. A hit
+## roll of 1 to 10 succeeds, one of 86 to 100 fails.
+func _spy(state: GameState, succeeds: bool, traits := "none observed") -> String:
+	var states := state.recon_states.duplicate()
+	states[SPY] = &"SUCCEEDED" if succeeds else &"FAILED"
+	var archive := state.archive.duplicate()
+	archive[state.current_signal.signature()] = true
+	var lines := ["Failure! Quantum spy device returned no usable intelligence."]
+	if succeeds:
+		lines = ["Intel confirm: Threat profile: %s" % (
+				"HOSTILE indicators" if state.current_signal.is_threat else "no hostile indicators"),
+				"Observed traits: " + traits]
+	return _act(state, func(rng): return Reconnaissance.use(state, SPY, rng),
+			[_hit_roll(1, 10) if succeeds else _hit_roll(86, 100)], &"PLAYER_ACTS",
+			{"resources": 748, "recon_states": states, "archive": archive}, lines)
+
+
+## (a), (b) and (c) of W T71 to T73 on a hostile signal. `spy` is "none", "hit" or "miss".
+## `roll` holds the detection roll that each strike makes before its hit roll, if any.
+## `detection` is that after (a), (b), the miss of (c) and its collapse; `resources` are
+## those after the same four.
+func _three_ways(powerful: bool, spy: String, roll: Array, detection: Array, resources: Array) -> String:
+	var states := []
+	var results := []
+	for i in 3:
+		var state := _spy_state(_hostile(powerful))
+		states.append(state)
+		if spy != "none":
+			results.append(_spy(state, spy == "hit"))
+	var hit := {"threats_remaining": 9, "confirmed_strikes": 1}
+	var collapse_draws := [_damage_roll(10)] + roll + [_hit_roll(1, 70), _salvage_roll(DIMENSIONAL, 45)]
+	var collapse_lines := [_damaged(10), _salvage(45), NEUTRALIZED[DIMENSIONAL]]
+	results.append_array([
+		_strike(states[0], RELATIVISTIC, roll + [_hit_roll(1, 60), _salvage_roll(RELATIVISTIC, 28)],
+				&"NEXT_TURN", hit.merged({"resources": resources[0], "detection": detection[0]}),
+				[_salvage(28), NEUTRALIZED[RELATIVISTIC]]),
+		_strike(states[1], DIMENSIONAL, collapse_draws, &"NEXT_TURN", hit.merged({
+			"resources": resources[1], "detection": detection[1], "universe_stability": 90,
+		}), collapse_lines),
+		_miss(states[2], RELATIVISTIC, ([] if roll.is_empty() else [ANY_RANDF]) + [_hit_roll(91, 100)],
+				{"resources": resources[2], "detection": detection[2]}),
+		_choose(states[2], EMERGENCY, collapse_draws, &"NEXT_TURN", hit.merged({
+			"resources": resources[3], "detection": detection[3], "universe_stability": 90,
+		}), [AUTHORIZED] + collapse_lines),
+	])
+	var problem := _first(results)
+	return problem if problem == "" else "powerful %s, spy %s, roll %s: %s" % [powerful, spy, roll, problem]
+
+
+# W T70, the whole strike. The rest is in test_weapon_math.gd.
+func test_a_hit_on_a_suppressed_target_leaves_detection_95() -> String:
+	var state := _state(_hostile(true), {
+		"detection": 95.0, "recon_states": {&"STEALTH_PROBE": &"UNUSED", SPY: &"SUCCEEDED"},
+	})
+	return _strike(state, RELATIVISTIC, [_hit_roll(1, 60), _salvage_roll(RELATIVISTIC, 28)], &"NEXT_TURN",
+			{"resources": 4948, "threats_remaining": 9, "confirmed_strikes": 1, "detection": 95.0},
+			[_salvage(28), NEUTRALIZED[RELATIVISTIC]])
+
+
+# W T71. _act checks that no detection roll is made.
+func test_a_strike_on_a_suppressed_target_is_silent() -> String:
+	var results := []
+	for powerful in [false, true]:
+		results.append(_three_ways(powerful, "hit", [], [10, 10, 30, 30], [696, 393, 668, 313]))
+		var state := _spy_state(_natural(powerful))
+		results.append(_spy(state, true))
+		results.append(_strike(state, RELATIVISTIC, [_hit_roll(1, 60)], &"NEXT_TURN",
+				{"resources": 668, "detection": 10}, [NATURAL_SOURCE]))
+	return _first(results)
+
+
+# W T72
+func test_a_strike_without_a_spy_adds_detection() -> String:
+	const RESOURCES := [798, 495, 770, 415]
+	return _first([
+		_three_ways(true, "none", [], [40, 40, 30, 60], RESOURCES),
+		_three_ways(false, "none", [RAISES], [20, 20, 30, 40], RESOURCES),
+		_three_ways(false, "none", [QUIET], [10, 10, 30, 30], RESOURCES),
+	])
+
+
+# W T73
+func test_a_failed_spy_suppresses_nothing() -> String:
+	const RESOURCES := [696, 393, 668, 313]
+	return _first([
+		_three_ways(true, "miss", [], [40, 40, 30, 60], RESOURCES),
+		_three_ways(false, "miss", [RAISES], [20, 20, 30, 40], RESOURCES),
+		_three_ways(false, "miss", [QUIET], [10, 10, 30, 30], RESOURCES),
+	])
+
+
+# W T74
+func test_a_miss_costs_the_same_on_a_suppressed_target() -> String:
+	var plain := _spy_state(_hostile())
+	var powerful := _spy_state(_hostile(true))
+	var advanced := _spy_state(_hostile(true, [&"TECHNOLOGICALLY_ADVANCED"]))
+	var harmless := _spy_state(_harmless())
+	return _first([
+		# (a)
+		_spy(plain, true),
+		_miss(plain, RELATIVISTIC, [_hit_roll(91, 100)], {"resources": 668, "detection": 30}),
+		_choose(plain, WAIT, [NO_THREAT_ADDED, NO_CIV_ADDED], &"NEXT_TURN", {"detection": 42}, [HOLD_FIRE]),
+		# (b)
+		_spy(powerful, true),
+		_miss(powerful, DIMENSIONAL, [_damage_roll(10), _hit_roll(71, 100)],
+				{"resources": 348, "detection": 30, "universe_stability": 90}, [_damaged(10)]),
+		# (c)
+		_spy(advanced, true, "Technologically Advanced"),
+		_miss(advanced, RELATIVISTIC, [_hit_roll(41, 100)], {"resources": 668, "detection": 30}),
+		_choose(advanced, EMERGENCY, [_damage_roll(10), _hit_roll(86, 100)], &"NEXT_TURN", {
+			"resources": 268, "detection": 55, "threats_remaining": 11, "universe_stability": 90,
+		}, [AUTHORIZED, _damaged(10), COLLAPSE_FAILED]),
+		# (d)
+		_spy(harmless, true),
+		_miss(harmless, RELATIVISTIC, [_hit_roll(91, 100)], {"resources": 668, "detection": 10}),
+		_choose(harmless, WAIT, [NO_CIV_ADDED], &"NEXT_TURN", {"detection": 22}, [HOLD_FIRE]),
+	])
+
+
+# W T75. The texts of W R14 are not in the build, so the values behind them are read: the
+# cost, the effectiveness, the cost reduction, the bonus and the detection multiplier.
+func test_suppression_changes_nothing_else_about_a_strike() -> String:
+	var results := []
+	for case in [
+		[[false, []], 90, 100, 100], [[true, []], 60, 70, 100],
+		[[true, [&"TECHNOLOGICALLY_ADVANCED"]], 40, 50, 85],
+	]:
+		for spy_state: StringName in [&"UNUSED", &"SUCCEEDED"]:
+			var target := _hostile(case[0][0], case[0][1])
+			var state := _spy_state(target)
+			state.recon_states[SPY] = spy_state
+			var got := [
+				WeaponMath.cost(state, RELATIVISTIC, target), WeaponMath.cost(state, DIMENSIONAL, target),
+				WeaponMath.effectiveness(state, RELATIVISTIC, target),
+				WeaponMath.effectiveness(state, DIMENSIONAL, target),
+				WeaponMath.emergency_effectiveness(state, target),
+			]
+			for weapon in [RELATIVISTIC, DIMENSIONAL]:
+				got.append_array([
+					WeaponMath.cost_reduction(weapon, state.owned_upgrades),
+					WeaponMath.effectiveness_bonus(weapon, state.owned_upgrades),
+					WeaponMath.detection_multiplier(weapon, state.owned_upgrades),
+				])
+			var expected := [80.0, 400.0, case[1], case[2], case[3], 0.0, 0, 1.0, 0.0, 0, 1.0]
+			results.append(_expect(got == expected, "%s, %s: %s" % [case, spy_state, got]))
+
+	# The damage of a collapse on a plain, natural signal.
+	for level in [[[], [5, 10, 15]], [[VOID, OBLIVION], [2, 5, 8]]]:
+		for i in 3:
+			for spy_state: StringName in [&"UNUSED", &"SUCCEEDED"]:
+				var state := _spy_state(_natural(), level[0])
+				state.recon_states[SPY] = spy_state
+				var roll := [QUIET] if spy_state == &"UNUSED" else []
+				results.append(_strike(state, DIMENSIONAL,
+						[_damage_roll([5, 10, 15][i])] + roll + [ANY_HIT_ROLL], &"NEXT_TURN",
+						{"resources": 450, "universe_stability": 100 - level[1][i]},
+						[_damaged(level[1][i]), NATURAL_SOURCE]))
+
+	# The same hit with and without suppression.
+	for weapon: StringName in [RELATIVISTIC, DIMENSIONAL]:
+		var after := []
+		for spy_state: StringName in [&"UNUSED", &"SUCCEEDED"]:
+			var state := _spy_state(_hostile(true))
+			state.recon_states[SPY] = spy_state
+			var draws := [_hit_roll(1, 60)] if weapon == RELATIVISTIC else [ANY_DAMAGE, _hit_roll(1, 70)]
+			var rng := Helpers.rng_for(draws)
+			var outcome := StrikesScript.strike(state, weapon, rng)
+			results.append(_expect(outcome == &"NEXT_TURN", "%s missed" % weapon))
+			results.append(_expect(state.detection == (40.0 if spy_state == &"UNUSED" else 10.0),
+					"%s, %s: detection is %s" % [weapon, spy_state, state.detection]))
+			var fields := state.snapshot()
+			fields.erase("detection")
+			fields.erase("recon_states")
+			after.append([fields, rng.state])
+		results.append(_expect(after[0] == after[1], "%s differs: %s" % [weapon, after]))
+	return _first(results)
+
+
+# W T77
+func test_a_strike_on_a_hive_mind_adds_detection_after_a_spy() -> String:
+	var results := []
+	# Powerful, the draws before the salvage, detection afterwards.
+	for case in [[false, [RAISES, _hit_roll(1, 90)], 20], [true, [_hit_roll(1, 60)], 40]]:
+		var state := _spy_state(_hostile(case[0], [&"HIVE_MIND"]), [[SPY, &"ADVANCED"]])
+		results.append_array([
+			_spy(state, true, "Hive Mind"),
+			_strike(state, RELATIVISTIC, case[1] + [_salvage_roll(RELATIVISTIC, 28)], &"NEXT_TURN", {
+				"resources": 696, "detection": case[2], "threats_remaining": 9, "confirmed_strikes": 1,
+			}, [_salvage(28), NEUTRALIZED[RELATIVISTIC]]),
+		])
+	return _first(results)
+
+
+# W T78. Play cannot bring the second game's state about.
+func test_a_strike_on_a_hunter_adds_detection_after_a_spy() -> String:
+	var fields := {"resources": 850.0, "detection": 10.0}
+	var spied := _state(_hunter(), fields)
+	var set_directly := _state(_hunter(), fields)
+	set_directly.recon_states[SPY] = &"SUCCEEDED"
+	return _first([
+		_act(spied, func(rng): return Reconnaissance.use(spied, SPY, rng), [], &"PLAYER_ACTS", {
+			"resources": 748, "recon_states": {&"STEALTH_PROBE": &"UNUSED", SPY: &"FAILED"},
+			"archive": {_hunter().signature(): true},
+		}, ["Quantum spy device returned nothing from the Hunter."]),
+		_strike(spied, RELATIVISTIC, [_hit_roll(1, 40)], &"NEXT_TURN",
+				{"resources": 668, "detection": 40}.merged(NO_HUNTER), [DESTROYED]),
+		_strike(set_directly, RELATIVISTIC, [_hit_roll(1, 40)], &"NEXT_TURN",
+				{"resources": 770, "detection": 40}.merged(NO_HUNTER), [DESTROYED]),
+	])
 
 
 # --- Messages ---

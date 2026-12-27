@@ -87,11 +87,13 @@ static func emergency_effectiveness(state: GameState, target: SignalData) -> int
 
 # --- Rolls (R6, R8 step 4) ---
 
-## How much detection rises if the action succeeds. A Stealth Probe never raises it
-## and makes no draw. The others make none for a powerful signal, otherwise one.
+## How much detection rises if the action succeeds. The Stealth Probe and the Quantum
+## Spy never raise it, nor does a strike on a suppressed target: 0, without a draw. Any
+## other strike makes no draw for a powerful signal, otherwise one.
 static func roll_detection_increase(state: GameState, weapon: StringName, target: SignalData,
 		rng: RandomNumberGenerator) -> int:
-	if weapon == Ids.STEALTH_PROBE:
+	if weapon == Ids.STEALTH_PROBE or weapon == Ids.QUANTUM_SPY \
+			or Reconnaissance.is_suppressed(state, target):
 		return 0
 	var base := 0
 	if target.is_powerful:

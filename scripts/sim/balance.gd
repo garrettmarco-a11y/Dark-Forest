@@ -85,7 +85,7 @@ const INACTION_THREATS_ADDED := 1
 # --- Weapons and reconnaissance (weapons.md, reconnaissance.md) ---
 
 const STEALTH_PROBE_BASE_COST := 30
-const QUANTUM_SPY_BASE_COST := 102
+const QUANTUM_SPY_BASE_COST := 51
 const RELATIVISTIC_STRIKE_BASE_COST := 40
 const DIMENSIONAL_COLLAPSE_BASE_COST := 200
 const WEAPON_COST_DISTANCE_DIVISOR := 50.0
@@ -112,7 +112,7 @@ const WEAPON_DETECTION_CHANCE := 0.3
 const WEAPON_DETECTION_NORMAL := 10
 const IMPROVED_CLOAKING_DETECTION_MULTIPLIER := 0.9
 const STRIKE_HARMLESS_STABILITY_LOSS := 5
-const FAILURE_THREAT_DETECTION := 20  # FAILED_ACTION_THREAT_DETECTION in reconnaissance.md.
+const FAILURE_THREAT_DETECTION := 20  # After a first miss of a strike.
 const DESPERATION_FAILURE_DETECTION := 25
 const FAILURE_WAIT_THREAT_CHANCE := 0.55
 const FAILURE_WAIT_CIV_CHANCE := 0.35
@@ -220,14 +220,14 @@ const UPGRADE_TREE := [
 	{
 		"category": &"WEAPONS", "group": &"QUANTUM_SPY", "id": &"ADVANCED",
 		"name": "Advanced", "price": 150,
-		"prerequisite": &"BASIC", "effectiveness_bonus": 10, "detection_multiplier": 0.9,
-		"tooltip": "Enhanced quantum arrays: +10% effectiveness, −10% detection on use, sharper intel.",
+		"prerequisite": &"BASIC", "effectiveness_bonus": 10,
+		"tooltip": "Enhanced quantum arrays: +10% effectiveness, sharper intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"QUANTUM_SPY", "id": &"SINGULARITY",
 		"name": "Singularity", "price": 400,
-		"prerequisite": &"ADVANCED", "effectiveness_bonus": 20, "detection_multiplier": 0.8,
-		"tooltip": "Singularity emitters: +20% effectiveness (stacks), −20% detection, elite suppression.",
+		"prerequisite": &"ADVANCED", "effectiveness_bonus": 20,
+		"tooltip": "Singularity emitters: +20% effectiveness (stacks), elite suppression.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"LOGISTICS",
