@@ -494,7 +494,9 @@ func test_t32_game_over_message() -> String:
 			var color := Color("#88ff88") if words[3] else Color("#ff8888")
 			var problem := _first_problem([
 				"" if screen.game_over.is_visible_in_tree() else "the message is not shown",
-				_check_texts(screen, {"GameOverTitle": words[0], "GameOverText": words[1]}),
+				_check_texts(screen, {"GameOverTitle": words[0], "GameOverText": words[1],
+					"SummaryTurn": "Turn: 1", "SummaryDetection": "Detection Level: 0%",
+					"SummaryInternal": "Internal Stability: 80%", "SummaryResources": "Resources: 857.0"}),
 				"" if screen.game_over_title.get_theme_color("font_color") == color else "wrong colour",
 				"" if screen.log_text.get_parsed_text() == "Turn 1: " + words[2] else "wrong log line",
 				Helpers.press(screen.new_game_button),

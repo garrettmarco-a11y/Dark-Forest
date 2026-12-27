@@ -10,8 +10,8 @@ const DEFEAT_COLOR := Color("#ff8888")
 
 
 static func show_header(screen: MainScreen, state: GameState) -> void:
-	screen.turn_label.text = "Turn: %d" % state.turn
-	screen.resources_label.text = "Resources: %.1f" % state.resources
+	screen.turn_label.text = _turn_text(state)
+	screen.resources_label.text = _resources_text(state)
 	screen.threats_label.text = "Latent threats: %d" % state.threats_remaining
 	screen.archive_label.text = "Catalogued: %d · Confirmed strikes: %d" % [
 			Archive.catalogued_count(state), state.confirmed_strikes]
@@ -19,8 +19,7 @@ static func show_header(screen: MainScreen, state: GameState) -> void:
 
 
 static func show_meters(screen: MainScreen, state: GameState) -> void:
-	# Detection drops its fraction, so that 100% is shown only at 100.
-	_show_meter(screen.detection_bar, screen.detection_value, "%d%%", floori(state.detection))
+	_show_meter(screen.detection_bar, screen.detection_value, "%d%%", state.detection)
 	_show_meter(screen.universe_bar, screen.universe_value, "Stability: %d%%", state.universe_stability)
 	_show_meter(screen.internal_bar, screen.internal_value, "Loyalty: %d%%", state.internal_stability)
 
@@ -65,16 +64,38 @@ static func show_log(screen: MainScreen, state: GameState) -> void:
 	log_text.scroll_following = true
 
 
+## Also keeps the keyboard out of Content while the message is shown. The shade keeps
+## out only the mouse.
 static func show_game_over(screen: MainScreen, state: GameState) -> void:
 	screen.game_over.visible = state.game_over
+	screen.content.focus_behavior_recursive = (
+			Control.FOCUS_BEHAVIOR_DISABLED if state.game_over
+			else Control.FOCUS_BEHAVIOR_INHERITED)
 	screen.game_over_title.text = state.ending_title
 	screen.game_over_title.add_theme_color_override(&"font_color",
 			VICTORY_COLOR if state.ending_victory else DEFEAT_COLOR)
 	screen.game_over_text.text = state.ending_body
+	screen.summary_turn.text = _turn_text(state)
+	screen.summary_detection.text = "Detection Level: %d%%" % _shown_percent(state.detection)
+	screen.summary_internal.text = "Internal Stability: %d%%" % _shown_percent(state.internal_stability)
+	screen.summary_resources.text = _resources_text(state)
 
 
-static func _show_meter(bar: ProgressBar, label: Label, form: String, value: int) -> void:
-	var shown := clampi(value, 0, 100)
+static func _turn_text(state: GameState) -> String:
+	return "Turn: %d" % state.turn
+
+
+static func _resources_text(state: GameState) -> String:
+	return "Resources: %.1f" % state.resources
+
+
+## Drops the fraction, so that 100% is shown only at 100, and holds it at 0 to 100.
+static func _shown_percent(value: float) -> int:
+	return clampi(floori(value), 0, 100)
+
+
+static func _show_meter(bar: ProgressBar, label: Label, form: String, value: float) -> void:
+	var shown := _shown_percent(value)
 	bar.value = shown
 	label.text = form % shown
 

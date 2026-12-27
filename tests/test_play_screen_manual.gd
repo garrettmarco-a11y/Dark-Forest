@@ -78,7 +78,8 @@ func _check_open(f: Fixture, open: bool) -> String:
 func _noted(f: Fixture) -> Dictionary:
 	var texts := []
 	var bars := []
-	for node in f.screen.content.find_children("*", "Control", true, false):
+	for node in f.screen.content.find_children("*", "Control", true, false) \
+			+ f.screen.game_over.find_children("*", "Control", true, false):
 		if node is Label or node is Button or node is RichTextLabel:
 			texts.append([String(node.name), node.text, node.is_visible_in_tree()])
 		elif node is ProgressBar:
