@@ -449,6 +449,32 @@ func test_disabled_buttons_call_nothing() -> String:
 		return "" if f.calls.is_empty() else "calls: %s" % [f.calls])
 
 
+## R18: a button stays enabled while something above the panel is hidden, but calls nothing.
+func test_hidden_buttons_call_nothing() -> String:
+	return await _with_screen(func(f: Fixture) -> String:
+		# The mode, its buttons, the one to press at the end and what that calls.
+		for row in [
+			["ordinary", ACTIONS, "DoNothing", ["no_action"]],
+			["failure", FAILURE_CHOICES, "WaitItOut", ["failure", &"WAIT_IT_OUT"]],
+			["anomaly", ANOMALY_CHOICES[&"SPY_PROBE"], "Attack", ["anomaly", &"ATTACK"]],
+		]:
+			f.set_mode(row[0])
+			var problem := f.check(row[1], row[1])
+			if problem != "":
+				return "%s: %s" % [row[0], problem]
+			f.calls.clear()
+			f.screen.content.hide()
+			for button: Button in f.buttons():
+				button.pressed.emit()
+				if not f.calls.is_empty():
+					return "%s: %s called %s while hidden" % [row[0], button.name, f.calls]
+			f.screen.content.show()
+			problem = f.check_press(row[2], row[3])
+			if problem != "":
+				return "%s, shown again: %s" % [row[0], problem]
+		return "")
+
+
 ## Each press redraws into another mode, the button that was pressed being removed
 ## inside its own signal.
 func test_redraw_inside_a_press() -> String:

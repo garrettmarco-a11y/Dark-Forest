@@ -119,8 +119,8 @@ func _connect_press(button: Button, on_press: Callable) -> void:
 
 
 func _press(button: Button, on_press: Callable) -> void:
-	# The signal can also be emitted by code, on a button that is disabled.
-	if not button.disabled:
+	# The signal can also be emitted by code, on a button that is disabled or hidden.
+	if not button.disabled and button.is_visible_in_tree():
 		on_press.call()
 
 

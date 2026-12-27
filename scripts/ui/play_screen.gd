@@ -101,10 +101,6 @@ func _on_manual_closed() -> void:
 
 
 func _act(action: Callable) -> void:
-	# For `pressed` sent by code behind the open manual: ActionView and ResearchView only ask
-	# whether their buttons are disabled, not whether they are visible.
-	if not content.visible:
-		return
 	action.call()
 	redraw()
 
