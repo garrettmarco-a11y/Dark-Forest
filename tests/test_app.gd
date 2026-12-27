@@ -126,16 +126,13 @@ func test_t16_double_click_on_a_new_title_screen() -> String:
 		var title := stage.title()
 		var place := stage.middle_of("FieldManualButton")
 		stage.click(place, true)
-		if stage.focus_name() != "BeginMonitoring":
+		if title.field_manual.visible or stage.focus_name() != "BeginMonitoring":
 			return "the first click was not dropped: the focus is on '%s'" % stage.focus_name()
 		stage.click(place, true)
-		# Interim result, hub/specs/title_screen.md, Open question 7: there is no manual yet.
-		# Then it is closed after the first click and open after the second.
-		if stage.focus_name() != "FieldManualButton":
-			return "the second click was dropped: the focus is on '%s'" % stage.focus_name()
-		if stage.title() != title or not title.content.is_visible_in_tree() or not stage.quits.is_empty():
-			return "a click on the disabled button did something"
-		return "")
+		if not title.field_manual.is_visible_in_tree():
+			return "the second click did not open the manual"
+		return "" if stage.title() == title and stage.quits.is_empty() \
+				else "the screen changed, or it quits")
 
 
 ## Edge case 2, by mouse from the first click on, over each button of the title screen.
@@ -264,20 +261,67 @@ func _main_menu(stage: Support.AppStage) -> String:
 			stage, ["play_title", "play_gameplay", "play_title", "play_gameplay"])
 
 
-## Interim result of the whole test, hub/specs/title_screen.md, Open question 7: there is
-## no manual yet, and its button is shown and disabled.
-func test_t20_field_manual_does_nothing_yet() -> String:
+func test_t20_field_manual_and_back() -> String:
 	return await _in_app(func(stage: Support.AppStage) -> String:
 		var title := stage.title()
-		var button := stage.button("FieldManualButton")
-		if not button.is_visible_in_tree() or not button.disabled:
-			return "the button is hidden or enabled"
-		button.pressed.emit()
-		if stage.title() != title or not title.content.is_visible_in_tree():
-			return "the title screen or its content is gone"
-		if not stage.quits.is_empty():
-			return "it quits"
-		return _check_calls(stage, ["play_title"]))
+		var manual := title.field_manual
+		# From here on only this test moves the cycle and the scope.
+		title.set_process(false)
+		title.scope.set_process(false)
+		await stage.prepare_input()
+		title.advance_cycle(3.0)
+		title.scope.advance(1.0)
+		var scroll := title.scope.scroll_value()
+		if scroll <= 0.0:
+			return "the scope does not scroll"
+		# Whether the content was visible at each showing and hiding of the manual.
+		var content_visible := []
+		manual.visibility_changed.connect(func() -> void:
+			content_visible.append(title.content.visible))
+		var problem := stage.press("FieldManualButton")
+		if problem != "":
+			return problem
+		if content_visible != [false]:
+			return "the content was not hidden before the manual opened: %s" % [content_visible]
+		for wanted in ["BeginMonitoring", "FieldManualButton", "Quit"]:
+			stage.button(wanted).pressed.emit()
+			problem = _check_manual_open(stage, title)
+			if problem != "":
+				return "after %s by code %s" % [wanted, problem]
+		for i in 10:
+			stage.key(KEY_TAB)
+			problem = _check_manual_open(stage, title)
+			if problem != "":
+				return "after Tab %d %s" % [i + 1, problem]
+		title.advance_cycle(100.0)
+		title.scope.advance(1.0)
+		if title.shown_type() != &"NATURAL" or title.scope.scroll_value() != scroll:
+			return "behind the manual the shape is %s and the scroll went from %s to %s" % [
+				title.shown_type(), scroll, title.scope.scroll_value()]
+		manual.close()
+		if stage.title() != title or not title.content.is_visible_in_tree() or manual.visible:
+			return "closing does not bring the same title screen back"
+		if stage.focus_name() != "FieldManualButton":
+			return "after closing the focus is on '%s'" % stage.focus_name()
+		if title.volume_slider.value != 55.0 or title.scope.scroll_value() != scroll:
+			return "after closing the volume is %s and the scroll %s, not %s" % [
+				title.volume_slider.value, title.scope.scroll_value(), scroll]
+		for step in [[4.875, &"NATURAL"], [0.125, &"SIMPLE"]]:
+			title.advance_cycle(step[0])
+			if title.shown_type() != step[1]:
+				return "%s seconds on the shape is %s" % [step[0], title.shown_type()]
+		return "it quits" if not stage.quits.is_empty() else _check_calls(stage, ["play_title"]))
+
+
+## Nothing but the opening of the manual has happened on this title screen.
+func _check_manual_open(stage: Support.AppStage, title: TitleScreen) -> String:
+	if stage.title() != title or not stage.quits.is_empty():
+		return "the screen changed, or it quits"
+	if title.content.visible or not title.field_manual.is_visible_in_tree():
+		return "the content is visible or the manual is not"
+	if stage.focus() != null and title.content.is_ancestor_of(stage.focus()):
+		return "the focus is on %s, behind the manual" % stage.focus_name()
+	return _check_calls(stage, ["play_title"])
 
 
 func test_t21_quit() -> String:

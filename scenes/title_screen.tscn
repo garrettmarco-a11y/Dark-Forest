@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/ui/title_screen.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/ui/scope_view.gd" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/field_manual.tscn" id="3"]
 
 [node name="TitleScreen" type="Control"]
 layout_mode = 3
@@ -95,7 +96,6 @@ custom_minimum_size = Vector2(280, 48)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 18
-disabled = true
 text = "Field Manual"
 
 [node name="Quit" type="Button" parent="Content/Layout/Rows/Middle/Column"]
@@ -144,3 +144,8 @@ text = "Music by DSTechnician · Pixabay"
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
+
+[node name="FieldManual" parent="." instance=ExtResource("3")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
