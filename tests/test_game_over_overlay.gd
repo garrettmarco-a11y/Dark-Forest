@@ -117,7 +117,8 @@ func _compare(before: Dictionary, after: Dictionary) -> String:
 func test_t2_order_of_the_layers() -> String:
 	return _play._on_screen(_play._rng(1), func(f: Fixture) -> String:
 		var children := f.screen.get_children().map(func(node): return String(node.name))
-		return "" if children == ["Content", "GameOver", "FieldManual"] else "they are %s" % [children])
+		return "" if children == ["Background", "Content", "GameOver", "FieldManual"] \
+				else "they are %s" % [children])
 
 
 func test_t79_the_overlay_covers_the_screen() -> String:
@@ -143,9 +144,11 @@ func _check_overlay(f: Fixture) -> String:
 			return "%s is at %s, the screen at %s" % [layer.name, layer.get_global_rect(), whole]
 	if whole != Rect2(Vector2.ZERO, f.window.size):
 		return "the screen is at %s" % whole
-	# The color of the shade is not checked: it comes with the theme, in a later order.
 	if shade.theme_type_variation != &"ShadePanel":
 		return "the shade has the variation '%s'" % shade.theme_type_variation
+	var shade_style := shade.get_theme_stylebox("panel") as StyleBoxFlat
+	if shade_style == null or shade_style.bg_color != ConsolePalette.SHADE:
+		return "the shade does not have the color SHADE"
 	var panel: Control = f.find("GameOverPanel")
 	var place := panel.get_global_rect()
 	var off := (place.get_center() - whole.get_center()).abs()

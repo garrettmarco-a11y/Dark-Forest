@@ -470,6 +470,27 @@ func _check_signal_body(fixture: Fixture) -> String:
 	return ""
 
 
+## The scrambler's line breaks before its third word, and the police do not widen the panel.
+func _check_defense_status(fixture: Fixture) -> String:
+	var status := fixture.screen.scrambler_status
+	var word := status.text.find("Level")
+	if status.get_line_count() != 2 or status.text.contains("\n") \
+			or status.get_character_bounds(word).position.y <= status.get_character_bounds(word - 2).position.y \
+			or status.get_character_bounds(word).position.y \
+					!= status.get_character_bounds(status.text.length() - 1).position.y:
+		return "ScramblerStatus has %d lines, or breaks at another word" % status.get_line_count()
+	var panel: Control = fixture.find("SecurityPanel")
+	var widths := []
+	for active: bool in [false, true]:
+		fixture.state.secret_police_active = active
+		# Not a whole redraw, which would take away the widest labels of the upgrades.
+		StatusView.show_security(fixture.screen, fixture.state)
+		for frame in 3:
+			await fixture.window.get_tree().process_frame
+		widths.append(panel.size.x)
+	return "" if widths[0] == widths[1] else "SecurityPanel is %s wide, with the police %s" % widths
+
+
 func test_t3_everything_fits() -> String:
 	var problem := ""
 	for size in [Vector2(1280, 720), Vector2(1920, 1080)]:
@@ -508,6 +529,8 @@ func test_t3_everything_fits() -> String:
 				problem = "the overlay is shown: %s" % (mode != "game over")
 			elif problem == "":
 				problem = _check_layout(fixture)
+			if problem == "":
+				problem = await _check_defense_status(fixture)
 			fixture.close()
 			if problem != "":
 				return "%s, %s: %s" % [size, case, problem]

@@ -75,6 +75,11 @@ extends MarginContainer
 @onready var main_menu_button: Button = %MainMenuButton
 
 
+## Here and not in _ready, so that the look is there before the screen enters the tree.
+func _init() -> void:
+	theme = ConsoleTheme.shared()
+
+
 ## The detail label of one of the action or security buttons.
 func detail_label(button: Button) -> Label:
 	return get_node("%" + button.name + "Detail")

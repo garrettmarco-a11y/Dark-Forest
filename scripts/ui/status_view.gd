@@ -19,7 +19,9 @@ static func show_header(screen: MainScreen, state: GameState) -> void:
 
 
 static func show_meters(screen: MainScreen, state: GameState) -> void:
-	_show_meter(screen.detection_bar, screen.detection_value, "%d%%", state.detection)
+	var detection := _show_meter(
+			screen.detection_bar, screen.detection_value, "%d%%", state.detection)
+	screen.detection_bar.theme_type_variation = _detection_band(detection)
 	_show_meter(screen.universe_bar, screen.universe_value, "Stability: %d%%", state.universe_stability)
 	_show_meter(screen.internal_bar, screen.internal_value, "Loyalty: %d%%", state.internal_stability)
 
@@ -94,10 +96,21 @@ static func _shown_percent(value: float) -> int:
 	return clampi(floori(value), 0, 100)
 
 
-static func _show_meter(bar: ProgressBar, label: Label, form: String, value: float) -> void:
+## Returns the number that is shown.
+static func _show_meter(bar: ProgressBar, label: Label, form: String, value: float) -> int:
 	var shown := _shown_percent(value)
 	bar.value = shown
 	label.text = form % shown
+	return shown
+
+
+## The look of the detection meter for the number it shows (R3). For the eye only.
+static func _detection_band(shown: int) -> StringName:
+	if shown >= ConsolePalette.DETECTION_BAND_RED:
+		return &"DangerBar"
+	if shown >= ConsolePalette.DETECTION_BAND_AMBER:
+		return &"AmberBar"
+	return &"CalmBar"
 
 
 static func _show_security_button(screen: MainScreen, button: Button, shown: bool,
