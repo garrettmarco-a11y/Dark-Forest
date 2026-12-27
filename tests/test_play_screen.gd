@@ -1048,7 +1048,7 @@ func test_t30_ghost_project_and_new_game() -> String:
 
 # --- Game over ---
 
-func test_only_new_game_after_an_ending() -> String:
+func test_only_new_game_and_main_menu_after_an_ending() -> String:
 	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
 		# Everything could be paid for, and a Hunter keeps the teleport on the screen.
 		var state := fixture.state
@@ -1063,7 +1063,7 @@ func test_only_new_game_after_an_ending() -> String:
 			problem = fixture.compare_texts({"GameOverTitle": "Detected"})
 		if problem != "":
 			return problem
-		if fixture.enabled() != ["NewGameButton"]:
+		if fixture.enabled() != ["NewGameButton", "MainMenuButton"]:
 			return "%s can be pressed" % [fixture.enabled()]
 		for wanted in ["DoNothing", "EmergencyTeleport", "RELATIVISTIC_STRIKE_PRECISION"]:
 			if not fixture.shown().has(wanted):
@@ -1086,8 +1086,8 @@ func test_t33_new_game_after_an_ending() -> String:
 			problem = fixture.compare_texts(TURN_1_TEXTS)
 		if problem != "":
 			return problem
-		if fixture.screen.game_over.visible:
-			return "the message is still shown"
+		if fixture.screen.game_over.visible or fixture.screen.main_menu_button.is_visible_in_tree():
+			return "the message or Main Menu is still shown"
 		if fixture.log_lines() != PackedStringArray(["Turn 1: Income: +7.0 res."]):
 			return "the log shows %s" % [fixture.log_lines()]
 		if fixture.shown_in("UpgradeTrees").size() != 15:
@@ -1182,13 +1182,136 @@ func _reach_ending(fixture: Fixture, ending: StringName, case: Array) -> String:
 		return "the message is not shown"
 	# Hidden buttons too.
 	var enabled := fixture.buttons().filter(func(b): return not b.disabled)
-	if enabled != [fixture.screen.new_game_button] or fixture.enabled() != ["NewGameButton"]:
+	if enabled != [fixture.screen.new_game_button, fixture.screen.main_menu_button] \
+			or fixture.enabled() != ["NewGameButton", "MainMenuButton"]:
 		return "enabled are %s" % [enabled]
 	if fixture.screen.open_analyzer.visible or fixture.screen.analyzer_panel.visible \
 			or not fixture.screen.readout.is_visible_in_tree():
 		return "the analyzer is still there, or the readout is not back"
 	if not fixture.log_lines()[-1].ends_with(": " + ENDINGS[ending][2]):
 		return "the last line is '%s'" % fixture.log_lines()[-1]
+	return ""
+
+
+# --- The Main Menu button ---
+
+## T68, and edge case 32: with this screen by itself, a second press sends a second signal.
+func test_t68_main_menu_only_sends_its_signal() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		# A lambda cannot change a number outside it.
+		var sent := []
+		fixture.screen.main_menu_requested.connect(func(): sent.append(true))
+		var button := fixture.screen.main_menu_button
+		button.pressed.emit()
+		if not sent.is_empty():
+			return "it was sent during the run"
+		var problem := _end_by_press(fixture)
+		if problem != "":
+			return problem
+		# While it is shown but off nothing is sent either.
+		button.disabled = true
+		button.pressed.emit()
+		button.disabled = false
+		if not sent.is_empty():
+			return "the disabled button sent it"
+		var before := _picture(fixture)
+		var redraws: int = fixture.screen.redraws
+		for count in [1, 2]:
+			problem = fixture.press("MainMenuButton")
+			if problem != "":
+				return problem
+			if sent.size() != count:
+				return "after press %d it was sent %d times" % [count, sent.size()]
+			if _picture(fixture) != before or fixture.screen.redraws != redraws:
+				return "the press changed the run or the screen, or redrew it"
+		if not fixture.screen.game_over.is_visible_in_tree() \
+				or fixture.enabled() != ["NewGameButton", "MainMenuButton"]:
+			return "the message is gone, or enabled are %s" % [fixture.enabled()]
+		fixture.screen.generator.seed = _ordinary_seed()
+		problem = fixture.press("NewGameButton")
+		if problem == "":
+			problem = fixture.compare_texts(TURN_1_TEXTS)
+		if problem != "":
+			return problem
+		if fixture.screen.game_over.visible or fixture.log_lines().size() != 1:
+			return "something of the old run is left"
+		button.pressed.emit()
+		return "" if sent.size() == 2 else "New Game or the hidden button sent it", true)
+
+
+## T68 with nobody listening.
+func test_t68_main_menu_without_a_listener() -> String:
+	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
+		var problem := _end_by_press(fixture)
+		var before := _picture(fixture)
+		if problem == "":
+			problem = fixture.press("MainMenuButton")
+		if problem != "":
+			return problem
+		return "" if _picture(fixture) == before else "the press changed something")
+
+
+## T62, the part of the Main Menu button.
+func test_t62_main_menu_is_shown_only_after_an_ending() -> String:
+	var modes := _modes()
+	for mode: String in modes:
+		var problem := _on_screen(_rng(1), func(fixture: Fixture) -> String:
+			var found := _enter_mode(fixture, mode, modes[mode])
+			if found != "":
+				return found
+			if fixture.text("MainMenuButton") != "Main Menu":
+				return "it says '%s'" % fixture.text("MainMenuButton")
+			var over := mode.begins_with("game over")
+			if fixture.screen.main_menu_button.is_visible_in_tree() != over \
+					or fixture.can_press("MainMenuButton") != over:
+				return "it is shown or enabled: %s" % (not over)
+			return "")
+		if problem != "":
+			return "%s: %s" % [mode, problem]
+	return ""
+
+
+## T69, the places of the two buttons.
+func test_t69_places_of_the_two_buttons() -> String:
+	for size in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		var fixture := Fixture.new(_rng(1))
+		fixture.window.size = size
+		var problem := _end_by_press(fixture)
+		for frame in 3:
+			await fixture.window.get_tree().process_frame
+		var panel: Rect2 = fixture.find("GameOverPanel").get_global_rect()
+		var left := fixture.screen.new_game_button.get_global_rect()
+		var right := fixture.screen.main_menu_button.get_global_rect()
+		fixture.close()
+		if problem == "":
+			if not panel.encloses(left) or not panel.encloses(right):
+				problem = "%s or %s is outside the panel at %s" % [left, right, panel]
+			elif left.position.y != right.position.y or left.size.y != right.size.y:
+				problem = "%s and %s are not in one row" % [left, right]
+			elif right.position.x - left.end.x != 16.0:
+				problem = "there are %s between them, not 16" % (right.position.x - left.end.x)
+			# One pixel, as positions are whole numbers.
+			elif absf(left.merge(right).get_center().x - panel.get_center().x) > 1.0:
+				problem = "%s and %s are not centred in %s" % [left, right, panel]
+		if problem != "":
+			return "%s: %s" % [size, problem]
+	return ""
+
+
+## T69, the code: the screen knows neither the music nor the launch scene.
+func test_t69_code_names_neither_music_nor_app() -> String:
+	var names := RegEx.create_from_string("\\b(MusicPlayer|App)\\b")
+	if names.search("App.show()") == null or names.search("Append") != null:
+		return "the check does not work"
+	# Neither file has a # inside a string.
+	var comments := RegEx.create_from_string("#[^\\n]*")
+	for path in ["res://scripts/ui/main_screen.gd", "res://scripts/ui/play_screen.gd"]:
+		var source := FileAccess.get_file_as_string(path)
+		if source == "":
+			return "cannot read %s" % path
+		var found := names.search(comments.sub(source, "", true))
+		if found != null:
+			return "%s names %s" % [path, found.get_string()]
 	return ""
 
 
@@ -1241,8 +1364,9 @@ func _modes() -> Dictionary:
 			["Investigate", "Ignore"] + SECURITY + ["EmergencyTeleport"], []],
 		"failed-strike choice": [_put_failed_strike, false,
 				["EmergencyCollapse", "WaitItOut"] + SECURITY, []],
-		"game over": [over.call(_put_plain_signal), false, ["NewGameButton"], ACTIONS + SECURITY],
-		"game over, with a Hunter": [over.call(_put_hunter), false, ["NewGameButton"],
+		"game over": [over.call(_put_plain_signal), false, ["NewGameButton", "MainMenuButton"],
+				ACTIONS + SECURITY],
+		"game over, with a Hunter": [over.call(_put_hunter), false, ["NewGameButton", "MainMenuButton"],
 				ACTIONS + SECURITY + ["EmergencyTeleport"]],
 	}
 
@@ -1431,6 +1555,8 @@ func _run_to_an_ending(with_panel: bool, ends: Array) -> String:
 				return "%s: %s" % [where, problem]
 		if not fixture.screen.game_over.is_visible_in_tree() or fixture.text("GameOverTitle") == "":
 			return "no message at the end: %s" % _where(fixture.state)
+		if fixture.enabled() != ["NewGameButton", "MainMenuButton"]:
+			return "at the end enabled are %s" % [fixture.enabled()]
 		if opened != with_panel or fixture.screen.analyzer_panel.visible:
 			return "the panel was never opened, or is still open at the end"
 		ends.append([fixture.state.snapshot(), fixture.screen.generator.state])
