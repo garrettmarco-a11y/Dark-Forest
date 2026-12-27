@@ -6,6 +6,9 @@ extends "res://tests/test_music_support.gd"
 
 ## The least a wait of RELEASE_WAIT_MSEC can measure: 1 ms is lost to rounding.
 const FULL_WAIT_MSEC := MusicPlayer.RELEASE_WAIT_MSEC - 1
+## Leaving without a wait takes less than this, in the fastest of three tries: a busy
+## machine may hold up any of them. Well below a full wait, which can measure 99 ms.
+const NO_WAIT_MSEC := MusicPlayer.RELEASE_WAIT_MSEC - 50
 
 
 func test_t5_the_real_tracks() -> String:
@@ -328,28 +331,40 @@ func test_leaving_the_tree_waits_only_for_the_rest_of_the_time() -> String:
 func test_leaving_the_tree_does_not_wait_without_a_track() -> String:
 	return with_files(func() -> String:
 		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
-		for case in ["never started", "told to stop", "paused without a track", "stopped long ago", "replaced"]:
-			var players: Array[MusicPlayer] = []
+		for case in ["never started", "told to stop", "paused without a track", "replaced"]:
+			var times: Array[int] = []
+			# Each has left before the next begins: a wait after a stop would run out for all at once.
 			for i in 3:
 				var player := new_player() if case == "replaced" else new_sounding_player()
-				players.append(player)
 				match case:
 					"told to stop":
 						player.output_step.call(null)
 					"paused without a track":
 						output_of(player).stream_paused = true
-					"stopped long ago":
-						player.play_title()
-						player.output_step.call(null)
 					"replaced":
 						player.play_title()
-			if case == "stopped long ago":
-				OS.delay_msec(MusicPlayer.RELEASE_WAIT_MSEC + 10)
-			# The fastest of three, as a busy machine may hold up any of them.
-			var times := players.map(leave_tree)
-			if times.min() >= MusicPlayer.RELEASE_WAIT_MSEC:
+				times.append(leave_tree(player))
+			if times.min() >= NO_WAIT_MSEC:
 				return "%s: leaving took %s ms" % [case, times]
 		return ""
+	)
+
+
+# R5
+func test_leaving_the_tree_does_not_wait_long_after_the_stop() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		var players: Array[MusicPlayer] = []
+		for i in 3:
+			var player := new_sounding_player()
+			player.play_title()
+			if not output_of(player).playing:
+				return "it does not play"
+			player.output_step.call(null)
+			players.append(player)
+		OS.delay_msec(MusicPlayer.RELEASE_WAIT_MSEC + 10)
+		var times := players.map(leave_tree)
+		return "" if times.min() < NO_WAIT_MSEC else "leaving took %s ms" % [times]
 	)
 
 
