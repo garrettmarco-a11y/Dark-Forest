@@ -39,7 +39,7 @@ const ADVANCED_DECOYS := [&"CORE_SYSTEMS", &"ADVANCED_DECOYS"]
 
 # Rolls against the plain signal, for Helpers.seed_for.
 const PROBE_HITS := [PlayTests.HIT]
-const SPY_HITS := [PlayTests.ANY_CHANCE, PlayTests.HIT]
+const SPY_HITS := [PlayTests.HIT]
 const STRIKE_MISSES := [PlayTests.ANY_CHANCE, PlayTests.STRIKE_MISS]
 
 ## Its helpers put signals on the scope.

@@ -13,7 +13,7 @@ const SPY := &"QUANTUM_SPY"
 const STRIKE := &"RELATIVISTIC_STRIKE"
 const COLLAPSE := &"DIMENSIONAL_COLLAPSE"
 const WEAPONS := [PROBE, SPY, STRIKE, COLLAPSE]
-const RAISING := [SPY, STRIKE, COLLAPSE]  # The probe never raises detection.
+const RAISING := [STRIKE, COLLAPSE]  # The probe and the spy never raise detection.
 
 const POWERFUL := &"POWERFUL"  # Not a trait: _signal() sets the field.
 const ADVANCED := &"TECHNOLOGICALLY_ADVANCED"
@@ -149,8 +149,8 @@ func test_each_upgrade_alone_changes_only_its_weapon() -> String:  # W T2
 		return failure
 	var effects := {
 		[SPY, &"LOGISTICS"]: [0.18, 0, 1.0, 1.0],
-		[SPY, &"ADVANCED"]: [0.0, 10, 0.9, 1.0],
-		[SPY, &"SINGULARITY"]: [0.0, 20, 0.8, 1.0],
+		[SPY, &"ADVANCED"]: [0.0, 10, 1.0, 1.0],
+		[SPY, &"SINGULARITY"]: [0.0, 20, 1.0, 1.0],
 		[PROBE, &"LOGISTICS"]: [0.18, 0, 1.0, 1.0],
 		[PROBE, &"CLOAKED"]: [0.0, 8, 1.0, 1.0],
 		[PROBE, &"PHANTOM"]: [0.0, 15, 1.0, 1.0],
@@ -174,8 +174,8 @@ func test_each_upgrade_alone_changes_only_its_weapon() -> String:  # W T2
 func test_combinations_with_and_without_logistics() -> String:  # U T21, W T2
 	var rows := [
 		[SPY, [], 0, 1.0, 1.0],
-		[SPY, [&"ADVANCED"], 10, 0.9, 1.0],
-		[SPY, [&"ADVANCED", &"SINGULARITY"], 30, 0.72, 1.0],
+		[SPY, [&"ADVANCED"], 10, 1.0, 1.0],
+		[SPY, [&"ADVANCED", &"SINGULARITY"], 30, 1.0, 1.0],
 		[PROBE, [], 0, 1.0, 1.0],
 		[PROBE, [&"CLOAKED"], 8, 1.0, 1.0],
 		[PROBE, [&"CLOAKED", &"PHANTOM"], 23, 1.0, 1.0],
@@ -201,7 +201,7 @@ func test_combinations_with_and_without_logistics() -> String:  # U T21, W T2
 
 func test_every_upgrade_owned() -> String:  # U T22
 	return _check_combined(_set_of(ALL_UPGRADES), {
-		SPY: [0.18, 30, 0.72, 1.0],
+		SPY: [0.18, 30, 1.0, 1.0],
 		PROBE: [0.18, 23, 1.0, 1.0],
 		STRIKE: [0.18, 17, 0.51, 1.0],
 		COLLAPSE: [0.18, 30, 1.0, 0.595],
@@ -233,8 +233,8 @@ func test_costs() -> String:  # W T4
 	var rows := [
 		[PROBE, false, 30.6, 60.0, 90.0],
 		[PROBE, true, 25.092, 49.2, 73.8],
-		[SPY, false, 104.04, 204.0, 306.0],
-		[SPY, true, 85.3128, 167.28, 250.92],
+		[SPY, false, 52.02, 102.0, 153.0],
+		[SPY, true, 42.6564, 83.64, 125.46],
 		[STRIKE, false, 40.8, 80.0, 120.0],
 		[STRIKE, true, 33.456, 65.6, 98.4],
 		[COLLAPSE, false, 204.0, 400.0, 600.0],
@@ -248,6 +248,12 @@ func test_costs() -> String:  # W T4
 			if not _near(got, row[i + 2], 0.001):
 				return "%s, logistics %s, distance %d: got %s, expected %s" % [
 					row[0], row[1], distances[i], got, row[i + 2]]
+	# At distance 75.
+	for row in [[PROBE, false, 75.0], [SPY, false, 127.5], [SPY, true, 104.55]]:
+		var state := _state([[row[0], &"LOGISTICS"]] if row[1] else [])
+		var got: float = WeaponMathScript.cost(state, row[0], _signal([], 75))
+		if not _near(got, row[2], 0.001):
+			return "%s, logistics %s, distance 75: got %s, expected %s" % [row[0], row[1], got, row[2]]
 	return ""
 
 
@@ -259,7 +265,7 @@ func test_cost_is_not_rounded() -> String:
 
 
 func test_cost_ignores_what_the_signal_is() -> String:  # W T5
-	var expected := {PROBE: 60.0, SPY: 204.0, STRIKE: 80.0, COLLAPSE: 400.0}
+	var expected := {PROBE: 60.0, SPY: 102.0, STRIKE: 80.0, COLLAPSE: 400.0}
 	var hunter := _signal()
 	hunter.is_hunter = true
 	var targets := [hunter]
@@ -367,7 +373,7 @@ func test_anomaly_with_every_upgrade() -> String:  # W R7
 
 # --- Detection increase (W R6, U R10 and R12) ---
 
-func test_detection_without_upgrades() -> String:  # W T10, T11: "any of the three, no upgrades"
+func test_detection_without_upgrades() -> String:  # W T10, T11: "either strike, no upgrades"
 	for weapon in RAISING:
 		for row in [[false, 30, 30], [true, 30, 27], [true, 10, 9], [false, 10, 10]]:
 			var failure := _check_detection(
@@ -379,9 +385,6 @@ func test_detection_without_upgrades() -> String:  # W T10, T11: "any of the thr
 
 func test_detection_table() -> String:  # W T10, T11
 	var rows := [
-		[SPY, [&"ADVANCED", &"SINGULARITY"], false, 30, 21],
-		[SPY, [&"ADVANCED", &"SINGULARITY"], true, 30, 19],
-		[SPY, [&"ADVANCED", &"SINGULARITY"], true, 10, 6],
 		[STRIKE, [&"PRECISION"], false, 30, 25],
 		[STRIKE, [&"PRECISION"], true, 30, 22],
 		[STRIKE, [&"PRECISION", &"SILENT"], false, 30, 15],
@@ -399,7 +402,7 @@ func test_detection_table() -> String:  # W T10, T11
 
 func test_detection_with_the_whole_group() -> String:  # U T24
 	# Bases 30 and 10, then the same with Improved Cloaking.
-	var rows := {SPY: [21, 7, 19, 6], STRIKE: [15, 5, 13, 4], COLLAPSE: [30, 10, 27, 9]}
+	var rows := {STRIKE: [15, 5, 13, 4], COLLAPSE: [30, 10, 27, 9]}
 	for weapon in rows:
 		for i in 4:
 			var upgrades := _keys(weapon, [&"LOGISTICS", SECOND[weapon], THIRD[weapon]], i >= 2)
@@ -415,42 +418,75 @@ func test_detection_with_the_whole_group() -> String:  # U T24
 	return ""
 
 
-func test_the_probe_rolls_no_detection() -> String:  # W T66
+## The increase must be 0 without a draw, for a signal that is not powerful and one that
+## is, with and without the weapon's second and third upgrade and Improved Cloaking.
+func _check_silent(weapon: StringName, spy_state: StringName) -> String:
 	for marks in [[], [POWERFUL]]:
-		for ids in [[], [&"CLOAKED", &"PHANTOM"]]:
+		for ids in [[], [SECOND[weapon], THIRD[weapon]]]:
 			for cloaking in [false, true]:
-				var state := _state(_keys(PROBE, ids, cloaking))
+				var state := _state(_keys(weapon, ids, cloaking))
+				state.recon_states[SPY] = spy_state
+				var target := _signal(marks)
+				target.is_civilization = true
+				target.is_threat = true
 				for seed_value in range(1, 21):
 					var rng := RandomNumberGenerator.new()
 					rng.seed = seed_value
 					var rolls := rng.state
-					var got: int = WeaponMathScript.roll_detection_increase(
-							state, PROBE, _signal(marks), rng)
+					var got: int = WeaponMathScript.roll_detection_increase(state, weapon, target, rng)
 					if got != 0 or rng.state != rolls:
-						return "%s with %s, seed %d: got %d, a draw was made: %s" % [
-							marks, state.owned_upgrades.keys(), seed_value, got, rng.state != rolls]
+						return "%s, %s with %s, seed %d: got %d, a draw was made: %s" % [
+							weapon, marks, state.owned_upgrades.keys(), seed_value, got, rng.state != rolls]
 	return ""
 
 
-## W T67. The bracketed notes and the "Detection on use" line of the spec are not in the
-## build, so this checks the values behind them.
-func test_values_of_the_probes_details() -> String:
-	var upgraded := _keys(PROBE, [&"LOGISTICS", &"CLOAKED", &"PHANTOM"])
-	# Upgrades, cost, effectiveness, cost reduction, bonus.
-	for row in [
-		[[], 60.0, 60, 0.0, 0],
-		[upgraded, 49.2, 83, 0.18, 23],
-		[upgraded + [CLOAKING], 49.2, 83, 0.18, 23],
-	]:
+func test_the_probe_rolls_no_detection() -> String:  # W T66
+	return _check_silent(PROBE, &"UNUSED")
+
+
+func test_the_spy_rolls_no_detection() -> String:  # W T68
+	return _check_silent(SPY, &"UNUSED")
+
+
+## W T70, but for the whole strike, which is in test_strikes.gd. For the collapse the
+## upgrades are its own, as Precision and Silent do nothing for it.
+func test_a_strike_on_a_suppressed_target_rolls_no_detection() -> String:
+	var failure := _check_silent(STRIKE, &"SUCCEEDED")
+	return failure if failure != "" else _check_silent(COLLAPSE, &"SUCCEEDED")
+
+
+## The bracketed notes and the "Detection on use" line of W T67 and T69 are not in the
+## build, so this checks the values behind them. Rows are [upgrades, cost,
+## effectiveness, cost reduction, bonus]; the detection multiplier must be 1.
+func _check_details(weapon: StringName, rows: Array) -> String:
+	for row in rows:
 		var state := _state(row[0])
-		var got_cost: float = WeaponMathScript.cost(state, PROBE, _signal())
-		var got_chance: int = WeaponMathScript.effectiveness(state, PROBE, _signal())
+		var got_cost: float = WeaponMathScript.cost(state, weapon, _signal())
+		var got_chance: int = WeaponMathScript.effectiveness(state, weapon, _signal())
 		if not _near(got_cost, row[1]) or got_chance != row[2]:
 			return "with %s: cost %s, effectiveness %d" % [row[0], got_cost, got_chance]
-		var failure := _check_combined(state.owned_upgrades, {PROBE: [row[3], row[4], 1.0, 1.0]})
+		var failure := _check_combined(state.owned_upgrades, {weapon: [row[3], row[4], 1.0, 1.0]})
 		if failure != "":
 			return failure
 	return ""
+
+
+func test_values_of_the_probes_details() -> String:  # W T67
+	var upgraded := _keys(PROBE, [&"LOGISTICS", &"CLOAKED", &"PHANTOM"])
+	return _check_details(PROBE, [
+		[[], 60.0, 60, 0.0, 0],
+		[upgraded, 49.2, 83, 0.18, 23],
+		[upgraded + [CLOAKING], 49.2, 83, 0.18, 23],
+	])
+
+
+func test_values_of_the_spys_details() -> String:  # W T69
+	var upgraded := _keys(SPY, [&"LOGISTICS", &"ADVANCED", &"SINGULARITY"])
+	return _check_details(SPY, [
+		[[], 102.0, 80, 0.0, 0],
+		[upgraded, 83.64, 100, 0.18, 30],
+		[upgraded + [CLOAKING], 83.64, 100, 0.18, 30],
+	])
 
 
 func test_no_detection_and_the_number_of_draws() -> String:  # W T12
@@ -465,8 +501,9 @@ func test_no_detection_and_the_number_of_draws() -> String:  # W T12
 func test_detection_shares() -> String:  # W T13
 	var expected := {
 		PROBE: {0: 1.0},
-		SPY: {0: 0.70, 10: 0.30},
+		SPY: {0: 1.0},
 		STRIKE: {0: 0.70, 10: 0.30},
+		COLLAPSE: {0: 0.70, 10: 0.30},
 	}
 	var state := _state()
 	var target := _signal()

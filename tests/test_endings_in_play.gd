@@ -312,7 +312,7 @@ const PURCHASES := [
 	["Relativistic Strike", 80.0, "use_weapon", [&"RELATIVISTIC_STRIKE"], {}],
 	["Dimensional Collapse", 400.0, "use_weapon", [&"DIMENSIONAL_COLLAPSE"], {}],
 	["Stealth Probe", 60.0, "use_weapon", [&"STEALTH_PROBE"], {}],
-	["Quantum Spy", 204.0, "use_weapon", [&"QUANTUM_SPY"], {}],
+	["Quantum Spy", 102.0, "use_weapon", [&"QUANTUM_SPY"], {}],
 	["Precision", 80.0, "queue_research", [[&"RELATIVISTIC_STRIKE", &"PRECISION"]], {}],
 	["scramblers", 75.0, "upgrade_scramblers", [], {}],
 	["secret police", 150.0, "establish_secret_police", [], {"secret_police_active": false}],

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Checks the cases that need two or more rule areas and a real next turn: strikes,
 ## reconnaissance, Hunters, the emergency teleport and the turn together. The specs
-## are reconnaissance.md (R), hunters.md (H), internal_security.md (S) and
+## are reconnaissance.md (R), weapons.md (W), hunters.md (H), internal_security.md (S) and
 ## turn_and_endings.md (E), all in hub/specs/; T-numbers are those specs' tests.
 ## Expected numbers and texts are literals copied from the specs.
 ##
@@ -47,11 +47,13 @@ const ANOMALY_LINES := {
 const CONFIRM := "Intel confirm: Threat profile: HOSTILE indicators"
 const TRAITS := "Observed traits: Naturally Stealthy, Aggressive"
 const RECON_FAILURE := "Failure! Quantum spy device returned no usable intelligence."
+const PROBE_FAILURE := "Failure! Stealth probe returned no usable intelligence."
 const RECON_USED := "Stealth probe has already been used on this signal."
 const FROM_HUNTER := {
 	PROBE: "Stealth probe returned nothing from the Hunter.",
 	SPY: "Quantum spy device returned nothing from the Hunter.",
 }
+const RECON_USED_SPY := "Quantum spy device has already been used on this signal."
 const FOUND_NOTHING := "Retrieval team found nothing of value."
 const NO_ACTION := "No action taken. Signal logged to archive."
 const ESCALATED := "Inaction has allowed a latent threat to escalate!"
@@ -59,6 +61,9 @@ const CANNOT_IGNORE := "You cannot ignore a Hunter! It continues its approach."
 const SALVAGED := "Salvage from confirmed civilization: +28 resources."
 const NEUTRALIZED := "Strike confirmed technosignature. Relativistic strike neutralized a hostile civilization."
 const NATURAL_SOURCE := "Action completed. No technosignature confirmed — likely natural source."
+const COLLAPSE_SALVAGED := "Salvage from confirmed civilization: +45 resources."
+const COLLAPSE_NEUTRALIZED := "Strike confirmed technosignature. Dimensional collapse neutralized a hostile civilization."
+const MISMATCH := "Decipher mismatch — spectrogram does not fit that class. +10 detection."
 const MISSED := "Failure! Relativistic strike did not neutralize the signal."
 const DECISION := "Command demands a decision: authorize emergency dimensional collapse or hold position and wait it out."
 const INSUFFICIENT := "Insufficient resources for emergency dimensional collapse."
@@ -90,9 +95,17 @@ const PROBE_INTEL := {
 	"suggestion": "unknown — Quantum Spy recommended",
 }
 
+## The spy's intel on the same signal.
+const SPY_INTEL := {
+	"heading": "── QUANTUM SPY INTEL ──",
+	"is_threat": true,
+	"threat_profile": "HOSTILE indicators",
+	"traits": "Naturally Stealthy, Aggressive",
+	"suppression": "target suppressed — strikes on this signal add no detection",
+}
+
 # Draws, for tests/helpers.gd.
-const RAISES := {"randf": [0.0, 0.3]}  # The detection roll of a weapon.
-const QUIET := {"randf": [0.3, 1.0]}
+const QUIET := {"randf": [0.3, 1.0]}  # A strike's detection roll that adds nothing.
 const GOOD_HIT := {"randi": [1, 100], "in": [1, 10]}
 const BAD_HIT := {"randi": [1, 100], "in": [91, 100]}
 const TEN_DAMAGE := {"randi": [5, 15], "in": [10, 10]}
@@ -395,21 +408,25 @@ func _probe_hostile(problems: Array, state: GameState) -> void:
 			[CONFIRM])
 
 
-## The same for the spy, or with a rise of 10 (WIN-10).
-func _spy_hostile(problems: Array, state: GameState, detection_roll := QUIET) -> void:
+## The same for the spy, which suppresses the target.
+func _spy_hostile(problems: Array, state: GameState) -> void:
 	var states := state.recon_states.duplicate()
 	states[SPY] = &"SUCCEEDED"
-	var rise := 10.0 if detection_roll == RAISES else 0.0
-	_resolve(problems, "spy", state, _use(SPY), [detection_roll, GOOD_HIT], &"PLAYER_ACTS", {
-		"resources": state.resources - 204, "recon_states": states, "archive": _catalogued(state),
-		"detection": minf(state.detection + rise, 100.0),
+	_resolve(problems, "spy", state, _use(SPY), [GOOD_HIT], &"PLAYER_ACTS", {
+		"resources": state.resources - 102, "recon_states": states, "archive": _catalogued(state),
 	}, [CONFIRM, TRAITS])
+	_same(problems, "suppressed after the spy", _is_suppressed(state), true)
 
 
-## A Relativistic Strike that destroys "Hostile".
-func _destroy_hostile(problems: Array, state: GameState) -> StringName:
-	return _resolve(problems, "strike", state, _strike(RELATIVISTIC), [
-		QUIET, {"randi": [1, 100], "in": [1, 90]},
+func _is_suppressed(state: GameState) -> bool:
+	return Reconnaissance.is_suppressed(state, state.current_signal)
+
+
+## A Relativistic Strike that destroys "Hostile". It makes no detection roll if a spy has
+## suppressed the target.
+func _destroy_hostile(problems: Array, state: GameState, suppressed := false) -> StringName:
+	return _resolve(problems, "strike", state, _strike(RELATIVISTIC), ([] if suppressed else [QUIET]) + [
+		{"randi": [1, 100], "in": [1, 90]},
 		{"randi": [28, 50], "in": [28, 28]},
 	], &"NEXT_TURN", {
 		"resources": state.resources - 80 + 28,
@@ -503,6 +520,7 @@ func _has_no_intel(problems: Array, label: String, state: GameState) -> void:
 	_same(problems, "%s: recon states" % label, state.recon_states, UNUSED)
 	_same(problems, "%s: probe block" % label, Reconnaissance.probe_block(state), {})
 	_same(problems, "%s: spy block" % label, Reconnaissance.spy_block(state), {})
+	_same(problems, "%s: suppressed" % label, _is_suppressed(state), false)
 
 
 ## "Hostile" with the intel of both weapons.
@@ -528,9 +546,9 @@ func test_intel_is_cleared_however_the_turn_ends() -> String:
 				"no action":
 					_follow(state, Archive.take_no_action(state, rng), rng)
 				"strike":
-					_follow(state, _destroy_hostile(problems, state), rng)
+					_follow(state, _destroy_hostile(problems, state, true), rng)
 				"Wait It Out":
-					_miss(problems, state, [QUIET, BAD_HIT])
+					_miss(problems, state, [BAD_HIT])
 					_same(problems, "the probe block stays while the choice is pending",
 							Reconnaissance.probe_block(state).is_empty(), false)
 					_same(problems, "the spy block stays while the choice is pending",
@@ -603,14 +621,14 @@ func test_a_hunter_can_be_probed_again_on_its_next_turn() -> String:
 			"archive": {[&"NEUTRAL", &"GAS_GIANT", &"SIMPLE"]: true},
 		}, [FROM_HUNTER[PROBE]])
 		_resolve(problems, "spy", state, _use(SPY), [], &"PLAYER_ACTS", {
-			"resources": 586, "recon_states": {PROBE: &"FAILED", SPY: &"FAILED"},
+			"resources": 688, "recon_states": {PROBE: &"FAILED", SPY: &"FAILED"},
 		}, [FROM_HUNTER[SPY]])
 		_refused(problems, "second probe", state, _use(PROBE), RECON_USED)
 		var rng := _rng(seed_value)
 		_follow(state, Archive.take_no_action(state, rng), rng)
 		_same(problems, "last line of turn 6", _lines(state, 6).back(), CANNOT_IGNORE)
 		_fields(problems, "next turn", state, {
-			"turn": 7, "resources": 593, "detection": 60, "decoys": 1, "hunter_active": true,
+			"turn": 7, "resources": 695, "detection": 60, "decoys": 1, "hunter_active": true,
 			"hunter_turns_remaining": 4,
 		})
 		_same(problems, "the same Hunter", [state.current_signal, state.hunter_signal] == [hunter, hunter], true)
@@ -619,21 +637,129 @@ func test_a_hunter_can_be_probed_again_on_its_next_turn() -> String:
 	return _report(problems)
 
 
-# R T24, into the next turn
-func test_detection_100_by_a_spy_ends_the_game_on_the_next_turn() -> String:
+# R T24, into the next turn. Detection is set directly to 100: neither weapon can take it
+# there, and after a missed strike, which can, both weapons are refused.
+func test_reconnaissance_at_detection_100_ends_the_game_on_the_next_turn() -> String:
 	var problems := []
 	for seed_value in range(1, ANY_SEEDS + 1):
-		var state := _recon_state({"detection": 95.0})
-		_resolve(problems, "spy", state, _use(SPY),
-				[RAISES, {"randi": [1, 100], "in": [86, 100]}], &"PLAYER_ACTS", {
-			"resources": 646, "detection": 100, "archive": _catalogued(state),
-			"recon_states": {PROBE: &"UNUSED", SPY: &"FAILED"},
-		}, [RECON_FAILURE])
-		_probe_hostile(problems, state)
-		_fields(problems, "after the probe", state, {"detection": 100, "game_over": false, "turn": 6})
-		var rng := _rng(seed_value)
-		_follow(state, Archive.take_no_action(state, rng), rng)
-		_detected(problems, "after no action", state, 7)
+		for use in ["probe hits", "probe misses", "spy hits", "spy misses"]:
+			var state := _recon_state({"detection": 100.0})
+			match use:
+				"probe hits":
+					_probe_hostile(problems, state)
+				"spy hits":
+					_spy_hostile(problems, state)
+				_:
+					var weapon := PROBE if use == "probe misses" else SPY
+					var states := UNUSED.duplicate()
+					states[weapon] = &"FAILED"
+					_resolve(problems, use, state, _use(weapon), [{"randi": [1, 100], "in": [86, 100]}],
+							&"PLAYER_ACTS", {
+						"resources": 790 if weapon == PROBE else 748, "archive": _catalogued(state),
+						"recon_states": states,
+					}, [PROBE_FAILURE if weapon == PROBE else RECON_FAILURE])
+			_fields(problems, use, state, {"detection": 100, "game_over": false, "turn": 6})
+			var rng := _rng(seed_value)
+			_follow(state, Archive.take_no_action(state, rng), rng)
+			_detected(problems, "%s, then no action" % use, state, 7)
+	return _report(problems)
+
+
+# --- Suppression, from a spy to the next signal ---
+
+# R T43. For the teleport the spy's state is set directly, as in play a spy never succeeds
+# while a Hunter is active.
+func test_suppression_ends_with_the_signal() -> String:
+	var problems := []
+	for seed_value in range(1, ANY_SEEDS + 1):
+		for way in ["no action", "New Game", "teleport"]:
+			var state := _security_state() if way == "teleport" else _recon_state()
+			var rng := _rng(seed_value)
+			if way == "teleport":
+				state.recon_states[SPY] = &"SUCCEEDED"
+				_follow(state, _escape(problems, state), rng)
+			else:
+				_spy_hostile(problems, state)
+				if way == "no action":
+					_follow(state, Archive.take_no_action(state, rng), rng)
+				else:
+					Turn.new_game(state, rng)
+					_note(state)
+			_same(problems, "%s: turn" % way, state.turn, 1 if way == "New Game" else 7)
+			_has_no_intel(problems, way, state)
+	return _report(problems)
+
+
+# R T44
+func test_suppression_lasts_while_the_signal_stays() -> String:
+	var problems := []
+	var state := _recon_state()
+	var still := func(after: String) -> void:
+		_same(problems, "suppressed after %s" % after, _is_suppressed(state), true)
+		_same(problems, "spy block after %s" % after, Reconnaissance.spy_block(state), SPY_INTEL)
+	_spy_hostile(problems, state)
+	still.call("the spy")
+	_probe_hostile(problems, state)
+	still.call("the probe")
+	_refused(problems, "second spy", state, _use(SPY), RECON_USED_SPY)
+	still.call("the second spy")
+	_resolve(problems, "retrieval team", state,
+			func(on, rng): return InternalSecurity.deploy_retrieval_team(on, rng),
+			[{"randf": [0.6, 1.0]}], &"PLAYER_ACTS",
+			{"resources": 638}, [FOUND_NOTHING])
+	still.call("the retrieval team")
+	Research.queue_research(state, PROBE_LOGISTICS)
+	_note(state)
+	_same(problems, "research in progress", state.current_research, PROBE_LOGISTICS)
+	still.call("the research")
+	_resolve(problems, "wrong answer", state,
+			func(on, _rng_unused): return Analyzer.submit_answer(on, &"SIMPLE"), [], &"PLAYER_ACTS",
+			{"detection": 20, "analyzer_attempts_left": 1}, [MISMATCH])
+	still.call("the wrong answer")
+	_miss(problems, state, [BAD_HIT])
+	still.call("the miss")
+	state.resources = 0.0
+	_refused(problems, "emergency collapse", state, _after_miss(EMERGENCY), INSUFFICIENT, &"CHOICE_PENDING")
+	still.call("the refused collapse")
+	return _report(problems)
+
+
+# W T76
+func test_a_strike_on_the_next_signal_adds_detection_again() -> String:
+	var problems := []
+	for seed_value in range(1, 6):
+		for way in ["no action", "New Game", "teleport"]:
+			var state := _recon_state()
+			var rng := _rng(seed_value)
+			match way:
+				"no action":
+					_spy_hostile(problems, state)
+					_follow(state, Archive.take_no_action(state, rng), rng)
+				"New Game":
+					_spy_hostile(problems, state)
+					Turn.new_game(state, rng)
+				"teleport":
+					state = _security_state({"failure_choice_pending": true, "failed_weapon": RELATIVISTIC})
+					state.recon_states[SPY] = &"SUCCEEDED"
+					_follow(state, _escape(problems, state), rng)
+			var target := _target("hostile")
+			target.is_powerful = true
+			_with(state, {"current_signal": target, "active_event": null, "resources": 850.0,
+					"detection": 10.0}.merged(NO_HUNTER))
+			var hit := {
+				"detection": 40, "threats_remaining": state.threats_remaining - 1,
+				"confirmed_strikes": state.confirmed_strikes + 1, "archive": _catalogued(state),
+			}
+			if way == "teleport":
+				_resolve(problems, way, state, _after_miss(EMERGENCY), [
+					TEN_DAMAGE, {"randi": [1, 100], "in": [1, 70]}, {"randi": [45, 75], "in": [45, 45]},
+				], &"NEXT_TURN", hit.merged({"resources": 495,
+					"universe_stability": state.universe_stability - 10}).merged(NOT_PENDING),
+						[AUTHORIZED, DAMAGED, COLLAPSE_SALVAGED, COLLAPSE_NEUTRALIZED])
+			else:
+				_resolve(problems, way, state, _strike(RELATIVISTIC), [
+					{"randi": [1, 100], "in": [1, 60]}, {"randi": [28, 50], "in": [28, 28]},
+				], &"NEXT_TURN", hit.merged({"resources": 798}), [SALVAGED, NEUTRALIZED])
 	return _report(problems)
 
 

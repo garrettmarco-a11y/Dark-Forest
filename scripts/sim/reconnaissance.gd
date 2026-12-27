@@ -2,7 +2,8 @@ class_name Reconnaissance
 extends RefCounted
 ## The Stealth Probe and the Quantum Spy, and the intel they add to the readout
 ## (hub/specs/reconnaissance.md). They gather intelligence and nothing else: a use
-## never kills, never ends the turn and never checks for an ending.
+## never kills, never changes detection, never ends the turn and never checks for an
+## ending. A successful Quantum Spy also suppresses the target (R13).
 ## What was learned is kept in GameState.recon_states, which the turn clears.
 
 # Why a use is refused (R4). Allowed is &"".
@@ -25,6 +26,7 @@ const THREAT_HOSTILE := "HOSTILE indicators"
 const THREAT_NONE := "no hostile indicators"
 const TRAITS_NONE := "none observed"
 const SPY_SUGGESTION := "unknown — Quantum Spy recommended"
+const SUPPRESSED := "target suppressed — strikes on this signal add no detection"
 
 # --- Log lines (R4, R8, R9) ---
 
@@ -82,20 +84,22 @@ static func use(state: GameState, weapon: StringName, rng: RandomNumberGenerator
 		state.add_log(HUNTER_MESSAGE % Ids.WEAPON_MESSAGE_NAMES[weapon])
 		return Ids.PLAYER_ACTS
 
-	# Rolled before the hit, but applied only on a success. Always 0, without a draw,
-	# for the Stealth Probe.
-	var increase := WeaponMath.roll_detection_increase(state, weapon, target, rng)
 	Archive.catalogue(state, target)
 	var hit := rng.randi_range(Balance.HIT_ROLL_MIN, Balance.HIT_ROLL_MAX)
 	if hit <= WeaponMath.effectiveness(state, weapon, target):
 		state.recon_states[weapon] = Ids.SUCCEEDED
 		_log_success(state, weapon, target)
-		state.raise_detection(increase)
 	else:
 		state.add_log(FAILURE_MESSAGE % Ids.WEAPON_MESSAGE_NAMES[weapon])
-		if weapon == Ids.QUANTUM_SPY and target.is_threat:
-			state.raise_detection(Balance.FAILURE_THREAT_DETECTION)
 	return Ids.PLAYER_ACTS
+
+
+## Whether a strike on the target would add no detection (R13), because a Quantum Spy has
+## succeeded on it. Never true for a Hunter or a hive mind. Worked out from the spy's
+## state each time it is asked, so it ends when the turn clears that state.
+static func is_suppressed(state: GameState, target: SignalData) -> bool:
+	return target != null and state.recon_states[Ids.QUANTUM_SPY] == Ids.SUCCEEDED \
+			and not target.is_hunter and not target.has_trait(Ids.HIVE_MIND)
 
 
 ## The Stealth Probe's intel as plain values, or empty if it is not shown. Never
@@ -115,6 +119,7 @@ static func spy_block(state: GameState) -> Dictionary:
 		return {}
 	var block := _common_values(SPY_HEADING, state.current_signal)
 	block["traits"] = _traits_text(state.current_signal)
+	block["suppression"] = SUPPRESSED if is_suppressed(state, state.current_signal) else ""
 	return block
 
 
