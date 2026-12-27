@@ -35,11 +35,15 @@ which a successful probe or spy counts as a kill.
 
 - **The Stealth Probe and the Quantum Spy gather intelligence and nothing else.** They never neutralize a target, never change the number of threats remaining, and grant no salvage.
 - **Using one does not end the turn.** The same signal stays on the scope and the player may then use the other, strike, or take no action. Each of the two may be used once on a signal.
-- **The Quantum Spy's cost, effectiveness and detection are as in the prototype:** the resources are spent, the roll is made against effectiveness, and detection rises by the prototype's rules for that weapon.
+- **The Quantum Spy is half the price, silent, and it suppresses** (owner, 2026-12-26, for Stage 4b). Its base cost is 51, half the prototype's 102. Like the Stealth Probe it never raises detection, whether it succeeds or fails. Its roll against effectiveness is unchanged, and a hive mind is still immune to it.
+- **Tech suppression is real.** After a successful Quantum Spy, a strike that succeeds against that signal adds no detection. This is what the weapon's description always promised and no rule did. It lasts until the next signal arrives and changes nothing else about a strike.
+- **Reconnaissance never raises detection.** That now holds for both weapons, on success and on failure.
+- **Why the spy.** Simulated over 600 games with the sensible policy, made to spy on every civilization it could afford: never spying won 38.8%; spying under the old rules won 26.7%. Silent at full price won 30.2%; with suppression as well, 32.3%; the same at half price, 36.8%, about level for a player who spies on everything, so spying with judgement is a gain. Also ignoring the "powerful" penalty added almost nothing (37.2%) and is left out. The spy is the only way to see "powerful" before striking; a strike on a powerful target hits 30 points less often and adds 30 detection.
+- **Each source of intelligence answers one question.** The analyzer: is it a civilization? The Stealth Probe: is it hostile? The Quantum Spy: how dangerous is it to attack, and can it be done quietly?
 - **The Stealth Probe is cheap and silent** (owner, 2026-12-26, after playing Stage 2). Its base cost is 30, half the prototype's 60. It never raises detection, whether it succeeds or fails and whatever the target. Its roll against effectiveness is unchanged. The Cloaked and Phantom upgrades keep their effectiveness bonuses and lose their detection reductions, which no longer do anything.
 - **Why.** Simulated over 600 games with the sensible policy, made to probe every civilization it could afford: never probing won 46.5%; probing under the old rules won 23.2% at full price and 14.0% at half price, because every probe raised detection (30 against a powerful target, 20 for a failure against a threat) and a cheaper probe was simply used more. Half price and silent won 43.3%, about level for a player who probes everything, so probing with judgement is a gain. About four civilizations in five are hostile, so the probe's answer changes the decision only now and then. A bonus to a strike that follows a successful probe (45.3% with +25) is held in reserve until the owner has played this version.
 - **On success, intel is added to the readout** and stays there for as long as that signal is on the scope. A Stealth Probe reveals the threat profile (hostile indicators or none). A Quantum Spy reveals the threat profile and the traits. Neither reveals the origin, the modulation or the technosignature. If both have been used, both blocks are shown. If only the probe has been used, the readout suggests the Quantum Spy for the traits. (Changed by the owner on 2026-12-26 for Stage 2; before that the probe revealed origin, modulation and technosignature, which the readout already showed.)
-- **On failure, nothing is learned** and that weapon is spent for this signal. A failed Quantum Spy against a threat raises detection by 20, as for any failed action in the prototype. A failed Stealth Probe raises nothing. There is no emergency-collapse choice; that follows a failed strike only.
+- **On failure, nothing is learned** and that weapon is spent for this signal. Neither weapon raises detection when it fails. There is no emergency-collapse choice; that follows a failed strike only.
 - **Intel is cleared when the next signal arrives.**
 - **Signatures are catalogued by reconnaissance** as by any other action.
 - **Against anomalies and Hunters:** unchanged from the prototype. Anomalies cannot be targeted. A Hunter can be struck but reconnaissance does nothing to it beyond its cost.
@@ -97,19 +101,14 @@ Decided by the owner on 2026-12-26 for Stage 3. Each was something the prototype
 did that looked unintended; Stages 1 and 2 kept them as they were.
 
 - **A decoy saves the player when a Hunter arrives.** In the prototype a decoy was spent only when a strike on a Hunter succeeded, and the Hunter then stayed, so owning a decoy made a good strike worse. Now: when a Hunter's countdown runs out and the player has a decoy, the Hunter takes the decoy and leaves, and the game goes on. A successful strike destroys the Hunter and costs no decoy.
+- **The Quantum Spy's "tech suppression"** was the fourth oddity. It is settled under "Reconnaissance and the intel readout" and built in Stage 4b.
 - **The secret police slow the decay of stability; they do not stop it.** In the prototype stability fell by 1 to 3 a turn until the secret police were established and never again afterwards, so one purchase switched the system off. Now it goes on falling by 0 or 1 a turn. Simulated over 600 games with the sensible policy: it won 46.5% before and 40.7% after, and the turns on which low stability leaked detection rose from about 1 a game to about 9. The owner may tune the two numbers after playing.
 - **There is no "Resources Exhausted" ending.** It needed resources below zero, and every purchase is refused when it cannot be afforded, so it could not happen. Being short of resources is its own punishment.
 - **Hunters, measured:** with the sensible policy a Hunter appears in about half of all games and its arrival ends about 1 game in 70, because that policy strikes a Hunter at once. The decoy matters to a player who cannot afford the strike or keeps missing.
 
-## Oddities kept for now
-
-- The Quantum Spy is described as suppressing technology, and nothing in the rules does that. See "Not yet decided".
-
 ## Not yet decided
 
 The planner plans nothing listed here.
-
-- **What the Quantum Spy is for.** Ignoring the "technologically advanced" penalty after a successful spy was tried in simulation and changed nothing measurable (33.0% of games won against 33.2%): about 1 civilization in 11 is advanced, and a Relativistic Strike already starts at 90%. A flat +25 to the following strike did no better. A policy that spies on everything wins 33% against 46.5% for one that never does, because the spy is dear and loud. Its price, its failure penalty and what "suppression" should mean need a design decision by the owner.
 
 - Whether a run should have difficulty levels or a different number of starting threats.
 - Saving and loading.
