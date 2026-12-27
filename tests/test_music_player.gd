@@ -1,7 +1,8 @@
 extends "res://tests/test_music_support.gd"
 ## Which track plays, what follows it, and what happens when one cannot be read.
 ## T-numbers and R-numbers are those of hub/specs/music.md. Nothing is heard: the
-## players record, except in T21, which plays silence at volume 0.
+## players record, except in T21 and in the test of a sounding player that leaves the
+## tree, which play silence at volume 0.
 
 
 func test_t5_the_real_tracks() -> String:
@@ -215,6 +216,48 @@ func test_t21_the_default_output_step() -> String:
 			return problem
 		player.output_step.call(null)
 		return "it still plays after null" if output.playing else ""
+	)
+
+
+# R5
+func test_a_player_that_records_leaves_the_tree_unchanged() -> String:
+	return with_files(func() -> String:
+		var silent := new_player()
+		silent.get_parent().remove_child(silent)
+		var problem := check_heard(silent, [])
+		if problem != "":
+			return "silent: " + problem
+		var player := new_player()
+		player.play_gameplay()
+		player.get_parent().remove_child(player)
+		problem = check_heard(player, ["a.tres"])
+		if problem != "":
+			return problem
+		return "" if player.start_number() == 1 else "the start number is %d" % player.start_number()
+	)
+
+
+# R5
+func test_a_player_that_sounds_is_stopped_when_it_leaves_the_tree() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		var player := new_sounding_player()
+		player.play_gameplay()
+		var output := output_of(player)
+		if not output.playing:
+			return "it does not play"
+		# Leaving the tree ends playing in any case. Only a stop before that lets go of
+		# the track in time, so this looks at the moment just before Output has left.
+		var seen: Array[bool] = []
+		output.tree_exiting.connect(func() -> void: seen.append(output.playing))
+		player.get_parent().remove_child(player)
+		if seen != [false]:
+			return "playing while it leaves the tree: %s, expected [false]" % [seen]
+		if output.playing:
+			return "it still plays after it has left the tree"
+		if player.current_track() != "a.tres" or player.start_number() != 1:
+			return "the track is '%s', number %d" % [player.current_track(), player.start_number()]
+		return ""
 	)
 
 

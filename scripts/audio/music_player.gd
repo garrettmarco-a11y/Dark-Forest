@@ -6,6 +6,11 @@ extends Node
 
 const TRACK_LIST_PATH := "res://audio/music/tracks.json"
 const SETTINGS_PATH := "user://settings.cfg"
+## How long a player that is playing holds up its leaving the tree. The audio thread
+## lets go of a stopped track only when it mixes next. If the engine shuts down before
+## that, Godot reports the track as leaked. The Dummy audio driver was measured to mix
+## every 92 to 94 ms, and shorter waits did leak with it.
+const RELEASE_WAIT_MSEC := 100
 
 ## These three may be set before the player enters the tree. The tracks are looked for
 ## in the folder of the list.
@@ -27,6 +32,8 @@ func _init() -> void:
 	_output.name = "Output"
 	_output.bus = &"Master"
 	_output.finished.connect(func() -> void: track_ended(start_number()))
+	# Not _exit_tree: Output leaves before its parent, and no longer counts as playing then.
+	_output.tree_exiting.connect(_release_output)
 	add_child(_output)
 
 
@@ -131,6 +138,14 @@ func _play_on_output(stream: AudioStream) -> void:
 		return
 	_output.stream = stream
 	_output.play()
+
+
+## Not through output_step: the music is not falling silent, its output is going away.
+func _release_output() -> void:
+	if not _output.playing:
+		return
+	_play_on_output(null)
+	OS.delay_msec(RELEASE_WAIT_MSEC)
 
 
 ## At 0 this is -INF, which is exactly silent.

@@ -89,7 +89,7 @@ func new_player(list_path := LIST_PATH, settings_path := SETTINGS_PATH) -> Music
 	return _enter_tree(player, list_path, settings_path)
 
 
-## A player that keeps its own output_step. For T21 only, which sets the volume to 0.
+## A player that keeps its own output_step. Its tests set the volume to 0.
 func new_sounding_player() -> MusicPlayer:
 	return _enter_tree(MusicPlayer.new(), LIST_PATH, SETTINGS_PATH)
 
