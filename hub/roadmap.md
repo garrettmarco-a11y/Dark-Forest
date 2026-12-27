@@ -227,7 +227,7 @@ Acceptance:
 
 Out of scope for Stage 4b: any other number, and anything that lets the player see "powerful" without a Quantum Spy.
 
-## Stage 5: the console look and the game-over overlay (current)
+## Stage 5: the console look and the game-over overlay (finished 2026-12-27)
 
 **Goal:** every screen has one dark console look, set in one place, and an
 ending covers the screen properly. The choices and the colours are in
@@ -261,6 +261,43 @@ Acceptance:
 
 Out of scope for Stage 5: scanlines, glow or any other screen effect; animation; sound effects; a new layout of the play screen; any rule of the simulation.
 
+## Stage 6: worlds that remember (current)
+
+**Goal:** a civilization the player leaves alone is not forgotten. It goes on a
+list of known worlds, and the ones that were threats develop, come back on the
+scope and in the end give the post away. The rules, the numbers and the
+simulation behind them are in `hub/decisions.md`, "Worlds that remember".
+
+Order of work:
+
+1. **Specs.** New `known_worlds.md`: the record, when a world is added, growth, broadcasting, returning, what a return changes for a strike, and what the player is shown. Revise `turn_and_endings.md` (the new steps of a turn and their order among the random draws), `archive.md` and `weapons.md` (taking no action on a return; the cost of a strike on a developing world; an advanced world is powerful), `signals.md` (a returning signal and its new reading), `main_screen.md` (the known-worlds panel and the readout lines) and `field_manual.md`.
+2. **The rules**, with no screen: the list in the game's state, adding, growth, broadcasting, returning, and the changes to a strike and to taking no action.
+3. **The screen.** The known-worlds panel, the readout's lines for a returning world, the log lines.
+4. **The field manual's entry** for known worlds.
+
+Acceptance:
+
+- **The record.** The game's state holds the known worlds in the order they were added. Each has a designation (`KW-01`, `KW-02`, and so on), the signal as it was, the turn it was first logged, the turn it was last on the scope, a stage (emerging, developing or advanced) and whether it has been destroyed. A new game has none.
+- **Adding.** A civilization that is still there when its turn ends becomes a known world: the player took no action, or waited after a failed strike. A Hunter and an anomaly never do. A world already on the list is not added twice.
+- **Only a threat develops.** At the start of each turn, each known world that is a threat, is not destroyed and is not yet advanced moves up one stage with chance `KNOWN_WORLD_GROWTH_CHANCE` (0.10). A world that is not a threat never changes stage and never returns. Nothing shown to the player tells the two kinds apart while a world is quiet.
+- **Broadcasting.** At the start of each turn, each advanced world that is not destroyed adds `KNOWN_WORLD_SHOUT_DETECTION` (1) to detection, before the ending check. One log line says how many worlds are broadcasting and how much detection rose; it does not say which.
+- **Returning.** When the turn would bring an ordinary signal (no Hunter on the scope, no anomaly), and at least one known world is a threat and not destroyed, then with chance `KNOWN_WORLD_RETURN_CHANCE` (0.20) one of those worlds, chosen evenly, is the signal instead. It keeps its source, modulation, Doppler phase, distance and traits; its reading (range error, confidence, automated estimate) is rolled anew. Its last-seen turn is updated.
+- **A strike on a returning world.** Any strike weapon costs `KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER` (1.25) times its usual cost if the world is developing or advanced. An advanced world is powerful from then on, with everything the existing rules give a powerful target. A strike that succeeds marks the world destroyed and does everything a successful strike does now. A failed strike follows the existing rules.
+- **Taking no action on a returning world** logs it and moves on. It makes neither of the two escalation rolls of `archive.md` again.
+- Reconnaissance, the analyzer and suppression work on a returning world as on any civilization.
+- **The readout** of a returning world says it is a known world, with its designation, the turn it was first logged and its stage. A new signal shows none of this.
+- **The known-worlds panel** on the play screen lists every known world: designation, the turn first logged, and one of `Quiet since turn N`, `Returned turn N` with its stage, or `Destroyed turn N`. With none it says so. It is in the console theme and it never shows whether a quiet world is a threat.
+- **The field manual** explains known worlds in a few lines, with its numbers read from `scripts/sim/balance.gd`.
+- Victory and the other endings are unchanged: the game is still won when no threats remain, even if a known world is still broadcasting.
+- **The order of random draws** in a turn is stated in `turn_and_endings.md`, and no draw is made for known worlds when the list has no living threat, so a game in which nothing is spared plays exactly as before. A test replays a seeded game with no sparing and compares it with Stage 5.
+- **The balance check** prints both blocks. The counts may move, since a policy that spares now meets its worlds again. The order that builds the rules writes the new counts into the spec and its ledger entry for the owner; it does not tune numbers to restore the old ones.
+- The four numbers are constants in `scripts/sim/balance.gd` with a test each.
+
+**For the owner to judge by playing:** whether a return feels like a consequence or a chore; whether one detection a turn from an advanced world is felt; whether the panel is read at all; whether 20% is too often.
+
+Out of scope for Stage 6: a map; worlds that go quiet or die on their own; worlds that react to probes or strikes; diplomacy; any change to victory.
+
 ## Later stages
 
-- **After Stage 5:** the galactic map; civilizations that develop and react; more technologies; diplomacy; crisis events; lore and endings.
+- **Stage 7: the galactic map.** The known worlds by sector and distance, in place of the panel.
+- **After that:** worlds that go quiet or die out, and that react to the player; more technologies; diplomacy; crisis events; lore and endings.
