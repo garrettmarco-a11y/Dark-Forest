@@ -1,9 +1,9 @@
 class_name ScopeTrace
 extends RefCounted
 ## The scope's trace, seed, themes and range marker as plain functions
-## (hub/specs/scope.md R1 to R8 and R11). Nothing is drawn or kept here, nothing given
-## is changed and no chance is used. The modulation decides the height of the trace and
-## nothing else.
+## (hub/specs/scope.md R1 to R8 and R11), and the example signals for a scope outside a
+## run (R14). Nothing is drawn or kept here, nothing given is changed and no chance is
+## used. The modulation decides the height of the trace and nothing else.
 
 # --- The frequency factor (R2) ---
 
@@ -133,6 +133,13 @@ const MARKER_NEAR_COLOR := Color8(255, 80, 80)
 const MARKER_MIDDLE_COLOR := Color8(255, 170, 80)
 const MARKER_FAR_COLOR := Color8(90, 210, 120)
 
+# --- The example signals (R14) ---
+
+const EXAMPLE_DISTANCE := 50
+const EXAMPLE_RANGE_ERROR := 0
+## Never holds a civilization, so is_civilization is right for every type.
+const EXAMPLE_SOURCE := Ids.NEUTRON_STAR
+
 
 ## The trace's value at a position from 0 (left) to 1 (right): -1 is the bottom, 1 the
 ## top (R4). The time is the scroll value, which may be negative.
@@ -222,6 +229,18 @@ static func marker_color(distance: int) -> Color:
 ## Where on the rail the marker stands, from 0 (near) to 1 (far).
 static func marker_fraction(distance: int) -> float:
 	return clampf(float(distance) / RAIL_FULL_DISTANCE, 0.0, 1.0)
+
+
+## A new signal of this shape and phase, for a scope outside a run (R14). It is for a
+## scope only, never for the rules.
+static func example_signal(signal_type: StringName, phase: StringName) -> SignalData:
+	var result := SignalData.new()
+	result.signal_type = signal_type
+	result.phase = phase
+	result.distance = EXAMPLE_DISTANCE
+	result.range_error = EXAMPLE_RANGE_ERROR
+	result.source = EXAMPLE_SOURCE
+	return result
 
 
 static func _frequency_factor(phase: StringName, seed_value: int, time: float) -> float:
