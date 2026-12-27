@@ -3,8 +3,8 @@
 The screen a run is played on: Godot `Control` nodes, text and buttons, an animated
 scope and a frequency analyzer, on which a run can be played from the first
 signal to an ending and started again. It is reached from the title screen
-(`title_screen.md`). The field manual can be opened over it, and after an ending
-it leads back to the title screen.
+(`title_screen.md`). The field manual can be opened over it. An ending covers it
+with a message that leads into another run or back to the title screen.
 
 Labels are from `reference/darkforest.py` unless marked **new** or **changed**.
 "Source" lines name the function a label or behaviour was read from.
@@ -25,6 +25,7 @@ where they appear and which buttons can be pressed:
 - `turn_and_endings.md`: the turn, the log's entries, the endings and their words.
 - `title_screen.md`: the launch scene, the title screen, and the ways between the screens.
 - `field_manual.md`: everything inside the manual, and how it is closed.
+- `console_theme.md`: the look. The palette, the two fonts, the theme and its type variations: what a color, a font or a variation is stands there, and here only which part has which.
 - `music.md`: the music. This screen knows nothing about it.
 
 ## What the player sees and does
@@ -47,9 +48,18 @@ The player reads the signal and presses a button. The screen shows the result at
 once. Most actions bring the next signal; reconnaissance, the analyzer, research
 and most of internal security do not. Research is paid for in resources when it is queued,
 and works by itself once it is finished. A failed strike or an anomaly replaces the five
-action buttons with choices. When the run ends, a message with a title, a text
-and two buttons appears, and nothing else can be pressed. **New Game** starts
-another run on the spot, and **Main Menu** returns to the title screen.
+action buttons with choices.
+
+The screen has the look of a dark console. What is read as data, the readout, the
+log and the figures, is in a monospace font; headings, buttons and running text are
+not. The detection meter changes color at 50 and again at 75. Dimensional Collapse
+is the one action marked as dangerous.
+
+When the run ends, a dark shade falls over the whole screen. On it stands a
+message: a large title, a text, four figures of the finished run and two buttons.
+The final state shows dimly through the shade, but nothing behind it can be
+pressed, hovered or scrolled. **New Game** starts another run on the spot, and
+**Main Menu** returns to the title screen.
 
 ## Layout
 
@@ -65,7 +75,8 @@ at the top of a panel. Containers used only for spacing may be added.
 
 ```
 MainScreen                       fills the window
-├─ Content                       everything below; hidden while the manual is open
+├─ Background                    Panel; fills the window, behind everything
+├─ Content                       all regions of a run; hidden while the manual is open
 │  ├─ Header                     one row: the four labels, and FieldManualButton at its right end
 │  │  └─ TurnLabel  ResourcesLabel  ThreatsLabel  ArchiveLabel  FieldManualButton
 │  ├─ Meters                     one row, three equal parts
@@ -87,15 +98,20 @@ MainScreen                       fills the window
 │  │  │     ├─ ActionButtons     DoNothing, QuantumSpy, StealthProbe, RelativisticStrike, DimensionalCollapse
 │  │  │     └─ ChoiceButtons     the failed-strike or anomaly choices
 │  │  └─ LogPanel                heading "Event Log", LogText
-│  ├─ Bottom                     one row
-│  │  ├─ SecurityPanel           heading "Internal Security"
-│  │  │  ├─ SecurityActions      heading "Actions"; Scramblers, SecretPolice, RetrievalTeam, BuildDecoy, EmergencyTeleport
-│  │  │  └─ DefenseStatus        heading "Defense Status"; ScramblerStatus, PoliceStatus, RetrievalStatus, DecoyStatus
-│  │  └─ ResearchPanel           heading "Research & Development"
-│  │     ├─ ResearchStatus       CurrentLabel, QueueLabel
-│  │     └─ UpgradeTrees         Weapons, Defensive, SpecialProjects
-│  └─ GameOver                   lies over the rest; hidden during a run
-│     └─ GameOverPanel           GameOverTitle, GameOverText; (last row) NewGameButton, MainMenuButton
+│  └─ Bottom                     one row
+│     ├─ SecurityPanel           heading "Internal Security"
+│     │  ├─ SecurityActions      heading "Actions"; Scramblers, SecretPolice, RetrievalTeam, BuildDecoy, EmergencyTeleport
+│     │  └─ DefenseStatus        heading "Defense Status"; ScramblerStatus, PoliceStatus, RetrievalStatus, DecoyStatus
+│     └─ ResearchPanel           heading "Research & Development"
+│        ├─ ResearchStatus       CurrentLabel, QueueLabel
+│        └─ UpgradeTrees         Weapons, Defensive, SpecialProjects
+├─ GameOver                      the overlay; fills the window; hidden during a run
+│  ├─ GameOverShade              Panel; fills the window
+│  └─ GameOverPanel              centred on the shade; one column:
+│     ├─ GameOverTitle
+│     ├─ GameOverText
+│     ├─ GameOverSummary         SummaryTurn, SummaryDetection, SummaryInternal, SummaryResources
+│     └─ (last row)              NewGameButton, MainMenuButton
 └─ FieldManual                   only in scenes/play.tscn (R18); fills the window; hidden until opened
 ```
 
@@ -104,43 +120,108 @@ MainScreen                       fills the window
 - `Scope` is the view of `scope.md` R9. `Spectrum` is a `Control` that draws the ten bars (R16). `OpenAnalyzer`, `CloseAnalyzer` and the six in `Answers` are `Button`s. An answer's node is named by its id (`analyzer.md` R3), and `Answers` is a grid of two columns, filled row by row in that order.
 - An upgrade's button is named by its two ids (`research_and_upgrades.md` R2), as in `RELATIVISTIC_STRIKE_PRECISION`.
 - `FieldManual` is an instance of `scenes/field_manual.tscn`. What is inside it is in `field_manual.md`.
-- The margin around the regions belongs to `Content` and not to `MainScreen`, so that the open manual reaches the edges of the window.
+- The margin around the regions belongs to `Content` and not to `MainScreen`, so that `Background`, the shade and the open manual reach the edges of the window. For the same reason `GameOver` is beside `Content` and not in it.
+- The children of `MainScreen` stand in this order: `Background`, `Content`, `GameOver`, `FieldManual`. Later ones lie over earlier ones.
+
+### The look of each part
+
+`MainScreen` has `ConsoleTheme.shared()` as its `theme`. Its script sets it, at the
+latest when the screen enters the tree, so it is there for `scenes/play.tscn` and
+also when the layout scene is loaded alone. The scene files hold no color of the
+look and no style box. They name type variations (`theme_type_variation`), and so
+does the code that makes nodes. "Plain" means the type itself, without a variation.
+
+| Part | Look |
+|---|---|
+| **Surfaces** | |
+| `Background` | `ScreenBackground` |
+| `SignalPanel`, `ActionsPanel`, `LogPanel`, `SecurityPanel`, `ResearchPanel`, `GameOverPanel` | plain `PanelContainer` |
+| `GameOverShade` | `ShadePanel` |
+| **Labels** | |
+| `TurnLabel`, `ResourcesLabel`, `ThreatsLabel`, `ArchiveLabel` | `DataLabel` |
+| The three `ValueLabel`s | `DataLabel` |
+| `AttemptsLabel` | `DataLabel` |
+| `ScramblerStatus`, `PoliceStatus`, `RetrievalStatus`, `DecoyStatus` | `DataLabel` |
+| `CurrentLabel`, `QueueLabel` | `DataLabel` |
+| `SummaryTurn`, `SummaryDetection`, `SummaryInternal`, `SummaryResources` | `DataLabel` |
+| Every detail label: of the five actions, of the five security actions, and of the choices | `DetailLabel` |
+| The sub-headings `Actions` and `Defense Status`; the group titles `Quantum`, `Stealth`, `Relativistic`, `Dimensional`, `Core Systems`, `Unique Signals` | `CaptionLabel` |
+| The headings of the meters and of the panels; `Weapons`, `Defensive`, `Special Projects`; `AnalyzerTitle` | plain `Label` |
+| `SignalTitle` | plain `Label`, with the colors of R4 |
+| `GameOverTitle` | plain `Label`, with the colors of R11 |
+| `GameOverText` | plain `Label` |
+| **Text areas** | |
+| `Readout`, `LogText` | `ConsoleText` |
+| **Buttons** | |
+| `DimensionalCollapse` | `DangerButton` (R5) |
+| `NewGameButton` | `PrimaryButton` |
+| All others: `FieldManualButton`, `OpenAnalyzer`, `CloseAnalyzer`, the six answers, the other four actions, the choices, the five security actions, the upgrades, `MainMenuButton` | plain `Button` |
+| **Bars** | |
+| `Bar` of `DetectionMeter` | `CalmBar`, `AmberBar` or `DangerBar` (R3). `CalmBar` in the scene |
+| `Bar` of `UniverseMeter` and of `InternalMeter` | plain `ProgressBar` |
+
+- **A number inside a button, a heading or a sentence keeps the font of that label.** So the prices and turns on the upgrade buttons and the turns in `SignalTitle` are in the default font. A label that is there to show a value is wholly in the console font, its words too.
+- `action_view.gd` makes the choices of R6 and R7 in code. It leaves the buttons plain and gives their detail labels `DetailLabel`, with the size below. `research_view.gd` makes the upgrade buttons, which are plain.
+- **Not part of the look, and unchanged:** the colors of the scope (`scope.md`) and of the spectrum (R16), those inside the readout's text (R4), those of `SignalTitle` (R4), and the two of the ending's title (R11). They stay where they are in the code.
+- The spacing containers of the tree have no look of their own.
 
 ### Sizes
 
 - The window opens at 1280×720, can be resized and maximized, and cannot be made smaller than 1280×720 (`MIN_WINDOW_WIDTH`, `MIN_WINDOW_HEIGHT`). Nothing is scaled: a larger window gives larger regions and the same size of text.
-- At 1280×720 and at every larger size all regions are fully inside the window and none overlaps another, except `GameOver` and the open `FieldManual`.
+- At 1280×720 and at every larger size all regions are fully inside the window and none overlaps another, except the three layers that fill the window: `Background`, `GameOver` and the open `FieldManual`.
 - Extra height goes to `Centre`, and in it to `SignalBody` and the log. `Scope`, `Readout` and `AnalyzerPanel` are always as high as `SignalBody`, so each gets all of it. Extra width is shared by the left column and the log, about 17 to 5 (source: `create_dashboard`), and in `Bottom` goes to research. The log is at least 300 wide.
 - **Width of `SignalBody`:** two parts for the scope, three for the readout or the analyzer panel, with 8 between them. The scope is at least 300×100 (`scope.md` R9).
 - `TitleRow` is at least 28 high, the height of its button, so that nothing moves when the button comes or goes.
 - `Header` is 28 high, the height of `FieldManualButton`. The right edge of the button is the right edge of `Header`. The button stands there and not in `TitleRow`, because the screen fits with it there.
 - `NewGameButton` and `MainMenuButton` stand side by side in one row, centred in `GameOverPanel`, with 16 between them.
-- The font size is 14, and 12 on the upgrade buttons, `CloseAnalyzer` and the answers. Godot's default of 16 does not fit.
-- **Measured** in a trial of this tree in Godot 4.8, with every upgrade button shown and carrying the longest of its labels (R9), and all five security buttons. That is wider than play can get, as only one upgrade is in progress at a time. The trial was repeated for Stage 4 with the two new buttons. `FieldManualButton` makes the screen 8 higher and no wider. The minimum size of the whole screen:
+- **Font sizes.** 14, the default of the theme, everywhere but here:
+
+| Part | Size |
+|---|---|
+| The upgrade buttons, `CloseAnalyzer`, the six answers | 12 |
+| Every detail label | 12 |
+| The four defense status lines | 12 |
+| `GameOverTitle` | 32 |
+
+  This screen sets these sizes itself: they are layout and not a color of the look. Godot's default of 16 does not fit.
+- **`ScramblerStatus` has two lines.** It wraps, and is at least 168 wide, so it always breaks before the level: `Signal Scrambler Level:` and under it `3 / 3`. Its `text` has no line break. 168 is also a little more than the longest of the other three, `Secret Police: Inactive`, so the panel does not change its width when the police are established.
+- **Why the small details and the second line.** The console font is wider than the default font: a letter takes 8.4 pixels at size 14 and 7.2 at size 12. In the trial below, with all details and status lines at 14, the screen needed **1339×713** and did not fit. What it takes to fit, one step after the other:
+
+| Step | Least width |
+|---|---|
+| everything at 14 | 1339 |
+| the detail labels at 12 | 1323 |
+| the four defense status lines at 12 as well | 1288 |
+| `ScramblerStatus` on two lines as well | **1247** |
+
+- **Measured** in Godot 4.8, on 2026-12-27, in a temporary copy of the game with this tree, these variations and a trial of the theme: the two fonts, panels with a border of 1 and nothing between it and their content but the margins of the scene, buttons with 4 around their text, and no margin inside the text areas. Every upgrade button was shown and carried the longest of its labels (R9), and all five security buttons were shown. That is wider than play can get, as only one upgrade is in progress at a time. The minimum size of the whole screen:
 
 | Analyzer panel | Special Projects shown | Special Projects hidden |
 |---|---|---|
-| closed | 1263×671 | 1263×577 |
-| open | **1263×707** | 1263×613 |
+| closed | 1247×671 | 1247×577 |
+| open | **1247×707** | 1247×613 |
 
+- **These figures, and those below, are orientation.** The final margins are in `console_theme.md`. The tests check that everything fits (T3), and not the figures.
+- **What this screen needs from the theme to fit:** at most 6 pixels, border included, at the left and at the right of a button's text, and 4 above and below it. With 6 at the sides the screen needed 1271, with 7 it needed 1283. More above and below makes a button higher than the 28 of `Header` and `TitleRow`. The theme gives no font size to the type `Button`, only its default size, so that the 12 of this screen holds.
 - What the parts get, width × height. The analyzer panel has exactly the readout's place, and the scope is the same size with the panel open or closed:
 
 | Window | Special Projects | Scope | Readout, panel closed | Analyzer panel, open | `Spectrum` in it |
 |---|---|---|---|---|---|
-| 1280×720 | shown | 375×**149** | 563×**149** | 563×149 (readout hidden) | 377×96 |
-| 1280×720 | hidden | 375×243 | 563×243 | 563×243 (readout hidden) | 377×190 |
-| 1920×1080 | shown | 578×509 | 868×509 | 868×509 (readout hidden) | 682×456 |
+| 1280×720 | shown | 374×**149** | 562×**149** | 562×149 (readout hidden) | 376×96 |
+| 1280×720 | hidden | 374×243 | 562×243 | 562×243 (readout hidden) | 376×190 |
+| 1920×1080 | shown | 577×509 | 867×509 | 867×509 (readout hidden) | 681×456 |
 
-- The analyzer panel needs 408×136: `Spectrum` is at least 200×60, an answer button is 25 high, `CloseAnalyzer` too.
-- **Why the scope is beside the readout and not above it.** With the scope above, full width and 100 high, the first trial, made before `Header` had a button, left the readout 53 pixels at 1280×720, less than three lines. An analyzer panel in that place needs 142, so the screen needed 1263×809 with the panel open, and did not fit. Side by side, the scope still starts at the top of the Signal Analysis panel, is 149 high instead of 100, and stays in view next to the spectrum.
+- The analyzer panel needs 438×136: `AttemptsLabel` is the widest thing in it, `Spectrum` is at least 200×60, an answer button is 25 high, `CloseAnalyzer` too.
+- **Why the scope is beside the readout and not above it.** With the scope above, full width and 100 high, an early trial left the readout 53 pixels at 1280×720, less than three lines, and with the analyzer panel open the screen did not fit. Side by side, the scope still starts at the top of the Signal Analysis panel, is 149 high instead of 100, and stays in view next to the spectrum.
 - The labels of R9 have two lines because one line does not fit: with price and state behind the name, the first trial needed 1668 pixels of width. An upgrade button is 42 high.
-- **The spy's block with its suppression line** (R4) was measured in a trial for Stage 4b. The line is 530 wide and the readout has 555 beside its scroll bar, so it does not wrap at 1280×720. The spy's block is then four lines, 81 high, and the probe's and the spy's block together with the empty line between them are 142 high. Both fit in 149, so with the readout at its end both are whole on the screen, also with the two longest traits on one signal. With the verified block above them the three are 223 high: that fits in 243, and in 149 the player scrolls up to the verified block, as before.
-- A line of the readout is 20 high, so 149 shows seven whole lines and the top of an eighth. At 1280×720 the seven lines of a signal wrap to eight or nine, so the end of the operator note has to be scrolled to while Special Projects is shown. At 243 all of it is visible.
+- **A line of the readout is 20 high,** so 149 shows seven whole lines and the top of an eighth. At 1280×720 the seven lines of an ordinary signal took nine lines in each of 1,313 signals tried, 180 high: the radial readout and the operator note wrap. So while Special Projects is shown, the operator note has to be scrolled to. At 243 all of it is visible.
+- **The suppression line of the spy's block** (R4) is about 650 wide in the console font and the readout has about 554 beside its scroll bar, so at 1280×720 it **takes two lines**. The spy's block is then five lines, 100 high, and is whole on the screen when the readout is at its end, also with the two longest traits on one signal.
+- **The two intel blocks no longer fit together in 149.** The probe's block has two lines once the spy has succeeded (`reconnaissance.md` R10), so with the empty line between them the two are eight lines, 160 high. With the readout at its end the player sees everything from the probe's `Threat profile` down. Only the probe's heading is cut off at the top, and one turn of the wheel brings it back. Nothing is lost by it: the spy's block has the same threat profile and more. In 243 both are whole.
+- With the verified block above them, the three are twelve lines, 240 high. In 243 they just fit if the text area has no margin of its own; in 149 the player scrolls, as before.
 - No text may widen the window. Long lines in the readout and the log wrap. `QueueLabel` is cut with an ellipsis if it is too long; its `text` is still the whole queue.
-- `GameOverPanel` is centred, at most 560 wide, with an opaque background. Its text wraps.
-
-Apart from the colours named below and in `scope.md`, everything uses Godot's
-default theme.
+- `GameOver` and `GameOverShade` have the rectangle of the screen, at every size of the window.
+- `GameOverPanel` is centred in the window, at most 560 wide and opaque. Its content has a margin of 20 at the sides and 16 above and below, and 16 between title, text, summary and buttons. The title is centred; the text and the summary begin at the left. In the trial the panel was 560×290, and 560×267 with the one-line text of Universe Collapse.
+- `GameOverTitle` and `GameOverText` wrap, and each has a fixed least width, 516 in the trial. Without one, Godot first lays them out one letter wide: in the trial the screen then needed a height of 2376 for a moment, which moved the readout (T49).
 
 ## Rules for each region
 
@@ -168,7 +249,7 @@ and shows what they return. It works out no cost, chance, condition or effect.
 | Security | scrambler level, secret police active, retrieval teams, decoys, teleport used, whether Advanced Decoys and Emergency Teleport are owned, and the costs |
 | Research | each upgrade's ids, name, state, price, prerequisite name and turns left; the item in progress, its progress and the number of turns it takes; the queue |
 | Log | the entries: turn number and message |
-| Game over | the ending's title, text, and whether it is a victory |
+| Game over | the ending's title, text, and whether it is a victory; for the summary the turn number, detection, internal stability and resources |
 | Every button | **whether pressing it would be refused now, and why**, asked without attempting it, logging anything or making a roll |
 
 **What the screen calls**
@@ -194,7 +275,7 @@ action buttons: they depend only on whether the game is over (R12).
 
 1. **Starting.** This screen is `scenes/play.tscn`. The game launches into `scenes/app.tscn` (`title_screen.md` R1), which shows a new instance of this screen each time the player presses Begin Monitoring. When the screen enters the scene tree it makes a game with a `RandomNumberGenerator`, calls New Game, and redraws. It does the same when it is loaded by itself, as the tests do. In the shipped game each instance randomizes its generator once, when it enters the tree.
 2. **For tests**, a generator can be handed to the screen before it enters the tree. It then uses that one and does not seed or randomize it. The game object can be read from the screen, and a redraw can be asked for.
-3. **A press** calls one action of the rules and then redraws the whole screen, once, also if the action was refused. There is no pause and no timer (`hub/decisions.md`, "No timers in the rules"), and nothing but the scope moves without a press (R17). A press on `OpenAnalyzer` or `CloseAnalyzer` calls no action: it opens or closes the panel and redraws. A press on `FieldManualButton` (R18) or `MainMenuButton` (R11) calls no action and asks for no redraw. **A button that is disabled, or not visible in the tree, does nothing**, also when its `pressed` signal is sent by code. This holds for every button of `Content`, so none reacts while the manual covers it.
+3. **A press** calls one action of the rules and then redraws the whole screen, once, also if the action was refused. There is no pause and no timer (`hub/decisions.md`, "No timers in the rules"), and nothing but the scope moves without a press (R17). A press on `OpenAnalyzer` or `CloseAnalyzer` calls no action: it opens or closes the panel and redraws. A press on `FieldManualButton` (R18) or `MainMenuButton` (R11) calls no action and asks for no redraw. **A button that is disabled, or not visible in the tree, does nothing**, also when its `pressed` signal is sent by code. This holds for every button of `Content` and for the two of `GameOver`. So none reacts while the manual is open: `Content` is hidden then, and `GameOver` is hidden because the manual can only be opened during a run.
 4. **A redraw** makes every region match the present state. It may be repeated any number of times: it never uses the rules' generator, never changes the game, and gives the same screen each time, apart from how far the scope's trace has moved.
 5. **What the interface keeps** between redraws is only this: whether the analyzer panel is open (R15), how far the scope has scrolled (`scope.md` R6), and whether the manual is open (R18). To know when to close the panel and where to scroll, it also remembers which turn, signal and blocks the last redraw showed. A redraw that finds another turn number or another signal than the last one is a **new signal**: it closes the panel. A New Game is always a new signal, also from turn 1 to turn 1. Nothing else on the screen comes from an earlier signal or run. A redraw neither opens nor closes the manual.
 
@@ -221,6 +302,17 @@ are whole. "·" is U+00B7.
 - Each bar runs from 0 to 100 and stands at `{n}`. The bar's own percentage text is off.
 - Detection drops its fraction: 99.95 is `99%`. So `100%` is shown only when detection is 100.
 - `{n}` is held at 0 to 100. Universe stability can go below 0 while a failed-strike choice is pending; it is shown as `Stability: 0%`.
+- **The bands of the detection meter.** The bar's type variation goes by `{n}`, the number that is shown, after its fraction is dropped and it is held to 0 to 100:
+
+| `{n}` | Variation |
+|---|---|
+| 0 to 49 | `CalmBar` |
+| 50 to 74 | `AmberBar` |
+| 75 to 100 | `DangerBar` |
+
+- The two limits are `ConsolePalette.DETECTION_BAND_AMBER` (50) and `ConsolePalette.DETECTION_BAND_RED` (75), and the code uses these names. 49.99 is `49%` and calm; 50 is amber; 74.99 is `74%` and amber; 75 is red. Every redraw sets the variation, so the band also goes back when detection falls, and New Game starts calm.
+- The bands are for the eye only. No rule reads them, nothing is logged when one is entered, and `ValueLabel` keeps its color.
+- **The other two bars never change color.** They are plain at every value.
 
 ### R4. The signal panel
 
@@ -232,7 +324,7 @@ are whole. "·" is U+00B7.
 | a failed-strike choice is pending and a Hunter is active | `HUNTER — OPERATION FAILED — CHOOSE` | `#ff8844` |
 | a failed-strike choice is pending | `Signal Unresolved — Command Decision Required` | `#ff8844` |
 | a Hunter is active | `HUNTER ANALYSIS ({n} turns remaining)` | red |
-| otherwise | `Signal Analysis` | default |
+| otherwise | `Signal Analysis` | that of a plain `Label` in the theme; no color is set |
 
 **`Readout`** shows what is on the scope. For an ordinary signal or a Hunter it
 is these parts, with one empty line before each block:
@@ -314,7 +406,7 @@ BBCode, so a text can never act as markup.
 
 1. After a redraw with a new signal (R2) the readout is at its top.
 2. When a redraw adds the verified block, the readout is scrolled so that the block's heading is its first visible line, or to its end if less than a readout's height follows the heading. So the whole block is visible at 1280×720, also with the probe's and the spy's block below it.
-3. When a redraw adds a probe or spy block, the readout is at its end, so that the new block is visible at 1280×720.
+3. When a redraw adds a probe or spy block, the readout is at its end. So at 1280×720 a new spy block is whole on the screen, and so is a new probe block while there is no spy block. If the probe succeeds after the spy, the probe's heading is just above the top edge while Special Projects is shown, and its threat profile is visible (Sizes; Open question 21).
 4. Any other redraw leaves the position alone, and so does opening or closing the panel by hand.
 
 Rules 2 and 3 also hold when the readout is hidden, or was hidden until this
@@ -370,6 +462,12 @@ button shows `Effectiveness: 0%`, and pressing it only logs the refusal. At
 present this is the Quantum Spy against a hive mind, without upgrades.
 
 Against a Hunter the same five buttons are shown by the same rules.
+
+**The danger accent.** `DimensionalCollapse` is a `DangerButton`, always: enabled,
+disabled for want of resources, and after an ending. The accent says what the action
+does to the universe and not whether it can be used, so nothing switches it. Its
+detail label is like the others. **No other button of the screen carries the
+accent**, `EmergencyCollapse` included (Open question 20).
 
 ### R6. The failed-strike choice
 
@@ -477,7 +575,7 @@ button is not shown.
 - `{price}` is a whole number, and "res" is the word of the income line. `{n}` is the turns left that the rules return: 3, 2 or 1.
 - **Only an `AVAILABLE` upgrade can be pressed.** The press queues it, which takes its price from resources at once, and the redraw shows it as `IN_PROGRESS` or `QUEUED`. There is nothing more to press: when the research finishes, the redraw of that turn shows `OWNED`.
 - After the game is over the labels still show the states, and every button is disabled (R11).
-- The label is the only thing that tells the state. There is no tooltip and no colour of its own.
+- The label is the only thing that tells the state. There is no tooltip and no color of its own; a disabled button is dimmer, as everywhere in the theme.
 
 **Hidden projects are not shown.** While no upgrade of a category is visible, the
 whole category is hidden, name and group title too. At present that is Special
@@ -511,24 +609,56 @@ There are five endings: Mission Complete, Detected, Universe Collapse, First
 Contact and A New Path (`hub/decisions.md`, "The oddities, settled"). The screen
 shows whichever the rules return. When the game is over, `GameOver` is shown:
 
-- `GameOverTitle`: the ending's title, `#88ff88` for a victory and `#ff8888` for a defeat.
-- `GameOverText`: the ending's text.
+- `GameOverTitle`: the ending's title, `#88ff88` for a victory and `#ff8888` for a defeat, at font size 32.
+- `GameOverText`: the ending's text, at font size 14.
+- `GameOverSummary`: the run summary, below.
 - `NewGameButton`: `New Game` (**changed**; the prototype has `New Mission`).
 - `MainMenuButton`: `Main Menu`, to the right of `NewGameButton`.
 
-**Every other button of `Content` is disabled**, `FieldManualButton` included, which
+**The run summary** (**new**) is four labels, one under the other, in this order:
+
+| Node | Text | Example |
+|---|---|---|
+| `SummaryTurn` | `Turn: {n}` | `Turn: 13` |
+| `SummaryDetection` | `Detection Level: {n}%` | `Detection Level: 100%` |
+| `SummaryInternal` | `Internal Stability: {n}%` | `Internal Stability: 79%` |
+| `SummaryResources` | `Resources: {1 decimal}` | `Resources: 857.0` |
+
+- The values are the turn number, detection, internal stability and resources of the state, rounded and held exactly as in R3: detection drops its fraction, both percentages are held to 0 to 100. So each figure equals the one in the header or the meter behind the shade.
+- **No new counter is kept,** by the rules or by the screen. The turn is the state's own number: after a strike that ended the run it is that of the turn that had already started (edge case 8).
+- The four are set at every redraw, also during a run, while they are hidden.
+
+**The shade covers the whole screen and takes the mouse.** `GameOverShade` fills the
+window and stops every click, every turn of the wheel and every movement of the
+pointer. So nothing in `Content` can be pressed, hovered or scrolled, the log and the
+readout included. It would be so even if a button behind it were enabled. In the trial
+it was enough that `GameOverShade` has the mouse filter `STOP` and that the container
+that centres the panel has `IGNORE`. A click on the shade or on the panel beside the
+two buttons does nothing and does not close the message.
+
+**The keyboard reaches `NewGameButton` and `MainMenuButton` and nothing else.** While
+the game is over no control in `Content` can take the focus, and one that had it loses
+it. In the trial this was `Content.focus_behavior_recursive`, set at each redraw to
+`FOCUS_BEHAVIOR_DISABLED` after an ending and to `FOCUS_BEHAVIOR_INHERITED` otherwise;
+without it, Tab went through the disabled buttons behind the shade. No button has the
+focus when the message appears, so an Enter or a Space too many does not start a new
+run unread. The first Tab goes to New Game, the next to Main Menu, and then around.
+
+**Every button of `Content` is disabled as well**, `FieldManualButton` included, which
 stays shown. `ChoiceButtons` is empty.
 `OpenAnalyzer` and the analyzer panel are hidden, the readout is back, and the
 scope has stopped (R17). A wrong answer can end the run in the middle of a turn;
 the message then appears in the redraw of that press, on the same turn number.
 `ActionButtons` is shown again with its five buttons disabled and their detail
 labels empty. The rest of the screen shows the final state, the ending's log line
-last. The area around `GameOverPanel` does not catch the mouse, so the log and
-the readout can still be scrolled.
+last, and is seen dimly through the shade.
+
+**During a run** `GameOver` is hidden: nothing of it is visible, it takes no click and
+no focus, and its two buttons do nothing (R2).
 
 Pressing `NewGameButton` calls New Game on the same generator and redraws. The
-message disappears, turn 1 of a new run is on the screen, and nothing of the old
-run is left. New Game is offered nowhere else. It stays on this screen, and the music
+shade and the message disappear, turn 1 of a new run is on the screen, `Content` can be
+used again by mouse and keyboard, and nothing of the old run is left. New Game is offered nowhere else. It stays on this screen, and the music
 goes on.
 
 Pressing `MainMenuButton` sends the play screen's signal `main_menu_requested`,
@@ -617,11 +747,12 @@ Every label whose text a redraw sets holds a neutral stand-in in the scene:
 | | `QueueLabel` | `Queue: …` |
 
 - These are 25 labels. "—" is U+2014 and "…" is U+2026. `QueueLabel` differs from the others because `Queue: —` is a real text, that of an empty queue (R9).
-- `Readout`, `LogText`, `GameOverTitle` and `GameOverText` are empty.
-- The three bars of the meters stand at 0.
+- `Readout`, `LogText`, `GameOverTitle`, `GameOverText` and the four labels of `GameOverSummary` are empty. The four are not among the 25: they hold no stand-in, because they are never seen before an ending.
+- **The look is there.** The root has the shared theme when the scene is loaded alone, and `Background` is shown.
+- The three bars of the meters stand at 0, and that of `DetectionMeter` is a `CalmBar`.
 - `Scope` is on standby (`scope.md` R8), and `Spectrum` has no bars (R16).
 - The headings, the group titles, `AnalyzerTitle` and the labels of the buttons are fixed and stay as they are. That includes `OpenAnalyzer`, `CloseAnalyzer`, the six answers, `FieldManualButton` (`Field Manual`) and `MainMenuButton` (`Main Menu`).
-- **The manual is not in the layout scene.** `scenes/play.tscn` adds it. `FieldManualButton` is shown and enabled in the layout scene, and does nothing there. `MainMenuButton` is hidden with `GameOver`.
+- **The manual is not in the layout scene.** `scenes/play.tscn` adds it. `FieldManualButton` is shown and enabled in the layout scene, and does nothing there. `NewGameButton` and `MainMenuButton` are hidden with `GameOver`.
 - There are no upgrade buttons and no choice buttons: the connected screen makes them. `ChoiceButtons`, `BuildDecoy`, `EmergencyTeleport`, their detail labels, `OpenAnalyzer`, `AnalyzerPanel`, `SpecialProjects` and `GameOver` are hidden.
 
 The first redraw of the connected screen, when it starts, replaces every stand-in,
@@ -674,7 +805,7 @@ answer now. The screen reads it at every redraw and works out none of it.
 
 - While the panel is open, `OpenAnalyzer` stays where it is, **shown and disabled**. The panel is closed with `CloseAnalyzer`.
 - While the panel is closed, its seven buttons are disabled as well as hidden, so that a `pressed` signal sent to them by code does nothing.
-- **The six answers look alike** in every way but their label, before and after any answer. They have no colour of their own. Nothing marks one as right, wrong or already tried.
+- **The six answers look alike** in every way but their label, before and after any answer. They are plain buttons with no color of their own. Nothing marks one as right, wrong or already tried.
 - None of these controls has a tooltip.
 - `AttemptsLabel` is set at every redraw, also while the panel is hidden. It says `2` on a new signal, a Hunter or an anomaly included, `1` after one wrong answer and `0` after two.
 
@@ -732,7 +863,7 @@ The colour comes from the level the rules return, before it is held or rounded,
 and from nothing else. With an empty array parts 1, 2 and 4 are drawn and there
 are no bars. No number is written on the bars.
 
-At 377×96, its size at 1280×720 with Special Projects shown, a bar is 29 wide, and
+At 376×96, about its size at 1280×720 with Special Projects shown, a bar is 29 wide, and
 the heights run from 5 to 72. At 377×104, the size in T44, they run from 6 to 80.
 
 A static function `layout(size: Vector2, bands: Array)` returns the rectangle and
@@ -778,7 +909,7 @@ The screen holds its own `FieldManual` and does not need the launch scene for it
 
 **Opening,** by a press on `FieldManualButton` and by nothing else, in this order:
 
-1. `Content` is hidden.
+1. `Content` is hidden. `GameOver` is hidden already, as the button is off after an ending. `Background` stays.
 2. `open()` of the manual is called.
 
 **Closing.** The manual closes itself and sends `closed`. The screen then shows
@@ -827,7 +958,7 @@ Until it is first opened it holds no text but `Field Manual` and `Close`
 5. **The emergency collapse is unaffordable.** It is disabled; Wait It Out and the security buttons are not. If a retrieval team brings in enough, the next redraw enables it.
 6. **The cost shown equals the resources shown, and the button is disabled.** Costs are not rounded in the rules (`weapons.md`, edge case 2). The same can happen with the price of an upgrade, which then says `Cannot afford`. Do not work around it.
 7. **A Quantum Spy takes detection to 100.** This can no longer happen: a spy never changes detection, so the meter stands still, on a success and on a failure (`reconnaissance.md`). The meter can say `100%` with no message only after a first miss against a threat. The failed-strike choice is then shown, and the player goes on with it (`turn_and_endings.md` R5).
-8. **A strike that ends the run.** The next turn has already started, so a new signal and the new turn number are behind the message (`turn_and_endings.md`).
+8. **A strike that ends the run.** The next turn has already started, so a new signal and the new turn number are behind the shade, and `SummaryTurn` says the new number too (`turn_and_endings.md`).
 9. **The game ends on turn 1**, when an ignored spy probe gives the post away. The message is shown as at any other time.
 10. **A double click on an action** presses the button twice. If the first press brought the next signal, the second acts on that signal if the button is still there and enabled. See Open question 1.
 11. **After a strike has failed** the readout says the signature is catalogued, because the status is looked up at each redraw (`signals.md` R12). Intel gained earlier stays, the suppression line included.
@@ -835,7 +966,7 @@ Until it is first opened it holds no text but `Field Manual` and `Close`
 13. **Queueing the last affordable project.** Its price leaves resources at once, also when the project has to wait. The same redraw disables every button that can no longer be paid for, in all regions, and upgrades that have become too dear change from `Available` to `Cannot afford`.
 14. **New Game after a run with everything owned.** Build Decoy, the teleport and Special Projects are gone again, and no upgrade says `Owned`. In the prototype Build Decoy stays (`internal_security.md`, Differences).
 15. **A double click on an available upgrade** queues it once and pays once. After the first press the button is disabled.
-16. **Research finishes on the turn the game ends.** The upgrade says `Owned` behind the message (`research_and_upgrades.md`, edge case 10).
+16. **Research finishes on the turn the game ends.** The upgrade says `Owned` behind the shade (`research_and_upgrades.md`, edge case 10).
 17. **A double click on an answer** submits it twice. If it was wrong, the panel is still open after the first, and the second uses up the last attempt: 20 detection in all. If it was right, or that ended the run, the second does nothing. See Open question 13.
 18. **A double click on `Open Frequency Analyzer`** opens the panel. The second press finds the button disabled.
 19. **A strike with the panel open.** If it succeeds, the next signal closes the panel. If it misses, the failed-strike choice does, and the readout is back while the player chooses. The attempts left do not matter any more.
@@ -843,7 +974,7 @@ Until it is first opened it holds no text but `Field Manual` and `Close`
 21. **A right answer when the probe and the spy have been used.** The verified block appears above theirs (R4), and the readout goes to it and not to its end.
 22. **A right answer that finishes research** can change costs, enable buttons, bring out Build Decoy, or end the wait of the next project, all in the one redraw.
 23. **The teleport that brings a new signal while a failed-strike choice is pending.** The analyzer is closed on the new signal too (`analyzer.md`, edge case 12), so `OpenAnalyzer` is not shown until the choice is made and the next ordinary signal arrives.
-24. **A wrong answer at detection 90 or more** ends the run at once. The message lies over the screen, the turn number is unchanged, and the readout still says `unresolved`.
+24. **A wrong answer at detection 90 or more** ends the run at once. The overlay lies over the screen, the turn number is unchanged, and the readout still says `unresolved`.
 25. **The log keeps names of earlier signals.** `Decipher success. Pattern matches …` stays in the log after its signal is gone. It tells nothing about the signal on the scope.
 26. **A Hunter's time runs out** as a turn starts (`hunters.md` R7). With a decoy, the redraw after that press shows a turn like any other: the new signal or anomaly with its own title, readout, theme and buttons, `Decoys Available` one lower, the emergency teleport gone, and the decoy's line in the log as the first of the new turn. If a new Hunter arrives on the same turn, the title says `HUNTER ANALYSIS (10 turns remaining)` and the teleport stays. With no decoy the game-over message `Detected` appears. No special code is needed.
 27. **The manual during a failed-strike choice.** After closing, the choice still waits, with the same cost and effectiveness.
@@ -853,6 +984,10 @@ Until it is first opened it holds no text but `Field Manual` and `Close`
 31. **A double click on Field Manual** opens the manual, and it stays open. A double click on the manual's `Close` closes it, and it stays closed (R18). `field_manual.md`, edge case 9, says what would happen without that rule.
 32. **A double click on Main Menu.** The first press takes this screen away, and the launch scene drops the second (`title_screen.md`, edge case 2). When this screen is loaded by itself the signal is sent twice, nobody listens, and nothing happens.
 33. **The manual is opened straight after a press that added a block or a log line,** before the next frame. After closing, the readout and the log are where R4 and R10 say, as if the manual had not been opened.
+34. **The pointer is over an action button when the run ends.** The button is disabled, and at the next movement of the mouse it is no longer hovered, because the shade is between them.
+35. **The log or the readout was scrolled up when the run ended.** The ending's line brings the log to its end (R10), and it stays there, since it cannot be scrolled any more. The readout stays where R4 puts it.
+36. **A double click on the strike that ends the run.** The second half falls on the overlay. On the shade it does nothing. In a larger window it can fall on New Game or Main Menu: at 1920×1080 with Special Projects shown, both lie partly over the place of `RelativisticStrike`. At 1280×720 they lie over no action button. See Open question 22.
+37. **Detection falls back below a limit** and the bar goes back a band in the same redraw. The band of the last run is not left after New Game.
 
 ## How to test
 
@@ -879,10 +1014,11 @@ so it proves nothing by itself. Use a helper that fails the test unless the
 button `is_visible_in_tree()` and is not `disabled`, and then emits.
 "Enabled" in the tests below means shown and not disabled. The closed manual's
 `Close` is hidden and never disabled, so a test that walks over hidden buttons too
-leaves out everything inside `FieldManual`.
+leaves out everything inside `FieldManual`. It walks over `Content` **and** `GameOver`:
+New Game and Main Menu are not in `Content`.
 
-**Real input** (T67). Set the root window's size to 1280×720 first, since it is
-100×100 when headless, and use `push_input` on the root. A key or a click is a press
+**Real input** (T67, T80, T81). Set the root window's size to 1280×720 first, since it is
+100×100 when headless, and to the size under test if that is another, and use `push_input` on the root. A key or a click is a press
 and a release. Set the size back.
 
 **Reading.** `Readout.get_parsed_text()` gives the text without BBCode. Text,
@@ -891,6 +1027,11 @@ scroll positions need `await process_frame`, twice after adding the scene.
 "At its end" means `value + page >= max_value` on the vertical scroll bar. Where a
 paragraph starts is `get_paragraph_offset`. The texts drawn by the scope are
 collected as in `scope.md` T19; `Spectrum` draws only its two fixed ones.
+
+**Reading the look.** What a node really uses is `get_theme_font`, `get_theme_font_size`,
+`get_theme_color` and `get_theme_stylebox`; `theme_type_variation` alone does not prove
+that the theme is there. Expected values are taken from `ConsoleTheme.shared()` and
+`ConsolePalette`, and never typed in a test of this screen.
 
 **The scope in tests.** Unless a test is about its movement, stop it (R17).
 
@@ -913,8 +1054,8 @@ In the texts of upgrade buttons "/" stands for the line break.
 |---|---|---|---|
 | **Start** | | | |
 | T1 | R2 | Load `res://scenes/play.tscn` by itself, with seed 1 | It is this screen; `Turn: 1`; the readout is not empty; `GameOver` hidden; nothing was pressed |
-| T2 | Layout | Load it; look up every name in the tree of regions | All found, with the headings given, `FieldManual` and the two new buttons included; `Readout` has BBCode on, `LogText` off |
-| T3 | Layout | At 1280×720 and 1920×1080, with Advanced Decoys and Emergency Teleport owned, the ghost project revealed and a Hunter on the scope; redraw, then set the text of each of the 16 upgrade buttons to the longest of its labels in R9, `In progress: 3 turns left` included; again with the failed-strike choice, again after an ending, and again with a plain signal with the panel closed and open | Every visible region, button and label lies inside the screen; no two of `Header`, `Meters`, `SignalPanel`, `ActionsPanel`, `LogPanel`, `SecurityPanel`, `ResearchPanel` overlap; the screen's combined minimum size is at most 1280×720. `Scope` is at least 300×100, starts directly under `TitleRow`, and overlaps neither the readout nor the panel; everything in the panel lies inside it |
+| T2 | Layout | Load it; look up every name in the tree of regions | All found, with the headings given, `Background`, `GameOverShade`, `GameOverSummary` with its four labels, and `FieldManual` included. The children of `MainScreen` are `Background`, `Content`, `GameOver`, `FieldManual`, in that order, and nothing of `GameOver` is inside `Content`; `Readout` has BBCode on, `LogText` off |
+| T3 | Layout | At 1280×720 and 1920×1080, with Advanced Decoys and Emergency Teleport owned, the ghost project revealed and a Hunter on the scope; redraw, then set the text of each of the 16 upgrade buttons to the longest of its labels in R9, `In progress: 3 turns left` included; again with the failed-strike choice, again after an ending, and again with a plain signal with the panel closed and open | Every visible region, button and label lies inside the screen, the overlay's included; no two of `Header`, `Meters`, `SignalPanel`, `ActionsPanel`, `LogPanel`, `SecurityPanel`, `ResearchPanel` overlap; the screen's combined minimum size is at most 1280×720. `Scope` is at least 300×100, starts directly under `TitleRow`, and overlaps neither the readout nor the panel; everything in the panel lies inside it. `ScramblerStatus` has two lines, and `SecurityPanel` is as wide with the secret police active as without |
 | **Header and meters** | | | |
 | T4 | R3 | A new run | The seven texts in the "On turn 1" columns (choose a seed whose first signal is ordinary) |
 | T5 | R3 | Set turn 37, resources 123.44, threats 11, detection 99.95, universe stability −3, internal stability 41; redraw | `Turn: 37`, `Resources: 123.4`, `Latent threats: 11`, `99%`, `Stability: 0%`, `Loyalty: 41%`; bars at 99, 0 and 41 |
@@ -924,7 +1065,7 @@ In the texts of upgrade buttons "/" stands for the line break.
 | T8 | R4 | Each anomaly | The parsed text is that of `anomalies.md` R5 and nothing more |
 | T9 | R4 | Hunter with 7 turns; Hunter with 1; failed strike on a plain signal; failed strike on a Hunter; plain signal | The titles of R4, `HUNTER ANALYSIS (1 turns remaining)` included; the banner is the readout's first line for a Hunter only |
 | T10 | R4 | Hand the function that builds the BBCode a value containing `[b]x` | The parsed text contains `[b]x` |
-| T11 | R4 | At 1280×720 with Special Projects shown, press Stealth Probe and then Quantum Spy, both succeeding; open the panel and press the right answer; then Do Nothing with an ordinary signal following. Again with the right answer first, then the probe | The readout is at its end after the probe and after the spy. After the spy both blocks, from the probe's heading to the suppression line, are whole inside the readout, and the suppression line takes one line. After the right answer the heading and both lines of the verified block are whole inside the readout, each time. It is at its top on the new turn |
+| T11 | R4 | At 1280×720 with Special Projects shown, press Stealth Probe and then Quantum Spy, both succeeding; open the panel and press the right answer; then Do Nothing with an ordinary signal following. Again with the right answer first, then the probe | The readout is at its end after the probe and after the spy. After the probe its block, three lines, is whole inside the readout. After the spy the spy's block, from its heading to the end of the suppression line, is whole inside it, and the suppression line takes two lines. After the right answer the heading and both lines of the verified block are whole inside the readout, each time. It is at its top on the new turn |
 | **Actions** | | | |
 | T12 | R5 | Plain signal, resources 850 | Five buttons shown and enabled, labels in order; details `No cost`; `Cost: 102.0 resources` and `Effectiveness: 80%`; `Cost: 60.0 resources` and 60%; 80.0 and 90%; 400.0 and 100% |
 | T13 | R5 | The same with Logistics and Precision of the Relativistic Strike owned | `Cost: 65.6 resources`, `Effectiveness: 100%` |
@@ -952,7 +1093,7 @@ In the texts of upgrade buttons "/" stands for the line break.
 | **Log** | | | |
 | T31 | R10 | 60 entries, one of them containing `[b]`; redraw. Scroll to the top; redraw; then add one entry and redraw | 60 lines, each `Turn {n}: …`, `[b]` shown as it is; at its end; then still at the top; then at its end again |
 | **Game over** | | | |
-| T32 | R11 | Reach each of the five endings, Mission Complete, Detected, Universe Collapse, First Contact and A New Path, through the rules, setting the state where play cannot | The analyzer panel was open before, where the signal allows it. Title and text of `turn_and_endings.md`; `NewGameButton` and `MainMenuButton` are the only enabled buttons on the whole screen (walk the tree), and every other button of `Content`, hidden ones included, is disabled; the last log line is the ending's |
+| T32 | R11 | Reach each of the five endings, Mission Complete, Detected, Universe Collapse, First Contact and A New Path, through the rules, setting the state where play cannot | The analyzer panel was open before, where the signal allows it. Title and text of `turn_and_endings.md`; `NewGameButton` and `MainMenuButton` are the only enabled buttons on the whole screen (walk the tree), and every button of `Content`, hidden ones included, is disabled; the last log line is the ending's |
 | T33 | R11 | After an ending with every upgrade owned, press New Game | As T4, with `GameOver` hidden, only turn 1 in the log, 15 upgrade buttons, none of them `Owned`, three security buttons. `FieldManualButton` is enabled again and `MainMenuButton` is not visible |
 | **All modes** | | | |
 | T34 | R12 | Put the run in each of the five modes, resources ample; the ordinary signal four times: panel closed, panel open, verified, and with no attempts left | The set of shown buttons and the set of enabled ones match the table's column, Field Manual and Main Menu included. A mode that shows any other button fails. The panel adds exactly the analyzer's seven buttons to those shown, and takes only `OpenAnalyzer` from those enabled |
@@ -962,7 +1103,7 @@ In the texts of upgrade buttons "/" stands for the line break.
 | T38 | R1 | Read the source files | No file in `scripts/ui/` calls `randf`, `randi`, `randf_range`, `randi_range`, `randfn`, `rand_weighted`, `pick_random` or `shuffle`; no file in `scripts/sim/` mentions `scripts/ui` |
 | T41 | R14 | Read every `.gd` file under `scripts/` and every `.tscn` file under `scenes/`, with all folders below them, as plain text, comments and strings included. Also run the check on short samples written in the test: at least two for each of the four patterns (a constant's name, a variable, a node name, a text shown, a comment), and all the ordinary words of R14 | No file has a match, and the test fails if it finds no `.gd` or no `.tscn` file to read. The message names the file, the line and the match. Every bad sample is found and no ordinary one is |
 | **The layout scene** | | | |
-| T39 | R13 | Load `scenes/main_screen.tscn` without a game, add it to the tree and wait two frames. Walk every `Label`, `Button` and `RichTextLabel`, hidden ones included | No text contains a digit 0 to 9; the 25 stand-ins are exactly those of R13; the four empty nodes are empty; the three bars stand at 0; the scope is on standby and `Spectrum` has no bars; `OpenAnalyzer` and `AnalyzerPanel` are hidden; no upgrade and no choice buttons. `FieldManualButton` says `Field Manual` and is shown, `MainMenuButton` says `Main Menu` and is not visible, and there is no `FieldManual` in the scene |
+| T39 | R13 | Load `scenes/main_screen.tscn` without a game, add it to the tree and wait two frames. Walk every `Label`, `Button` and `RichTextLabel`, hidden ones included | No text contains a digit 0 to 9; the 25 stand-ins are exactly those of R13; the eight empty nodes are empty, the four summary labels among them; the three bars stand at 0; the scope is on standby and `Spectrum` has no bars; `OpenAnalyzer` and `AnalyzerPanel` are hidden; no upgrade and no choice buttons. `FieldManualButton` says `Field Manual` and is shown, `MainMenuButton` says `Main Menu` and is not visible, and there is no `FieldManual` in the scene |
 | T40 | R13 | Load `scenes/play.tscn` with seed 1 and add it to the tree; press nothing | Each of the 25 labels, hidden ones included, has a text other than its stand-in. `FieldManual` is there and hidden |
 | **The analyzer and the scope** | | | |
 | T43 | R15 | Plain signal, redraw; take a snapshot; open the panel; press `CloseAnalyzer`; open it again | Before: `OpenAnalyzer` shown and enabled, the panel hidden, the readout shown. Open: the panel shown, the readout hidden, `OpenAnalyzer` shown and disabled; title, `Attempts remaining: 2 · Wrong match raises detection`, the six labels in order and equal to those the rules return, all enabled, `Close Analyzer`. Closed: as before. The second time the bars are the same as the first. The snapshot never changes, so no log line was added |
@@ -989,16 +1130,29 @@ In the texts of upgrade buttons "/" stands for the line break.
 | T62 | R12, R18 | Each situation of T34, a Hunter with an anomaly waiting included. Read the two new buttons; then, after the game is over, send `pressed` from `FieldManualButton` by code | `FieldManualButton` says `Field Manual`, and is shown and enabled in every situation but game over, where it is shown and disabled. `MainMenuButton` says `Main Menu`, and is visible and enabled after the game is over and not visible in any other. The signal by code opens nothing: `FieldManual` stays hidden and `Content` visible |
 | T63 | R18, edge cases 27 to 30 | In each situation of T34 but game over, at 1280×720: note `state.snapshot()`, the number of log entries, `LogText`, the generator's `state`, every text and bar in `Content`, its shown and its enabled buttons, whether the analyzer panel is open, and the number of redraws. Press `FieldManualButton`; two frames; press the manual's `Close`; two frames; note them again | While open: `FieldManual` is visible and `Content` is not. After closing the reverse, and `FieldManualButton` has the focus. All that was noted is equal, the number of redraws included |
 | T64 | R18, R17, edge case 30 | 1280×720, Special Projects shown, 60 log entries, a plain signal with the probe's and the spy's block. Set the readout's scroll bar to 40 and the log's to 300; step the scope by 1 second. Press `FieldManualButton`; two frames; step the scope by 1 second; close; two frames; step it by 1 second. Again with the analyzer panel open after one wrong answer, the log set to 300 after it; close the panel at the end | After closing the manual the readout is at 40 and the log at 300. The scope's scroll value is the same before opening, after the step behind the manual, and after closing: 0.545455, give or take 0.0001. After the last step it is 1.090909. The second time the panel is still open with `Attempts remaining: 1 · Wrong match raises detection` and the same bars, and the readout is at 40 after the panel is closed |
-| T65 | R2, R18 | In each situation of T34 but game over, resources ample: open the manual. Send `pressed` by code from every button of `Content`, hidden ones included: actions, choices, security, upgrades, the analyzer's, New Game, Main Menu and Field Manual. Then ask for a redraw | After each signal the snapshot, the generator's `state` and the number of redraws are as before, `main_menu_requested` was not sent, and the manual is open. The redraw leaves the manual open and `Content` hidden. After closing, the analyzer panel is as it was before |
+| T65 | R2, R18 | In each situation of T34 but game over, resources ample: open the manual. Send `pressed` by code from every button of `Content` and of `GameOver`, hidden ones included: actions, choices, security, upgrades, the analyzer's, New Game, Main Menu and Field Manual. Then ask for a redraw | After each signal the snapshot, the generator's `state` and the number of redraws are as before, `main_menu_requested` was not sent, and the manual is open. The redraw leaves the manual open and `Content` hidden. After closing, the analyzer panel is as it was before |
 | T66 | R18, edge case 33 | 1280×720, Special Projects shown, 60 log entries, plain signal. Press Stealth Probe, with a seed that hits, and in the same frame `FieldManualButton`; close at once, and again after three frames | Both times, two frames after closing, the readout is at its end with the probe's block, and the log is at its end |
-| T67 | R18, edge case 31 | **Real input,** plain signal. Click on the middle of `FieldManualButton`; send a second click there marked as a double click; click there again, unmarked; send one more marked as a double click. Then send Enter, 20 times Tab, and Enter | After the four clicks the manual is open, open, closed, closed. After the first Enter it is open, because `FieldManualButton` had the focus. During the Tabs the focus is never inside `Content`. After the last Enter it is closed. The snapshot never changes |
+| T67 | R18, edge case 31 | **Real input,** plain signal. Click on the middle of `FieldManualButton`; send a second click there marked as a double click; click there again, unmarked; send one more marked as a double click. Then send Enter, 20 times Tab, and Enter | After the four clicks the manual is open, open, closed, closed. After the first Enter it is open, because `FieldManualButton` had the focus. During the Tabs the focus is never inside `Content` or `GameOver`. After the last Enter it is closed. The snapshot never changes |
 | T68 | R11, edge case 32 | Count `main_menu_requested`. During a run send `pressed` from `MainMenuButton` by code. Bring the run to an ending; note the snapshot, the generator's `state` and every text; press `MainMenuButton`. Then press `NewGameButton` | The count is 0 during the run and 1 after the press. Everything noted is unchanged, the message is still shown, and both buttons are still enabled. New Game then works as in T33, and the count stays 1 |
 | T69 | Sizes, R1 | At 1280×720 and 1920×1080: read the places of the new nodes, with the manual closed, open, and after an ending. Read the code of `main_screen.gd` and `play_screen.gd`, without comments | `FieldManualButton` ends where `Header` ends, and `Header` is 28 high. `MainMenuButton` is to the right of `NewGameButton`, in the same row, and both lie inside `GameOverPanel`. The open `FieldManual` has the rectangle of the screen. The code names neither `MusicPlayer` nor `App`, each as a whole word |
 | **The quiet spy** | | | |
 | T70 | R4 | **The suppression line.** Plain signal, 850 resources. Read the parsed readout (a) before any press; (b) after Stealth Probe, with a seed that hits; (c) then after Quantum Spy, with a seed that hits; (d) then after Do Nothing, with a seed after which the next signal is ordinary. In fresh runs: (e) after Quantum Spy with a seed that misses; (f) after a Quantum Spy that hits and then a Relativistic Strike that misses (on a suppressed target its first draw is the hit roll) | Only in (c) and (f) does the readout have the line `Tech suppression: target suppressed — strikes on this signal add no detection`, once, as its last line. In (a), (b), (d) and (e) it does not contain "suppress" in any case, and in (e) it has no block. No label or button and no line of the log contains the word in any of the six |
 | T71 | R4, edge case 7 | **The meter stands still.** Plain signal, made a threat and powerful; detection 25, 850 resources; redraw. Press Quantum Spy, once with a hit roll of 1 to 50 and once with 51 to 100. Then after each, press Relativistic Strike with a seed for a hit roll of 1 to 60 | After the spy, both times: `25%`, `Resources: 748.0`, the turn unchanged, no choice buttons. After the strike the turn is one higher; `25%` after the successful spy, `55%` after the failed one |
 | T72 | R4 | **A hive mind.** Plain signal with the trait Hive Mind, the Quantum Spy's Advanced owned, 850 resources; redraw; press Quantum Spy with a seed for a hit roll of 1 to 10 | Before: `Effectiveness: 10%`. After: the spy's block is there and ends with `Observed traits: Hive Mind`; the readout does not contain "suppress" |
-| T73 | Sizes, R4 | At 1280×720, Special Projects shown, plain signal with the traits Technologically Advanced and Naturally Stealthy. Make both intel blocks appear by presses with seeds that hit, once the probe first and once the spy first | Both times the readout is at its end, and the lines from the probe's heading to the suppression line are whole inside it. The suppression line starts 20 above the end of the text, so it has not wrapped |
+| T73 | Sizes, R4 | At 1280×720, Special Projects shown, plain signal with the traits Technologically Advanced and Naturally Stealthy. Make both intel blocks appear by presses with seeds that hit, once the probe first and once the spy first | Both times the readout is at its end, and the five lines of the spy's block, from its heading to the end of the suppression line, are whole inside it. The suppression line starts two lines above the end of the text. The probe's block is above it, with one empty line between |
+| **The console look** | | | |
+| T74 | Look, R13 | Load `scenes/main_screen.tscn` alone, and `scenes/play.tscn` with seed 1; add each to the tree | In each the root's `theme` is the same object as `ConsoleTheme.shared()`. `Background` is a `Panel` with the variation `ScreenBackground`, is visible, is the first child and has the rectangle of the screen. Neither scene file contains a `StyleBox` or a font file |
+| T75 | Look, Sizes | `scenes/play.tscn`, plain signal; read fonts and sizes | The console font of `ConsoleTheme.shared()`: `normal_font` of `Readout` and `LogText`, `font` of `TurnLabel`, of the `ValueLabel` of `DetectionMeter` and of `StealthProbeDetail`; the bold console font: `bold_font` of `Readout`. The default font: `font` of the heading `Event Log`, of `DoNothing`, of `SignalTitle` and of the upgrade button `RELATIVISTIC_STRIKE_PRECISION`, whose label has a price. Sizes: 14 for `Readout`, `LogText`, `TurnLabel`, the heading and `DoNothing`; 12 for `StealthProbeDetail`, `ScramblerStatus`, `CloseAnalyzer`, `SIMPLE` and the upgrade button |
+| T76 | Look | `scenes/play.tscn` in each situation of T34. Walk every `Label`, `RichTextLabel`, `Button`, `ProgressBar`, `Panel` and `PanelContainer` outside `FieldManual`, hidden ones and those made in code included | Each has the variation of the table in "The look of each part", or none where the table says plain. A node that the table does not cover fails the test. In the failed-strike choice and at each anomaly the detail labels are `DetailLabel` at size 12 and the buttons are plain |
+| T77 | R3 | Set detection to 0, 49, 49.99, 50, 74, 74.99, 75 and 100, and then back to 49; redraw after each. At 49 set universe and internal stability to 100, 50, 10 and 0. Then detection 80, redraw, start a New Game directly in the rules, and redraw | The variation and the `bg_color` of the bar's `fill`: `CalmBar` and `ConsolePalette.CALM` up to 49.99, `AmberBar` and `AMBER` from 50 to 74.99, `DangerBar` and `DANGER` from 75, and calm again at 49 and after New Game. `ValueLabel` says `0%`, `49%`, `49%`, `50%`, `74%`, `74%`, `75%`, `100%`, `49%`, always in the same color. The other two bars have no variation and the same fill at every value |
+| T78 | R5 | Plain signal with resources 850, then 100, redraw; an ending; a failed-strike choice | `DimensionalCollapse` is enabled, then disabled, then disabled, and each time is a `DangerButton`: its style boxes `normal` and `disabled` are those of that variation in `ConsoleTheme.shared()` and differ from a plain button's. No other button of the screen has that variation, hidden ones and `EmergencyCollapse` included |
+| **The overlay** | | | |
+| T79 | R11, Sizes | At 1280×720 and 1920×1080: a run, and then an ending, one of victory and one of defeat | During the run `GameOver` and everything in it is not visible. After the ending `GameOver` and `GameOverShade` have the rectangle of the screen. The shade is a `ShadePanel` with the color `ConsolePalette.SHADE`. `GameOverPanel` is centred on it, give or take 1 pixel, is at most 560 wide and opaque, and everything in it lies inside it. `GameOver` comes after `Content` among the children of the screen |
+| T80 | R11, edge cases 34, 35 | **Real input,** at 1280×720 and 1920×1080, 60 log entries, plain signal. Move the pointer to the middle of `DoNothing`; bring the run to an ending through the rules, and redraw; two frames. Note the snapshot, the generator's `state`, the number of redraws and the log's scroll value. Move the pointer by one pixel; click there. Set `disabled` of `DoNothing` to false by code, and click again. Turn the wheel up twice over the middle of the log and of the readout. Click on the shade in a corner of the window. Then press Tab four times | After the movement `DoNothing` is not hovered. Nothing that was noted has changed after any of it, and the overlay is still there. The focus is on nothing before the first Tab, and then on `NewGameButton`, `MainMenuButton`, `NewGameButton`, `MainMenuButton` |
+| T81 | R11 | **Real input,** at the same two sizes: the same click on `DoNothing`, with a plain signal during a run | The turn number is 1 higher: the hidden overlay takes no click. This also proves that the click of T80 is aimed right |
+| T82 | R11 | An ending; read the font sizes of `GameOverTitle` and `GameOverText` | 32 and 14, so the title is at least twice as large. The title's color is `#88ff88` for each victory and `#ff8888` for each defeat |
+| T83 | R11 | Set turn 37, resources 123.44, detection 64.95, internal stability 41, and end the run with a victory. Again with turn 12, resources 0, detection 99.95, internal stability −3 and a defeat other than Detected. Then reach Detected by play, as in T60 | The four lines in order: `Turn: 37`, `Detection Level: 64%`, `Internal Stability: 41%`, `Resources: 123.4`; then `Turn: 12`, `Detection Level: 99%`, `Internal Stability: 0%`, `Resources: 0.0`; then `Turn: 13`, `Detection Level: 100%`, and the other two by the state. Each time the turn and resources lines equal `TurnLabel` and `ResourcesLabel`, and the two percentages those of the `ValueLabel`s |
+| T84 | R11, R2 | After an ending press `NewGameButton` by a real click; then Tab; then, if the signal is ordinary (choose the seed), a real click on `DoNothing` | `GameOver` is not visible, `Turn: 1`; the Tab puts the focus on a control in `Content`; the click brings turn 2. `pressed` sent by code from `NewGameButton` during that run changes nothing |
 
 **The state for T59 to T61**, set through the screen's game object after it has started:
 turn 12, detection 60 unless stated, threats remaining 10, resources 850,
@@ -1055,6 +1209,32 @@ as the first draw.
 The fixture and T1 in `test_play_screen.gd` load the scene of the project settings.
 They change with the launch scene (`title_screen.md`, "Tests that exist already").
 
+**These change in Stage 5** with the theme and the overlay. A trial with the tree, the
+theme and the summary of this spec ran all 907 tests, and the first 12 failed. The
+others passed, but state something that is no longer the rule:
+
+| Test | Why |
+|---|---|
+| `test_main_screen_layout.gd`: `test_every_named_node_is_in_its_region` | its `REGIONS` have `GameOver` in `Content`; `Background`, `GameOverShade`, `GameOverSummary` and its four labels are missing |
+| `test_main_screen_layout.gd`: `test_sizes_and_overlay` | it reads the font size 14 from a theme in the scene; it wants the area around `GameOverPanel` to let the mouse through; it reads an opaque style box set on `GameOverPanel` in the scene |
+| `test_main_screen_layout.gd`: `test_content_holds_every_region` | `MainScreen` has three children in the layout scene, and `GameOver` is not in `Content` |
+| `test_main_screen_layout.gd`: `test_hidden_content_leaves_nothing_visible` | `GameOver` and `Background` are not hidden with `Content`. It now checks that hiding `Content` leaves only `Background` visible while `GameOver` is hidden |
+| `test_play_screen.gd`: `test_only_new_game_and_main_menu_after_an_ending`, `test_t32_each_ending`, `test_t34_buttons_in_each_mode`, `test_t37_run_to_an_ending_and_again`, `test_t68_main_menu_only_sends_its_signal`; `test_analyzer_on_screen.gd`: `test_t49_wrong_answer_that_ends_the_run`, `test_t60_no_decoy_when_time_runs_out` | the fixture's `buttons()` walks `Content` only and so misses New Game and Main Menu. It has to walk `GameOver` too. The tests themselves stay |
+| `test_play_screen_manual.gd`: `test_t65_no_button_works_behind_the_manual` | the same fixture |
+| **They passed in the trial, and change all the same** | |
+| `test_play_screen.gd`: `test_hidden_and_disabled_buttons_do_nothing_in_each_mode` | the same fixture: without the change it no longer tries the hidden New Game, which is what it is for |
+| `test_main_screen_layout.gd`: `test_t39_scene_by_itself_shows_no_sample_values` | its list `EMPTY` gets the four summary labels |
+| `test_status_view.gd`: `test_t32_game_over_message`; `test_each_function_works_alone` | the first gets the four lines (T83). The second passes as it is; the bar's variation and the focus of `Content` are not in its picture of the screen |
+| `test_analyzer_on_screen.gd`: `test_t11_scrolling_by_presses` | it checks only that the readout is at its end; the blocks named in T11 are to be read as well |
+
+`test_analyzer_on_screen.gd`: `test_t49_an_ending_keeps_the_position` must go on passing
+as it is. In a first trial it failed, because the title and the text of the message had
+no least width (Sizes). These read a default color or a font size and need no change:
+`test_signal_view.gd` (`test_t9_titles`, `test_no_signal_leaves_the_readout_empty`) and
+`test_analyzer_on_screen.gd` (T54, T59, T61) compare with the color another label has;
+`test_upgrade_groups` reads the size 12 from the containers of the upgrades, and changes
+only if the size is set in another way.
+
 The Stage 2 acceptance lines of `hub/roadmap.md` that concern the screen:
 
 | Acceptance | Tests |
@@ -1095,7 +1275,25 @@ Those of Stage 4b:
 | A Quantum Spy never changes detection; a strike that hits a suppressed target adds none | T71 |
 | The spy's base cost is 51 | T12, T42 |
 
-The look of the colours and the window's smallest size are checked by a person.
+Those of Stage 5 that concern this screen:
+
+| Acceptance | Tests |
+|---|---|
+| One theme, from one place | T74; the other screens: `console_theme.md`, `title_screen.md`, `field_manual.md` |
+| One palette; no color of the look typed in a screen script or a scene | T74 for style boxes in the scenes; the search for the values: `console_theme.md` |
+| The fonts: readout, log, a number label; a heading, a button | T75, T76 |
+| Panels and buttons use the palette; New Game is a primary button; a disabled button is dimmer | T76, T78 for which part has which; the colors of each variation: `console_theme.md` |
+| The detection meter has three bands | T77 |
+| Dimensional Collapse carries the danger accent, enabled or not, and no other action does | T78 |
+| The overlay covers the screen and takes every click; nothing behind it can be pressed or hovered | T79, T80 |
+| The panel is centred; the title is at least twice the body's size, in the victory or defeat color | T79, T82 |
+| New Game and Main Menu work as before | T33, T68, T69, T84 |
+| The run summary, four lines from the state, formatted as the status bar does | T83 |
+| Nothing of the overlay is visible during a run, and it takes no clicks then | T79, T81, T84 |
+| The field manual opens and closes without changing a run | T62 to T67 |
+| The screen still fits in 1280×720 | T3, T11, T58, T73 |
+
+The look of the colors and the window's smallest size are checked by a person.
 
 ### By a person
 
@@ -1108,11 +1306,13 @@ The look of the colours and the window's smallest size are checked by a person.
 7. Strike until one misses. Read the choice; take Wait It Out once and, in another case, the emergency collapse.
 8. When an anomaly comes (about one turn in eight), read it and choose.
 9. Keep striking. Past 55 detection a Hunter may come: check the red title and its countdown. With Advanced Decoys researched, build a decoy. A strike that hits destroys the Hunter and leaves `Decoys Available` as it was. If instead the countdown runs out, one decoy is gone, the log says so, and a new signal is there.
-10. Play to the end. Read the message, scroll the log behind it, try some other buttons, Field Manual included: only New Game and Main Menu react. Press New Game.
+10. Play to the end. A dark shade covers the whole window, to its edges, and the message stands in the middle: a large title, green or red, the text, and four figures. Compare them with the header and the meters behind the shade. Click on buttons behind it, Field Manual included, and turn the wheel over the log: nothing reacts, and nothing lights up under the pointer. Press Tab a few times: only New Game and Main Menu are reached. Press New Game: the shade is gone and everything works again.
 11. In the editor, open `scenes/main_screen.tscn` and run it by itself ("Run Current Scene"). It shows headings, buttons, dashes and a scope on standby, and no number anywhere.
 12. Open the frequency analyzer and compare the bars with the scope. Close it and open it again: nothing has changed. Answer until one is right and, on another signal, until two are wrong. Panel, readout, log and detection agree, and nothing jumps when the panel comes and goes.
 13. During a run, scroll the log up a little, open the frequency analyzer, and press Field Manual at the top right. The manual covers everything. Close it: the panel is still open, the log is where it was, the turn is the same, and the trace goes on without a jump. Do it again during a Hunter, an anomaly and a failed strike, and once with a double click, which leaves the manual open.
 14. After an ending press Main Menu. The title screen is back. Press Begin Monitoring: a new run starts at turn 1.
+
+15. Look at the console look: figures, readout and log in the monospace font, headings and buttons not. Miss a few strikes and watch the detection meter: green below 50, amber from 50, red from 75. Dimensional Collapse has its red accent when it can be used and when it cannot.
 
 **For the owner to judge by playing** (`hub/roadmap.md`, Stage 2):
 
@@ -1121,20 +1321,27 @@ The look of the colours and the window's smallest size are checked by a person.
 3. Do far signals feel uncertain and not unfair?
 4. Is the analyzer worth opening?
 
+And for Stage 5:
+
+1. Is the palette as a whole right, and is the text easy to read, the details at size 12 included?
+2. Does the console font help in the readout and the log? It takes more room: see "Sizes".
+3. Are the bands of the meter noticed at the right moment?
+4. Does the overlay read as an ending?
+
 ## Differences from the prototype
 
-1. **No trace key and no styled buttons.** The styling is out of scope so far (`hub/roadmap.md`). The title screen, the music and the Main Menu button are there since Stage 4, the first two in `title_screen.md` and `music.md`. The line under the header ("Protocol: read waveform + Doppler …") is left out too. The prototype's key explains the trace by colours that no longer mean the modulation. The field manual, which the prototype does not have, teaches the shapes in its place (R18, Open question 11).
+1. **The look is the prototype's palette, simplified.** Buttons are plain but for New Game and Dimensional Collapse, where the prototype gives most of them a color of their own and a gradient (`_style_colored_button`). What is read as data has a monospace font. (`hub/decisions.md`, "The console look".) There is **no trace key**. The title screen, the music and the Main Menu button are there since Stage 4, the first two in `title_screen.md` and `music.md`. The line under the header ("Protocol: read waveform + Doppler …") is left out too. The prototype's key explains the trace by colours that no longer mean the modulation. The field manual, which the prototype does not have, teaches the shapes in its place (R18, Open question 11).
 2. **Cost and effectiveness are on the screen** instead of in tooltips. There are no tooltips. The notes in brackets about discounts and bonuses, and the line about detection on use, are left out with them.
 3. **Costs of internal security are shown** beside the buttons.
 4. **Research is paid for once, in resources**, and each button shows the price and one of six states in words (R9). This replaces the labels, the status text and the second press of the prototype's research economy. (`hub/decisions.md`, "One resource".)
 5. **A used Stealth Probe or Quantum Spy is disabled** and the turn stays open (`hub/decisions.md`, "Reconnaissance and the intel readout").
 6. **No one-second pause** after a successful action, and no floating number when resources are spent (`_advance_after_action`, `animate_resource_change`).
-7. **After an ending every button but New Game and Main Menu is disabled**, the research buttons included. The prototype disables only some and covers the rest with an overlay (`_show_game_over_overlay`). (`hub/decisions.md`, "An ending stops the game".)
-8. **The game-over message is a panel, not a cover** over the whole window, so the final state can be read.
+7. **After an ending every button but New Game and Main Menu is disabled**, the research buttons included. The prototype disables only some and covers the rest with an overlay (`_show_game_over_overlay`); here both are done. (`hub/decisions.md`, "An ending stops the game".)
+8. **The game-over message has a run summary**, and its title is larger. Like the prototype's it covers the whole window; until Stage 5 it was a panel only. The final state can be seen through the shade, and the four figures repeat what matters of it.
 9. **`New Game`** instead of `New Mission`.
 10. **An empty Special Projects category is hidden.**
 11. **Universe stability below 0 is shown as 0%.** The prototype's bar ignores a value outside its range and goes on showing the old one.
-12. **The log is in one colour**, and the bars do not change colour when low.
+12. **The log is in one color. The detection meter has three bands**, where the prototype's has one color. The other two bars never change color; the prototype turns universe stability red below 30 and internal stability below 50 (`_update_ui`).
 13. **The window opens at 1280×720**, not 1920×1080 (`WINDOW_WIDTH`, `WINDOW_HEIGHT`, which stay in `balance.gd` unused).
 14. **Redrawing uses no chance.** The prototype rolls the range error and the confidence again at each redraw (`signals.md`, Differences).
 15. **The scope is beside the readout**, and the analyzer panel takes the readout's place. In the prototype the scope, the button's row, the panel and the readout are one above the other (`create_signal_display`), which does not fit in 720 (Sizes).
@@ -1167,3 +1374,8 @@ Each has a default, which is what this spec says and what gets built.
 17. **Should the manual be open to the player after an ending?** Default: no; its button is shown and disabled, like all others but New Game and Main Menu. The manual can be opened from the title screen.
 18. **Should a key open the manual?** Default: no, as there are no shortcuts anywhere in the game (`title_screen.md` R9).
 19. **Should suppression be seen anywhere but in the readout?** For example on the strike buttons, or by a colour of its own. Default: no; the line in the spy's block is enough. While the analyzer panel is open it is hidden with the rest of the readout.
+20. **Should Emergency Dimensional Collapse carry the danger accent too?** It harms the universe like the other. Default: no. The owner's decision names only Dimensional Collapse, so `EmergencyCollapse` is a plain button.
+21. **Should the readout go to the heading of a new probe or spy block, as it does for the verified block?** Since the console font the two intel blocks no longer fit together at 1280×720 while Special Projects is shown, and the probe's heading is cut off when both are there (Sizes). Default: no change; the readout goes to its end, where the spy's block is whole and tells all that the probe's does. A console font of size 12 in the readout would be another way.
+22. **Should the second half of a double click on the action that ends the run be dropped?** In a larger window it can press New Game or Main Menu before the message was read (edge case 36). Default: no, as nothing asks for it. If the owner wants it, the rule of R18 for the manual can be used here as well.
+23. **Should the summary show universe stability too?** Default: no; the decision names four values, and the `Internal Stability` of its heading in the meter is taken for "stability". After Universe Collapse the meter behind the shade shows it.
+24. **Are the bands also wanted for the two other meters?** Default: no; they have a neutral fill at every value.
