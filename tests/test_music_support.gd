@@ -94,6 +94,13 @@ func new_sounding_player() -> MusicPlayer:
 	return _enter_tree(MusicPlayer.new(), LIST_PATH, SETTINGS_PATH)
 
 
+## Takes the player out of the tree, and returns how many milliseconds that took.
+func leave_tree(player: MusicPlayer) -> int:
+	var start := Time.get_ticks_msec()
+	player.get_parent().remove_child(player)
+	return Time.get_ticks_msec() - start
+
+
 func _enter_tree(player: MusicPlayer, list_path: String, settings_path: String) -> MusicPlayer:
 	player.track_list_path = list_path
 	player.settings_path = settings_path
