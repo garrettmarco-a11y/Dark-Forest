@@ -4,23 +4,8 @@
 [ext_resource type="Script" path="res://scripts/ui/scope_view.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/ui/spectrum_view.gd" id="3"]
 
-[sub_resource type="Theme" id="ScreenTheme"]
-default_font_size = 14
-
 [sub_resource type="Theme" id="SmallTheme"]
 default_font_size = 12
-
-[sub_resource type="StyleBoxFlat" id="GameOverStyle"]
-content_margin_left = 20.0
-content_margin_top = 16.0
-content_margin_right = 20.0
-content_margin_bottom = 16.0
-bg_color = Color(0.13, 0.13, 0.13, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.5, 0.5, 0.5, 1)
 
 [node name="MainScreen" type="MarginContainer"]
 anchors_preset = 15
@@ -28,8 +13,11 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme = SubResource("ScreenTheme")
 script = ExtResource("1")
+
+[node name="Background" type="Panel" parent="."]
+unique_name_in_owner = true
+theme_type_variation = &"ScreenBackground"
 
 [node name="Content" type="MarginContainer" parent="."]
 unique_name_in_owner = true
@@ -47,18 +35,22 @@ theme_override_constants/separation = 24
 
 [node name="TurnLabel" type="Label" parent="Content/Layout/Header"]
 unique_name_in_owner = true
+theme_type_variation = &"DataLabel"
 text = "Turn: —"
 
 [node name="ResourcesLabel" type="Label" parent="Content/Layout/Header"]
 unique_name_in_owner = true
+theme_type_variation = &"DataLabel"
 text = "Resources: —"
 
 [node name="ThreatsLabel" type="Label" parent="Content/Layout/Header"]
 unique_name_in_owner = true
+theme_type_variation = &"DataLabel"
 text = "Latent threats: —"
 
 [node name="ArchiveLabel" type="Label" parent="Content/Layout/Header"]
 unique_name_in_owner = true
+theme_type_variation = &"DataLabel"
 text = "Catalogued: — · Confirmed strikes: —"
 
 [node name="FieldManualButton" type="Button" parent="Content/Layout/Header"]
@@ -82,10 +74,12 @@ text = "Detection Level"
 custom_minimum_size = Vector2(80, 14)
 size_flags_horizontal = 3
 size_flags_vertical = 4
+theme_type_variation = &"CalmBar"
 value = 0.0
 show_percentage = false
 
 [node name="ValueLabel" type="Label" parent="Content/Layout/Meters/DetectionMeter"]
+theme_type_variation = &"DataLabel"
 text = "—"
 
 [node name="UniverseMeter" type="HBoxContainer" parent="Content/Layout/Meters"]
@@ -104,6 +98,7 @@ value = 0.0
 show_percentage = false
 
 [node name="ValueLabel" type="Label" parent="Content/Layout/Meters/UniverseMeter"]
+theme_type_variation = &"DataLabel"
 text = "Stability: —"
 
 [node name="InternalMeter" type="HBoxContainer" parent="Content/Layout/Meters"]
@@ -122,6 +117,7 @@ value = 0.0
 show_percentage = false
 
 [node name="ValueLabel" type="Label" parent="Content/Layout/Meters/InternalMeter"]
+theme_type_variation = &"DataLabel"
 text = "Loyalty: —"
 
 [node name="Centre" type="HBoxContainer" parent="Content/Layout"]
@@ -175,6 +171,7 @@ script = ExtResource("2")
 unique_name_in_owner = true
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 3.0
+theme_type_variation = &"ConsoleText"
 bbcode_enabled = true
 
 [node name="AnalyzerPanel" type="VBoxContainer" parent="Content/Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody"]
@@ -197,6 +194,7 @@ text = "Close Analyzer"
 
 [node name="AttemptsLabel" type="Label" parent="Content/Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel"]
 unique_name_in_owner = true
+theme_type_variation = &"DataLabel"
 text = "Attempts remaining: — · Wrong match raises detection"
 
 [node name="LastRow" type="HBoxContainer" parent="Content/Layout/Centre/LeftColumn/SignalPanel/Margin/Column/SignalBody/AnalyzerPanel"]
@@ -270,6 +268,8 @@ text = "Do Nothing"
 
 [node name="DoNothingDetail" type="Label" parent="Content/Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/DoNothingColumn"]
 unique_name_in_owner = true
+theme_type_variation = &"DetailLabel"
+theme_override_font_sizes/font_size = 12
 text = "—"
 horizontal_alignment = 1
 
@@ -282,6 +282,8 @@ text = "Quantum Spy"
 
 [node name="QuantumSpyDetail" type="Label" parent="Content/Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/QuantumSpyColumn"]
 unique_name_in_owner = true
+theme_type_variation = &"DetailLabel"
+theme_override_font_sizes/font_size = 12
 text = "Cost: —\nEffectiveness: —"
 horizontal_alignment = 1
 
@@ -294,6 +296,8 @@ text = "Stealth Probe"
 
 [node name="StealthProbeDetail" type="Label" parent="Content/Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/StealthProbeColumn"]
 unique_name_in_owner = true
+theme_type_variation = &"DetailLabel"
+theme_override_font_sizes/font_size = 12
 text = "Cost: —\nEffectiveness: —"
 horizontal_alignment = 1
 
@@ -306,6 +310,8 @@ text = "Relativistic Strike"
 
 [node name="RelativisticStrikeDetail" type="Label" parent="Content/Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/RelativisticStrikeColumn"]
 unique_name_in_owner = true
+theme_type_variation = &"DetailLabel"
+theme_override_font_sizes/font_size = 12
 text = "Cost: —\nEffectiveness: —"
 horizontal_alignment = 1
 
@@ -314,10 +320,13 @@ size_flags_horizontal = 3
 
 [node name="DimensionalCollapse" type="Button" parent="Content/Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/DimensionalCollapseColumn"]
 unique_name_in_owner = true
+theme_type_variation = &"DangerButton"
 text = "Dimensional Collapse"
 
 [node name="DimensionalCollapseDetail" type="Label" parent="Content/Layout/Centre/LeftColumn/ActionsPanel/Margin/Column/ActionButtons/DimensionalCollapseColumn"]
 unique_name_in_owner = true
+theme_type_variation = &"DetailLabel"
+theme_override_font_sizes/font_size = 12
 text = "Cost: —\nEffectiveness: —"
 horizontal_alignment = 1
 
@@ -346,6 +355,7 @@ text = "Event Log"
 [node name="LogText" type="RichTextLabel" parent="Content/Layout/Centre/LogPanel/Margin/Column"]
 unique_name_in_owner = true
 size_flags_vertical = 3
+theme_type_variation = &"ConsoleText"
 
 [node name="Bottom" type="HBoxContainer" parent="Content/Layout"]
 unique_name_in_owner = true
@@ -372,6 +382,7 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 
 [node name="Heading" type="Label" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions"]
+theme_type_variation = &"CaptionLabel"
 text = "Actions"
 
 [node name="Grid" type="GridContainer" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions"]
@@ -384,6 +395,8 @@ text = "Upgrade Scramblers"
 
 [node name="ScramblersDetail" type="Label" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
 unique_name_in_owner = true
+theme_type_variation = &"DetailLabel"
+theme_override_font_sizes/font_size = 12
 text = "— resources"
 
 [node name="SecretPolice" type="Button" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
@@ -392,6 +405,8 @@ text = "Secret Police"
 
 [node name="SecretPoliceDetail" type="Label" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
 unique_name_in_owner = true
+theme_type_variation = &"DetailLabel"
+theme_override_font_sizes/font_size = 12
 text = "— resources"
 
 [node name="RetrievalTeam" type="Button" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
@@ -400,6 +415,8 @@ text = "Retrieval Team"
 
 [node name="RetrievalTeamDetail" type="Label" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
 unique_name_in_owner = true
+theme_type_variation = &"DetailLabel"
+theme_override_font_sizes/font_size = 12
 text = "— resources"
 
 [node name="BuildDecoy" type="Button" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
@@ -410,6 +427,8 @@ text = "Build Decoy"
 [node name="BuildDecoyDetail" type="Label" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
 unique_name_in_owner = true
 visible = false
+theme_type_variation = &"DetailLabel"
+theme_override_font_sizes/font_size = 12
 text = "— resources"
 
 [node name="EmergencyTeleport" type="Button" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
@@ -420,28 +439,41 @@ text = "Emergency Teleport"
 [node name="EmergencyTeleportDetail" type="Label" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/SecurityActions/Grid"]
 unique_name_in_owner = true
 visible = false
+theme_type_variation = &"DetailLabel"
+theme_override_font_sizes/font_size = 12
 text = "— resources"
 
 [node name="DefenseStatus" type="VBoxContainer" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row"]
 unique_name_in_owner = true
 
 [node name="Heading" type="Label" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/DefenseStatus"]
+theme_type_variation = &"CaptionLabel"
 text = "Defense Status"
 
 [node name="ScramblerStatus" type="Label" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/DefenseStatus"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(168, 0)
+theme_type_variation = &"DataLabel"
+theme_override_font_sizes/font_size = 12
 text = "Signal Scrambler Level: —"
+autowrap_mode = 3
 
 [node name="PoliceStatus" type="Label" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/DefenseStatus"]
 unique_name_in_owner = true
+theme_type_variation = &"DataLabel"
+theme_override_font_sizes/font_size = 12
 text = "Secret Police: —"
 
 [node name="RetrievalStatus" type="Label" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/DefenseStatus"]
 unique_name_in_owner = true
+theme_type_variation = &"DataLabel"
+theme_override_font_sizes/font_size = 12
 text = "Retrieval Teams: —"
 
 [node name="DecoyStatus" type="Label" parent="Content/Layout/Bottom/SecurityPanel/Margin/Column/Row/DefenseStatus"]
 unique_name_in_owner = true
+theme_type_variation = &"DataLabel"
+theme_override_font_sizes/font_size = 12
 text = "Decoys Available: —"
 
 [node name="ResearchPanel" type="PanelContainer" parent="Content/Layout/Bottom"]
@@ -465,11 +497,13 @@ theme_override_constants/separation = 24
 
 [node name="CurrentLabel" type="Label" parent="Content/Layout/Bottom/ResearchPanel/Margin/Column/ResearchStatus"]
 unique_name_in_owner = true
+theme_type_variation = &"DataLabel"
 text = "Researching: —"
 
 [node name="QueueLabel" type="Label" parent="Content/Layout/Bottom/ResearchPanel/Margin/Column/ResearchStatus"]
 unique_name_in_owner = true
 size_flags_horizontal = 3
+theme_type_variation = &"DataLabel"
 text = "Queue: …"
 text_overrun_behavior = 3
 
@@ -491,6 +525,7 @@ theme_override_constants/separation = 6
 size_flags_horizontal = 3
 
 [node name="Title" type="Label" parent="Content/Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups/QuantumGroup"]
+theme_type_variation = &"CaptionLabel"
 text = "Quantum"
 
 [node name="QUANTUM_SPY" type="VBoxContainer" parent="Content/Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups/QuantumGroup"]
@@ -501,6 +536,7 @@ theme = SubResource("SmallTheme")
 size_flags_horizontal = 3
 
 [node name="Title" type="Label" parent="Content/Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups/StealthGroup"]
+theme_type_variation = &"CaptionLabel"
 text = "Stealth"
 
 [node name="STEALTH_PROBE" type="VBoxContainer" parent="Content/Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups/StealthGroup"]
@@ -511,6 +547,7 @@ theme = SubResource("SmallTheme")
 size_flags_horizontal = 3
 
 [node name="Title" type="Label" parent="Content/Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups/RelativisticGroup"]
+theme_type_variation = &"CaptionLabel"
 text = "Relativistic"
 
 [node name="RELATIVISTIC_STRIKE" type="VBoxContainer" parent="Content/Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups/RelativisticGroup"]
@@ -521,6 +558,7 @@ theme = SubResource("SmallTheme")
 size_flags_horizontal = 3
 
 [node name="Title" type="Label" parent="Content/Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups/DimensionalGroup"]
+theme_type_variation = &"CaptionLabel"
 text = "Dimensional"
 
 [node name="DIMENSIONAL_COLLAPSE" type="VBoxContainer" parent="Content/Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/Weapons/Groups/DimensionalGroup"]
@@ -542,6 +580,7 @@ theme_override_constants/separation = 6
 size_flags_horizontal = 3
 
 [node name="Title" type="Label" parent="Content/Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/OtherColumn/Defensive/Groups/CoreSystemsGroup"]
+theme_type_variation = &"CaptionLabel"
 text = "Core Systems"
 
 [node name="CORE_SYSTEMS" type="VBoxContainer" parent="Content/Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/OtherColumn/Defensive/Groups/CoreSystemsGroup"]
@@ -562,6 +601,7 @@ theme_override_constants/separation = 6
 size_flags_horizontal = 3
 
 [node name="Title" type="Label" parent="Content/Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/OtherColumn/SpecialProjects/Groups/UniqueSignalsGroup"]
+theme_type_variation = &"CaptionLabel"
 text = "Unique Signals"
 
 [node name="UNIQUE_SIGNALS" type="VBoxContainer" parent="Content/Layout/Bottom/ResearchPanel/Margin/Column/UpgradeTrees/OtherColumn/SpecialProjects/Groups/UniqueSignalsGroup"]
@@ -583,46 +623,56 @@ mouse_filter = 2
 [node name="GameOverPanel" type="PanelContainer" parent="GameOver/Centring"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(560, 0)
-theme_override_styles/panel = SubResource("GameOverStyle")
 
-[node name="Column" type="VBoxContainer" parent="GameOver/Centring/GameOverPanel"]
+[node name="Margin" type="MarginContainer" parent="GameOver/Centring/GameOverPanel"]
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
+
+[node name="Column" type="VBoxContainer" parent="GameOver/Centring/GameOverPanel/Margin"]
 theme_override_constants/separation = 16
 
-[node name="GameOverTitle" type="Label" parent="GameOver/Centring/GameOverPanel/Column"]
+[node name="GameOverTitle" type="Label" parent="GameOver/Centring/GameOverPanel/Margin/Column"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(520, 0)
 theme_override_font_sizes/font_size = 32
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="GameOverText" type="Label" parent="GameOver/Centring/GameOverPanel/Column"]
+[node name="GameOverText" type="Label" parent="GameOver/Centring/GameOverPanel/Margin/Column"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(520, 0)
 autowrap_mode = 3
 
-[node name="GameOverSummary" type="VBoxContainer" parent="GameOver/Centring/GameOverPanel/Column"]
+[node name="GameOverSummary" type="VBoxContainer" parent="GameOver/Centring/GameOverPanel/Margin/Column"]
 unique_name_in_owner = true
 
-[node name="SummaryTurn" type="Label" parent="GameOver/Centring/GameOverPanel/Column/GameOverSummary"]
+[node name="SummaryTurn" type="Label" parent="GameOver/Centring/GameOverPanel/Margin/Column/GameOverSummary"]
 unique_name_in_owner = true
+theme_type_variation = &"DataLabel"
 
-[node name="SummaryDetection" type="Label" parent="GameOver/Centring/GameOverPanel/Column/GameOverSummary"]
+[node name="SummaryDetection" type="Label" parent="GameOver/Centring/GameOverPanel/Margin/Column/GameOverSummary"]
 unique_name_in_owner = true
+theme_type_variation = &"DataLabel"
 
-[node name="SummaryInternal" type="Label" parent="GameOver/Centring/GameOverPanel/Column/GameOverSummary"]
+[node name="SummaryInternal" type="Label" parent="GameOver/Centring/GameOverPanel/Margin/Column/GameOverSummary"]
 unique_name_in_owner = true
+theme_type_variation = &"DataLabel"
 
-[node name="SummaryResources" type="Label" parent="GameOver/Centring/GameOverPanel/Column/GameOverSummary"]
+[node name="SummaryResources" type="Label" parent="GameOver/Centring/GameOverPanel/Margin/Column/GameOverSummary"]
 unique_name_in_owner = true
+theme_type_variation = &"DataLabel"
 
-[node name="LastRow" type="HBoxContainer" parent="GameOver/Centring/GameOverPanel/Column"]
+[node name="LastRow" type="HBoxContainer" parent="GameOver/Centring/GameOverPanel/Margin/Column"]
 size_flags_horizontal = 4
 theme_override_constants/separation = 16
 
-[node name="NewGameButton" type="Button" parent="GameOver/Centring/GameOverPanel/Column/LastRow"]
+[node name="NewGameButton" type="Button" parent="GameOver/Centring/GameOverPanel/Margin/Column/LastRow"]
 unique_name_in_owner = true
+theme_type_variation = &"PrimaryButton"
 text = "New Game"
 
-[node name="MainMenuButton" type="Button" parent="GameOver/Centring/GameOverPanel/Column/LastRow"]
+[node name="MainMenuButton" type="Button" parent="GameOver/Centring/GameOverPanel/Margin/Column/LastRow"]
 unique_name_in_owner = true
 text = "Main Menu"
