@@ -303,7 +303,7 @@ stays in force for this session, and the next change tries again.
 - `track_list_path`, by default `res://audio/music/tracks.json`. Its folder is where the tracks are looked for.
 - `settings_path`, by default `user://settings.cfg`.
 - `output_step`, see R5. Everything before it still happens when it is replaced, loading the stream included.
-- `start_number() -> int`: how many tracks have been started, 0 at first. It goes up at each successful start and stays when a start fails.
+- `start_number() -> int`: how many times a readable track has been handed to `output_step`, replaced or not, 0 at first. It goes up by 1 each time, just before the call (R5), also if `Output` then cannot play the track (T34). It stays when the track or the track list is unreadable (T13 for a track).
 - `track_ended(number)`, see R5.
 
 The first three can be set on a `MusicPlayer` before it enters the tree. An
