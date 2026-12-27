@@ -134,6 +134,7 @@ MainScreen                       fills the window
 - The analyzer panel needs 408×136: `Spectrum` is at least 200×60, an answer button is 25 high, `CloseAnalyzer` too.
 - **Why the scope is beside the readout and not above it.** With the scope above, full width and 100 high, the first trial, made before `Header` had a button, left the readout 53 pixels at 1280×720, less than three lines. An analyzer panel in that place needs 142, so the screen needed 1263×809 with the panel open, and did not fit. Side by side, the scope still starts at the top of the Signal Analysis panel, is 149 high instead of 100, and stays in view next to the spectrum.
 - The labels of R9 have two lines because one line does not fit: with price and state behind the name, the first trial needed 1668 pixels of width. An upgrade button is 42 high.
+- **The spy's block with its suppression line** (R4) was measured in a trial for Stage 4b. The line is 530 wide and the readout has 555 beside its scroll bar, so it does not wrap at 1280×720. The spy's block is then four lines, 81 high, and the probe's and the spy's block together with the empty line between them are 142 high. Both fit in 149, so with the readout at its end both are whole on the screen, also with the two longest traits on one signal. With the verified block above them the three are 223 high: that fits in 243, and in 149 the player scrolls up to the verified block, as before.
 - A line of the readout is 20 high, so 149 shows seven whole lines and the top of an eighth. At 1280×720 the seven lines of a signal wrap to eight or nine, so the end of the operator note has to be scrolled to while Special Projects is shown. At 243 all of it is visible.
 - No text may widen the window. Long lines in the readout and the log wrap. `QueueLabel` is cut with an ellipsis if it is too long; its `text` is still the whole queue.
 - `GameOverPanel` is centred, at most 560 wide, with an opaque background. Its text wraps.
@@ -239,7 +240,14 @@ is these parts, with one empty line before each block:
 1. the lines of `signals.md` R12 in that order, one per line. The modulation line is `Modulation family: unresolved` until the analyzer has verified the signal, and names the modulation from then on. For a Hunter it is always `unresolved`. The screen shows the value it is given and decides nothing here;
 2. the analyzer's verified block (`analyzer.md` R11), if there is one;
 3. the Stealth Probe's block, if there is one (`reconnaissance.md` R10);
-4. the Quantum Spy's block, if there is one (the same).
+4. the Quantum Spy's block, if there is one (the same). When the target is suppressed, its last line is `Tech suppression: {suppression}`, that is `Tech suppression: target suppressed — strikes on this signal add no detection`.
+
+**The suppression line** is shown exactly when the spy's values have a `suppression`
+that is not `""`. The screen does not work out whether a target is suppressed. So
+the line is there from a successful Quantum Spy until the next signal, also while a
+failed-strike choice is pending on that signal. It is not there before a spy, after
+a failed one, on the next signal, or for a hive mind, whose block then ends with the
+traits. Nothing else on the screen speaks of suppression.
 
 A block whose values are empty is not shown, and neither is its empty line. For
 an anomaly the readout is the two labelled lines, an empty line and the paragraph
@@ -260,6 +268,7 @@ The interface builds the BBCode; the rules supply values only:
 | Heading of any of the three blocks | `[color=#88ffcc][b]{heading}[/b][/color]` |
 | `Technosignature` in the verified block | `[color=lime]` when a civilization, `[color=#888]` when not |
 | `Threat profile` in the probe's and in the spy's block | `[color=red]` when a threat, `[color=#8c8]` when not |
+| The text after `Tech suppression:` in the spy's block | plain: it has no colour of its own. The label is bold like every other |
 | Everything else | plain |
 
 For example, the first and fifth lines of an ordinary signal:
@@ -284,6 +293,15 @@ probe's block of one that is, a civilization and a threat:
 [color=#88ffcc][b]── STEALTH PROBE INTEL ──[/b][/color]
 [b]Threat profile:[/b] [color=red]HOSTILE indicators[/color]
 [b]Observed traits:[/b] unknown — Quantum Spy recommended
+```
+
+The spy's block of a threat that is suppressed:
+
+```
+[color=#88ffcc][b]── QUANTUM SPY INTEL ──[/b][/color]
+[b]Threat profile:[/b] [color=red]HOSTILE indicators[/color]
+[b]Observed traits:[/b] Naturally Stealthy, Aggressive
+[b]Tech suppression:[/b] target suppressed — strikes on this signal add no detection
 ```
 
 The colours follow the booleans the rules return (`is_civilization`,
@@ -808,11 +826,11 @@ Until it is first opened it holds no text but `Field Manual` and `Close`
 4. **The emergency collapse with an anomaly on the scope** is always disabled. Its detail label shows the values the rules return, such as `Cost: 99999.0 resources`.
 5. **The emergency collapse is unaffordable.** It is disabled; Wait It Out and the security buttons are not. If a retrieval team brings in enough, the next redraw enables it.
 6. **The cost shown equals the resources shown, and the button is disabled.** Costs are not rounded in the rules (`weapons.md`, edge case 2). The same can happen with the price of an upgrade, which then says `Cannot afford`. Do not work around it.
-7. **A Quantum Spy takes detection to 100.** The meter says `100%`, no message appears, and the player goes on (`reconnaissance.md` R7).
+7. **A Quantum Spy takes detection to 100.** This can no longer happen: a spy never changes detection, so the meter stands still, on a success and on a failure (`reconnaissance.md`). The meter can say `100%` with no message only after a first miss against a threat. The failed-strike choice is then shown, and the player goes on with it (`turn_and_endings.md` R5).
 8. **A strike that ends the run.** The next turn has already started, so a new signal and the new turn number are behind the message (`turn_and_endings.md`).
 9. **The game ends on turn 1**, when an ignored spy probe gives the post away. The message is shown as at any other time.
 10. **A double click on an action** presses the button twice. If the first press brought the next signal, the second acts on that signal if the button is still there and enabled. See Open question 1.
-11. **After a strike has failed** the readout says the signature is catalogued, because the status is looked up at each redraw (`signals.md` R12). Intel gained earlier stays.
+11. **After a strike has failed** the readout says the signature is catalogued, because the status is looked up at each redraw (`signals.md` R12). Intel gained earlier stays, the suppression line included.
 12. **A refused press.** Only a 0% weapon can be refused by pressing an enabled button. The log gets its line and nothing else changes.
 13. **Queueing the last affordable project.** Its price leaves resources at once, also when the project has to wait. The same redraw disables every button that can no longer be paid for, in all regions, and upgrades that have become too dear change from `Available` to `Cannot afford`.
 14. **New Game after a run with everything owned.** Build Decoy, the teleport and Special Projects are gone again, and no upgrade says `Owned`. In the prototype Build Decoy stays (`internal_security.md`, Differences).
@@ -902,16 +920,16 @@ In the texts of upgrade buttons "/" stands for the line break.
 | T5 | R3 | Set turn 37, resources 123.44, threats 11, detection 99.95, universe stability −3, internal stability 41; redraw | `Turn: 37`, `Resources: 123.4`, `Latent threats: 11`, `99%`, `Stability: 0%`, `Loyalty: 41%`; bars at 99, 0 and 41 |
 | **Signal** | | | |
 | T6 | R4 | A plain signal, uncatalogued, then catalogued; then verified (set `analyzer_verified`); a Hunter | The parsed text is the seven lines of `signals.md` R12 for it, the fourth `Modulation family: unresolved`; the raw text has `#FFAA44`, then `#88AAFF`. Verified, the fourth line is `Modulation family: Complex modulation`, and the other six are the same. The Hunter's says `unresolved` |
-| T7 | R4 | The three example targets of `reconnaissance.md` R10, each with no, probe, spy and both intel, and each of these not verified and verified | The parsed text is the base lines, then the verified block of `analyzer.md` R11 if verified, then exactly the probe and spy blocks given there, one empty line before each. In the raw text the threat profile is `red` or `#8c8` in the probe's block and in the spy's, by `is_threat`, and the verified technosignature `lime` or `#888`, by `is_civilization`. The two raw examples of R4 are matched |
+| T7 | R4 | The three example targets of `reconnaissance.md` R10, each with no, probe, spy and both intel, and each of these not verified and verified | The parsed text is the base lines, then the verified block of `analyzer.md` R11 if verified, then exactly the probe and spy blocks given there, one empty line before each. In the raw text the threat profile is `red` or `#8c8` in the probe's block and in the spy's, by `is_threat`, and the verified technosignature `lime` or `#888`, by `is_civilization`. In the spy's block the last line is `Tech suppression: target suppressed — strikes on this signal add no detection`, for all three targets; in the raw text its label is bold and it has no colour. The three raw examples of R4 are matched |
 | T8 | R4 | Each anomaly | The parsed text is that of `anomalies.md` R5 and nothing more |
 | T9 | R4 | Hunter with 7 turns; Hunter with 1; failed strike on a plain signal; failed strike on a Hunter; plain signal | The titles of R4, `HUNTER ANALYSIS (1 turns remaining)` included; the banner is the readout's first line for a Hunter only |
 | T10 | R4 | Hand the function that builds the BBCode a value containing `[b]x` | The parsed text contains `[b]x` |
-| T11 | R4 | At 1280×720 with Special Projects shown, press Stealth Probe and then Quantum Spy, both succeeding; open the panel and press the right answer; then Do Nothing with an ordinary signal following. Again with the right answer first, then the probe | The readout is at its end after the probe and after the spy. After the right answer the heading and both lines of the verified block are whole inside the readout, each time. It is at its top on the new turn |
+| T11 | R4 | At 1280×720 with Special Projects shown, press Stealth Probe and then Quantum Spy, both succeeding; open the panel and press the right answer; then Do Nothing with an ordinary signal following. Again with the right answer first, then the probe | The readout is at its end after the probe and after the spy. After the spy both blocks, from the probe's heading to the suppression line, are whole inside the readout, and the suppression line takes one line. After the right answer the heading and both lines of the verified block are whole inside the readout, each time. It is at its top on the new turn |
 | **Actions** | | | |
-| T12 | R5 | Plain signal, resources 850 | Five buttons shown and enabled, labels in order; details `No cost`; `Cost: 204.0 resources` and `Effectiveness: 80%`; `Cost: 60.0 resources` and 60%; 80.0 and 90%; 400.0 and 100% |
+| T12 | R5 | Plain signal, resources 850 | Five buttons shown and enabled, labels in order; details `No cost`; `Cost: 102.0 resources` and `Effectiveness: 80%`; `Cost: 60.0 resources` and 60%; 80.0 and 90%; 400.0 and 100% |
 | T13 | R5 | The same with Logistics and Precision of the Relativistic Strike owned | `Cost: 65.6 resources`, `Effectiveness: 100%` |
 | T14 | R5 | Plain signal; resources 80, then 79, then 60, then 59 | Only Do Nothing, Stealth Probe and Relativistic Strike enabled; then only Do Nothing and Stealth Probe, twice; then only Do Nothing |
-| T15 | R5 | Plain signal, resources 850; press Stealth Probe, once with a seed that hits and once with one that misses | `Resources: 790.0`; turn and Detection Level unchanged; Stealth Probe disabled, the other four enabled; no choice buttons. Then press Quantum Spy: it is disabled as well. Then press Do Nothing: if the next signal is ordinary, both are enabled again |
+| T15 | R5 | Plain signal, resources 850; press Stealth Probe, once with a seed that hits and once with one that misses | `Resources: 790.0`; turn and Detection Level unchanged; Stealth Probe disabled, the other four enabled; no choice buttons. Then press Quantum Spy, any seed: `Resources: 688.0`, turn and Detection Level still unchanged, and it is disabled as well. Then press Do Nothing: if the next signal is ordinary, both are enabled again |
 | T16 | R5 | Hive mind, resources 850; press Quantum Spy | It was enabled and showed `Effectiveness: 0%`; afterwards the log has the refusal of `reconnaissance.md` R4, resources are 850, and the button is still enabled |
 | **Choices** | | | |
 | T17 | R6 | Plain signal, resources 850; press Relativistic Strike with a seed that misses | `ActionButtons` hidden; exactly the two choices, with the labels of R6; `Cost: 400.0 resources` and `Effectiveness: 100%`; both enabled; turn unchanged |
@@ -930,7 +948,7 @@ In the texts of upgrade buttons "/" stands for the line break.
 | T28 | R9 | Put the Relativistic Strike's Silent in each visible state and redraw each time: owned; in progress with progress 0, 1 and 2; in the queue; Precision not owned; Precision owned with resources 199.9, then 200. Then, with the ghost project revealed, each of the 16 upgrades in each visible state it can have | For Silent the examples of R9, with `3 turns left`, `2 turns left` and `1 turn left`; its labels in the six states all differ; it is enabled only when `Available`. Every label of every upgrade has the first line `{name} · {price} res` with the price of `research_and_upgrades.md` R3 |
 | T29 | R9 | A new run, resources 370, redraw; press Precision, then Relativistic Logistics; start three turns. Set resources to 199, redraw; to 200, redraw; press Silent | `Resources: 290.0`, then `Resources: 220.0`; `Researching: Precision (0/3)` and `Queue: Logistics`; Precision says `In progress: 3 turns left`, Logistics `Queued`, Silent `Needs Precision`, all disabled. After one and two turns `(1/3)` and `2 turns left`, `(2/3)` and `1 turn left`. After the third, with no other press: `Precision · 80 res` / `Owned`, `Researching: Logistics (0/3)`, `Queue: —`, `Resources: 241.0`. Silent is then disabled with `Cannot afford` at 199, and enabled with `Available` at 200. After the press `Resources: 0.0`, `Queued` and `Queue: Silent` |
 | T30 | R9 | Reveal the ghost project; then New Game | Special Projects appears with `Decode Ghost Signal · 50 res` / `Available`; then it is gone |
-| T42 | R9, edge cases 13, 15 | Plain signal, resources 150; redraw; press Precision; then emit `pressed` on it once more | Before: Stealth Probe, Relativistic Strike, Scramblers, Secret Police, Retrieval Team and Stealth's Logistics (85) are enabled. After the first press: `Resources: 70.0`, the turn unchanged, the log's last line `Queued research: Precision`; of those six only Stealth Probe (60) and Retrieval Team (50) are still enabled; Stealth's Logistics says `Cannot afford`; Relativistic Logistics (70) is still `Available`. The second changes nothing |
+| T42 | R9, edge cases 13, 15 | Plain signal, resources 150; redraw; press Precision; then emit `pressed` on it once more | Before: Quantum Spy (102), Stealth Probe, Relativistic Strike, Scramblers, Secret Police, Retrieval Team and Stealth's Logistics (85) are enabled. After the first press: `Resources: 70.0`, the turn unchanged, the log's last line `Queued research: Precision`; of those seven only Stealth Probe (60) and Retrieval Team (50) are still enabled; Stealth's Logistics says `Cannot afford`; Relativistic Logistics (70) is still `Available`. The second changes nothing |
 | **Log** | | | |
 | T31 | R10 | 60 entries, one of them containing `[b]`; redraw. Scroll to the top; redraw; then add one entry and redraw | 60 lines, each `Turn {n}: …`, `[b]` shown as it is; at its end; then still at the top; then at its end again |
 | **Game over** | | | |
@@ -976,6 +994,11 @@ In the texts of upgrade buttons "/" stands for the line break.
 | T67 | R18, edge case 31 | **Real input,** plain signal. Click on the middle of `FieldManualButton`; send a second click there marked as a double click; click there again, unmarked; send one more marked as a double click. Then send Enter, 20 times Tab, and Enter | After the four clicks the manual is open, open, closed, closed. After the first Enter it is open, because `FieldManualButton` had the focus. During the Tabs the focus is never inside `Content`. After the last Enter it is closed. The snapshot never changes |
 | T68 | R11, edge case 32 | Count `main_menu_requested`. During a run send `pressed` from `MainMenuButton` by code. Bring the run to an ending; note the snapshot, the generator's `state` and every text; press `MainMenuButton`. Then press `NewGameButton` | The count is 0 during the run and 1 after the press. Everything noted is unchanged, the message is still shown, and both buttons are still enabled. New Game then works as in T33, and the count stays 1 |
 | T69 | Sizes, R1 | At 1280×720 and 1920×1080: read the places of the new nodes, with the manual closed, open, and after an ending. Read the code of `main_screen.gd` and `play_screen.gd`, without comments | `FieldManualButton` ends where `Header` ends, and `Header` is 28 high. `MainMenuButton` is to the right of `NewGameButton`, in the same row, and both lie inside `GameOverPanel`. The open `FieldManual` has the rectangle of the screen. The code names neither `MusicPlayer` nor `App`, each as a whole word |
+| **The quiet spy** | | | |
+| T70 | R4 | **The suppression line.** Plain signal, 850 resources. Read the parsed readout (a) before any press; (b) after Stealth Probe, with a seed that hits; (c) then after Quantum Spy, with a seed that hits; (d) then after Do Nothing, with a seed after which the next signal is ordinary. In fresh runs: (e) after Quantum Spy with a seed that misses; (f) after a Quantum Spy that hits and then a Relativistic Strike that misses (on a suppressed target its first draw is the hit roll) | Only in (c) and (f) does the readout have the line `Tech suppression: target suppressed — strikes on this signal add no detection`, once, as its last line. In (a), (b), (d) and (e) it does not contain "suppress" in any case, and in (e) it has no block. No label or button and no line of the log contains the word in any of the six |
+| T71 | R4, edge case 7 | **The meter stands still.** Plain signal, made a threat and powerful; detection 25, 850 resources; redraw. Press Quantum Spy, once with a hit roll of 1 to 50 and once with 51 to 100. Then after each, press Relativistic Strike with a seed for a hit roll of 1 to 60 | After the spy, both times: `25%`, `Resources: 748.0`, the turn unchanged, no choice buttons. After the strike the turn is one higher; `25%` after the successful spy, `55%` after the failed one |
+| T72 | R4 | **A hive mind.** Plain signal with the trait Hive Mind, the Quantum Spy's Advanced owned, 850 resources; redraw; press Quantum Spy with a seed for a hit roll of 1 to 10 | Before: `Effectiveness: 10%`. After: the spy's block is there and ends with `Observed traits: Hive Mind`; the readout does not contain "suppress" |
+| T73 | Sizes, R4 | At 1280×720, Special Projects shown, plain signal with the traits Technologically Advanced and Naturally Stealthy. Make both intel blocks appear by presses with seeds that hit, once the probe first and once the spy first | Both times the readout is at its end, and the lines from the probe's heading to the suppression line are whole inside it. The suppression line starts 20 above the end of the text, so it has not wrapped |
 
 **The state for T59 to T61**, set through the screen's game object after it has started:
 turn 12, detection 60 unless stated, threats remaining 10, resources 850,
@@ -1014,6 +1037,21 @@ in the order that adds the buttons:
 | `test_main_screen_layout.gd`: `test_t39_…` | the same; its lists of regions and texts get the new nodes too |
 | `test_analyzer_on_screen.gd`: `test_t58_…` | it expects 150 (now 145) |
 
+Of the tests of the screen, these change in Stage 4b with the spy's price, its single
+draw and the new line. They were found by a trial run with the new rules:
+
+| Test | Why |
+|---|---|
+| `test_play_screen.gd`: `test_press_actions` | it expects 646.0 after the spy (now 748.0) |
+| `test_play_screen.gd`: `test_press_disables_what_cannot_be_paid_for` | with 150 resources the Quantum Spy is now affordable |
+| `test_action_view.gd`: `test_plain_signal`, `test_ineffective_weapon_can_be_pressed` | they state the spy's old cost |
+| `test_signal_view.gd`: `test_t7_intel_blocks` | the new last line of the spy's block |
+| `test_readout_format.gd`: every test that gives it a spy's block | the spy's values have the new key `suppression` |
+
+The seeds for the spy in `test_play_screen.gd` and `test_analyzer_on_screen.gd` fix a
+draw before the hit roll. The spy no longer makes it, so they must fix the hit roll
+as the first draw.
+
 The fixture and T1 in `test_play_screen.gd` load the scene of the project settings.
 They change with the launch scene (`title_screen.md`, "Tests that exist already").
 
@@ -1049,13 +1087,21 @@ Those of Stage 4:
 | A Main Menu button beside New Game on the game-over message, which returns to the title screen | T62, T68, T69; the return: `title_screen.md` T19 |
 | New Game does not restart the music | T69: this screen does not know the music; `title_screen.md` T18 |
 
+Those of Stage 4b:
+
+| Acceptance | Tests |
+|---|---|
+| The spy's block says that the target is suppressed, and nothing of the kind is there before a successful spy | T7, T70, T72 |
+| A Quantum Spy never changes detection; a strike that hits a suppressed target adds none | T71 |
+| The spy's base cost is 51 | T12, T42 |
+
 The look of the colours and the window's smallest size are checked by a person.
 
 ### By a person
 
 1. Start the game. The title screen appears. Press Begin Monitoring: a signal, the moving scope, the figures and the log are there.
 2. Drag the window smaller, then maximize it. It stops at 1280×720; nothing is cut off or overlaps.
-3. Press Stealth Probe, then Quantum Spy. The turn stays, the probe leaves the detection meter where it was, each used button goes dead, and any intel is visible without scrolling by hand.
+3. Press Stealth Probe, then Quantum Spy. The turn stays, the probe and the spy both leave the detection meter where it was, each used button goes dead, and any intel is visible without scrolling by hand. If the spy succeeds, its block ends with the line `Tech suppression: …` (a hive mind has none). Strike that signal: a hit does not move the meter, and on the next signal the line is gone. (If low Loyalty moves the meter as the new turn starts, the log says so.)
 4. Press Do Nothing. A new signal arrives and both buttons are back.
 5. Press Precision under Relativistic. 80 resources go at once and the button counts the turns left. Play three turns: it says `Owned` without another press, and the strike's effectiveness is 12 higher from then on, unless that would pass 100%.
 6. Raise the scramblers, establish the secret police, and send a retrieval team. Figures, status lines and log agree. From then on the turns by themselves lower Loyalty by at most 1 each, and some not at all. Queue research until little is left: everything that costs more goes dead at once.
@@ -1096,6 +1142,8 @@ The look of the colours and the window's smallest size are checked by a person.
 17. **The answer buttons are all alike**, in two columns. The prototype gives each the colour of its modulation. (`hub/decisions.md`, "The scope and the frequency analyzer".) The analyzer's button has no tooltip.
 18. **The bars are drawn with smaller margins** above and below than the prototype's.
 
+19. **The spy's block has a last line about suppression** (R4). The prototype has no such rule and no such line. The Quantum Spy also costs half as much, and pressing it never moves the detection meter. (`hub/decisions.md`, "Reconnaissance and the intel readout", changed by the owner on 2026-12-26 for Stage 4b.)
+
 ## Open questions
 
 Each has a default, which is what this spec says and what gets built.
@@ -1118,3 +1166,4 @@ Each has a default, which is what this spec says and what gets built.
 16. **Should the panel say that a right answer moves research on, or that nothing is in progress?** (`analyzer.md`, Open question 4.) Default: no; `Idle` in the research panel shows it.
 17. **Should the manual be open to the player after an ending?** Default: no; its button is shown and disabled, like all others but New Game and Main Menu. The manual can be opened from the title screen.
 18. **Should a key open the manual?** Default: no, as there are no shortcuts anywhere in the game (`title_screen.md` R9).
+19. **Should suppression be seen anywhere but in the readout?** For example on the strike buttons, or by a colour of its own. Default: no; the line in the spy's block is enough. While the analyzer panel is open it is hidden with the rest of the readout.
