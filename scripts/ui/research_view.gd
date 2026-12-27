@@ -51,8 +51,9 @@ func redraw(state: GameState) -> void:
 
 
 func _press(upgrade: Array) -> void:
-	# The signal can also be emitted by code, on a button that is disabled.
-	if _buttons[upgrade].disabled:
+	# The signal can also be emitted by code, on a button that is disabled or hidden.
+	var button: Button = _buttons[upgrade]
+	if button.disabled or not button.is_visible_in_tree():
 		return
 	# A copy, so that the caller cannot change the button's own.
 	_on_queue.call(upgrade.duplicate())
