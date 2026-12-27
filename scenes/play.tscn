@@ -2,6 +2,11 @@
 
 [ext_resource type="PackedScene" path="res://scenes/main_screen.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/ui/play_screen.gd" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/field_manual.tscn" id="3"]
 
 [node name="MainScreen" instance=ExtResource("1")]
 script = ExtResource("2")
+
+[node name="FieldManual" parent="." instance=ExtResource("3")]
+unique_name_in_owner = true
+layout_mode = 2

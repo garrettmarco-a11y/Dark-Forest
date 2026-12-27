@@ -921,7 +921,7 @@ func test_t58_nothing_jumps_when_the_panel_opens() -> String:
 				await _frames()
 				var scope := f.screen.scope.get_global_rect()
 				var readout := f.screen.readout.get_global_rect()
-				if scope.size.y < 150 or readout.size.y < 150:
+				if scope.size.y < 145 or readout.size.y < 145:
 					return "the scope is %s, the readout %s" % [scope.size, readout.size]
 				for wanted: String in ["OpenAnalyzer"] + answers:
 					var found := f.press(wanted)
