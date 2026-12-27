@@ -13,7 +13,7 @@ Owned by other specs, and only referred to here:
 
 - `turn_and_endings.md`: resources, their income, everything else a new turn does, and the endings.
 - `weapons.md`: the formulas for cost, effectiveness, detection and universe stability damage, and salvage. This spec supplies the upgrade values that go into them.
-- `reconnaissance.md`: the Stealth Probe and the Quantum Spy.
+- `reconnaissance.md`: the Stealth Probe and the Quantum Spy, and when a target is suppressed.
 - `internal_security.md`: building decoys and the emergency teleport.
 - `hunters.md`: what a decoy does when a Hunter's time runs out.
 - `anomalies.md`: how the ghost signal reveals "Decode Ghost Signal".
@@ -113,8 +113,8 @@ is `price`.
 | Category | Group | Upgrade id | Display name | Price | Prerequisite | `cost_reduction` | `effectiveness_bonus` | `detection_multiplier` | `stability_multiplier` | `hidden` |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `WEAPONS` | `QUANTUM_SPY` | `LOGISTICS` | Logistics | 95 | `BASIC` | 0.18 | — | — | — | — |
-| `WEAPONS` | `QUANTUM_SPY` | `ADVANCED` | Advanced | 150 | `BASIC` | — | 10 | 0.9 | — | — |
-| `WEAPONS` | `QUANTUM_SPY` | `SINGULARITY` | Singularity | 400 | `ADVANCED` | — | 20 | 0.8 | — | — |
+| `WEAPONS` | `QUANTUM_SPY` | `ADVANCED` | Advanced | 150 | `BASIC` | — | 10 | — | — | — |
+| `WEAPONS` | `QUANTUM_SPY` | `SINGULARITY` | Singularity | 400 | `ADVANCED` | — | 20 | — | — | — |
 | `WEAPONS` | `STEALTH_PROBE` | `LOGISTICS` | Logistics | 85 | `BASIC` | 0.18 | — | — | — | — |
 | `WEAPONS` | `STEALTH_PROBE` | `CLOAKED` | Cloaked | 100 | `BASIC` | — | 8 | — | — | — |
 | `WEAPONS` | `STEALTH_PROBE` | `PHANTOM` | Phantom | 300 | `CLOAKED` | — | 15 | — | — | — |
@@ -135,11 +135,12 @@ A missing `cost_reduction` or `effectiveness_bonus` counts as 0, a missing
 multiplier as 1.0, and a missing `hidden` as false. The three Core Systems
 upgrades have no effect values in the tree; what they do is in R12.
 
-**Cloaked and Phantom give effectiveness only.** In the prototype they also have a
-`detection_multiplier`, 0.75 and 0.5. Here neither has that field, because a
-Stealth Probe never raises detection (`hub/decisions.md`, "Reconnaissance and the
-intel readout"). Their tooltips below are changed to match. Their prices,
-prerequisites and bonuses are the prototype's.
+**Cloaked, Phantom, Advanced and Singularity give effectiveness only.** In the
+prototype they also have a `detection_multiplier`: 0.75 and 0.5 for the Stealth
+Probe's two, 0.9 and 0.8 for the Quantum Spy's two. Here none of the four has that
+field, because neither weapon ever raises detection (`hub/decisions.md`,
+"Reconnaissance and the intel readout"). Their tooltips below are changed to match.
+Their prices, prerequisites and bonuses are the prototype's.
 
 **The tooltip of Advanced Decoys differs from the prototype's too.** The
 prototype's describes a decoy that is spent by a strike on a Hunter. Here a decoy
@@ -152,8 +153,8 @@ The tooltip text of each, word for word:
 | Group | Upgrade id | `tooltip` |
 |---|---|---|
 | `QUANTUM_SPY` | `LOGISTICS` | Streamlines entangled particle deployment. Reduces Quantum Spy resource cost by 18%. |
-| `QUANTUM_SPY` | `ADVANCED` | Enhanced quantum arrays: +10% effectiveness, −10% detection on use, sharper intel. |
-| `QUANTUM_SPY` | `SINGULARITY` | Singularity emitters: +20% effectiveness (stacks), −20% detection, elite suppression. |
+| `QUANTUM_SPY` | `ADVANCED` | Enhanced quantum arrays: +10% effectiveness, sharper intel. |
+| `QUANTUM_SPY` | `SINGULARITY` | Singularity emitters: +20% effectiveness (stacks), elite suppression. |
 | `STEALTH_PROBE` | `LOGISTICS` | Pre-positioned probe caches. Reduces Stealth Probe resource cost by 18%. |
 | `STEALTH_PROBE` | `CLOAKED` | Masked probes: +8% effectiveness, improved survey intel. |
 | `STEALTH_PROBE` | `PHANTOM` | Phantom profile: +15% effectiveness (stacks), deep recon intel. |
@@ -377,8 +378,8 @@ For each weapon, over the **owned** upgrades in that weapon's own group:
 | Detection multiplier | product of `detection_multiplier` | 1.0 |
 | Stability multiplier (Dimensional Collapse only) | product of `stability_multiplier` | 1.0 |
 
-No Stealth Probe upgrade has a `detection_multiplier`, so the probe's is always
-1.0. An upgrade never affects another weapon. The four functions return these values
+No upgrade of the Stealth Probe or the Quantum Spy has a `detection_multiplier`, so
+for both weapons it is always 1.0. An upgrade never affects another weapon. The four functions return these values
 unrounded. "No action" is not a weapon with a group; its values are those of
 "none owned".
 
@@ -387,8 +388,8 @@ changes only the cost reduction (0.18 with it, 0 without it):
 
 | Weapon | Owned | Effectiveness bonus | Detection multiplier | Stability multiplier |
 |---|---|---|---|---|
-| Quantum Spy | Advanced | 10 | 0.9 | — |
-| Quantum Spy | Advanced, Singularity | 30 | 0.72 | — |
+| Quantum Spy | Advanced | 10 | 1.0 | — |
+| Quantum Spy | Advanced, Singularity | 30 | 1.0 | — |
 | Stealth Probe | Cloaked | 8 | 1.0 | — |
 | Stealth Probe | Cloaked, Phantom | 23 | 1.0 | — |
 | Relativistic Strike | Precision | 12 | 0.85 | — |
@@ -400,13 +401,13 @@ changes only the cost reduction (0.18 with it, 0 without it):
 
 | Weapon | Cost reduction | Effectiveness bonus | Detection multiplier (R10) | The same with Improved Cloaking (R12) | Stability multiplier |
 |---|---|---|---|---|---|
-| Quantum Spy | 0.18 | 30 | 0.72 | 0.648 | — |
+| Quantum Spy | 0.18 | 30 | 1.0 | does not apply | — |
 | Stealth Probe | 0.18 | 23 | 1.0 | does not apply | — |
 | Relativistic Strike | 0.18 | 17 | 0.51 | 0.459 | — |
 | Dimensional Collapse | 0.18 | 30 | 1.0 | 0.9 | 0.595 |
 
-"Does not apply": a Stealth Probe has no detection increase to multiply, so
-Improved Cloaking is never used for it.
+"Does not apply": a Stealth Probe or a Quantum Spy has no detection increase to
+multiply, so Improved Cloaking is never used for either.
 
 The cap of 0.55 is never reached with this tree, since each weapon has one cost
 reduction of 0.18. It is there for a later change of the data.
@@ -415,20 +416,20 @@ Where the values go (`weapons.md` has the full formulas):
 
 - **Cost** = the target's cost × (1 − cost reduction), not rounded. (`_compute_weapon_cost`)
 - **Effectiveness** = the target's effectiveness, already kept within 0 to 100, plus the bonus, then at most 100. (`_compute_weapon_cost`)
-- **Rolled detection increase**, for the Quantum Spy and the two strikes only = the rolled base × the detection multiplier × 0.9 if Improved Cloaking is owned, then the fraction is dropped **once, at the end**. (`use_weapon`)
+- **Rolled detection increase**, for the two strikes only = the rolled base × the detection multiplier × 0.9 if Improved Cloaking is owned, then the fraction is dropped **once, at the end**. (`use_weapon`) On a target that a Quantum Spy has suppressed there is no increase and nothing is rolled, whatever is owned (`reconnaissance.md`, `weapons.md`).
 - **Universe stability damage** = the rolled base × the stability multiplier, the fraction dropped, then at least 1. (`use_weapon`)
 
-The rolled detection increase, for each base above 0 that these three can have
-(`weapons.md`):
+The rolled detection increase, for each base above 0 that the two strikes can have
+on a target that is not suppressed (`weapons.md`):
 
 | Weapon, with every upgrade in its group | Base 30 | Base 10 | 30, with Cloaking | 10, with Cloaking |
 |---|---|---|---|---|
-| Quantum Spy | 21 | 7 | 19 | 6 |
 | Relativistic Strike | 15 | 5 | 13 | 4 |
 | Dimensional Collapse | 30 | 10 | 27 | 9 |
 
-The Stealth Probe has no row. It rolls no detection increase, and no use of it
-changes detection, with or without upgrades (`reconnaissance.md`).
+The Stealth Probe and the Quantum Spy have no row. Neither rolls a detection
+increase, and no use of either changes detection, with or without upgrades
+(`reconnaissance.md`).
 
 ### R11. States, and what the rules return
 
@@ -490,7 +491,7 @@ blank line and the status from the table:
 3. `Requires: {prerequisite name}`, which is `Requires: Basic` for `BASIC`
 4. `Cost reduction: {percent}%`, a whole number: 18
 5. `Effectiveness: +{bonus}% (when owned)`
-6. `Detection on use: ×{multiplier}`, two decimals: 0.90. No Stealth Probe upgrade has this value, so the line is never shown for one.
+6. `Detection on use: ×{multiplier}`, two decimals: 0.85. No upgrade of the Stealth Probe or the Quantum Spy has this value, so the line is never shown for one.
 7. `Stability damage: ×{multiplier}`, two decimals: 0.85
 
 The roadmap left most tooltips out of Stage 1, and Stage 1b does not add them.
@@ -503,14 +504,14 @@ The tooltip texts of R3 stay in the data.
 
 | Owned | What changes |
 |---|---|
-| Improved Cloaking | The rolled detection increase of the Quantum Spy, the Relativistic Strike and the Dimensional Collapse is multiplied by 0.9 as well (R10). It does nothing for the Stealth Probe, which never raises detection. |
+| Improved Cloaking | The rolled detection increase of the Relativistic Strike and the Dimensional Collapse, the emergency collapse included, is multiplied by 0.9 as well (R10). It does nothing for the Stealth Probe and the Quantum Spy, which never raise detection, and nothing for a strike on a suppressed target, which adds none. |
 | Advanced Decoys | The player may build decoys. It gives none by itself. Without it, building a decoy is refused. |
 | Emergency Teleport | The player may use the emergency teleport, once per game. Owning it does not use it. Without it, the teleport is refused. |
 
 Improved Cloaking does not touch any flat rise in detection: the 20 for a failed
-Quantum Spy or strike against a threat, the rises in the failed-strike choice, those from
+strike against a threat, the rises in the failed-strike choice, those from
 anomalies, and the drift from low internal stability. The same is true of each
-weapon's own detection multiplier.
+strike's own detection multiplier.
 
 The costs, effects and other conditions of decoys and the teleport are in
 `internal_security.md`; those costs are paid on each use, on top of the upgrade's
@@ -578,7 +579,7 @@ Log lines:
 7. **Effectiveness above 100.** The sum is cut to 100, so a bonus is partly or wholly wasted on an easy target. The Dimensional Collapse starts at 100, so its bonus matters only against powerful or advanced targets.
 8. **A hive mind and the Quantum Spy.** The target's effectiveness is 0 and the bonus is added after that, so in the prototype Advanced makes it 10 and Singularity 30, and the spy is no longer refused. What to do about it is for `weapons.md`.
 9. **Small detection rolls can round away part of an upgrade.** The fraction is dropped after all multipliers, so for a Relativistic Strike a base of 10 with Precision gives 8 (10 × 0.85 = 8.5), and with Precision plus Improved Cloaking 7 (10 × 0.85 × 0.9 = 7.65).
-10. **A project finishes on the turn the game ends.** The research step comes before the ending check, so the upgrade is owned and its completion line is logged just before the ending. It can no longer be used. A project finished by a right answer is different: no ending check is made, so the game goes on and the upgrade can be used on that same turn, even with detection already at 100.
+10. **A project finishes on the turn the game ends.** The research step comes before the ending check, so the upgrade is owned and its completion line is logged just before the ending. It can no longer be used. A project finished by a right answer is different: no ending check is made, so the game goes on and the upgrade can be used on that same turn. That would hold with detection already at 100 too, which only a test can set (`turn_and_endings.md`, edge case 14).
 11. **Emergency Teleport finishes on the turn the Hunter runs out of time.** With no decoy, the research step comes before the Hunter's success, but the player gets no chance to act in between. The game ends as "Detected". The same is true of Advanced Decoys: it comes too late to build a decoy against that Hunter. With a decoy, the Hunter has taken it and gone before the research step (`hunters.md` R7), so the game goes on and the upgrade is owned. A right answer cannot bring the project forward while the Hunter is active, since the Hunter is then on the scope and the analyzer is closed. Only answers given before it arrived can.
 12. **Projects still unfinished when the game ends** are lost, with what was paid for them.
 13. **The ghost signal appears again** after its project is revealed, queued, in progress or owned. Its state does not change.
@@ -586,8 +587,8 @@ Log lines:
     - with 2 turns left it leaves 1, so the project finishes in the turn after the strike, as above;
     - with 1 turn left the project finishes at once and threats go from 1 to 2, so the strike leaves 1 and the run goes on.
 15. **The ghost project cannot be used to undo a victory on purpose after the fact.** The strike that destroys the last threat leads straight into the next turn, with no moment to queue anything or to answer on the analyzer. Only a project already at 1 turn left when the strike is made has the effect of edge case 14.
-16. **Tooltips that promise more than the rules do.** "Sharper intel", "improved survey intel", "deep recon intel" and "elite suppression" match nothing in the prototype. Keep the words; add no effect.
-17. **Improved Cloaking says "offensive actions"** but applies to the Quantum Spy as well as to the two strikes. For the Stealth Probe it changes nothing, since a probe never raises detection.
+16. **Tooltips that promise more than the upgrade does.** "Sharper intel", "improved survey intel" and "deep recon intel" match no rule. "Elite suppression" names a rule that is there, but it belongs to the Quantum Spy itself: every successful spy suppresses its target, a hive mind excepted, with or without upgrades (`reconnaissance.md`). Singularity adds nothing to it: a target is suppressed or it is not. Keep the words; add no effect.
+17. **Improved Cloaking says "offensive actions"**, and those are the two strikes: it matters for them only. For the Stealth Probe and the Quantum Spy it changes nothing, since neither ever raises detection.
 18. **An empty Special Projects category.** While the ghost project is hidden the category has nothing to show. `main_screen.md` decides what the screen does.
 19. **A project queued and moved on in the same turn.** Queued with nothing in progress and followed by a right answer, it has progress 1 before the turn ends. The other way round, the answer is worth nothing to it: nothing was in progress, and nothing is kept. This holds as well on a turn that began with another project finishing. If something else is in progress, the answer counts for that, and the new project waits at the end of the queue.
 20. **A prerequisite becomes owned in the middle of a turn.** After a right answer finishes Precision, Silent can be queued at once, on the same turn and the same signal. It starts with progress 0 if nothing was waiting. The answer has been used, so its first advance is the next turn's.
@@ -654,11 +655,11 @@ revealed set and threats remaining.
 | T21 | R10 (D) | Each weapon with each row of the combinations table, with and without Logistics | The values in the table, multipliers to a tolerance of 0.0001; the other weapons at "none owned" |
 | T22 | R10 (D) | Every upgrade owned | The values in "With every upgrade owned" |
 | T23 | R10 | Run the cost-reduction sum on test data with four reductions of 0.18 | 0.55, not 0.72 |
-| T24 | R10, R12 (D) | Work out the detection increase of the Quantum Spy and the two strikes from bases 30 and 10 as in the last table of R10; then the strike's from base 10 with Precision only, without and with Cloaking | The whole numbers in the table; then 8 and 7. Two of the table's catch dropping the fraction too early. The spy's 19, for base 30 with Cloaking, is 18 if it is dropped before Cloaking is applied (21 × 0.9 = 18.9). The strike's 5, for base 10 without Cloaking, is 4 if it is dropped between the two upgrades (8 × 0.6 = 4.8). |
+| T24 | R10, R12 (D) | Work out the detection increase of the two strikes, on a target that is not suppressed, from bases 30 and 10 as in the last table of R10; then the Relativistic Strike's from base 10 with Precision only, without and with Cloaking | The whole numbers in the table; then 8 and 7. One of the table's catches dropping the fraction too early: the Relativistic Strike's 5, for base 10 without Cloaking. Done right it is 10 × 0.85 × 0.6 = 5.1, so 5. If the fraction is dropped between the two upgrades it is 8 (from 8.5), then 8 × 0.6 = 4.8, so 4. (Dropping it just before Cloaking is applied gives the same whole numbers as the table with today's values, so no case can catch that.) |
 | T25 | R10, R12 (D) | Any seed. Turn 6, detection 0, internal stability 80, resources 850. A signal that is not a civilization, powerful, trait Fragile only, distance 0. Collapse with Void owned; then in a fresh game with Improved Cloaking owned too | Effectiveness is 100 − 30 + 25 = 95, then 100 with Void, so it always succeeds, and a powerful target always gives a base of 30. Detection 30, then 27. Universe stability falls by 4 to 12. |
 | T26 | R11 (D) | Put an upgrade into each of the seven states by setting the state directly | The state id of each. Then the order: hidden and owned gives `HIDDEN`; owned and in the queue gives `OWNED`; in progress with resources 0 gives `IN_PROGRESS`; in the queue with its prerequisite not owned gives `QUEUED`; prerequisite not owned and resources 0 gives `NEEDS_PREREQUISITE`. For Strike Logistics, resources 69.9 give `CANNOT_AFFORD` and 70.0 give `AVAILABLE`. |
 | T27 | R11 | Queue Strike Precision, Strike Logistics and Spy Advanced; read all values at once and after each of three research steps. Read Strike Silent's values too. | Item in progress Precision with progress 0, 1, 2 and turns left 3, 2, 1, then Logistics with progress 0 and turns left 3; the queue without the item in progress, in order; turns left 0 for every other upgrade. Silent: price 200, prerequisite name `Precision`. Logistics: price 70, prerequisite name `Basic`. With nothing queued: no item, 0, empty. |
-| T28 | R12 (D) | Improved Cloaking owned, detection 0. A Quantum Spy that fails against the Hostile target, both fixed as in `reconnaissance.md`; in a fresh game a Relativistic Strike that misses the same target, fixed as in `weapons.md` | Detection rises by the full 20 each time |
+| T28 | R12 (D) | Improved Cloaking owned, detection 0. A Relativistic Strike that misses the Hostile target of `reconnaissance.md`; in a fresh game a Dimensional Collapse that misses a hostile, powerful civilization without traits at distance 50. Both misses fixed as in `weapons.md` | Detection rises by the full 20 each time. (A failed Quantum Spy, which was part of this test, no longer raises detection: T59.) |
 | T29 | R12 (D for the prerequisites only) | Hunter active, resources 850: build a decoy and use the teleport without the upgrades. Then finish Advanced Decoys with a research step alone and build; then the same for Emergency Teleport. | Refused, then accepted. Finishing Advanced Decoys leaves the decoys at 0; finishing Emergency Teleport leaves the Hunter active and the teleport unused. |
 | T30 | R12, R5 (D) | Advanced Decoys owned, build one, New Game, then try to build | Refused. Fails on the prototype, whose button stays. |
 | T31 | R13 | New game: read the state, try to queue; reveal; queue; start three turns | `HIDDEN`, refused; then `AVAILABLE`; accepted, resources down by 50 at once and threats still 10; owned on turn 4, threats 11 |
@@ -689,6 +690,9 @@ revealed set and threats remaining.
 | T56 | R10, R12 (D) | **No upgrade gives the probe a detection increase.** Turn 6, detection 20, internal stability 80, resources 850, a hostile and powerful civilization without traits at distance 50. Use the Stealth Probe once with a seed that hits and once with one that fails, in fresh games, each with (a) nothing owned, (b) Improved Cloaking, (c) Cloaked and Phantom, (d) every upgrade except Decode Ghost Signal | Detection exactly 20 after each of the eight uses |
 | T57 | R3, R10, R11 | Read the data of the three Stealth Probe upgrades, and the probe's detection multiplier (D) with each set of them that the prerequisites allow | None has a `detection_multiplier`. No tooltip contains the word "detection", in any case. Cloaked's and Phantom's are the texts of R3. The multiplier is 1.0 every time. |
 | T58 | R3 | Read the tooltip of `CORE_SYSTEMS` with `ADVANCED_DECOYS` from the data | Exactly `Unlocks construction of high-energy decoys. A decoy saves you when a Hunter's time runs out.`, with U+0027 as the apostrophe and an ordinary hyphen in "high-energy" |
+| T59 | R10, R12 (D) | **No upgrade gives the spy a detection increase.** The start of T56. Use the Quantum Spy once with a seed whose first draw is a hit roll of 1 to 50, a success, and once with one of 81 to 100, a failure, in fresh games, each with (a) nothing owned, (b) Improved Cloaking, (c) Advanced and Singularity, (d) every upgrade except Decode Ghost Signal | Detection exactly 20 after each of the eight uses. Its effectiveness is 50 in (a) and (b), 80 in (c) and (d). |
+| T60 | R3, R10, R11 | Read the data of the three Quantum Spy upgrades, and the spy's detection multiplier (D) with each set of them that the prerequisites allow | None has a `detection_multiplier`. No tooltip contains the word "detection", in any case. Advanced's is exactly `Enhanced quantum arrays: +10% effectiveness, sharper intel.` and Singularity's `Singularity emitters: +20% effectiveness (stacks), elite suppression.` The prices are 95, 150 and 400. The multiplier is 1.0 every time. |
+| T61 | R10, R12, edge case 16 (D) | **No upgrade changes suppression.** The start of T56, each time with (a) nothing owned, (b) Advanced and Singularity, (c) Improved Cloaking, in fresh games. First a successful Quantum Spy (hit roll 1 to 50), then a Relativistic Strike, resolved without the next turn, with a seed for a hit roll of 1 to 60, a hit; the same with 61 to 100, a miss; then the hit without a spy before it | After the spy and a hit: 20 in all three. After the spy and a miss: 40 in all three. Without a spy: 50, 50 and 47. |
 
 The Stage 2 acceptance line of `hub/roadmap.md` on a right answer, as far as it
 concerns research:
@@ -699,6 +703,14 @@ concerns research:
 | It finishes at once if that was its last turn | T44, T46, T47, T51 |
 | With no project in progress there is no research effect | T45 |
 | Nothing else changes | T43, T44, T45 |
+
+That of Stage 4b on the two upgrades of the Quantum Spy:
+
+| Acceptance | Tests |
+|---|---|
+| They keep their effectiveness bonuses | T1, T21, T22, T60 |
+| Their tooltips no longer mention detection | T1, T60 |
+| A Quantum Spy never changes detection, with or without upgrades | T59 |
 
 ## Differences from the prototype
 
@@ -716,6 +728,8 @@ concerns research:
 12. **The Stealth Probe's upgrades no longer reduce detection, and Improved Cloaking does not concern the probe** (R3, R10, R12). A probe never raises detection. In the prototype it can add 30, 10 or 8 on a success and 20 on a failure, Cloaked multiplies the rolled part by 0.75 and Phantom by 0.5, and their tooltips say so. Both keep their price, prerequisite and effectiveness, and their tooltips lose the words about detection. (`hub/decisions.md`, "Reconnaissance and the intel readout", changed by the owner on 2026-12-26.)
 13. **The tooltip of Advanced Decoys says what a decoy does now** (R3). The prototype's is `Unlocks construction of high-energy decoys that can absorb Hunter strikes.`, which describes its own rule: there a strike that hits a Hunter uses up a decoy. Here a decoy is spent when a Hunter's time runs out, and a strike spends none. The upgrade's price, prerequisite and effect are unchanged. (`hub/decisions.md`, "The oddities, settled".)
 
+14. **The Quantum Spy's upgrades no longer reduce detection, and Improved Cloaking does not concern the spy** (R3, R10, R12). A spy never raises detection. In the prototype it can add 30 or 10 on a success and 20 on a failure, Advanced multiplies the rolled part by 0.9 and Singularity by 0.8, and their tooltips say so. Both keep their price, prerequisite and effectiveness, and their tooltips lose the words about detection. "Elite suppression" stays: in the prototype it names nothing, and here every successful spy suppresses its target, with or without Singularity. (`hub/decisions.md`, "Reconnaissance and the intel readout", changed by the owner on 2026-12-26 for Stage 4b.)
+
 ## Open questions
 
 Each has a default, which is what this spec says and what gets built.
@@ -724,9 +738,10 @@ Each has a default, which is what this spec says and what gets built.
 2. **Should the ghost project be able to take back a victory?** When it finishes in the turn that follows the destruction of the last threat, threats go from 0 to 1 before the ending check, and the run is not won on that turn (edge case 14). Default: yes, as the order of the turn gives it. The alternative is to judge the victory before the research step, or to add no threat when none remain.
 3. **Should refusals other than too few resources say anything?** Default: no log line, only a reason returned.
 4. **Is the ghost project meant to be worth its price?** It costs 50 resources and only adds a threat. Default: keep it, as in the prototype.
-5. **Should the tooltips stop promising better intel and "suppression"** that the rules do not have? Default: keep the words.
+5. **Should the tooltips stop promising better intel and "elite" suppression?** Suppression is now a rule of the Quantum Spy itself (`reconnaissance.md`), but Singularity adds nothing to it, and no upgrade makes intel better (edge case 16). Default: keep the words.
 6. **Are the new tooltip words right?** The decision gives none. Default: `Price: {price} resources`, `(when owned)`, and the statuses "Owned", "Queued" and "Insufficient resources" (R11). Nothing shows them yet.
 7. **`hub/decisions.md` says the ghost project stays revealed in the prototype's next game**, while the copy in `reference/` resets it (Differences, 3). Default: build what the decision asks for. The result is the same either way.
 8. **Should a turn taken off a project be logged?** Default: no. The answer's own lines say it was right, and the turns left on the button and the status row show the rest. A project that finishes has its completion line as always.
 9. **Are Cloaked and Phantom still worth 100 and 300 resources** now that they give effectiveness only? Default: keep the prices, as Stage 2b changes no other number.
 10. **Are the new words of the Advanced Decoys tooltip right?** The decision gives none. Default: `Unlocks construction of high-energy decoys. A decoy saves you when a Hunter's time runs out.` (R3).
+11. **Are Advanced and Singularity still worth 150 and 400 resources** now that they give effectiveness only? Default: keep the prices, as Stage 4b changes no other number.
