@@ -90,27 +90,19 @@ func redraw() -> void:
 ## Content goes first: nothing in it may keep the focus or be pressed behind the manual.
 func _open_manual() -> void:
 	content.hide()
-	_block_analyzer_buttons(true)
 	field_manual.open()
 	_awaits_first_press = true
 
 
 func _on_manual_closed() -> void:
-	_block_analyzer_buttons(false)
 	content.show()
 	field_manual_button.grab_focus()
 	_awaits_first_press = true
 
 
-## For `pressed` sent by code: AnalyzerView only asks whether these two are disabled, and
-## opens or closes its panel before it tells this screen. All its other buttons end in _act.
-func _block_analyzer_buttons(blocked: bool) -> void:
-	open_analyzer.set_block_signals(blocked)
-	close_analyzer.set_block_signals(blocked)
-
-
 func _act(action: Callable) -> void:
-	# The views only ask whether their buttons are disabled, not whether the manual is open.
+	# For `pressed` sent by code behind the open manual: ActionView and ResearchView only ask
+	# whether their buttons are disabled, not whether they are visible.
 	if not content.visible:
 		return
 	action.call()
