@@ -11,6 +11,9 @@ const _FAILURE_CHOICE_NODES := {
 	Ids.WAIT_IT_OUT: "WaitItOut",
 }
 
+## As the scene gives the detail labels of the actions.
+const _DETAIL_FONT_SIZE := 12
+
 var _screen: MainScreen
 var _on_failure_choice: Callable
 var _on_anomaly_choice: Callable
@@ -99,6 +102,8 @@ func _add_choice(node_name: String, label: String, detail: String, enabled: bool
 
 	var detail_label := Label.new()
 	detail_label.name = node_name + "Detail"
+	detail_label.theme_type_variation = &"DetailLabel"
+	detail_label.add_theme_font_size_override(&"font_size", _DETAIL_FONT_SIZE)
 	detail_label.text = detail
 	detail_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(detail_label)

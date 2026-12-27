@@ -1,13 +1,13 @@
 extends RefCounted
 ## Each method starting with "test_" returns "" to pass, or a message to fail.
 ## Names and texts are literals copied from hub/specs/. Only T39,
-## scope.md T20 and the tests of Content add the scene to the scene tree. In the other tests _ready does not run and nothing is laid out.
+## scope.md T20, the sizes and the tests of Content add the scene to the scene tree. In the other tests _ready does not run and nothing is laid out.
 
 const SCENE := "res://scenes/main_screen.tscn"
 
 ## Each named node, by the path of named regions above it.
 const REGIONS := {
-	"": ["Content", "GameOver"],
+	"": ["Background", "Content", "GameOver"],
 	"Content": ["Header", "Meters", "Centre", "Bottom"],
 	"Header": [
 		"TurnLabel", "ResourcesLabel", "ThreatsLabel", "ArchiveLabel", "FieldManualButton",
@@ -362,10 +362,11 @@ func test_hidden_at_start() -> String:
 		return "")
 
 
+## In the tree, because the box of GameOverPanel comes from the theme.
 func test_sizes_and_overlay() -> String:
-	return _with_screen(func(screen: Control) -> String:
-		if screen.theme == null or screen.theme.default_font_size != 14:
-			return "the font size is not 14"
+	return await _in_the_tree(func(screen: Control) -> String:
+		if not is_same(screen.theme, ConsoleTheme.shared()) or screen.theme.default_font_size != 14:
+			return "the screen does not have the shared theme with font size 14"
 		for small in ["CloseAnalyzer", "Answers"]:
 			var theme: Theme = _find(screen, small).theme
 			if theme == null or theme.default_font_size != 12:
@@ -392,9 +393,18 @@ func test_sizes_and_overlay() -> String:
 		for label in ["GameOverTitle", "GameOverText"]:
 			if _find(screen, label).custom_minimum_size.x < 500.0:
 				return "%s has no fixed least width" % label
-		var style := panel.get("theme_override_styles/panel") as StyleBoxFlat
+		if panel.has_theme_stylebox_override("panel") or panel.theme_type_variation != &"":
+			return "GameOverPanel is not a plain PanelContainer"
+		var style := panel.get_theme_stylebox("panel") as StyleBoxFlat
 		if style == null or style.bg_color.a != 1.0:
 			return "GameOverPanel is not opaque"
+		var margin := panel.get_child(0) as MarginContainer
+		if margin == null or not margin.is_ancestor_of(_find(screen, "GameOverTitle")):
+			return "the content of GameOverPanel is not in a MarginContainer"
+		var margins := ["left", "top", "right", "bottom"].map(
+				func(side): return margin.get_theme_constant("margin_" + side))
+		if margins != [20, 16, 20, 16]:
+			return "the margins in GameOverPanel are %s" % [margins]
 		if panel.custom_minimum_size.x > 560.0:
 			return "GameOverPanel is more than 560 wide"
 		return "")
@@ -442,7 +452,7 @@ func test_content_holds_every_region() -> String:
 	return await _in_the_tree(func(screen: Control) -> String:
 		var content: Control = screen.get_node("Content")
 		var children := screen.get_children().map(func(n): return String(n.name))
-		if children != ["Content", "GameOver"]:
+		if children != ["Background", "Content", "GameOver"]:
 			return "the children of MainScreen are %s" % [children]
 		for wanted in ["Header", "Meters", "Centre", "Bottom"]:
 			if not content.is_ancestor_of(_find(screen, wanted)):
@@ -455,7 +465,7 @@ func test_content_holds_every_region() -> String:
 		return "")
 
 
-## While GameOver is hidden, as it is whenever the manual can be opened.
+## But Background. While GameOver is hidden, as it is whenever the manual can be opened.
 func test_hidden_content_leaves_nothing_visible() -> String:
 	return await _in_the_tree(func(screen: Control) -> String:
 		var shown := func() -> Array: return screen.find_children("*", "Control", true, false).filter(
@@ -465,7 +475,7 @@ func test_hidden_content_leaves_nothing_visible() -> String:
 		if _find(screen, "GameOver").visible:
 			return "GameOver is not hidden"
 		screen.get_node("Content").hide()
-		return "" if shown.call().is_empty() else "still visible: %s" % [shown.call()])
+		return "" if shown.call() == [_find(screen, "Background")] else "visible: %s" % [shown.call()])
 
 
 ## Runs the check on the scene in the scene tree, two frames after it was added.
@@ -511,6 +521,10 @@ func _check_neutral(screen: Control) -> String:
 		var bar: ProgressBar = _find(screen, meter + "/Bar")
 		if bar.value != 0.0:
 			return "the bar of %s stands at %s" % [meter, bar.value]
+	if _find(screen, "DetectionMeter/Bar").theme_type_variation != &"CalmBar":
+		return "the bar of DetectionMeter is not a CalmBar"
+	if not is_same(screen.theme, ConsoleTheme.shared()) or not _find(screen, "Background").is_visible_in_tree():
+		return "the shared theme or Background is missing"
 	# So there are no upgrade buttons and no choice buttons.
 	if _button_names(screen) != BUTTONS:
 		return "buttons: %s, expected %s" % [_button_names(screen), BUTTONS]

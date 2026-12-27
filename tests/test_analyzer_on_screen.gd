@@ -1,6 +1,6 @@
 extends RefCounted
 ## Tests of scripts/ui/analyzer_view.gd, and of the analyzer and the scope on the screen
-## that is played: T11 and T43 to T58 of hub/specs/main_screen.md, whose numbers these are.
+## that is played: T11, T43 to T58 and T73 of hub/specs/main_screen.md, whose numbers these are.
 ## T57 is in test_sources.gd. T59 to T61, a Hunter and the player's decoys, are here too,
 ## as they check the scope in the same way. Buttons are pressed as a player could, unless a test emits
 ## `pressed` itself. Names and texts are written out here on purpose.
@@ -32,6 +32,9 @@ const MISMATCH := "Turn 1: Decipher mismatch — spectrogram does not fit that c
 const EXHAUSTED := "Turn 1: Analyzer exhausted on this signature."
 const DETECTED := "Turn 1: DISASTER! A powerful civilization has detected you!"
 const VERIFIED_HEADING := "── DECIPHERED INTELLIGENCE ──"
+const PROBE_HEADING := "── STEALTH PROBE INTEL ──"
+const SPY_HEADING := "── QUANTUM SPY INTEL ──"
+const SUPPRESSION := "Tech suppression: target suppressed — strikes on this signal add no detection"
 
 const LOGISTICS := [&"RELATIVISTIC_STRIKE", &"LOGISTICS"]
 const PRECISION := [&"RELATIVISTIC_STRIKE", &"PRECISION"]
@@ -138,7 +141,38 @@ func _check_answers_alike(f: Fixture) -> String:
 	return "the answers have a tooltip" if looks[0][8] != "" else ""
 
 
-# --- T11: scrolling, by presses ---
+# --- T11 and T73: scrolling, by presses ---
+
+## "" if every line from the heading to the end of the block's last paragraph is whole
+## inside the readout. The block has this many paragraphs, the heading included.
+func _block_problem(readout: RichTextLabel, heading: String, paragraphs: int) -> String:
+	var text := readout.get_parsed_text()
+	if text.count(heading) != 1:
+		return "'%s' is there %d times" % [heading, text.count(heading)]
+	var first := text.substr(0, text.find(heading)).count("\n")
+	var after := first + paragraphs
+	var top := readout.get_paragraph_offset(first)
+	var bottom := readout.get_paragraph_offset(after) if after < readout.get_paragraph_count() \
+			else float(readout.get_content_height())
+	var bar := readout.get_v_scroll_bar()
+	if top < bar.value or bottom > bar.value + bar.page:
+		return "'%s' is at %s to %s, but %s to %s is seen" % [
+				heading, top, bottom, bar.value, bar.value + bar.page]
+	return ""
+
+
+## "" if the spy's block is whole inside the readout and ends the text, with its last
+## paragraph, about the suppression, on the last two lines.
+func _spy_block_problem(readout: RichTextLabel) -> String:
+	var text := readout.get_parsed_text()
+	if not text.ends_with("\n" + SUPPRESSION):
+		return "the readout does not end with the suppression line"
+	var start := readout.get_character_line(text.length() - SUPPRESSION.length())
+	var end := readout.get_character_line(text.length() - 1)
+	if end - start != 1 or end != readout.get_line_count() - 1:
+		return "the suppression line is on lines %d to %d of %d" % [start, end, readout.get_line_count()]
+	return _block_problem(readout, SPY_HEADING, 4)
+
 
 func test_t11_scrolling_by_presses() -> String:
 	var probe := ["StealthProbe", PROBE_HITS]
@@ -166,6 +200,10 @@ func test_t11_scrolling_by_presses() -> String:
 					found = SignalTests.verified_block_problem(readout)
 				elif found == "" and bar.value + bar.page < bar.max_value:
 					found = "the readout is not at its end"
+				if found == "" and step[0] == "StealthProbe":
+					found = _block_problem(readout, PROBE_HEADING, 3)
+				elif found == "" and step[0] == "QuantumSpy":
+					found = _spy_block_problem(readout)
 				if found != "":
 					return "after %s %s" % [step[0], found]
 			f.screen.generator.seed = _seed_for_next(f, "ordinary signal")
@@ -176,6 +214,43 @@ func test_t11_scrolling_by_presses() -> String:
 			return "on the new turn it is at %s" % bar.value if found == "" and bar.value != 0 else found)
 		if problem != "":
 			return "%s first: %s" % [order[0][0], problem]
+	return ""
+
+
+## With the two longest traits, so that the spy's block is as large as it can be.
+func test_t73_both_intel_blocks() -> String:
+	# Hits in spite of the first trait, which makes both weapons less effective.
+	var hit := [{"randi": [1, 100], "in": [1, 10]}]
+	for order: Array in [["StealthProbe", "QuantumSpy"], ["QuantumSpy", "StealthProbe"]]:
+		var problem := await _on_plain(func(f: Fixture) -> String:
+			Research.reveal_ghost_project(f.state)
+			f.state.current_signal.traits.assign([&"TECHNOLOGICALLY_ADVANCED", &"NATURALLY_STEALTHY"])
+			f.screen.redraw()
+			await _frames()
+			for wanted: String in order:
+				f.screen.generator.seed = Helpers.seed_for(hit)
+				var found := f.press(wanted)
+				await _frames()
+				if found != "":
+					return found
+			for weapon: StringName in [&"STEALTH_PROBE", &"QUANTUM_SPY"]:
+				if f.state.recon_states[weapon] != &"SUCCEEDED":
+					return "%s did not succeed" % weapon
+			var readout := f.screen.readout
+			var bar := readout.get_v_scroll_bar()
+			if bar.value <= 0 or bar.value + bar.page < bar.max_value:
+				return "the readout is at %s, not at its end" % bar.value
+			var text := readout.get_parsed_text()
+			if not text.contains("\nObserved traits: Technologically Advanced, Naturally Stealthy\n"):
+				return "the traits are not in the readout: %s" % text
+			# The probe's block has two lines once the spy has succeeded.
+			var probe := text.find("\n\n" + PROBE_HEADING + "\n")
+			var between := text.substr(probe, text.find("\n\n" + SPY_HEADING + "\n") - probe)
+			if probe == -1 or between.count("\n") != 3:
+				return "the probe's block is not right above the spy's: %s" % text
+			return _spy_block_problem(readout))
+		if problem != "":
+			return "%s first: %s" % [order[0], problem]
 	return ""
 
 
