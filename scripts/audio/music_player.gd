@@ -6,7 +6,9 @@ extends Node
 
 const TRACK_LIST_PATH := "res://audio/music/tracks.json"
 const SETTINGS_PATH := "user://settings.cfg"
-## How long a player that is playing holds up its leaving the tree. The audio thread
+## How long after the stop of a playing or paused track the player may leave the tree.
+## Leaving stops such a track and waits this long; if it was stopped shortly before,
+## leaving waits for the rest of this time. Otherwise there is no wait. The audio thread
 ## lets go of a stopped track only when it mixes next. If the engine shuts down before
 ## that, Godot reports the track as leaked. The Dummy audio driver was measured to mix
 ## every 92 to 94 ms, and shorter waits did leak with it.
@@ -26,13 +28,15 @@ var _position := -1
 var _current_track := ""
 var _start_number := 0
 var _logged_paths := {}
+## When a playing or paused track was last stopped, in Time.get_ticks_msec().
+var _stopped_at_msec := -RELEASE_WAIT_MSEC
 
 
 func _init() -> void:
 	_output.name = "Output"
 	_output.bus = &"Master"
 	_output.finished.connect(func() -> void: track_ended(start_number()))
-	# Not _exit_tree: Output leaves before its parent, and no longer counts as playing then.
+	# Not _exit_tree: Output leaves before its parent, and its track must be stopped by then.
 	_output.tree_exiting.connect(_release_output)
 	add_child(_output)
 
@@ -134,6 +138,9 @@ func _fall_silent() -> void:
 ## The default output_step, and the only place that plays or stops anything.
 func _play_on_output(stream: AudioStream) -> void:
 	if stream == null:
+		# True for a paused track too, unlike playing.
+		if _output.has_stream_playback():
+			_stopped_at_msec = Time.get_ticks_msec()
 		_output.stop()
 		return
 	_output.stream = stream
@@ -142,10 +149,11 @@ func _play_on_output(stream: AudioStream) -> void:
 
 ## Not through output_step: the music is not falling silent, its output is going away.
 func _release_output() -> void:
-	if not _output.playing:
-		return
-	_play_on_output(null)
-	OS.delay_msec(RELEASE_WAIT_MSEC)
+	if _output.has_stream_playback():
+		_play_on_output(null)
+	var wait_msec := _stopped_at_msec + RELEASE_WAIT_MSEC - Time.get_ticks_msec()
+	if wait_msec > 0:
+		OS.delay_msec(wait_msec)
 
 
 ## At 0 this is -INF, which is exactly silent.

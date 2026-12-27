@@ -1,8 +1,14 @@
 extends "res://tests/test_music_support.gd"
 ## Which track plays, what follows it, and what happens when one cannot be read.
 ## T-numbers and R-numbers are those of hub/specs/music.md. Nothing is heard: the
-## players record, except in T21 and in the test of a sounding player that leaves the
+## players record, except in T21 and in the tests of sounding players that leave the
 ## tree, which play silence at volume 0.
+
+## The least a wait of RELEASE_WAIT_MSEC can measure: 1 ms is lost to rounding.
+const FULL_WAIT_MSEC := MusicPlayer.RELEASE_WAIT_MSEC - 1
+## Leaving without a wait takes less than this, in the fastest of three tries: a busy
+## machine may hold up any of them. Well below a full wait, which can measure 99 ms.
+const NO_WAIT_MSEC := MusicPlayer.RELEASE_WAIT_MSEC - 50
 
 
 func test_t5_the_real_tracks() -> String:
@@ -258,6 +264,107 @@ func test_a_player_that_sounds_is_stopped_when_it_leaves_the_tree() -> String:
 		if player.current_track() != "a.tres" or player.start_number() != 1:
 			return "the track is '%s', number %d" % [player.current_track(), player.start_number()]
 		return ""
+	)
+
+
+# R5
+func test_a_paused_player_is_stopped_when_it_leaves_the_tree() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		var player := new_sounding_player()
+		player.play_gameplay()
+		var output := output_of(player)
+		output.stream_paused = true
+		if output.playing or not output.stream_paused or not output.has_stream_playback():
+			return "it does not hold a paused track"
+		leave_tree(player)
+		if output.playing or output.has_stream_playback():
+			return "it still holds its track after it has left the tree"
+		if player.current_track() != "a.tres" or player.start_number() != 1:
+			return "the track is '%s', number %d" % [player.current_track(), player.start_number()]
+		return ""
+	)
+
+
+# R5
+func test_leaving_the_tree_waits_until_the_track_is_let_go() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		for case in ["playing", "paused", "just stopped"]:
+			var player := new_sounding_player()
+			player.play_title()
+			if not output_of(player).playing:
+				return "%s: it does not play" % case
+			if case == "paused":
+				output_of(player).stream_paused = true
+			var start := Time.get_ticks_msec()
+			if case == "just stopped":
+				player.output_step.call(null)
+			leave_tree(player)
+			var msec := Time.get_ticks_msec() - start
+			if msec < FULL_WAIT_MSEC:
+				return "%s: it has left after %d ms" % [case, msec]
+		return ""
+	)
+
+
+# R5
+func test_leaving_the_tree_waits_only_for_the_rest_of_the_time() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		var times: Array[int] = []
+		for i in 3:
+			var player := new_sounding_player()
+			player.play_title()
+			var start := Time.get_ticks_msec()
+			player.output_step.call(null)
+			OS.delay_msec(50)
+			times.append(leave_tree(player))
+			var msec := Time.get_ticks_msec() - start
+			if msec < FULL_WAIT_MSEC:
+				return "it has left %d ms after the stop" % msec
+		return "" if times.min() < FULL_WAIT_MSEC else "leaving took %s ms" % [times]
+	)
+
+
+# R5
+func test_leaving_the_tree_does_not_wait_without_a_track() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		for case in ["never started", "told to stop", "paused without a track", "replaced"]:
+			var times: Array[int] = []
+			# Each has left before the next begins: a wait after a stop would run out for all at once.
+			for i in 3:
+				var player := new_player() if case == "replaced" else new_sounding_player()
+				match case:
+					"told to stop":
+						player.output_step.call(null)
+					"paused without a track":
+						output_of(player).stream_paused = true
+					"replaced":
+						player.play_title()
+				times.append(leave_tree(player))
+			if times.min() >= NO_WAIT_MSEC:
+				return "%s: leaving took %s ms" % [case, times]
+		return ""
+	)
+
+
+# R5
+func test_leaving_the_tree_does_not_wait_long_after_the_stop() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		var players: Array[MusicPlayer] = []
+		for i in 3:
+			var player := new_sounding_player()
+			player.play_title()
+			if not output_of(player).playing:
+				return "it does not play"
+			player.output_step.call(null)
+			players.append(player)
+		OS.delay_msec(MusicPlayer.RELEASE_WAIT_MSEC + 10)
+		var times := players.map(leave_tree)
+		return "" if times.min() < NO_WAIT_MSEC else "leaving took %s ms" % [times]
 	)
 
 
