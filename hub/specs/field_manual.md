@@ -1,12 +1,13 @@
 # The field manual
 
-A page of text and small live scopes that teaches the player to read the scope
-and to use the frequency analyzer. It opens from the title screen and during a
+A page of text and small live scopes that teaches the player to read the scope,
+to use the frequency analyzer, and what becomes of a civilization left alone. It opens from the title screen and during a
 run, and never affects a run.
 
 Written from `hub/decisions.md` ("The title screen, the field manual and
 music", "The scope and the frequency analyzer", "Reconnaissance and the intel
-readout", "The console look") and Stages 4 and 5 of `hub/roadmap.md`. What it says of the Quantum Spy
+readout", "The console look", "Worlds that remember") and Stages 4, 5 and 6 of
+`hub/roadmap.md`. What it says of the Quantum Spy
 follows the owner's change of 2026-12-26 for Stage 4b. The prototype has no
 manual.
 
@@ -14,6 +15,7 @@ Owned by other specs, and only referred to here:
 
 - `scope.md`: the shapes, the themes, how a scope moves, `trace_only`, and `ScopeTrace.example_signal`.
 - `analyzer.md`, `reconnaissance.md`, `weapons.md`, `signals.md`, `hunters.md`, `anomalies.md`: the rules the manual describes. "What each statement rests on" names the rule for every sentence. If one of those rules changes, the sentence here changes with it.
+- `known_worlds.md`: the rules of known worlds, which the manual describes in R7a. That spec is named here without rule numbers.
 - `title_screen.md`, `main_screen.md`: the two Field Manual buttons, and hiding and showing the screen behind the manual.
 - `music.md`: the music, which the manual does not touch.
 - `console_theme.md`: the palette, the fonts, the shared theme, and what each type and type variation looks like.
@@ -26,11 +28,16 @@ a **Close** button at the top. Below, on one page that scrolls:
 1. the six trace shapes, each moving, with a name and what it suggests;
 2. the four colors of the Doppler shift and their meanings;
 3. how the frequency analyzer works;
-4. what the analyzer, the Stealth Probe and the Quantum Spy each reveal, and what a Quantum Spy does to its target.
+4. what the analyzer, the Stealth Probe and the Quantum Spy each reveal, and what a Quantum Spy does to its target;
+5. known worlds: what becomes of a civilization that is left alone.
 
 At 1280×720 all six shapes are in view together when the manual opens. The rest
 is reached with the mouse wheel, the scroll bar or the keyboard. Close brings
 back the screen the manual was opened from, as it was.
+
+The section on known worlds explains the rule. It is the same in every run and on
+the title screen: it does not show which worlds the player has left alone. The
+`Known Worlds` panel of the play screen does that.
 
 ## Rules
 
@@ -46,11 +53,12 @@ back the screen the manual was opened from, as it was.
 | `open()` | R2 |
 | `close()` | R2 |
 | signal `closed`, without arguments | sent once for each closing |
-| `static func templates() -> Dictionary` | every text of R4 to R7 that is typed in the manual, with its placeholders unfilled, under the keys of those tables |
-| `static func numbers() -> Dictionary` | the four numbers of R3, by the name of their constant |
+| `static func templates() -> Dictionary` | every text of R4 to R7a that is typed in the manual, with its placeholders unfilled, under the keys of those tables |
+| `static func numbers() -> Dictionary` | the eight numbers of R3 as they are shown, by the name of their constant |
+| `static func percent(share: float) -> int` | a share as a whole percentage, rounded (R3) |
 | `static func fill(template: String, values: Dictionary) -> String` | the text with each `{NAME}` replaced by `values["NAME"]` |
 
-- **It knows nothing of the run.** It is given no game, no state and no generator, and asks for none. Of `scripts/sim/` it reads only constants: `Balance`, `Ids` and `Analyzer.ANSWER_LABELS`.
+- **It knows nothing of the run.** It is given no game, no state and no generator, and asks for none. It does not read the list of known worlds and does not use the class `KnownWorlds`. Of `scripts/sim/` it reads only constants: `Balance`, `Ids` and `Analyzer.ANSWER_LABELS`.
 - It calls no action, starts no turn, writes no log line, makes no random draw of any kind, and does not touch the music.
 - `field_manual.gd` does not contain the word `signal_type`. The existing check in `tests/test_sources.gd` (`main_screen.md` T57) allows it in the two scope files only. Passing an id to `example_signal` does not need it.
 
@@ -61,7 +69,7 @@ the scene file. The manual is open exactly while its own `visible` is true.
 
 **`open()`,** when closed, in this order:
 
-1. The first time only: fill `Page` with everything in R4 to R7, and give each scope its signal.
+1. The first time only: fill `Page` with everything in R4 to R7a, and give each scope its signal.
 2. Show the manual.
 3. Scroll to the top.
 4. Give `Close` the focus.
@@ -82,17 +90,23 @@ instance each, and neither instance knows of the other.
 
 ### R3. Numbers in the text
 
-| Placeholder | Constant in `scripts/sim/balance.gd` | Today |
-|---|---|---|
-| `{DECIPHER_ATTEMPTS_PER_SIGNAL}` | `DECIPHER_ATTEMPTS_PER_SIGNAL` | 2 |
-| `{DECIPHER_FAIL_DETECTION}` | `DECIPHER_FAIL_DETECTION` | 10 |
-| `{MAX_DETECTION_LEVEL}` | `MAX_DETECTION_LEVEL` | 100 |
-| `{QUANTUM_SPY_BASE_COST}` | `QUANTUM_SPY_BASE_COST` | 51 |
+| Placeholder | Constant in `scripts/sim/balance.gd` | Its value today | Shown as | Shown today |
+|---|---|---|---|---|
+| `{DECIPHER_ATTEMPTS_PER_SIGNAL}` | `DECIPHER_ATTEMPTS_PER_SIGNAL` | 2 | it is | 2 |
+| `{DECIPHER_FAIL_DETECTION}` | `DECIPHER_FAIL_DETECTION` | 10 | it is | 10 |
+| `{MAX_DETECTION_LEVEL}` | `MAX_DETECTION_LEVEL` | 100 | it is | 100 |
+| `{QUANTUM_SPY_BASE_COST}` | `QUANTUM_SPY_BASE_COST` | 51 | it is | 51 |
+| `{KNOWN_WORLD_GROWTH_CHANCE}` | `KNOWN_WORLD_GROWTH_CHANCE` | 0.10 | `percent(value)` | 10 |
+| `{KNOWN_WORLD_RETURN_CHANCE}` | `KNOWN_WORLD_RETURN_CHANCE` | 0.20 | `percent(value)` | 20 |
+| `{KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER}` | `KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER` | 1.25 | `percent(value - 1.0)`, what it adds to the cost | 25 |
+| `{KNOWN_WORLD_SHOUT_DETECTION}` | `KNOWN_WORLD_SHOUT_DETECTION` | 1 | it is | 1 |
 
-- These four are the only numbers the player sees in the manual. They are whole and shown without decimals.
-- `numbers()` reads them from `Balance`. No text in the script or the scene contains a digit or a number written as a word. The sizes of R8 are layout, not text, and are typed in the usual way.
+- These eight are the only numbers the player sees in the manual. All are whole and shown without decimals. Five are the constant as it is; two chances and a multiplier are shown as a percentage.
+- **`percent(share)` is `roundi(share * 100.0)`.** It rounds to the nearest whole number, and a half away from zero. Cutting off instead is wrong: 0.29 × 100 and (1.15 − 1.0) × 100 come out just below 29 and 15 as floats, and would show as 28 and 14.
+- **`numbers()` returns the shown values,** all of type `int`: 10 for `KNOWN_WORLD_GROWTH_CHANCE`, not 0.1. It works them out from `Balance`. The `%` sign stands in the text, after the placeholder.
+- No text in the script or the scene contains a digit or a number written as a word. The sizes of R8 are layout, not text, and are typed in the usual way, as are the 100.0 and the 1.0 of the conversion.
 - The sentences are worded so that they stay correct English for any value. The one exception is the spy's cost, which would read wrongly at 1 ("1 resources"); a base cost of 1 is not to be expected.
-- **The order of building does not matter.** "Today" is the value the owner has decided. `QUANTUM_SPY_BASE_COST` stays 102 in `balance.gd` until the rules of Stage 4b are built, and until then the manual shows 102. It shows 51 from then on, with no change to the manual or its tests, because both take the number from the constant (T4, T5).
+- **The order of building.** The four `KNOWN_WORLD_…` constants come into `balance.gd` with the rules of Stage 6 (`known_worlds.md`). Until then a script that reads them does not load. So the manual's entry is built after those rules. The roadmap puts it last, after the screen.
 
 ### R4. The shapes
 
@@ -172,13 +186,39 @@ Under them:
 - The names of the probe and the spy are read from `Ids.WEAPON_LABELS`. `Frequency Analyzer` is typed, and `templates()` has it under `SourceAnalyzerName`.
 - The base cost is what `balance.gd` holds, before distance and before the Logistics upgrade. It is not what a spy costs on a given signal: the button on the play screen tells that.
 
-**All texts.** With the title `Field Manual` and the button `Close`, R4 to R7 are
-every word of the manual. There are no tooltips. `templates()` has 28 entries:
-the 14 "key and node" texts, the six lines, the four meanings, the three
-"reveals" texts and `SourceAnalyzerName`. A key that is not itself a text's node
-goes to the node inside it (R8): a shape's to `ShapeLine`, a phase's to
-`PhaseMeaning`, a source's to `SourceReveals`, and `SourceAnalyzerName` to the
-`SourceName` of `SourceAnalyzer`. `Field Manual` and `Close` stand in the scene.
+### R7a. Known worlds
+
+The last section of the page. (It has a letter so that R8 to R10 keep their
+numbers.) A heading and five texts, in this order:
+
+| Key and node | Text | Today, if it has a number |
+|---|---|---|
+| `WorldsHeading` | `Known worlds` |  |
+| `WorldsListed` | `A civilization you leave alone goes on the list of known worlds. That happens when you take no action, when you wait it out after a failed strike, and when an emergency collapse misses. Natural sources, Hunters and anomalies never go on the list.` |  |
+| `WorldsThreats` | `Only a threat develops and returns to the scope. A harmless world stays quiet for the rest of the run. While a world is quiet, the list does not say which kind it is.` |  |
+| `WorldsChances` | `A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of {KNOWN_WORLD_GROWTH_CHANCE}%, until it is advanced. On a turn that would bring an ordinary signal, the chance that a threat from the list returns instead is {KNOWN_WORLD_RETURN_CHANCE}%.` | `A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 10%, until it is advanced. On a turn that would bring an ordinary signal, the chance that a threat from the list returns instead is 20%.` |
+| `WorldsStages` | `An emerging world costs no more to strike than a new signal. From developing on, every strike costs {KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER}% more. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds {KNOWN_WORLD_SHOUT_DETECTION} to detection every turn, whether it is on the scope or not.` | `An emerging world costs no more to strike than a new signal. From developing on, every strike costs 25% more. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 1 to detection every turn, whether it is on the scope or not.` |
+| `WorldsReturn` | `A return is another chance to deal with a threat, at a price that rises as the world develops. A world that comes back is always a threat. If you take no action again, no new threat is added, but the world stays on the list. A world you destroy never returns.` |  |
+
+- **The words of the stages,** emerging, developing and advanced, are typed here. They are those of `known_worlds.md`, which the readout and the panel show too (T24).
+- "Every strike" is a Relativistic Strike, a Dimensional Collapse and an emergency collapse. The Stealth Probe and the Quantum Spy keep their price.
+- "As a rule" is there because a strike with enough upgrades hits even a powerful target every time, and because a hit on a suppressed target adds no detection (R7).
+- `WorldsThreats` says that *the list* does not tell the two kinds apart. The player may know from elsewhere, such as an earlier probe.
+- `WorldsReturn` speaks of taking no action only. Waiting after a failed strike can add a threat, on a returning world too.
+- The section does not explain the line in the log about broadcasting worlds, but `WorldsStages` gives its cause.
+
+**All texts.** With the title `Field Manual` and the button `Close`, R4 to R7a are
+every word of the manual. There are no tooltips. `templates()` has 34 entries:
+
+| Entries | Number | Go to |
+|---|---|---|
+| the "key and node" texts of R4 (2), R5 (2), R6 (7), R7 (3) and R7a (6) | 20 | the node with the name of the key |
+| the lines of the shapes | 6 | `ShapeLine` inside the node of the key (R8) |
+| the meanings of the phases | 4 | `PhaseMeaning` inside it |
+| what each source reveals | 3 | `SourceReveals` inside it |
+| `SourceAnalyzerName` | 1 | `SourceName` inside `SourceAnalyzer` |
+
+`Field Manual` and `Close` stand in the scene.
 
 ### R8. Layout
 
@@ -199,7 +239,8 @@ FieldManual                   fills the window; hidden until opened; has the sha
                ├─ AnalyzerHeading, AnalyzerUse, AnalyzerAttempts, AnalyzerWrong, AnalyzerRight, AnalyzerNoise, AnalyzerClosed
                ├─ SourcesHeading, SourcesIntro
                ├─ SourceAnalyzer, SourceProbe, SourceSpy     each a row: SourceName, SourceReveals; 16 between
-               └─ SourcesNote
+               ├─ SourcesNote
+               └─ WorldsHeading, WorldsListed, WorldsThreats, WorldsChances, WorldsStages, WorldsReturn
 ```
 
 `PhaseSample` is a `ColorRect` in the wash color and holds the label
@@ -213,7 +254,7 @@ spacing may be added.
 | Part | Size |
 |---|---|
 | `ManualTitle` | font size 20 |
-| The four headings | font size 18 |
+| The five headings | font size 18 |
 | `ShapeName`, `SourceName` | font size 16 |
 | All other text | font size 14 |
 | `Close` | at least 96×32 |
@@ -236,8 +277,8 @@ shared theme's default. Each node takes this from it:
 | Node | Type | Variation |
 |---|---|---|
 | `Background` | `Panel` | `ScreenBackground` |
-| `ManualTitle`, the four headings, `ShapeName`, `SourceName` | `Label` | none: the default font, in Text |
-| `ShapesIntro`, `ShapeLine`, `PhasesIntro`, `PhaseMeaning`, `SourcesIntro`, `SourceReveals`, `SourcesNote`, and the six `Analyzer…` texts under the heading | `Label` | none: the same |
+| `ManualTitle`, the five headings, `ShapeName`, `SourceName` | `Label` | none: the default font, in Text |
+| `ShapesIntro`, `ShapeLine`, `PhasesIntro`, `PhaseMeaning`, `SourcesIntro`, `SourceReveals`, `SourcesNote`, the six `Analyzer…` texts and the five `Worlds…` texts under their headings | `Label` | none: the same |
 | `PhaseLabel` | `Label` | none: the default font. Its color is the scope's (R5), set on the node |
 | `Close` | `Button` | none: an ordinary button |
 | The bar of `Scroll` | `VScrollBar` | none |
@@ -247,20 +288,23 @@ shared theme's default. Each node takes this from it:
 - The font sizes above are set on the nodes. The scene holds no color. The only colors the script sets are the two it reads from `ScopeTrace.theme`.
 
 **Measured** in Godot 4.8 with the shared theme, the looks above and the texts of R4
-to R7. `ManualLayout` needs 980×72.
+to R7a, in a trial that is not part of the repository. `ManualLayout` needs 980×72.
 
 | Window | `Scroll` | `ShapeScope` | Both rows of shapes end at y | Height of `Page` | It scrolls by |
 |---|---|---|---|---|---|
-| 1280×720 | 1248×648, from y 56 | 400×150 | 342 and 601 | 1252 | 604 |
-| 1920×1080 | 1888×1008 | 614×150 | 319 and 555 | 1129 | 121 |
-| 2560×1440 | 2528×1368 | 827×150 | 319 and 555 | 1106 | nothing |
+| 1280×720 | 1248×648, from y 56 | 400×150 | 342 and 601 | 1518 | 870 |
+| 1920×1080 | 1888×1008 | 614×150 | 319 and 555 | 1326 | 318 |
+| 2560×1440 | 2528×1368 | 827×150 | 319 and 555 | 1280 | nothing |
 
-The theme changes none of these: the same measurement without it gives the same
-figures. The height at 1280×720 was given as 1209 before Stage 4b lengthened two
-texts of R7. Side margins of a button from 3 to 12 were tried and change nothing, and
-neither do upper and lower margins up to 6. With 8, `Close` is 36 high and all below it
-moves down by 4; the shapes then end at y 605, and `Scroll` at 704, so all six are
-still in view.
+At 1280×720 `Scroll` ends at y 704, so all six shapes are in view when the manual
+opens. The section on known worlds is below them and moves nothing above it. Without
+it the page is 1252, 1129 and 1106 high.
+
+The theme changes none of the figures above the new section: the same measurement
+without the theme gave the same before Stage 6. Side margins of a button from 3 to 12
+were tried then and change nothing, and neither do upper and lower margins up to 6.
+With 8, `Close` is 36 high and all below it moves down by 4; the shapes then end at
+y 605, and all six are still in view.
 
 These figures are orientation. A test checks what the rules above say, not the
 pixels.
@@ -289,7 +333,8 @@ pixels.
 
 ## Numbers
 
-No number of the rules is new. The four that are shown are in R3. The sizes of
+This spec adds no number to the rules. The eight that are shown are in R3; the four
+of known worlds are new in Stage 6 and belong to `known_worlds.md`. The sizes of
 R8 and the 40 pixels of R10 belong to the layout and stand beside the code that
 uses them, not in `balance.gd`.
 
@@ -320,6 +365,26 @@ uses them, not in `balance.gd`.
 | Neither ever raises detection | `reconnaissance.md` R2, R5; `weapons.md` R6 |
 | The base cost of the spy, and that the cost rises with distance | `weapons.md` R4 (cost) and its "Numbers" |
 | What is learned stays until the next signal | `reconnaissance.md` R11; `analyzer.md` R8 |
+| **`WorldsListed`** | |
+| A civilization goes on the list after no action, after waiting out a failed strike, and after an emergency collapse that misses | `known_worlds.md`, when a world is added |
+| Natural sources, Hunters and anomalies never go on it | `known_worlds.md`, when a world is added |
+| **`WorldsThreats`** | |
+| Only a threat develops and returns; a harmless world stays quiet for the rest of the run | `known_worlds.md`, growth and returning; `hub/decisions.md`, "Worlds that remember" |
+| The list does not say which kind a quiet world is | `known_worlds.md`, what the interface gets; `main_screen.md`, the panel |
+| **`WorldsChances`** | |
+| The three stages and their order | `known_worlds.md`, the record |
+| The chance to move up a stage each turn, until advanced | `known_worlds.md`, growth |
+| The chance that a threat returns in place of an ordinary signal, whatever the number of threats on the list | `known_worlds.md`, returning |
+| **`WorldsStages`** | |
+| An emerging world costs what a new signal costs; from developing on every strike costs more, by the same share when advanced | `known_worlds.md`, what a strike on a returning world costs |
+| An advanced world is powerful | `known_worlds.md`, the returning signal |
+| A powerful target is harder to hit, and a hit raises detection more, as a rule | `weapons.md` R5, R6 |
+| An advanced world adds to detection every turn until it is destroyed, on the scope or not | `known_worlds.md`, broadcasting |
+| **`WorldsReturn`** | |
+| A return is another chance, at a rising price | `hub/decisions.md`, "Worlds that remember"; `known_worlds.md`, cost and the returning signal |
+| A world that comes back is always a threat | `hub/decisions.md`, "A return is honest information"; `known_worlds.md`, returning |
+| No action on it adds no new threat, and the world stays on the list | `known_worlds.md`, taking no action on a returning world; `archive.md` |
+| A destroyed world never returns | `known_worlds.md`, what a strike does |
 
 ## Edge cases
 
@@ -336,6 +401,9 @@ uses them, not in `balance.gd`.
 11. **Everything fits without scrolling,** as at 2560×1440. The scroll bar has nothing to move, and the scroll keys do nothing.
 12. **The font has no `◀`, `▶` or `▲`.** As in `scope.md`, edge case 6.
 13. **The scene is run by itself.** It shows nothing, because the manual starts hidden. A test calls `open()`.
+14. **During a run with known worlds,** with a returning world on the scope or without. The manual says what it always says, and names no world and no stage of one. After closing, the list, the scope and the choices are the same.
+15. **On the title screen, or with an empty list.** The section on known worlds is there all the same.
+16. **The owner sets a chance or the multiplier finer than a whole percent.** The manual shows it rounded: 0.125 as 13%, 0.004 as 0%. The rule still uses the exact value.
 
 ## How to test
 
@@ -360,11 +428,13 @@ Tests are headless. No test plays sound or waits for a length of real time;
 | T1 | R4 | Open a manual. List the children of `Shapes`, and count each answer label of `Analyzer.ANSWER_LABELS` among every text | Six children: `Shape_` with `NATURAL`, `SIMPLE`, `COMPLEX`, `MATHEMATICAL`, `BROADCAST`, `REPEATING_ECHO`, in that order. Each `ShapeName` equals the answer label of its id. Each of the six labels is the whole text of exactly one node |
 | T2 | R4 | A still manual, after two frames. For each shape compare `ShapeScope` with the reference scopes of all six ids | It is a `ScopeView` with `trace_only` true, and `texts()` is empty. Its points equal those of its own id's reference and of none of the other five |
 | T3 | R5 | Open a manual. List the nodes whose name begins with `Phase_`; read each `PhaseLabel`, its font color and the color of `PhaseSample` | Four: `BLUE_SHIFT`, `RED_SHIFT`, `NEUTRAL`, `ANOMALOUS`, in that order. Label, font color and box equal `label`, `trace_color` and `wash` of `ScopeTrace.theme(phase, false)`. Each of the four labels is the whole text of exactly one node |
-| T4 | R3 to R7 | Open a manual; compare every text with the tables, written out in the test with today's numbers. The one exception is the spy's cost in `SourcesNote`: the test writes the words before and after it and puts `Balance.QUANTUM_SPY_BASE_COST` between them, so that it passes with 102 and with 51 | All equal, character for character: the 14 texts, the six lines, the four meanings, the three names and what each reveals, `Field Manual` and `Close`. There is no other text, no tooltip, and exactly one `Button` |
+| T4 | R3 to R7a | Open a manual; compare every text with the tables, written out in the test with today's numbers. The one exception is the spy's cost in `SourcesNote`, which the test takes from `Balance.QUANTUM_SPY_BASE_COST` | All equal, character for character, and in the order of R8: the 20 texts, the six lines, the four meanings, the three names and what each reveals, `Field Manual` and `Close`. There is no other text, no tooltip, and exactly one `Button` |
 | **Numbers** | | | |
-| T5 | R3 | `numbers()`; then `fill` each of `templates()` with `numbers()` and compare with the open manual | Exactly the four keys of R3, equal to `Balance.DECIPHER_ATTEMPTS_PER_SIGNAL`, `Balance.DECIPHER_FAIL_DETECTION`, `Balance.MAX_DETECTION_LEVEL` and `Balance.QUANTUM_SPY_BASE_COST`. `templates()` has 28 entries, and each filled one is the text of its node |
-| T6 | R3 | `fill` the templates `AnalyzerAttempts`, `AnalyzerWrong` and `SourcesNote` with 7, 33, 444 and 68 for the four names in the order of R3 | `Attempts on each signal: 7. Each attempt …`, the rest as in R6; `A wrong answer uses up an attempt and raises detection by 33. If that takes detection to 444, the run is over.`; `The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is 68 resources, and it rises with distance.` |
-| T7 | R3 | **The numbers are not typed again.** Look through every value of `templates()`, every string in `field_manual.gd`, and every `text = ` in `field_manual.tscn`. Then look in the code of `field_manual.gd`, without comments and strings, for the four constants | No string or text contains a digit, or one of these as a whole word in any case: zero, one, two, three, four, five, six, seven, eight, nine, ten, hundred, once, twice, first, second, both, double, half. The code contains `Balance.` followed by each of the four names |
+| T5 | R3 | `numbers()`; then `fill` each of `templates()` with `numbers()` and compare with the open manual | Exactly the eight keys of R3, each value an `int`. Five equal their constant in `Balance`. `KNOWN_WORLD_GROWTH_CHANCE` and `KNOWN_WORLD_RETURN_CHANCE` equal `roundi(100 * …)` of theirs, and `KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER` equals `roundi(100 * (… - 1))` of its own; the test works these out itself, without `percent`. `templates()` has 34 entries, and each filled one is the text of its node |
+| T6 | R3 | `fill` the templates `AnalyzerAttempts`, `AnalyzerWrong`, `SourcesNote`, `WorldsChances` and `WorldsStages` with 7, 33, 444, 68, 3, 44, 66 and 5 for the eight names in the order of R3 | `Attempts on each signal: 7. Each attempt …`, the rest as in R6; `A wrong answer uses up an attempt and raises detection by 33. If that takes detection to 444, the run is over.`; `The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is 68 resources, and it rises with distance.`; `A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 3%, until it is advanced. On a turn that would bring an ordinary signal, the chance that a threat from the list returns instead is 44%.`; `An emerging world costs no more to strike than a new signal. From developing on, every strike costs 66% more. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 5 to detection every turn, whether it is on the scope or not.` |
+| T7 | R3 | **The numbers are not typed again.** Look through every value of `templates()`, every string in `field_manual.gd`, and every `text = ` in `field_manual.tscn`. Then look in the code of `field_manual.gd`, without comments and strings, for the eight constants | No string or text contains a digit, or one of these as a whole word in any case: zero, one, two, three, four, five, six, seven, eight, nine, ten, hundred, once, twice, first, second, both, double, half, third, quarter, twenty. The code contains `Balance.` followed by each of the eight names |
+| T23 | R3 | `percent` of 0.0, 0.07, 0.10, 0.125, 0.20, 0.29, 1.0, 1.15 − 1.0 and 1.25 − 1.0 | 0, 7, 10, 13, 20, 29, 100, 15, 25 |
+| T24 | R7a | Read the three stage names where the rules keep them (`known_worlds.md`), and look for each as a whole word in the template `WorldsChances`; look for the second and third in `WorldsStages` too | Each is there, and in `WorldsChances` they stand in the order of the stages |
 | **Opening and closing** | | | |
 | T8 | R2 | Add an instance and do not open it; wait two frames | `visible` is false. `Page` has no children. Every text is `Field Manual` or `Close` |
 | T9 | R2, edge cases 1, 2 | Count `closed`. `close()`; `open()`; two frames; scroll to 200; `open()`; press `Close`; `close()`; send `pressed` from `Close` by code | After the first `close()` the count is 0. The second `open()` leaves the scroll position at 200. After the press the manual is hidden and the count is 1, and it stays 1. When `closed` arrives, `visible` is already false |
@@ -376,15 +446,15 @@ Tests are headless. No test plays sound or waits for a length of real time;
 | T14 | R8, R10 | Behind the manual, in the same window and before it in the tree, put a `Button` as large as the window. Open the manual and send a click at (600, 200), one at (4, 4), and a turn of the wheel at (600, 200) | The button is never pressed. The wheel moves the page down |
 | **Layout** | | | |
 | T15 | R8 | Open a manual at 1280×720, 1920×1080 and 2560×1440 | Every name in the tree of R8 is found. The manual and `Background` are as large as the window, and the `panel` box of `Background` has alpha 1. The least size of `ManualLayout` is at most 1280×720. Everything in `Page` lies within the left and right edges of `Scroll`, left of its bar. No two of the texts, scopes and samples overlap, other than a `PhaseLabel` in its `PhaseSample`. Each `ShapeScope` is 150 high and at least 300 wide |
-| T16 | R8 | At 1280×720, straight after opening; then scrolled to the end | At first each of the six shapes' nodes lies whole inside `Scroll`. At the end `SourcesNote` does. `Close` is whole inside the window and at the same place both times |
+| T16 | R8 | At 1280×720, straight after opening; then scrolled to the end | At first each of the six shapes' nodes lies whole inside `Scroll`. At the end `WorldsReturn` does. `Close` is whole inside the window and at the same place both times |
 | **It never affects a run** | | | |
-| T17 | R1, edge cases 4 to 8 | **In each situation of the table below,** with the play screen and a manual in one window: note `state.snapshot()`, the number of log entries and the generator's `state`; `open()`; 100 frames; scroll to the end; `close()`; note them again. Then redraw the play screen | The snapshots, the number of log entries and `rng.state` are equal before and after. Every text of the play screen is as before, and so is whether its analyzer panel is open |
-| T18 | R1 | Read the code of `field_manual.gd`, without comments and strings | No random function, no `randomize`, `RandomNumberGenerator`, `Game`, `GameState`, `PlayScreen`, `TitleScreen`, `MusicPlayer`, `App`, `add_log` or `signal_type`, each as a whole word. The checks of `tests/test_sources.gd` pass |
+| T17 | R1, edge cases 4 to 8, 14 | **In each situation of the table below,** with the play screen and a manual in one window: note `state.snapshot()`, the number of log entries and the generator's `state`; `open()`; 100 frames; scroll to the end; `close()`; note them again. Then redraw the play screen | The snapshots, the number of log entries and `rng.state` are equal before and after. Every text of the play screen is as before, and so is whether its analyzer panel is open |
+| T18 | R1 | Read the code of `field_manual.gd`, without comments and strings | No random function, no `randomize`, `RandomNumberGenerator`, `Game`, `GameState`, `KnownWorlds`, `KnownWorld`, `known_worlds`, `PlayScreen`, `TitleScreen`, `MusicPlayer`, `App`, `add_log` or `signal_type`, each as a whole word. The checks of `tests/test_sources.gd` pass |
 | T19 | R6 | Compare the beginning of `AnalyzerUse` with the text of `OpenAnalyzer` in `scenes/main_screen.tscn` | It begins with that text |
 | **The look** | | | |
 | T20 | R8 | Read the `theme` of the manual's root: loaded by itself, before it enters the tree and after `open()`; in the title screen, after Field Manual is pressed there; in `scenes/play.tscn` during a run, after Field Manual is pressed there | Each time the object `ConsoleTheme.shared()` |
 | T21 | R8 | In the same three places, with the manual open, read the child of `FieldManual` named `Background`, by its path | A `Panel` with the variation `ScreenBackground` that stops the mouse. Its `panel` box has the color `ConsolePalette.BACKGROUND`, with alpha 1 |
-| T22 | R8 | In the same three places, with the manual open, read variation, font and color of every `Label` and of `Close`, and the `normal` box of `Close` | There are 41 labels. No label and no button has a variation, so there is no primary button. Every font is the default one: that of `ShapesHeading`, `AnalyzerAttempts` (a sentence with a number) and `Close` among them. Every color is `ConsolePalette.TEXT`, except that of the four `PhaseLabel`s, which T3 checks. The box has the color `ConsolePalette.PANEL` |
+| T22 | R8 | In the same three places, with the manual open, read variation, font and color of every `Label` and of `Close`, and the `normal` box of `Close` | There are 47 labels. No label and no button has a variation, so there is no primary button. Every font is the default one: that of `ShapesHeading`, `AnalyzerAttempts` (a sentence with a number) and `Close` among them. Every color is `ConsolePalette.TEXT`, except that of the four `PhaseLabel`s, which T3 checks. The box has the color `ConsolePalette.PANEL` |
 
 That no color of the palette is typed in the scene or the script is checked for all
 screens by T9 of `console_theme.md`, and that the scene holds no color and no theme
@@ -401,6 +471,7 @@ followed by a redraw. "By hand" is allowed as in the tests of `main_screen.md`.
 | d | an anomaly waiting for its choice | each of the three, put on the scope by hand and in `active_event` |
 | e | a Hunter with 4 turns remaining | put on the scope by hand, with `hunter_active`, `hunter_signal` and `hunter_turns_remaining` |
 | f | the game over | from a, detection 95 and a wrong answer |
+| g | known worlds, one of them on the scope | two threats and a harmless world on the list, put there by hand; the first, developing, is the signal on the scope, made as `known_worlds.md` says |
 
 T17 uses a manual of its own beside the play screen, so it can be written before
 the play screen holds one. That the play screen's own button opens its own
@@ -409,16 +480,35 @@ the same for the title screen in `title_screen.md`.
 
 ### Tests that exist already
 
-**With Stage 5** one test has to change. It was found in a trial with the theme and
-the looks of R8, in which every other test in `tests/` passed as it stands.
+**With Stage 6** these tests have to change. They were found in a trial with the
+constants, texts and nodes of this spec, run with every test in `tests/`. All others
+that concern the manual passed as they stand.
 
 | Test | Why | What it checks then |
 |---|---|---|
-| `test_t15_layout_at_three_sizes` in `tests/test_field_manual_window.gd`, in its helper `_layout_problem` | It puts `Background` into a variable of the type `ColorRect`, which is a script error for a `Panel`, and compares its `color` with the old one | `Background` is a `Panel` as large as the window, and its `panel` box is opaque in `ConsolePalette.BACKGROUND`. The rest of the test stays |
+| `test_t4_every_text` in `tests/test_field_manual.gd`, its table `TEXTS` | 48 texts, not 42 | the six of R7a as well, at the end, as they read today |
+| `test_t5_numbers_and_templates`, same file | eight numbers, not four; 34 templates, not 28 | T5 |
+| `test_t22_labels_and_close_in_each_place`, same file | 47 labels, not 41 | T22 |
+| `test_t18_variations_and_sizes_of_the_manual` in `tests/test_console_title_and_manual.gd` | the same count | 47. The rest stays; the new heading and texts already meet it |
 
-- The `ColorRect` in `test_field_manual.gd` is a `PhaseSample`. It stays one.
-- T14 passes unchanged, since a `Panel` stops the mouse by default as a `ColorRect` does. The settings of `Background` for the mouse and the wheel stay as they are in the scene.
-- **The tests of T8 to T10 and T17, and those of `main_screen.md` that open the manual during a run, are not touched.** Opening and closing it still changes nothing in a run.
+These would pass unchanged, but would leave the new parts unchecked, so they are
+extended:
+
+| Test | What is added |
+|---|---|
+| `test_t6_other_numbers` in `tests/test_field_manual.gd` | the four new values and the two new sentences (T6) |
+| `test_t7_numbers_are_not_typed_again`, same file | the four new constants; `third`, `quarter` and `twenty` in `NUMBER_OR_DIGIT`; the least number of texts found, 34 in place of 28 |
+| `test_t18_knows_nothing_of_a_run`, same file | the three new names in `FORBIDDEN` (T18) |
+| `test_t15_layout_at_three_sizes` in `tests/test_field_manual_window.gd`, its list `NAMES` | the six new nodes |
+| `test_t16_what_is_in_view`, same file | the last node is `WorldsReturn`, not `SourcesNote` |
+| the tests of T17 in `tests/test_field_manual_in_play.gd` | situation g |
+
+T23 and T24 are new. In the trial `test_no_constant_is_unchecked` in
+`tests/test_balance.gd` failed too, because the constants were new. It belongs to the
+order that builds the rules and adds them, not to the manual.
+
+The trial could not run situation g of T17 or T24, as the rules of known worlds were
+not built.
 
 ### Stage 4 acceptance
 
@@ -454,6 +544,15 @@ the looks of R8, in which every other test in `tests/` passed as it stands.
 | The manual still opens and closes without changing a run | R1, R2 | T17, T18, unchanged; with the play screen's own button: `main_screen.md` |
 | Every test of the earlier stages still passes | "Tests that exist already" | T1 to T19 |
 
+### Stage 6 acceptance
+
+| Line in `hub/roadmap.md`, Stage 6 | Rules | Tests |
+|---|---|---|
+| The field manual explains known worlds in a few lines | R7a | T4, T5, T24 |
+| Its numbers are read from `scripts/sim/balance.gd` | R3 | T5, T6, T7, T23 |
+| Nothing shown to the player tells the two kinds apart while a world is quiet | R1, R7a: the manual knows no world | T18; the list itself: `known_worlds.md`, `main_screen.md` |
+| All six shapes in view at 1280×720 (Stage 4), and opening the manual changes nothing in a run | R1, R8 | T16, T17 |
+
 ### For a person to look at
 
 1. After reading the manual, can a new player name the shape on the scope and give a right answer on a near signal?
@@ -466,6 +565,10 @@ the looks of R8, in which every other test in `tests/` passed as it stands.
 8. Is the page easy to read through in the new colors, and do the headings, set apart only by their size, still stand out?
 9. Do the scopes and the four samples stand out from the new background? The wash of a scope is nearly as dark.
 10. Does the manual look like part of the screen it was opened from, both from the title screen and during a run?
+11. After reading "Known worlds", can a new player say what may come of taking no action, and why detection rises without anything they did?
+12. Does the section leave the choice open, or does it read as advice to strike everything?
+13. Is `WorldsStages` clear at one reading, or does it say too much at once?
+14. Is the section found at all, at the end of a page that is now longer?
 
 ## Open questions
 
@@ -477,5 +580,7 @@ Each has a default, which is what this spec says and what gets built.
 4. **Should `Echo decay` be shown at all,** since it is never a right answer? Default: yes, as the roadmap asks, with a line that says so. If the owner takes the sixth answer away (`analyzer.md`, Open question 1), its line changes too.
 5. **Should each shape also be shown under a blue and a red shift?** Default: no. One sentence says what changes, and the six stay comparable.
 6. **Should the manual open where the player left it?** Default: no, at the top, where the shapes are.
-7. **Should the manual describe strikes, detection, research and the endings as well?** Default: no. The roadmap asks for the shapes, the colors, the analyzer and the three sources. A strike is mentioned only where a Quantum Spy changes what it does.
+7. **Should the manual describe strikes, detection, research and the endings as well?** Default: no. The roadmap asks for the shapes, the colors, the analyzer, the three sources and known worlds. Strikes and detection are mentioned only where a Quantum Spy or a known world changes them. So "powerful" is explained in R7a, by what it does, and nowhere else.
 8. **Are the new words about the Quantum Spy right?** The owner has decided the rules but not the wording. Default: `SourceSpy` and `SourcesNote` as they stand in R7. They do not say that a Hunter cannot be suppressed either, only that the spy learns nothing from one; nor that a strike that misses costs what it always did.
+9. **Should the manual say outright that only threats return?** A player could find it out by playing. Default: yes, in `WorldsThreats` and `WorldsReturn`, as `hub/decisions.md` calls a return honest information, and a player who does not know the rule cannot use it.
+10. **Should the manual give the chances and the price as numbers,** or only say that they exist? Default: as numbers, as the roadmap asks. A balance change then shows in the manual by itself.
