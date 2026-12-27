@@ -29,6 +29,7 @@ Nothing under `audio/` is changed: not the tracks, their `.import` files,
 | Main Menu on the game-over message | The gameplay track stops and the title track starts from its beginning |
 | Begin Monitoring again | The first gameplay track from its beginning, not the one that was playing last |
 | The volume slider is moved | The present track gets louder or softer at once and does not restart |
+| The game is quit | The music stops. The game takes up to 0.1 seconds longer to close (R5) |
 
 With the files in the repository a run plays:
 
@@ -146,7 +147,7 @@ So each call starts from the beginning of the first track. Calling
 `play_title()` during the title track restarts it. The caller sees to it that
 New Game and the field manual make no call (`title_screen.md`).
 
-### R5. Starting a track, its end, and silence
+### R5. Starting a track, its end, silence, and leaving the tree
 
 **Starting** the track at a position:
 
@@ -176,8 +177,30 @@ that has been put right by then plays.
 
 **`output_step`** is a `Callable` that takes one value, an `AudioStream` or
 `null`. The default gives the stream to `Output` and plays it from the
-beginning, or stops `Output` for `null`. It is the only place that calls `play()`
-or `stop()`. The current track and the start number are set before it is called.
+beginning, or stops `Output` for `null`. The function behind the default is the
+only place that calls `play()` or `stop()`, also when the player leaves the tree
+(below). The current track and the start number are set before `output_step` is
+called.
+
+**Leaving the tree.** When `Output` leaves the scene tree, as on quitting, the
+first line that fits applies:
+
+| | `Output` | What happens |
+|---|---|---|
+| 1 | Is playing, or holds a paused track | It is stopped, and leaving waits `RELEASE_WAIT_MSEC` (100 ms) |
+| 2 | Was playing or held a paused track when the default `output_step` stopped it, less than `RELEASE_WAIT_MSEC` ago | Leaving waits only for what is left of that time |
+| 3 | Anything else | No wait |
+
+- Line 3 includes a player that never started a track, one that was only told to stop while nothing played, one whose `Output.stream_paused` was set with no track started, one stopped `RELEASE_WAIT_MSEC` ago or longer, and one with a replaced `output_step`, which plays nothing on `Output`.
+- The time in line 2 counts from the stop that ended the track. A further `null` while nothing plays does not start it again.
+- **Paused** needs a question of its own: `Output.playing` is false while a track is paused, so asking for `playing` alone is not enough. `Output.has_stream_playback()` is true for a playing and for a paused track, and false after a stop. Pausing the scene tree pauses `Output` too. Nothing in the game pauses the music today, and this adds no pause.
+- The stop in line 1 calls the default's function directly, not `output_step`. Leaving calls no replaced `output_step`, does not change `current_track()` or `start_number()`, writes no log line and starts no track.
+- Do this on `Output`'s signal `tree_exiting`, not in the `_exit_tree` of `MusicPlayer`: `Output` leaves before its parent, and has let go of its track by then.
+- The wait holds up the main thread (`OS.delay_msec`). No frame passes in it.
+
+**Why:** the audio thread lets go of a stopped track only when it mixes next. If
+the engine shuts down before that, Godot reports leaked objects and resources
+still in use. With the Dummy audio driver a mix was measured every 92 to 94 ms.
 
 ### R6. What is logged
 
@@ -276,7 +299,9 @@ gives it to `App.music` before App enters the tree (`title_screen.md` R1).
 
 **Every test that puts a `MusicPlayer` or `scenes/app.tscn` in the tree sets
 `settings_path` first**, so that none reads or writes the player's settings, and
-replaces `output_step`, except T21.
+replaces `output_step`. Only T21 and the tests of leaving the tree that need a
+sounding player, T25 to T28, keep the player's own `output_step`. They use volume
+0, a silent track and a settings file of their own.
 
 ## Numbers
 
@@ -287,10 +312,11 @@ replaces `output_step`, except T21.
 | `MUSIC_VOLUME_MAX` | 100 | the same |
 | `TRACK_LIST_PATH` | `res://audio/music/tracks.json` | `music_player.gd` |
 | `SETTINGS_PATH` | `user://settings.cfg` | `music_player.gd` |
+| `RELEASE_WAIT_MSEC` | 100 | `music_player.gd` |
 | `SECTION`, `KEY` | `music`, `volume` | `music_settings.gd` |
 
 `tests/test_balance.gd` lists every number of `balance.gd`, so the three go there
-too.
+too. T22 checks all of these except `RELEASE_WAIT_MSEC`, which T29 checks.
 
 ## Edge cases
 
@@ -306,6 +332,9 @@ too.
 10. **The first start with the slider set to 55:** no change, so no file is written. The next launch gives 55 all the same.
 11. **Dragging the slider** writes the small file at each step.
 12. **The settings file is deleted during play:** the next change makes a new one.
+13. **Quitting while a track plays:** the track is stopped and the game closes 100 ms later (R5).
+14. **Quitting while a track is paused,** by `Output.stream_paused` or because the scene tree is paused: the same, although `Output.playing` is false.
+15. **Quitting just after the track was stopped,** as when a call finds the list unreadable: only the rest of the 100 ms is waited. After 60 ms that is 40.
 
 ## How to test
 
@@ -350,6 +379,11 @@ tree's root, and freed at the end. "End" means
 
 - **Counting warnings:** a `Logger` added with `OS.add_logger` for the length of the test, which keeps each `code` that begins with `Music: ` and has `error_type` `ERROR_TYPE_WARNING`. `tests/run_tests.gd` shows a `Logger`. Godot's own errors for `bad.tres` and a broken `settings.cfg` appear in the output and fail no test.
 
+- **A sounding player** (T21, T25 to T28): as "a player", but it keeps its own `output_step`, and `settings.cfg` holds `volume=0` in `[music]` before it is made. With the good tracks nothing is heard.
+- **Leaving the tree** (T24 to T28): `remove_child(player)` on the tree's root. The player is freed afterwards as usual.
+- **Timing** (T25 to T28): `Time.get_ticks_msec()` before and after. A wait has a lower limit of 99 ms: `RELEASE_WAIT_MSEC`, less 1 for rounding. It has no upper limit, since a busy computer may take longer. "Fastest of three" means: do the whole case three times, each with a new player, and take the shortest time.
+- These tests let no frame pass between starting the track and leaving the tree. The good tracks are only 0.1 seconds long and would end. A pause between two steps is `OS.delay_msec`.
+
 Nothing here is up to chance, so no test needs a seed.
 
 ### Tests
@@ -379,6 +413,12 @@ Nothing here is up to chance, so no test needs a seed.
 | T21 | R5, R7 | Settings file with `volume=0`; a player that keeps its own `output_step`; `play_title()`; then `output_step.call(null)` | `volume()` is 0. After `play_title()`: `Output.playing` is true, its stream's path ends in `t.tres`, `volume_db` is `-INF`, `current_track()` is `t.tres`. After the last: `Output.playing` is false. No sound: the volume is 0 and the track holds silence |
 | T22 | Numbers, R10 | Read the constants, and the two paths of a `MusicPlayer` that is not put in the tree | As in "Numbers" |
 | T23 | R4 | A game with a set seed; note `state.snapshot()` and `rng.state`; a player: `play_gameplay()`, end 3 times | Both unchanged |
+| T24 | R5 | A player that records: `play_gameplay()`, leave the tree. Another that records and is never told to play: leave the tree | The first has recorded a and nothing more, `current_track()` is `a.tres` and `start_number()` is 1. The second has recorded nothing, `current_track()` is `""` and `start_number()` is 0. No warning |
+| T25 | R5 | A sounding player: `play_gameplay()`; check that `Output.playing` is true; connect a function to `Output.tree_exiting` that notes `Output.playing` and `Output.has_stream_playback()`; leave the tree, timed | Noted: false and false, once. Connected last, the function runs after the player's own, so this shows the stop came before `Output` had left. Leaving took at least 99 ms. `Output.playing` is false, `current_track()` is `a.tres`, `start_number()` is 1. No warning |
+| T26 | R5 | As T25, but after `play_gameplay()` pause the track and check that `Output.playing` is false and `Output.stream_paused` is true. Once with `Output.stream_paused = true`, once with `paused = true` on the `SceneTree`, which is set back to false right after leaving, also if the test fails | As T25, both times |
+| T27 | R5 | Sounding players, each `play_gameplay()` and then: (a) `output_step.call(null)`; (b) `output_step.call(null)`, 60 ms pause; (c) as b, then `output_step.call(null)` again; (d) `Output.stream_paused = true`, `output_step.call(null)`. Then leave the tree. Take the time just before the first `output_step.call(null)`, just before leaving and just after it. b and c: three times each | From the first `output_step.call(null)` to the end of leaving: at least 99 ms, each time. In b and c leaving itself takes less than 100 ms in the fastest of three. `current_track()` is `a.tres` and `start_number()` is 1: `output_step` was called directly, and leaving changes neither. No warning |
+| T28 | R5 | Leave the tree, timed, fastest of three, with: (a) a sounding player that never started a track; (b) one with only `output_step.call(null)`; (c) one with only `Output.stream_paused = true`; (d) one with `play_gameplay()`, `output_step.call(null)`, 150 ms pause; (e) a player that records, with `play_gameplay()` | Less than 100 ms for each of the five. `start_number()` is 0, 0, 0, 1, 1, and `current_track()` is `""` for the first three and `a.tres` for the last two. No warning |
+| T29 | R5, Numbers | Read `MusicPlayer.RELEASE_WAIT_MSEC`. Read the code of `music_player.gd`, without comments and strings | 100. `play()` and `stop()` are called on `Output` in one function only, the one that is the default of `output_step` |
 
 ### Stage 4 acceptance
 
@@ -393,9 +433,34 @@ Nothing here is up to chance, so no test needs a seed.
 | The value is kept in `user://settings.cfg` and read back at the next launch | R8, R9 | T15, T17, T18, T19, T22 |
 | With no file it is `DEFAULT_MUSIC_VOLUME` (55) | R8 | T17, T22 |
 | A missing or unreadable track or track list never stops the game: logged once, and silent | R2, R5, R6 | T2, T13, T14 |
-| No test plays sound or waits for a track to end | R10 | All: only T21 starts playback, at volume 0 with a silent track |
+| No test plays sound or waits for a track to end | R10 | All. Only T21 and T25 to T28 start playback. They are silent, at volume 0 with a silent track, and wait for no track to end |
 | The choice of the next track is a plain function that tests call | R3 | T3, T4 |
 | Nothing under `audio/` is changed | - | The pull request's list of files |
+
+### For a person to check: the leak message
+
+The message that R5 prevents cannot be tested in the test runner: Godot writes it
+only after the engine has shut down, when no test runs any more. T24 to T29 test
+the stop and the wait instead. A person checks the message itself with a script
+outside the repository:
+
+1. The script extends `SceneTree`. In `_initialize` it makes a `MusicPlayer`, sets `settings_path` to a file of its own, never `user://settings.cfg`, and adds the player to the root.
+2. It waits a frame (`await process_frame`) **before** it starts the track. The root is not in the tree until then, so nothing would play, and the run would be clean without proving anything.
+3. It calls `play_title()` and waits some frames, a different number from run to run, between 10 and 60.
+4. For the paused case it sets `Output.stream_paused = true`; for the just stopped case it calls `output_step.call(null)`; for the playing case it does neither.
+5. It prints `Output.playing` and `Output.stream_paused`, and calls `quit()` in the same frame.
+
+Run it several times for each case, since the message comes and goes and one clean
+run proves nothing:
+
+```
+godot --headless --audio-driver Dummy --path <project> -s <path of the script>
+```
+
+A run counts only if it printed what its case needs: `true` and `false` when
+playing, `false` and `true` when paused, `false` and `false` when just stopped.
+No run may print "ObjectDB instances were leaked at exit" or "resources still in
+use at exit".
 
 ### For a person to listen to
 
