@@ -528,17 +528,50 @@ func _hostile() -> SignalData:
 
 func test_improved_cloaking_does_not_reduce_the_rise_of_a_failure() -> String:  # T28
 	var problems := []
-	for case in [[&"QUANTUM_SPY", [86, 100]], [&"RELATIVISTIC_STRIKE", [91, 100]]]:
+	var powerful := _hostile()
+	powerful.traits.clear()
+	powerful.is_powerful = true
+	for case in [
+		[&"RELATIVISTIC_STRIKE", _hostile(),
+				[{"randf": [0.0, 0.3]}, {"randi": [1, 100], "in": [91, 100]}]],
+		[&"DIMENSIONAL_COLLAPSE", powerful,
+				[{"randi": [5, 15], "in": [5, 15]}, {"randi": [1, 100], "in": [71, 100]}]],
+	]:
 		var state := _game(6, 850.0)
-		state.current_signal = _hostile()
+		state.current_signal = case[1]
 		_own(state, [CLOAKING])
-		var rng := Helpers.rng_for([{"randf": [0.0, 0.3]}, {"randi": [1, 100], "in": case[1]}])
-		if case[0] == &"QUANTUM_SPY":
-			Reconnaissance.use(state, case[0], rng)
-			problems.append(_same("the spy", state.recon_states[case[0]], &"FAILED"))
-		else:
-			problems.append(_same("the strike", Strikes.strike(state, case[0], rng), &"CHOICE_PENDING"))
+		problems.append(_same("%s" % case[0],
+				Strikes.strike(state, case[0], Helpers.rng_for(case[2])), &"CHOICE_PENDING"))
 		problems.append(_same("detection after %s" % case[0], state.detection, 20.0))
+	return _first(problems)
+
+
+func test_the_spys_upgrades_say_nothing_of_detection() -> String:  # T60
+	var tooltips := {
+		&"LOGISTICS": "Streamlines entangled particle deployment. Reduces Quantum Spy resource cost by 18%.",
+		&"ADVANCED": "Enhanced quantum arrays: +10% effectiveness, sharper intel.",
+		&"SINGULARITY": "Singularity emitters: +20% effectiveness (stacks), elite suppression.",
+	}
+	var prices := {&"LOGISTICS": 95, &"ADVANCED": 150, &"SINGULARITY": 400}
+	var problems := []
+	var seen := []
+	for upgrade in Balance.UPGRADE_TREE:
+		if upgrade["group"] != &"QUANTUM_SPY":
+			continue
+		var id: StringName = upgrade["id"]
+		seen.append(id)
+		problems.append(_same("%s: has a detection multiplier" % id,
+				upgrade.has("detection_multiplier"), false))
+		problems.append(_same("%s: speaks of detection" % id, str(upgrade).containsn("detection"), false))
+		problems.append(_same("%s: tooltip" % id, upgrade["tooltip"], tooltips[id]))
+		problems.append(_same("%s: price" % id, upgrade["price"], prices[id]))
+	problems.append(_same("the upgrades", seen, [&"LOGISTICS", &"ADVANCED", &"SINGULARITY"]))
+	for ids in [[], [&"LOGISTICS"], [&"ADVANCED"], [&"LOGISTICS", &"ADVANCED"],
+			[&"ADVANCED", &"SINGULARITY"], [&"LOGISTICS", &"ADVANCED", &"SINGULARITY"]]:
+		var state := _game(6, 850.0)
+		_own(state, ids.map(func(id): return [&"QUANTUM_SPY", id]))
+		problems.append(_same("the multiplier with %s" % [ids],
+				WeaponMath.detection_multiplier(&"QUANTUM_SPY", state.owned_upgrades), 1.0))
 	return _first(problems)
 
 

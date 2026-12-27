@@ -69,7 +69,7 @@ const EXPECTED_NUMBERS := {
 	"INACTION_THREATS_ADDED": 1,
 	# weapons.md
 	"STEALTH_PROBE_BASE_COST": 30,
-	"QUANTUM_SPY_BASE_COST": 102,
+	"QUANTUM_SPY_BASE_COST": 51,
 	"RELATIVISTIC_STRIKE_BASE_COST": 40,
 	"DIMENSIONAL_COLLAPSE_BASE_COST": 200,
 	"WEAPON_COST_DISTANCE_DIVISOR": 50.0,
@@ -174,13 +174,13 @@ const EXPECTED_TREE := [
 	},
 	{
 		"category": &"WEAPONS", "group": &"QUANTUM_SPY", "id": &"ADVANCED", "name": "Advanced",
-		"price": 150, "prerequisite": &"BASIC", "effectiveness_bonus": 10, "detection_multiplier": 0.9,
-		"tooltip": "Enhanced quantum arrays: +10% effectiveness, −10% detection on use, sharper intel.",
+		"price": 150, "prerequisite": &"BASIC", "effectiveness_bonus": 10,
+		"tooltip": "Enhanced quantum arrays: +10% effectiveness, sharper intel.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"QUANTUM_SPY", "id": &"SINGULARITY", "name": "Singularity",
-		"price": 400, "prerequisite": &"ADVANCED", "effectiveness_bonus": 20, "detection_multiplier": 0.8,
-		"tooltip": "Singularity emitters: +20% effectiveness (stacks), −20% detection, elite suppression.",
+		"price": 400, "prerequisite": &"ADVANCED", "effectiveness_bonus": 20,
+		"tooltip": "Singularity emitters: +20% effectiveness (stacks), elite suppression.",
 	},
 	{
 		"category": &"WEAPONS", "group": &"STEALTH_PROBE", "id": &"LOGISTICS", "name": "Logistics",

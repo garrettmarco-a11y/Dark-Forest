@@ -559,9 +559,10 @@ func test_press_actions() -> String:
 				func(game: Game): game.take_no_action(),
 				{"TurnLabel": "Turn: 2", "ArchiveLabel": "Catalogued: 1 · Confirmed strikes: 0"},
 				"Turn 1: No action taken. Signal logged to archive."),
-		_check_press("QuantumSpy", plain, [ANY_CHANCE, HIT],
+		_check_press("QuantumSpy", plain, [HIT],
 				func(game: Game): game.use_weapon(&"QUANTUM_SPY"),
-				{"TurnLabel": "Turn: 1", "ResourcesLabel": "Resources: 646.0"},
+				{"TurnLabel": "Turn: 1", "ResourcesLabel": "Resources: 748.0",
+					"DetectionMeter/ValueLabel": "0%"},
 				"Turn 1: Intel confirm: Threat profile: no hostile indicators"),
 		_check_press("StealthProbe", plain, [HIT],
 				func(game: Game): game.use_weapon(&"STEALTH_PROBE"),
@@ -585,7 +586,7 @@ func test_press_reconnaissance_shows_intel() -> String:
 		_put_plain_signal(fixture.state)
 		fixture.screen.redraw()
 		for weapon in [["StealthProbe", "STEALTH PROBE INTEL", [HIT]],
-				["QuantumSpy", "QUANTUM SPY INTEL", [ANY_CHANCE, HIT]]]:
+				["QuantumSpy", "QUANTUM SPY INTEL", [HIT]]]:
 			fixture.screen.generator.seed = Helpers.seed_for(weapon[2])
 			var problem := fixture.press(weapon[0])
 			if problem != "":
@@ -621,6 +622,9 @@ func test_t15_reconnaissance_by_presses() -> String:
 				problem = "%s are enabled after the probe" % [in_panel.call()]
 			if problem == "":
 				problem = fixture.press("QuantumSpy")
+			if problem == "":
+				problem = fixture.compare_texts({"ResourcesLabel": "Resources: 688.0",
+					"TurnLabel": "Turn: 1", "DetectionMeter/ValueLabel": "25%"})
 			if problem == "" and in_panel.call() != NEITHER:
 				problem = "%s are enabled after the spy" % [in_panel.call()]
 			if problem == "":
@@ -736,8 +740,8 @@ func test_press_disables_what_cannot_be_paid_for() -> String:
 			state.owned_upgrades[ADVANCED_DECOYS] = true
 			state.resources = 150.0
 			fixture.screen.redraw()
-			var affordable := ["FieldManualButton", "OpenAnalyzer", "DoNothing", "StealthProbe",
-				"RelativisticStrike",
+			var affordable := ["FieldManualButton", "OpenAnalyzer", "DoNothing", "QuantumSpy",
+				"StealthProbe", "RelativisticStrike",
 				"Scramblers", "SecretPolice", "RetrievalTeam", "BuildDecoy",
 				"QUANTUM_SPY_LOGISTICS", "QUANTUM_SPY_ADVANCED", "STEALTH_PROBE_LOGISTICS",
 				"STEALTH_PROBE_CLOAKED", "RELATIVISTIC_STRIKE_LOGISTICS", "RELATIVISTIC_STRIKE_PRECISION",
@@ -763,9 +767,9 @@ func test_t42_one_press_pays_once() -> String:
 		_put_plain_signal(state)
 		state.resources = 150.0
 		fixture.screen.redraw()
-		var six := ["StealthProbe", "RelativisticStrike", "Scramblers", "SecretPolice",
+		var seven := ["QuantumSpy", "StealthProbe", "RelativisticStrike", "Scramblers", "SecretPolice",
 			"RetrievalTeam", "STEALTH_PROBE_LOGISTICS"]
-		for wanted in six:
+		for wanted in seven:
 			if not fixture.can_press(wanted):
 				return "%s cannot be pressed at first" % wanted
 		var problem := fixture.press("RELATIVISTIC_STRIKE_PRECISION")
@@ -779,8 +783,8 @@ func test_t42_one_press_pays_once() -> String:
 			return problem
 		if fixture.log_lines()[-1] != "Turn 1: Queued research: Precision":
 			return "the last line is '%s'" % fixture.log_lines()[-1]
-		if six.filter(fixture.can_press) != ["StealthProbe", "RetrievalTeam"]:
-			return "%s can be pressed afterwards" % [six.filter(fixture.can_press)]
+		if seven.filter(fixture.can_press) != ["StealthProbe", "RetrievalTeam"]:
+			return "%s can be pressed afterwards" % [seven.filter(fixture.can_press)]
 		var before := state.snapshot()
 		var texts := fixture.texts_without_log()
 		var log_lines := fixture.log_lines()
