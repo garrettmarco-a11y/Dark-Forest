@@ -61,8 +61,8 @@ const TEMPLATES: Dictionary[String, String] = {
 	"SourceAnalyzerName": "Frequency Analyzer",
 	"SourceAnalyzer": "The modulation, and whether a technosignature is present.",
 	"SourceProbe": "The threat profile: whether there are hostile indicators.",
-	"SourceSpy": "The threat profile and the traits.",
-	"SourcesNote": "The Stealth Probe and the Quantum Spy cost resources and can fail. A failure adds nothing to the readout. Neither learns anything from a Hunter.",
+	"SourceSpy": "The threat profile and the traits. It also suppresses the target until the next signal: a strike that succeeds adds no detection. It cannot suppress a hive mind.",
+	"SourcesNote": "The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is {QUANTUM_SPY_BASE_COST} resources, and it rises with distance.",
 }
 
 @onready var _close_button: Button = %Close
@@ -105,6 +105,7 @@ static func numbers() -> Dictionary:
 		"DECIPHER_ATTEMPTS_PER_SIGNAL": Balance.DECIPHER_ATTEMPTS_PER_SIGNAL,
 		"DECIPHER_FAIL_DETECTION": Balance.DECIPHER_FAIL_DETECTION,
 		"MAX_DETECTION_LEVEL": Balance.MAX_DETECTION_LEVEL,
+		"QUANTUM_SPY_BASE_COST": Balance.QUANTUM_SPY_BASE_COST,
 	}
 
 
