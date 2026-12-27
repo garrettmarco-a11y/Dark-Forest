@@ -35,6 +35,9 @@ const WINDOW_WIDTH := 1920
 const WINDOW_HEIGHT := 1080
 const MIN_WINDOW_WIDTH := 1280
 const MIN_WINDOW_HEIGHT := 720
+const DEFAULT_MUSIC_VOLUME := 55  # In percent, like the next two.
+const MUSIC_VOLUME_MIN := 0
+const MUSIC_VOLUME_MAX := 100
 
 # --- Turn and endings (turn_and_endings.md) ---
 

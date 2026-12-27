@@ -1,0 +1,253 @@
+extends "res://tests/test_music_support.gd"
+## Which track plays, what follows it, and what happens when one cannot be read.
+## T-numbers and R-numbers are those of hub/specs/music.md. Nothing is heard: the
+## players record, except in T21, which plays silence at volume 0.
+
+
+func test_t5_the_real_tracks() -> String:
+	return with_files(func() -> String:
+		var player := new_player("res://audio/music/tracks.json")
+		var problem := check_steps(player, [
+			["title", "title_robotic_dreams.mp3"], ["end", "title_robotic_dreams.mp3"],
+			["gameplay", "track_1_desolate_world.mp3"], ["end", "track_2_deep_space_barrier.mp3"],
+			["end", "track_3_crossed_stars.mp3"], ["end", "track_1_desolate_world.mp3"],
+			["end", "track_2_deep_space_barrier.mp3"], ["title", "title_robotic_dreams.mp3"],
+		])
+		if problem != "":
+			return problem
+		if player.start_number() != 8:
+			return "the start number is %d, expected 8" % player.start_number()
+		return check_warnings("")
+	)
+
+
+func test_t6_gameplay_again_starts_at_the_first() -> String:
+	return with_files(func() -> String:
+		return check_steps(new_player(), [
+			["gameplay", "a.tres"], ["end", "b.tres"], ["gameplay", "a.tres"], ["gameplay", "a.tres"],
+		])
+	)
+
+
+func test_t7_between_title_and_gameplay() -> String:
+	return with_files(func() -> String:
+		return check_steps(new_player(), [
+			["gameplay", "a.tres"], ["end", "b.tres"], ["title", "t.tres"], ["end", "t.tres"],
+			["gameplay", "a.tres"],
+		])
+	)
+
+
+func test_t8_a_late_end_report() -> String:
+	return with_files(func() -> String:
+		var player := new_player()
+		player.play_gameplay()
+		var old_number := player.start_number()
+		player.play_title()
+		player.track_ended(old_number)
+		var problem := check_heard(player, ["a.tres", "t.tres"])
+		return problem if problem != "" else check_steps(player, [["end", "t.tres"]])
+	)
+
+
+func test_t9_a_late_end_report_of_the_same_file() -> String:
+	return with_files(func() -> String:
+		var player := new_player()
+		player.play_gameplay()
+		var old_number := player.start_number()
+		player.play_gameplay()
+		player.track_ended(old_number)
+		return check_heard(player, ["a.tres", "a.tres"])
+	)
+
+
+func test_t10_a_file_twice_in_the_list() -> String:
+	return with_files(func() -> String:
+		write(LIST_PATH, list_text("t.tres", ["a.tres", "b.tres", "a.tres", "c.tres"]))
+		var problem := check_steps(new_player(), [
+			["gameplay", "a.tres"], ["end", "b.tres"], ["end", "a.tres"], ["end", "c.tres"],
+			["end", "a.tres"], ["end", "b.tres"],
+		])
+		if problem != "":
+			return problem
+		write(LIST_PATH, list_text("t.tres", ["a.tres", "a.tres", "b.tres"]))
+		return check_steps(new_player(), [
+			["gameplay", "a.tres"], ["end", "a.tres"], ["end", "b.tres"], ["end", "a.tres"],
+		])
+	)
+
+
+func test_t11_a_list_of_one() -> String:
+	return with_files(func() -> String:
+		write(LIST_PATH, list_text("t.tres", ["a.tres"]))
+		return check_steps(new_player(), [
+			["gameplay", "a.tres"], ["end", "a.tres"], ["end", "a.tres"],
+		])
+	)
+
+
+func test_t12_output_reports_the_end() -> String:
+	return with_files(func() -> String:
+		var player := new_player()
+		player.play_gameplay()
+		output_of(player).finished.emit()
+		return check_heard(player, ["a.tres", "b.tres"])
+	)
+
+
+func test_t13_broken_tracks() -> String:
+	return with_files(func() -> String:
+		write(FOLDER.path_join("bad.tres"), "not a resource")
+		write(FOLDER.path_join("junk.mp3"), "junk")
+		ResourceSaver.save(Gradient.new(), FOLDER.path_join("gradient.tres"))
+		save_track("zero.tres", 0)
+		# none.tres is not made.
+		for broken in ["none.tres", "bad.tres", "junk.mp3", "gradient.tres", "zero.tres"]:
+			if FileAccess.file_exists(FOLDER.path_join(broken)) != (broken != "none.tres"):
+				return "%s is not as the test needs it" % broken
+			write(LIST_PATH, list_text(broken, ["a.tres", broken, "b.tres"]))
+			var player := new_player()
+			var problem := check_steps(player, [
+				["title", STOPPED], ["gameplay", "a.tres"], ["end", STOPPED], ["end", ""],
+				["gameplay", "a.tres"], ["title", STOPPED],
+			])
+			if problem == "" and player.start_number() != 2:
+				problem = "the start number is %d, expected 2" % player.start_number()
+			if problem == "":
+				problem = check_warnings("Music: cannot play user://music_test/" + broken)
+			if problem != "":
+				return "%s: %s" % [broken, problem]
+		return ""
+	)
+
+
+func test_t14_broken_lists() -> String:
+	return with_files(func() -> String:
+		for broken in BROKEN_LISTS:
+			write(LIST_PATH, USUAL_LIST)
+			var player := new_player()
+			var problem := check_steps(player, [["title", "t.tres"]])
+			write(LIST_PATH, BROKEN_LISTS[broken])
+			if problem == "":
+				problem = check_steps(player, [["gameplay", STOPPED], ["title", STOPPED], ["end", ""]])
+			write(LIST_PATH, USUAL_LIST)
+			if problem == "":
+				problem = check_steps(player, [["gameplay", "a.tres"]])
+			if problem == "":
+				problem = check_warnings("Music: cannot read user://music_test/tracks.json")
+			if problem != "":
+				return "%s: %s" % [broken, problem]
+		return ""
+	)
+
+
+# R6
+func test_a_path_is_logged_once_also_if_it_worked_in_between() -> String:
+	return with_files(func() -> String:
+		var player := new_player()
+		for i in 2:
+			write(LIST_PATH, null)
+			player.play_title()
+			write(LIST_PATH, USUAL_LIST)
+			player.play_title()
+		var problem := check_heard(player, [STOPPED, "t.tres", STOPPED, "t.tres"])
+		return problem if problem != "" else check_warnings("Music: cannot read " + LIST_PATH)
+	)
+
+
+# R2, edge case 9
+func test_the_list_is_not_read_when_a_track_ends() -> String:
+	return with_files(func() -> String:
+		var player := new_player()
+		player.play_gameplay()
+		write(LIST_PATH, null)
+		var problem := check_steps(player, [["end", "b.tres"]])
+		return problem if problem != "" else check_warnings("")
+	)
+
+
+# R5
+func test_the_track_and_the_number_are_set_before_the_output() -> String:
+	return with_files(func() -> String:
+		var player := new_player()
+		var seen := []
+		player.output_step = func(_stream: AudioStream) -> void:
+			seen.append([player.current_track(), player.start_number()])
+		player.play_title()
+		player.play_gameplay()
+		write(LIST_PATH, null)
+		player.play_title()
+		var expected := [["t.tres", 1], ["a.tres", 2], ["", 2]]
+		return "" if seen == expected else "seen %s, expected %s" % [seen, expected]
+	)
+
+
+# R1
+func test_the_player_has_one_output_on_the_master_bus() -> String:
+	return with_files(func() -> String:
+		var player := new_player()
+		if player.get_child_count() != 1 or not player.get_child(0) is AudioStreamPlayer:
+			return "its children are %s" % [player.get_children()]
+		var output := player.get_child(0) as AudioStreamPlayer
+		if output.name != &"Output" or output.bus != &"Master":
+			return "the child is %s on the bus %s" % [output.name, output.bus]
+		return check_heard(player, [])
+	)
+
+
+func test_t21_the_default_output_step() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		var player := new_sounding_player()
+		var problem := check_volume(player, 0, -INF)
+		if problem != "":
+			return problem
+		player.play_title()
+		var output := output_of(player)
+		if not output.playing:
+			return "it does not play"
+		if output.stream == null or not output.stream.resource_path.ends_with("t.tres"):
+			return "it plays %s" % output.stream
+		if player.current_track() != "t.tres":
+			return "the current track is '%s'" % player.current_track()
+		problem = check_volume(player, 0, -INF)
+		if problem != "":
+			return problem
+		player.output_step.call(null)
+		return "it still plays after null" if output.playing else ""
+	)
+
+
+func test_t22_constants_and_paths() -> String:
+	var player := MusicPlayer.new()
+	var actual := [
+		Balance.DEFAULT_MUSIC_VOLUME, Balance.MUSIC_VOLUME_MIN, Balance.MUSIC_VOLUME_MAX,
+		MusicPlayer.TRACK_LIST_PATH, MusicPlayer.SETTINGS_PATH,
+		MusicSettings.SECTION, MusicSettings.KEY,
+		player.track_list_path, player.settings_path, player.start_number(),
+	]
+	player.free()
+	var expected := [
+		55, 0, 100, "res://audio/music/tracks.json", "user://settings.cfg", "music", "volume",
+		"res://audio/music/tracks.json", "user://settings.cfg", 0,
+	]
+	return "" if actual == expected else "they are %s" % [actual]
+
+
+func test_t23_the_game_is_not_touched() -> String:
+	return with_files(func() -> String:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 1
+		var game := Game.new(rng)
+		game.new_game()
+		var snapshot := game.state.snapshot()
+		var rng_state := rng.state
+		var problem := check_steps(new_player(), [
+			["gameplay", "a.tres"], ["end", "b.tres"], ["end", "c.tres"], ["end", "a.tres"],
+		])
+		if problem != "":
+			return problem
+		if game.state.snapshot() != snapshot:
+			return "the state changed"
+		return "" if rng.state == rng_state else "the generator was used"
+	)
