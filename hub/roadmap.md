@@ -200,7 +200,7 @@ Acceptance:
 
 Out of scope for Stage 4: console styling of the main screen, a styled game-over overlay, sound effects, options other than music volume, and any rule of the simulation.
 
-## Stage 4b: a quiet spy that suppresses (current)
+## Stage 4b: a quiet spy that suppresses (finished 2026-12-27)
 
 **Goal:** the Quantum Spy becomes worth its price and does what its
 description says. The rule and the reasons are in `hub/decisions.md`,
@@ -227,7 +227,40 @@ Acceptance:
 
 Out of scope for Stage 4b: any other number, and anything that lets the player see "powerful" without a Quantum Spy.
 
+## Stage 5: the console look and the game-over overlay (current)
+
+**Goal:** every screen has one dark console look, set in one place, and an
+ending covers the screen properly. The choices and the colours are in
+`hub/decisions.md`, "The console look". No rule of the simulation changes in
+this stage.
+
+Order of work:
+
+1. **Specs.** New `console_theme.md`: the palette by name, where each colour is used, the two fonts and where each is used, the detection meter's bands, and how the theme is built. Revise `main_screen.md` (the overlay and its run summary), `title_screen.md` and `field_manual.md` (they take the shared theme; the version example).
+2. **The theme**, as one resource or one script that every screen loads, with the palette as named constants in one file.
+3. **The play screen** in the theme: panels, buttons, meters, the readout and the log in the console font, the detection meter's bands, the accent on Dimensional Collapse.
+4. **The title screen and the field manual** in the same theme.
+5. **The game-over overlay**: the shade, the larger title, the run summary.
+
+Acceptance:
+
+- **One theme.** `scenes/title_screen.tscn`, `scenes/main_screen.tscn` (and so `scenes/play.tscn`) and `scenes/field_manual.tscn` all take the same theme, from one place. A test loads each scene and checks it.
+- **One palette.** Every colour of the look is a named constant in one file under `scripts/ui/`, with the values in `hub/decisions.md`. No screen script and no scene states one of these colours again as a literal; a test searches for the hex values. The scope's own colours (Stage 2) and the victory and defeat title colours are not part of this and do not change.
+- **The fonts.** The readout, the log, the meters' values, costs and every other number use `fonts/JetBrainsMonoNL-Regular.woff2`. Headings, button labels and running text keep Godot's default font. A test checks the font of the readout, the log and one number label, and of one heading and one button.
+- **Panels and buttons.** The screen background, panels, borders, text, disabled buttons and primary buttons use the palette's colours for them. Begin Monitoring and New Game are primary buttons. A disabled button is plainly dimmer than an enabled one.
+- **The detection meter has three bands** by the detection shown: calm below `DETECTION_BAND_AMBER` (50), amber from there, red from `DETECTION_BAND_RED` (75). The two numbers are constants beside the palette, not in `scripts/sim/balance.gd`, since they change no rule. A test sets detection to 49, 50, 74 and 75 and reads the meter's fill colour.
+- **Dimensional Collapse carries the danger accent** on its button, enabled or not. No other action does.
+- **The game-over overlay.** At an ending a shade covers the whole play screen in the palette's shade colour and takes every click, so nothing behind it can be pressed or hovered; a test presses an action button's position and checks that nothing happened. The panel sits centred on it. The ending's title is at least twice the body's size, in the victory or defeat colour as now. New Game and Main Menu work as before.
+- **The run summary** is on the overlay under the ending's text, four lines read from the game's state: the turn reached, final detection, internal stability and resources, each formatted as the status bar formats it. A test ends a game and compares the lines with the state.
+- Nothing is visible of the overlay during a run, and it takes no clicks then.
+- The field manual still opens and closes without changing a run. Every test of Stages 1 to 4b still passes; where a test read a colour or a font that this stage changes, the spec is revised first.
+- Both blocks of the balance check are printed and unchanged, since no rule changed.
+- Nothing under `fonts/` or `audio/` is changed by any order. The owner put those files there. `config/version` is the owner's too.
+
+**For the owner to judge by playing:** the palette as a whole and whether the text is easy to read; the console font in the readout and the log; the meter's bands; whether the overlay reads as an ending. Expect notes on colours and spacing after the first build; they come back as a short follow-up.
+
+Out of scope for Stage 5: scanlines, glow or any other screen effect; animation; sound effects; a new layout of the play screen; any rule of the simulation.
+
 ## Later stages
 
-- **Stage 5: console styling and the game-over overlay.** The dark console look across the main screen, and the game-over message as an overlay.
-- **After that:** the galactic map; civilizations that develop and react; more technologies; diplomacy; crisis events; lore and endings.
+- **After Stage 5:** the galactic map; civilizations that develop and react; more technologies; diplomacy; crisis events; lore and endings.

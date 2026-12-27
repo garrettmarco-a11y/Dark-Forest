@@ -106,6 +106,38 @@ did that looked unintended; Stages 1 and 2 kept them as they were.
 - **There is no "Resources Exhausted" ending.** It needed resources below zero, and every purchase is refused when it cannot be afforded, so it could not happen. Being short of resources is its own punishment.
 - **Hunters, measured:** with the sensible policy a Hunter appears in about half of all games and its arrival ends about 1 game in 70, because that policy strikes a Hunter at once. The decoy matters to a player who cannot afford the strike or keeps missing.
 
+## The console look
+
+Decided by the owner on 2026-12-27 for Stage 5.
+
+- **One look, set in one place.** The title screen, the play screen and the field manual share one theme, so a later stage inherits it without restating it.
+- **The palette is the prototype's blue-black** (`_apply_global_stylesheet` and the title screen in `reference/darkforest.py`), not a green or amber terminal. That leaves green, amber and red free to mean something.
+
+  | Name | Value | Used for |
+  |---|---|---|
+  | Background | `#0e0e1a` | Behind everything |
+  | Panel | `#1c1c2c` | Panels, the readout, the log |
+  | Border | `#4a4a62` | Panel and button borders |
+  | Text | `#ececf2` | Running text and labels |
+  | Dim text | `#a8a8bc` | Captions, details under buttons |
+  | Disabled text | `#666680` | A disabled button's label |
+  | Disabled fill | `#2a2a38` | A disabled button |
+  | Primary | `#0d3d6e` | Begin Monitoring, New Game |
+  | Primary, hovered | `#1a6ec0` | The same, under the pointer |
+  | Calm | `#4caf7a` | The detection meter below 50 |
+  | Amber | `#e0a030` | The detection meter from 50 |
+  | Danger | `#d04848` | The detection meter from 75; the accent on Dimensional Collapse |
+  | Shade | `#080812` at 92% | Behind the game-over panel |
+
+  The first nine and the shade are the prototype's. Calm, amber and danger are new, since the prototype's meter had one colour. The owner will adjust values after seeing them.
+- **A monospace font for what is read as data:** the readout, the log and every number. Headings, buttons and running text keep the regular font, so the screen is easy to scan. The font is JetBrains Mono NL, in `fonts/` with its licence and `CREDITS.md`; the owner put it there and the factory does not change it.
+- **The detection meter changes colour at 50 and at 75.** These are for the eye only. No rule reads them, so they are kept with the palette and not in `scripts/sim/balance.gd`.
+- **Only Dimensional Collapse is marked as dangerous,** because it is the one action that harms the universe.
+- **An ending covers the screen.** The game-over message was already a centred panel; it now sits on a shade that stops every click, with a larger title and a run summary of four values the game already tracks: turn, detection, stability, resources. No new counters are kept for it.
+- **No screen effects yet:** no scanlines, glow or animation in this stage.
+- **The version becomes `v0.5.0`.**
+- **Only the owner can judge the look.** Tests cover that the theme is applied, which font and colour each part uses, the meter's bands and that the overlay blocks the screen.
+
 ## Not yet decided
 
 The planner plans nothing listed here.
