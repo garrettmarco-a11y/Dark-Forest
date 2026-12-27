@@ -197,67 +197,84 @@ included (`Turn: 1`, `Loyalty: 80%`, a cost). A number inside a button label, a
 heading or a sentence keeps the font of that label. So the price on an upgrade
 button is in the default font.
 
+Font sizes are those of the screens' own specs, repeated here so that the tables can
+be read alone. The theme sets only its default size, 14 (R2); every other size is set
+on the node or by a small theme on a container.
+
 **The play screen**
 
-| Nodes | Type or variation |
-|---|---|
-| the background, behind every region | `ScreenBackground` |
-| `SignalPanel`, `ActionsPanel`, `LogPanel`, `SecurityPanel`, `ResearchPanel`, `GameOverPanel` | `PanelContainer` |
-| `TurnLabel`, `ResourcesLabel`, `ThreatsLabel`, `ArchiveLabel` | `DataLabel` |
-| the three `ValueLabel`s | `DataLabel` |
-| `ScramblerStatus`, `PoliceStatus`, `RetrievalStatus`, `DecoyStatus` | `DataLabel`, font size 12 (R6) |
-| `CurrentLabel`, `QueueLabel` | `DataLabel` |
-| the values of the run summary | `DataLabel` |
-| the detail labels of actions and choices | `DetailLabel` |
-| the detail labels of the five security buttons | `DetailLabel`, font size 12 (R6) |
-| `Readout`, `LogText` | `ConsoleText` |
-| every heading and group title, `SignalTitle`, `AnalyzerTitle`, `AttemptsLabel`, `GameOverTitle`, `GameOverText` | `Label` |
-| `DimensionalCollapse` | `DangerButton` |
-| `NewGameButton` | `PrimaryButton` |
-| every other button, `EmergencyCollapse` and the upgrades included | `Button` |
-| the detection meter's `Bar` | `CalmBar`, `AmberBar` or `DangerBar` (R5) |
-| the two other `Bar`s | `ProgressBar` |
-| the shade behind `GameOverPanel` | `ShadePanel` |
-| `Scope`, `Spectrum` | their own colors |
+| Nodes | Type or variation | Font size |
+|---|---|---|
+| `Background`, behind every region | `ScreenBackground` | – |
+| `SignalPanel`, `ActionsPanel`, `LogPanel`, `SecurityPanel`, `ResearchPanel`, `GameOverPanel` | `PanelContainer` | – |
+| `TurnLabel`, `ResourcesLabel`, `ThreatsLabel`, `ArchiveLabel` | `DataLabel` | 14 |
+| the three `ValueLabel`s | `DataLabel` | 14 |
+| `AttemptsLabel` | `DataLabel` | 14 |
+| `ScramblerStatus`, on two lines (R6), `PoliceStatus`, `RetrievalStatus`, `DecoyStatus` | `DataLabel` | **12** |
+| `CurrentLabel`, `QueueLabel` | `DataLabel` | 14 |
+| `SummaryTurn`, `SummaryDetection`, `SummaryInternal`, `SummaryResources` | `DataLabel` | 14 |
+| every detail label: of the five actions, of the choices and of the five security buttons | `DetailLabel` | **12** |
+| the sub-headings `Actions` and `Defense Status`; the group titles `Quantum`, `Stealth`, `Relativistic`, `Dimensional`, `Core Systems` and `Unique Signals` | `CaptionLabel` | 14 |
+| every other heading: of the meters and of the panels, `Weapons`, `Defensive`, `Special Projects`, `AnalyzerTitle`; `SignalTitle`, `GameOverText` | `Label` | 14 |
+| `GameOverTitle` | `Label` | 32 |
+| `Readout`, `LogText` | `ConsoleText` | 14 |
+| `DimensionalCollapse` | `DangerButton` | 14 |
+| `NewGameButton` | `PrimaryButton` | 14 |
+| the upgrades, `CloseAnalyzer`, the six answers | `Button` | 12 |
+| every other button, `EmergencyCollapse` and `MainMenuButton` included | `Button` | 14 |
+| the detection meter's `Bar` | `CalmBar`, `AmberBar` or `DangerBar` (R5) | – |
+| the two other `Bar`s | `ProgressBar` | – |
+| `GameOverShade`, behind `GameOverPanel` | `ShadePanel` | – |
+| `Scope`, `Spectrum` | their own colors | – |
 
-`AttemptsLabel` is a sentence with a number in it. `PoliceStatus` and `QueueLabel`
-show values that are words, and stand beside values that are numbers.
+`AttemptsLabel` is there to show a value, the attempts left, so it is wholly in the
+console font, the words after the number too. `PoliceStatus` and `QueueLabel` show
+values that are words, and stand beside values that are numbers.
 
 **Only `DimensionalCollapse` carries the danger accent.** The emergency collapse
 among the failed-strike choices does not.
 
 **The title screen**
 
-| Nodes | Type or variation |
-|---|---|
-| `TitleLabel` | `Label` |
-| `TaglineLabel`, `VolumeCaption`, `CreditLabel` | `CaptionLabel` |
-| `VolumeValue` | `DataLabel` |
-| `VersionLabel` | `DetailLabel` |
-| `BeginMonitoring` | `PrimaryButton` |
-| `FieldManualButton`, `Quit` | `Button` |
-| `VolumeSlider` | `HSlider` |
-| `Scope`, `Shade` | their own colors. They cover the window, so no `ScreenBackground` would be seen |
+| Nodes | Type or variation | Font size |
+|---|---|---|
+| `Background` | `ScreenBackground`. The scope covers it while `Content` is shown | – |
+| `TitleLabel` | `Label` | 48 |
+| `TaglineLabel`, `VolumeCaption` | `Label` | 16 |
+| `CreditLabel` | `Label` | 14 |
+| `VolumeValue` | `DataLabel` | 16 |
+| `VersionLabel` | `DataLabel` | 14 |
+| `BeginMonitoring` | `PrimaryButton` | 18 |
+| `FieldManualButton`, `Quit` | `Button` | 18 |
+| `VolumeSlider` | `HSlider` | – |
+| `Scope`, `Shade` | their own colors | – |
+
+The tagline and the two captions are not `CaptionLabel`: the trace of the scope passes
+behind them, and dim text is too weak there (see "Contrast").
 
 **The field manual**
 
-| Nodes | Type or variation |
-|---|---|
-| `Background` | `ScreenBackground`, in place of the `ColorRect` in (26, 26, 31). It still catches the mouse |
-| every text but `PhaseLabel` | `Label`. The numbers in it stand in sentences |
-| `PhaseLabel`, `PhaseSample` | the default font; the scope's colors |
-| `Close` | `Button` |
-| the bar of `Scroll` | `VScrollBar` |
+| Nodes | Type or variation | Font size |
+|---|---|---|
+| `Background` | `ScreenBackground`, in place of the `ColorRect` in (26, 26, 31). It still catches the mouse | – |
+| `ManualTitle` | `Label` | 20 |
+| the four headings | `Label` | 18 |
+| `ShapeName`, `SourceName` | `Label` | 16 |
+| every other text but `PhaseLabel` | `Label`. The numbers in it stand in sentences | 14 |
+| `PhaseLabel` | `Label`, in the default font; the scope's color, set on the node | 14 |
+| `ShapeScope`, `PhaseSample` | the scope's colors | – |
+| `Close` | `Button` | 14 |
+| the bar of `Scroll` | `VScrollBar` | – |
 
 **Where each color appears**
 
 | Constant | Play screen | Title screen | Field manual |
 |---|---|---|---|
-| `BACKGROUND` | the background; a pressed button | a pressed button | the background; `Close` pressed |
+| `BACKGROUND` | the background; a pressed button | the background, behind the scope; a pressed button | the background; `Close` pressed |
 | `PANEL` | panels, readout, log, buttons, empty meters, scroll bars | buttons, the empty part of the slider | `Close`, the scroll bar |
 | `BORDER` | borders; a button under the pointer | the same; the filled part of the slider | the same as on the play screen |
-| `TEXT` | headings, values, readout, log, button labels, focus ring | title, button labels, `VolumeValue`, focus ring, the slider in use | all text, focus ring |
-| `DIM_TEXT` | detail labels, two meters, scroll grabbers | tagline, volume caption, credit, version | the scroll grabber |
+| `TEXT` | the plain headings, values, readout, log, button labels, focus ring | all six labels, button labels, focus ring, the slider in use | all text, focus ring |
+| `DIM_TEXT` | detail labels, sub-headings and group titles, two meters, scroll grabbers | – | the scroll grabber |
 | `DISABLED_TEXT`, `DISABLED_FILL` | disabled buttons | – (all three are always enabled) | – |
 | `PRIMARY`, `PRIMARY_HOVER` | `NewGameButton` | `BeginMonitoring` | – |
 | `CALM`, `AMBER` | the detection meter | – | – |
@@ -272,7 +289,8 @@ among the failed-strike choices does not.
 | `TEXT` on `BORDER` (button under the pointer) | 7.3 |
 | `TEXT` on `PRIMARY`, on `PRIMARY_HOVER` | 9.4, 4.4 |
 | `DIM_TEXT` on `PANEL`, on `BACKGROUND` | 7.2, 8.2 |
-| `DIM_TEXT` on the brightest part of the title screen's shaded trace, (68, 68, 72) | 4.2 |
+| `TEXT` on the brightest part of the title screen's shaded trace, (68, 68, 72) | 8.2 |
+| `DIM_TEXT` on the same; no label has it there, because this is below 4.5 (`title_screen.md` R4) | 4.2 |
 | `DISABLED_TEXT` on `DISABLED_FILL` | 2.5 |
 | `CALM`, `AMBER`, `DANGER` on `PANEL` | 6.2, 7.4, 3.8 |
 | `DANGER` on `DISABLED_FILL` (Dimensional Collapse disabled) | 3.2 |
@@ -300,42 +318,48 @@ The console font is wider than the default (ten digits at size 14 are 85 wide
 instead of 80, and other letters differ more) and exactly as high: a line is 20
 in both, at size 14.
 
-**Measured** in Godot 4.8, headless, in a temporary copy of the project with the
-theme of R3 and the variations of R4. The figure is
-`get_combined_minimum_size()` of the root of `scenes/main_screen.tscn`, in a
+**Measured** in Godot 4.8, headless, on 2026-12-27, in a temporary copy of the project
+with the theme exactly as in R3, the variations and font sizes of R4, and the tree and
+sizes of `main_screen.md`. The figure is `get_combined_minimum_size()` of the root of
+`scenes/play.tscn`, which is `scenes/main_screen.tscn` with the hidden manual, in a
 `Control` of 1280×720, three frames after each change. As for the figures in
 `main_screen.md`, every upgrade button is shown with the longest of its labels,
 all five security buttons are shown, and the values are long ones
 (`Resources: 9999.9`, `Cost: 1000.0 resources`, `Stability: 100%`). That is wider
-than play can get. The same script without the theme gives 1263×707, the figure
-`main_screen.md` has.
+than play can get.
 
 | Analyzer panel | Special Projects shown | Special Projects hidden |
 |---|---|---|
-| closed | 1272×671 | 1272×577 |
-| open | **1272×707** | 1272×613 |
+| closed | 1231×665 | 1231×571 |
+| open | **1231×701** | 1231×607 |
+
+**These figures, and those below, are orientation.** That the screen fits is checked by
+T20 and by T3 of `main_screen.md`, not by comparing with them.
 
 **The width is decided by `Bottom`**, that is by the security panel and the
-research panel together. No inner margin is enough by itself, so two things are
-needed:
+research panel together. The least width, by the side margin of a button and by what
+is done to the labels, each step added to the one before:
 
-| Side margin of a button | The nine labels at 14 | The nine labels at 12 |
-|---|---|---|
-| 4 (Godot's default) | 1335 | 1284 |
-| **3** | 1323 | **1272** |
-| 2 | 1311 | 1260 |
+| Side margin of a button | Everything at 14 | The detail labels at 12 | The four status lines at 12 | `ScramblerStatus` on two lines |
+|---|---|---|---|---|
+| 2 | 1311 | 1295 | 1260 | 1219 |
+| **3** | 1323 | 1307 | 1272 | **1231** |
+| 4 (Godot's default) | 1335 | 1319 | 1284 | 1243 |
+| 7 | 1371 | 1355 | 1320 | 1279 |
+| 8 | 1383 | 1367 | 1332 | 1291 |
 
 1. The side margin of a button is 3.
-2. **The nine labels in the console font in `SecurityPanel` have font size 12:** `ScramblerStatus`, `PoliceStatus`, `RetrievalStatus`, `DecoyStatus`, `ScramblersDetail`, `SecretPoliceDetail`, `RetrievalTeamDetail`, `BuildDecoyDetail`, `EmergencyTeleportDetail`. The size is set in the scene on these nodes, as `theme_override_font_sizes/font_size`, and not in the theme (R2).
+2. **Every detail label, those of the actions and of the choices included, and the four defense status lines have font size 12.** It is set on the nodes, as `theme_override_font_sizes/font_size` in the scene and by `action_view.gd` for the choices, and not in the theme (R2).
+3. **`ScramblerStatus` wraps on two lines.** How is in `main_screen.md`, "Sizes".
 
-8 pixels are left. A change to a font, a margin or a text in `Bottom` needs a new
-measurement.
+49 pixels of width and 19 of height are left. A change to a font, a margin or a text in
+`Bottom` needs a new measurement.
 
-**The readout and the log.** `Readout` keeps its place, 563×149 at 1280×720 with
-Special Projects shown. With 3 above and below, 143 are left for text: seven whole
-lines, as before. The log has room for about 31 letters a line.
-
-- **The suppression line of the spy's block now wraps.** `Tech suppression: target suppressed — strikes on this signal add no detection` was 530 wide in the default font; in the console font it takes two lines, with any side margin that was tried (4 and 6). The probe's and the spy's block together are then eight lines, 160 high, and no longer both whole in the readout at that size. With Special Projects hidden (243 high) they are. T11 and T73 of `main_screen.md` ask for both whole and for one line, so **`main_screen.md` has to change that**. The readout is still at its end after a spy, so the spy's whole block is in view.
+**The readout and the log.** With Special Projects shown, `Readout` is 563×155 at
+1280×720. With 3 above and below, 149 are left for text: seven whole lines and a part
+of the eighth. The log has room for about 31 letters a line. What this means for the
+suppression line and the blocks of intel is in `main_screen.md`, "Sizes", and is tested
+by its T11 and T73.
 
 **The other two screens** need no more than before: `Layout` of the title screen
 611×409, `ManualLayout` 980×72. In the manual all six shapes are still in view at
@@ -343,17 +367,27 @@ lines, as before. The log has room for about 31 letters a line.
 
 ## What each screen has to change
 
-For the orders that put the screens in the theme. In the trial all this was done
-with the numbers above. Of the tests that existed then, only three failed, and
-each reads something this look replaces.
+For the orders that put the screens in the theme. **Which existing tests must follow
+is listed in the spec of each screen**, under "Tests that exist already", and only
+there.
 
-| Screen | Change | Existing test that must follow |
+| Screen | Change | Existing tests that must follow |
 |---|---|---|
-| Play | `_init()`; no `ScreenTheme`; the variations of R4; font size 12 on the nine labels; the band at each redraw; `DetailLabel` on the detail labels that `action_view.gd` makes | – |
-| Play | a `ScreenBackground` that fills the window. In the trial it was a child of `MainScreen` before `Content` | `test_content_holds_every_region` expects one child, and `test_hidden_content_leaves_nothing_visible` expects nothing visible with `Content` hidden (`tests/test_main_screen_layout.gd`). `main_screen.md` says where the node stands and what these two then check |
-| Play | `GameOverPanel` without its own box `GameOverStyle` | `test_sizes_and_overlay` reads that box. It reads the box of the theme instead |
-| Title | `_init()`; the variations of R4 | – |
-| Manual | `_init()`; no `ManualTheme`; `Background` a `Panel` | `test_t15_layout_at_three_sizes` reads a `ColorRect` (`tests/test_field_manual_window.gd`) |
+| Play | `_init()`; no `ScreenTheme`; the variations and font sizes of R4, `Background` included; `ScramblerStatus` on two lines; the band at each redraw; `DetailLabel` at size 12 on the detail labels that `action_view.gd` makes; what the overlay leaves open, below | `main_screen.md`: the table under "These change in Stage 5" |
+| Title | `_init()`; `Background`; the variations of R4 | `title_screen.md`: none |
+| Manual | `_init()`; no `ManualTheme`; `Background` a `Panel` | `field_manual.md`: one, `test_t15_layout_at_three_sizes` |
+
+**The overlay is built before the play screen takes the theme** (`main_screen.md` R11).
+`GameOverShade` already has the variation name `ShadePanel` then, but no theme that
+knows it. This is left for the order of the play screen:
+
+1. **The shade's color.** It comes with the theme, from `ShadePanel`. No color is set on the node or in the scene. A stand-in color or box the overlay was given goes.
+2. **`GameOverPanel` without a style box of its own.** `GameOverStyle` goes, and the panel is a plain `PanelContainer`. Its 20 at the sides and 16 above and below come from a `MarginContainer` inside it (R3), if they do not yet.
+3. **`NewGameButton` as a `PrimaryButton`.**
+
+The part of T79 of `main_screen.md` that reads the shade's color can pass only then.
+The four summary labels are `DataLabel` in the end, whichever order writes it; T18 here
+and T76 of `main_screen.md` check it.
 
 ## Edge cases
 
@@ -411,9 +445,9 @@ manual uses them.
 | **On the screens** | | | | |
 | T14 | R2 | Instantiate `title_screen.tscn`, `main_screen.tscn`, `play.tscn` and `field_manual.tscn`, each by itself. Read `theme` of the root before it enters the tree and after. Read it also for the manual inside the first and the third | Always the object `ConsoleTheme.shared()` | T, P, P, M |
 | T15 | R5 | In `play.tscn` set detection to 0, 49, 49.9, 50, 74, 74.9, 75, 100, then 74, then 49, with a redraw each time; read the color of the `fill` box of the detection meter's `Bar`, and its `ValueLabel` | `#4caf7a` for 0, 49 and 49.9 (`49%`); `#e0a030` for 50, 74 and 74.9 (`74%`); `#d04848` for 75 and 100; then `#e0a030`, then `#4caf7a`. The fills of the two other bars are `#a8a8bc` throughout | P |
-| T16 | R4 | In `play.tscn` read the font of `Readout` and `LogText` (`normal_font`), `TurnLabel`, `ResourcesLabel`, the three `ValueLabel`s, `StealthProbeDetail` and `ScramblersDetail`; then of `SignalTitle`, a panel's `Heading`, `AttemptsLabel`, `StealthProbe` and an upgrade button | The Regular file for the first group, the default font for the second | P |
+| T16 | R4 | In `play.tscn` read the font of `Readout` and `LogText` (`normal_font`), `TurnLabel`, `ResourcesLabel`, the three `ValueLabel`s, `AttemptsLabel`, `StealthProbeDetail` and `ScramblersDetail`; then of `SignalTitle`, a panel's `Heading`, the group title `Quantum`, `StealthProbe` and an upgrade button | The Regular file for the first group, the default font for the second | P |
 | T17 | R4 | In `play.tscn` collect every button that has a border in `#d04848`: on a plain signal with enough resources, with 0 resources, during a failed-strike choice, and after an ending | Only `DimensionalCollapse`, each time. In the second and the fourth it is disabled. `EmergencyCollapse` is not among them | P |
-| T18 | R4 | Read the variation of every node named in R4 | As in R4. `NewGameButton` and `BeginMonitoring` are the only primary buttons | P, T, M |
+| T18 | R4 | Read the variation and the font size of every node named in R4 | As in R4, where a node listed with its plain type has no variation. So `AttemptsLabel` and `VersionLabel` are `DataLabel`, the eight sub-headings and group titles of the play screen are the only `CaptionLabel`s, and no label of the title screen or the manual is one. `NewGameButton` and `BeginMonitoring` are the only primary buttons | P, T, M |
 | T19 | R2 | On the play screen and on the title screen compare `get_theme_default_font()` of `Scope` and `Spectrum` with that of a `Control` without any theme | The same | P, T |
 | T20 | R6 | Measure the minimum size of `main_screen.tscn` as R6 describes, in all four cases | At most 1280×720 each time | P |
 
@@ -423,12 +457,13 @@ specs.
 ### Splitting the work
 
 1. **The palette and the theme:** the two new scripts, with T1 to T9 and T11 to T13. No screen changes, and every earlier test passes unchanged.
-2. **The play screen,** with T14 (`main_screen`, `play`), T15 to T17, T20, and its part of T10, T18 and T19.
-3. **The title screen and the manual,** with the rest of T10, T14, T18 and T19.
+2. **The overlay,** by `main_screen.md` R11 and with its tests, but for the part of T79 that
+   reads the shade's color. It needs no theme.
+3. **The play screen,** with what the overlay leaves open ("What each screen has to change"), and with T14 (`main_screen`, `play`), T15 to T17, T20, and its part of T10, T18 and T19.
+4. **The title screen and the manual,** with the rest of T10, T14, T18 and T19.
 
-2 and 3 depend on 1 and not on each other. Until all are done, T10, T14, T18 and
-T19 name only the screens that are ready. The overlay can be an order of its own
-after 2.
+3 depends on 1 and 2. 4 depends on 1 only. Until all are done, T10, T14, T18 and
+T19 name only the screens that are ready.
 
 ### Stage 5 acceptance
 
@@ -451,7 +486,7 @@ after 2.
 
 ### For a person to look at
 
-1. Is the text easy to read, for an hour and not just at first sight? Above all the dim text under the buttons, and the nine labels at size 12.
+1. Is the text easy to read, for an hour and not just at first sight? Above all the dim text of the sub-headings and under the buttons, and the details and status lines at size 12.
 2. Do the readout and the log read better in the console font, or do the wider letters break too many lines?
 3. Do panels, borders and background separate well on the owner's screen? The contrast between the three is low on purpose.
 4. Do the meter's three colors read as calm, warning and danger? For someone who does not tell red from green, the number beside the bar must be enough.
@@ -459,7 +494,7 @@ after 2.
 6. Is it plain at a glance which buttons can be pressed?
 7. Can the focus be followed with Tab over all three screens, on the slider too?
 8. Do buttons with 3 beside their text look cramped, as `Open Frequency Analyzer` and `Field Manual`?
-9. Is the dim text on the title screen readable where the trace passes behind it?
+9. Are the tagline, the volume caption and the credit on the title screen readable where the trace passes behind them?
 
 ## Differences from the prototype
 
@@ -477,6 +512,6 @@ Each has a default, which is what this spec says and what gets built.
 2. **What fills an ordinary button under the pointer and while pressed?** The palette names no color for it. Default: `BORDER` and `BACKGROUND`. At rest it is `PANEL`, so on a panel only its border sets it apart.
 3. **Should the price on an upgrade button be in the console font?** Default: no. A button has one font, and in the console font the research panel would be wider still.
 4. **Should the emergency collapse carry the danger accent too?** It harms the universe as well. Default: no, as `hub/decisions.md` marks only Dimensional Collapse.
-5. **Are nine labels at size 12 in Internal Security right?** Without them the play screen needs 1323 of 1280. Default: yes. The other ways are shorter texts, such as `Scramblers: 0 / 3`, or a new layout, which Stage 5 leaves out.
+5. **Are the detail labels and the four defense status lines right at size 12?** With all of them at 14, and `ScramblerStatus` on one line, the play screen needs 1323 of 1280. Default: yes, on every detail label, so that those of the actions look like those of Internal Security. The other ways are shorter texts, such as `Scramblers: 0 / 3`, or a new layout, which Stage 5 leaves out.
 6. **Should the operator note stay slanted?** The console font has no italic file. Default: yes, the Regular letters leaned by Godot, so that the note is still set apart from the lines above it.
 7. **Is `TEXT` on `PRIMARY_HOVER`, at 4.4, enough?** It is just under the 4.5 usually asked of small text, and only while the pointer is on the button. Default: yes; both values are the owner's.
