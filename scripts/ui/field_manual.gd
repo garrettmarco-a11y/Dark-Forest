@@ -70,6 +70,10 @@ const TEMPLATES: Dictionary[String, String] = {
 @onready var _page: Container = %Page
 
 
+func _init() -> void:
+	theme = ConsoleTheme.shared()
+
+
 func _ready() -> void:
 	_close_button.pressed.connect(close)
 
@@ -245,7 +249,7 @@ func _wrapped(node_name: String, text: String) -> Label:
 	return result
 
 
-## On one line, in the font size of the scene's theme.
+## On one line, in the font size of the shared theme.
 func _label(node_name: String, text: String) -> Label:
 	var result := Label.new()
 	result.name = node_name

@@ -35,6 +35,10 @@ var _shape_seconds := 0.0
 @onready var field_manual: FieldManual = %FieldManual
 
 
+func _init() -> void:
+	theme = ConsoleTheme.shared()
+
+
 func _ready() -> void:
 	version_label.text = "v%s" % ProjectSettings.get_setting(VERSION_SETTING, "")
 	scope.trace_only = true

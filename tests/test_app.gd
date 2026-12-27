@@ -395,3 +395,17 @@ func test_t24_without_a_track_list() -> String:
 func _move_slider_to_20(stage: Support.AppStage) -> String:
 	stage.title().volume_slider.value = 20
 	return "" if stage.music.volume() == 20 else "the volume is %d" % stage.music.volume()
+
+
+# --- The look ---
+
+## T26 in App. The title screen by itself: test_console_title_and_manual.gd.
+func test_t26_the_theme_in_app() -> String:
+	return await _in_app(func(stage: Support.AppStage) -> String:
+		if not is_same(stage.title().theme, ConsoleTheme.shared()):
+			return "at launch the theme is %s" % stage.title().theme
+		var problem := stage.go(["BeginMonitoring", "end", "MainMenuButton"])
+		if problem != "":
+			return problem
+		return "" if is_same(stage.title().theme, ConsoleTheme.shared()) \
+				else "after Main Menu the theme is %s" % stage.title().theme)
