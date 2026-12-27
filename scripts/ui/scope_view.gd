@@ -3,7 +3,8 @@ extends Control
 ## The animated scope: a trace whose shape is the modulation, in the colours of the
 ## Doppler phase, over a rail with the signal's distance (hub/specs/scope.md R6 and R8 to
 ## R12). show_signal() gives it what to show and advance() moves it. It only looks at the
-## signal, and never says which modulation it is.
+## signal, and never says which modulation it is. With trace_only it shows the trace
+## alone, without any text (R13).
 
 const MIN_HEIGHT := 100.0
 const MIN_WIDTH := 300.0
@@ -44,6 +45,13 @@ const STANDBY_TEXT_COLOR := Color8(100, 100, 110)
 const STANDBY_TEXT := "Awaiting signal…"
 const NEAR_TEXT := "NEAR"
 const FAR_TEXT := "FAR"
+
+## Leaves out the label, the rail and every other text, and gives the trace the whole
+## view (R13). May be set at any time; the signal and the scroll value stay.
+var trace_only := false:
+	set(value):
+		trace_only = value
+		queue_redraw()
 
 var _signal: SignalData
 var _game_over := false
@@ -90,7 +98,7 @@ func scroll_value() -> float:
 	return _scroll
 
 
-## Every text the scope draws now.
+## Every text the scope draws now. None with trace_only.
 func texts() -> Array[String]:
 	var result: Array[String] = []
 	for item in _text_items():
@@ -103,7 +111,7 @@ func trace_points() -> PackedVector2Array:
 	var result := PackedVector2Array()
 	if ScopeTrace.is_standby(_signal):
 		return result
-	var places := layout(size, _signal.distance)
+	var places := layout(size, _signal.distance, trace_only)
 	var seed_value := ScopeTrace.seed_for(_signal)
 	var step := maxi(TRACE_STEP_MIN, int(size.x / TRACE_POINTS_MAX))
 	var xs: Array[float] = []
@@ -117,9 +125,10 @@ func trace_points() -> PackedVector2Array:
 	return result
 
 
-## The center and color of the range marker now. Empty on standby.
+## The center and color of the range marker now. Empty on standby and with
+## trace_only.
 func marker() -> Dictionary:
-	if ScopeTrace.is_standby(_signal):
+	if trace_only or ScopeTrace.is_standby(_signal):
 		return {}
 	return {
 		"center": layout(size, _signal.distance)["marker_center"],
@@ -128,37 +137,45 @@ func marker() -> Dictionary:
 
 
 ## Where everything stands on a scope of this size, for a signal at this distance (R9).
-static func layout(area: Vector2, distance: int) -> Dictionary:
-	var trace_bottom := area.y - TRACE_BOTTOM_MARGIN
-	var trace_height := trace_bottom - TRACE_TOP
+## For the trace alone (trace_only) there are only the places of the trace.
+static func layout(area: Vector2, distance: int, only_trace := false) -> Dictionary:
+	var trace_top := 0.0 if only_trace else TRACE_TOP
+	var trace_bottom := area.y if only_trace else area.y - TRACE_BOTTOM_MARGIN
+	var trace_height := trace_bottom - trace_top
+	var result := {
+		"trace_area": Rect2(0, trace_top, area.x, trace_height),
+		"trace_middle": (trace_top + trace_bottom) / 2,
+		"trace_reach": TRACE_REACH * trace_height,
+	}
+	if only_trace:
+		return result
 	var rail_y := area.y - RAIL_BOTTOM_MARGIN
 	var rail_width := area.x - 2 * RAIL_SIDE_MARGIN
-	return {
+	result.merge({
 		"label_box": Rect2(
 				LABEL_MARGIN, LABEL_TOP, area.x - 2 * LABEL_MARGIN, LABEL_BOTTOM - LABEL_TOP),
-		"trace_area": Rect2(0, TRACE_TOP, area.x, trace_height),
-		"trace_middle": (TRACE_TOP + trace_bottom) / 2,
-		"trace_reach": TRACE_REACH * trace_height,
 		"rail_start": Vector2(RAIL_SIDE_MARGIN, rail_y),
 		"rail_end": Vector2(RAIL_SIDE_MARGIN + rail_width, rail_y),
 		"rail_text_box": Rect2(RAIL_SIDE_MARGIN, area.y - RAIL_TEXT_TOP_MARGIN,
 				rail_width, RAIL_TEXT_TOP_MARGIN - RAIL_TEXT_BOTTOM_MARGIN),
 		"marker_center": Vector2(
 				RAIL_SIDE_MARGIN + ScopeTrace.marker_fraction(distance) * rail_width, rail_y),
-	}
+	})
+	return result
 
 
 ## In the order of R10, later parts over earlier ones.
 func _draw() -> void:
 	var look := ScopeTrace.theme_for(_signal)
-	var places := layout(size, 0)
+	var places := layout(size, 0, trace_only)
 	_draw_wash(look["wash"])
 	_draw_grid(places["trace_area"])
 	# The rail's texts too: nothing that follows reaches them.
 	for item in _text_items():
 		_draw_text(item)
 	_draw_trace(look["trace_color"])
-	draw_line(places["rail_start"], places["rail_end"], RAIL_COLOR, 1.0)
+	if not trace_only:
+		draw_line(places["rail_start"], places["rail_end"], RAIL_COLOR, 1.0)
 	var spot := marker()
 	if not spot.is_empty():
 		draw_circle(spot["center"], MARKER_RADIUS, spot["color"], true, -1.0, true)
@@ -190,8 +207,10 @@ func _draw_trace(color: Color) -> void:
 
 
 ## What is written on the scope now: each text with its box, alignment, font size and
-## color.
+## color. Nothing with trace_only.
 func _text_items() -> Array[Dictionary]:
+	if trace_only:
+		return []
 	var look := ScopeTrace.theme_for(_signal)
 	var places := layout(size, 0)
 	var row: Rect2 = places["rail_text_box"]
