@@ -200,6 +200,33 @@ Acceptance:
 
 Out of scope for Stage 4: console styling of the main screen, a styled game-over overlay, sound effects, options other than music volume, and any rule of the simulation.
 
+## Stage 4b: a quiet spy that suppresses (after Stage 4)
+
+**Goal:** the Quantum Spy becomes worth its price and does what its
+description says. The rule and the reasons are in `hub/decisions.md`,
+"Reconnaissance and the intel readout".
+
+Order of work:
+
+1. **Specs.** Revise `reconnaissance.md` and `weapons.md`, then every spec that states the spy's cost, its detection or what its intel block shows, and `field_manual.md` for what the manual says of the spy.
+2. **The rules.** The new base cost; no detection from a Quantum Spy; suppression; the two upgrade tooltips.
+3. **The screen and the manual.** The spy's intel block gains its suppression line; the field manual's entry for the spy says what it now does.
+
+Acceptance:
+
+- `QUANTUM_SPY_BASE_COST` is 51, with a test. The cost still grows with distance and falls with its Logistics upgrade as before.
+- A Quantum Spy never changes detection: not on a success, not on a failure against a threat, not against a powerful target, with or without upgrades. It makes one random draw, for its hit. Tests cover each case and the draw count.
+- After a successful Quantum Spy the signal is **suppressed** until the next signal arrives. A strike that succeeds against a suppressed target adds no detection and makes no detection draw, whichever strike weapon it is and whether or not the target is powerful.
+- Suppression changes nothing else: not a strike's cost or its chance to hit, not what a failed strike does, not the failed-strike choice, not a Dimensional Collapse's damage to the universe.
+- A failed Quantum Spy suppresses nothing. A hive mind is still immune to the Quantum Spy and cannot be suppressed.
+- The spy's intel block shows a line saying the target is suppressed and that strikes on this signal add no detection. The readout shows nothing of the kind before a successful spy.
+- The Advanced and Singularity upgrades keep their effectiveness bonuses. Their tooltips no longer mention detection.
+- The field manual says what the spy now reveals and does, with its numbers read from `scripts/sim/balance.gd`.
+- Both blocks of the balance check are printed and unchanged, since neither policy spies.
+- The Stealth Probe is unchanged.
+
+Out of scope for Stage 4b: any other number, and anything that lets the player see "powerful" without a Quantum Spy.
+
 ## Later stages
 
 - **Stage 5: console styling and the game-over overlay.** The dark console look across the main screen, and the game-over message as an overlay.

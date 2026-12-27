@@ -59,7 +59,7 @@ threat.
 
 ### Weapons (first playable)
 
-- **Stealth Probe** and **Quantum Spy**: reconnaissance. The probe tells whether a civilization is hostile; the spy tells that and its traits. What the signal is, the player reads for themselves.
+- **Stealth Probe** and **Quantum Spy**: reconnaissance, and never detected. The probe tells whether a civilization is hostile. The spy tells that and its traits, and suppresses the target so that a strike on it goes unnoticed. What the signal is, the player reads for themselves.
 - **Relativistic Strike**: the cheap, efficient kill.
 - **Dimensional Collapse**: certain, costly, and it wounds the universe each time it is used.
 
