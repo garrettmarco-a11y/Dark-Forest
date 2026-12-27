@@ -75,15 +75,17 @@ New Game resets all three. There is never more than one Hunter.
 ### R2. Where Hunters come into a turn
 
 (Source: `next_turn`, `_process_turn_events`; `hub/decisions.md`, "The oddities,
-settled", for the decoy in step 2.)
+settled", for the decoy in step 2, and "Worlds that remember", for step 1a.)
 
 `turn_and_endings.md` owns the full order. The order that matters here:
 
 1. The turn number goes up by 1. An anomaly's choice left from the last turn is dropped.
+
+   **1a.** Known worlds that are threats may grow, one roll each, and the advanced ones raise detection (`known_worlds.md`). This happens also while a Hunter is active, and does nothing to it.
 2. The signal is chosen:
-   1. **A Hunter is active:** the countdown falls by 1 (R5). If it is now 0 or less and the player has at least one decoy, one decoy is spent and the Hunter is gone (R7). Nothing has been drawn up to here.
+   1. **A Hunter is active:** the countdown falls by 1 (R5). If it is now 0 or less and the player has at least one decoy, one decoy is spent and the Hunter is gone (R7). Nothing has been drawn up to here but the growth rolls of step 1a.
    2. **A Hunter is still active:** it is put on the scope. No anomaly roll is made and no signal is generated.
-      **No Hunter is active**, or the one that was has just taken a decoy: an anomaly or an ordinary signal is chosen and generated, with its rolls.
+      **No Hunter is active**, or the one that was has just taken a decoy: an anomaly, a returning known world or an ordinary signal is chosen, with its rolls.
 3. The technosignature estimate is made for what is on the scope (`signals.md`).
 4. Income and research.
 5. Out of time, with no decoy (R7).
@@ -94,6 +96,11 @@ settled", for the decoy in step 2.)
 
 Nothing the player does between turns moves the countdown or makes a Hunter
 arrive.
+
+What known worlds add to detection in step 1a counts for the arrival in step 6 of the
+same turn: from 54, one advanced world makes 55, and a Hunter may come at once. A
+returning world that a Hunter replaces in step 6 is not lost like another signal: it
+stays on the list of known worlds.
 
 ### R3. Arrival
 
