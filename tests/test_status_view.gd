@@ -192,6 +192,22 @@ func test_t5_header_and_meters_later() -> String:
 		]))
 
 
+## main_screen.md R18: off after an ending, but still shown.
+func test_field_manual_button_is_off_after_an_ending() -> String:
+	return await _with_screen(func(screen: MainScreen, state: GameState) -> String:
+		var button := screen.field_manual_button
+		for ended in [false, true, false]:
+			if ended:
+				Endings.finish(state, &"DETECTED")
+			else:
+				state.reset()
+			StatusView.show_header(screen, state)
+			if button.disabled != ended or not button.is_visible_in_tree():
+				return "ended: %s, but disabled: %s, shown: %s" % [
+						ended, button.disabled, button.is_visible_in_tree()]
+		return "")
+
+
 func test_meters_are_held_at_0_to_100() -> String:
 	return await _with_screen(func(screen: MainScreen, state: GameState) -> String:
 		var texts := ["DetectionMeter/ValueLabel", "UniverseMeter/ValueLabel", "InternalMeter/ValueLabel"]

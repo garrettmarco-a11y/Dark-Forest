@@ -61,6 +61,11 @@ text = "Latent threats: —"
 unique_name_in_owner = true
 text = "Catalogued: — · Confirmed strikes: —"
 
+[node name="FieldManualButton" type="Button" parent="Content/Layout/Header"]
+unique_name_in_owner = true
+size_flags_horizontal = 10
+text = "Field Manual"
+
 [node name="Meters" type="HBoxContainer" parent="Content/Layout"]
 unique_name_in_owner = true
 theme_override_constants/separation = 24
