@@ -836,13 +836,13 @@ balance, sensible policy: 200 games, seeds 1-200
 |---|---|---|---|---|---|---|---|---|
 | Stage 5 | fixed | 5 | 195 | 0 each | 0 | 22.5 | 1 | 41 |
 | Stage 5 | sensible, with the decay of R4 | 77 | 123 | 0 each | 0 | 35.6 | 1 | 79 |
-| **Stage 6** | fixed | TO BE FILLED IN | TO BE FILLED IN | TO BE FILLED IN | TO BE FILLED IN | TO BE FILLED IN | TO BE FILLED IN | TO BE FILLED IN |
-| **Stage 6** | sensible | TO BE FILLED IN | TO BE FILLED IN | TO BE FILLED IN | TO BE FILLED IN | TO BE FILLED IN | TO BE FILLED IN | TO BE FILLED IN |
+| **Stage 6** | fixed | 5 | 195 | 0 each | 0 | 22.5 | 1 | 41 |
+| **Stage 6** | sensible | 79 | 121 | 0 each | 0 | 34.4 | 1 | 80 |
 
-**The Stage 6 rows are filled in by the order that builds the rules of the known
-worlds**, from the two blocks that T36 prints once all of them are in: adding, growth,
-broadcasting, returning, and the changes to a strike and to taking no action. The same
-counts go into its ledger entry for the owner.
+**The Stage 6 rows are the two blocks that T36 prints** with all the rules of the known
+worlds in: adding, growth, broadcasting, returning, and the changes to a strike and to
+taking no action. They were filled in for the owner on 2026-12-27, beside order 152,
+because a code order may not change a spec.
 
 - **They may differ from Stage 5.** Both policies leave a civilization alone when they are too poor to strike it, when they wait out a miss, and when the emergency collapse misses. From Stage 6 on they can meet it again.
 - **No number is tuned to restore the old counts**, neither in `balance.gd` nor in the policies. The counts are a result, not a target.
