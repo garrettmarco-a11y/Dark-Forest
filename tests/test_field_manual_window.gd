@@ -186,12 +186,14 @@ func _layout_problem(f: Fixture, size: Vector2) -> String:
 				and path.contains("/"):
 			return "there is no %s" % path
 
-	var background: ColorRect = f.find("Background")
+	var background: Panel = f.manual.get_node("Background")
 	for part: Control in [f.manual, background]:
 		if part.get_global_rect() != Rect2(Vector2.ZERO, size):
 			return "%s is at %s" % [part.name, part.get_global_rect()]
-	if background.color != Color8(26, 26, 31):
-		return "the background is %s" % background.color
+	var box := background.get_theme_stylebox("panel") as StyleBoxFlat
+	if box == null or box.bg_color != ConsolePalette.BACKGROUND or box.bg_color.a != 1.0 \
+			or not box.draw_center:
+		return "the background is drawn with %s" % [box if box == null else box.bg_color]
 	var least := (f.find("ManualLayout") as Control).get_combined_minimum_size()
 	if least.x > SMALLEST.x or least.y > SMALLEST.y:
 		return "ManualLayout needs %s" % least

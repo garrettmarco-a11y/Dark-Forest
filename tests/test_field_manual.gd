@@ -1,12 +1,13 @@
 extends RefCounted
 ## Tests of scenes/field_manual.tscn and scripts/ui/field_manual.gd: what the manual shows,
-## its numbers, opening and closing, and its code. T1 to T11, T18 and T19 of
+## its numbers, opening and closing, its code and its look. T1 to T11 and T18 to T22 of
 ## hub/specs/field_manual.md, whose numbers these are. T12 to T16 are in
 ## test_field_manual_window.gd and T17 is in test_field_manual_in_play.gd.
 ## Names and texts are written out here on purpose.
 
 const Helpers := preload("res://tests/helpers.gd")
 const Sources := preload("res://tests/test_sources.gd")
+const Support := preload("res://tests/test_app_support.gd")
 
 const SCENE := "res://scenes/field_manual.tscn"
 const SCRIPT := "res://scripts/ui/field_manual.gd"
@@ -429,3 +430,82 @@ func test_t19_names_the_button_that_opens_the_analyzer() -> String:
 	if label == "" or not text.begins_with(label):
 		return "'%s' does not begin with '%s'" % [text, label]
 	return ""
+
+
+# --- The look ---
+
+## Gives the body the open manual, and frees it, in each of the three places where it can
+## be: by itself, in the title screen and in the play screen during a run. In the two
+## screens it is opened with their own button.
+func _in_each_place(body: Callable) -> String:
+	var problem := await _on_open(func(f: Fixture) -> String: return body.call(f.manual))
+	if problem != "":
+		return "by itself: %s" % problem
+	for path: String in ["res://scenes/title_screen.tscn", "res://scenes/play.tscn"]:
+		var stage := Support.Stage.new()
+		var screen: Control = load(path).instantiate()
+		if screen is PlayScreen:
+			screen.generator = RandomNumberGenerator.new()
+			screen.generator.seed = 1
+		stage.holder.add_child(screen)
+		problem = Helpers.press(screen.get_node("%FieldManualButton"))
+		await frames()
+		var manual: FieldManual = screen.get_node("FieldManual")
+		if problem == "" and screen is PlayScreen and screen.turn_label.text != "Turn: 1":
+			problem = "there is no run"
+		if problem == "" and not manual.is_visible_in_tree():
+			problem = "the manual is not open"
+		if problem == "":
+			problem = body.call(manual)
+		stage.close()
+		if problem != "":
+			return "in %s: %s" % [path, problem]
+	return ""
+
+
+func test_t20_the_shared_theme_in_each_place() -> String:
+	var manual: FieldManual = load(SCENE).instantiate()
+	var before := manual.theme
+	manual.free()
+	if not is_same(before, ConsoleTheme.shared()):
+		return "before it enters the tree the theme is %s" % before
+	return await _in_each_place(func(open: FieldManual) -> String:
+		return "" if is_same(open.theme, ConsoleTheme.shared()) else "the theme is %s" % open.theme)
+
+
+func test_t21_background_in_each_place() -> String:
+	return await _in_each_place(func(manual: FieldManual) -> String:
+		# By its path: the screen around the manual may have a Background too.
+		var background := manual.get_node_or_null("Background") as Panel
+		if background == null or background.theme_type_variation != &"ScreenBackground":
+			return "Background is no Panel with the variation ScreenBackground"
+		if background.mouse_filter != Control.MOUSE_FILTER_STOP:
+			return "Background does not stop the mouse"
+		var box := background.get_theme_stylebox("panel") as StyleBoxFlat
+		if box == null or not box.draw_center:
+			return "Background is not filled"
+		return "" if box.bg_color == ConsolePalette.BACKGROUND and box.bg_color.a == 1.0 \
+				else "Background has the color %s" % box.bg_color)
+
+
+func test_t22_labels_and_close_in_each_place() -> String:
+	var plain := Label.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(plain)
+	var font := plain.get_theme_font("font")
+	plain.free()
+	return await _in_each_place(func(manual: FieldManual) -> String:
+		var labels := manual.find_children("*", "Label", true, false)
+		var buttons := manual.find_children("*", "BaseButton", true, false)
+		if labels.size() != 41 or _names(buttons) != ["Close"]:
+			return "there are %d labels, and the buttons %s" % [labels.size(), _names(buttons)]
+		for node: Control in labels + buttons:
+			var path := manual.get_path_to(node)
+			if node.theme_type_variation != &"":
+				return "%s has the variation %s" % [path, node.theme_type_variation]
+			if not is_same(node.get_theme_font("font"), font):
+				return "%s is not in the default font" % path
+			# The color of the four PhaseLabels is checked by T3.
+			if node.name != &"PhaseLabel" and node.get_theme_color("font_color") != ConsolePalette.TEXT:
+				return "%s has the color %s" % [path, node.get_theme_color("font_color")]
+		var box := buttons[0].get_theme_stylebox("normal") as StyleBoxFlat
+		return "" if box != null and box.bg_color == ConsolePalette.PANEL else "Close has the wrong box")
