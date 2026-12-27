@@ -1,6 +1,6 @@
 extends RefCounted
-## Tests of scripts/ui/scope_view.gd, and of the code of both scope files: T11 to T19 of
-## hub/specs/scope.md, whose numbers these are. The scope stands alone in a window here;
+## Tests of scripts/ui/scope_view.gd, and of the code of both scope files: T11 to T19, T21 to
+## T23 and T26 to T28 of hub/specs/scope.md, whose numbers these are. The scope stands alone in a window here;
 ## no test uses the main screen.
 ## T20 is about the layout scene and is in test_main_screen_layout.gd.
 
@@ -571,3 +571,283 @@ func test_only_to_be_looked_at() -> String:
 		problem = "its smallest size is %s" % view.get_combined_minimum_size()
 	view.free()
 	return problem
+
+
+# --- T21 to T23, T26 and T27: the trace alone ---
+
+func _open_trace_only() -> ScopeView:
+	var view := _open()
+	view.trace_only = true
+	return view
+
+
+## Returns "" or how the trace differs from the shape of this signal at the present
+## scroll value, for a middle and a reach.
+func _trace_problem(view: ScopeView, target: SignalData, middle: float, reach: float) -> String:
+	var points := view.trace_points()
+	if points.is_empty():
+		return "there is no trace"
+	for point in points:
+		var expected := ScopeTrace.height(target.signal_type, target.phase,
+				ScopeTrace.seed_for(target), point.x / view.size.x, view.scroll_value())
+		var value := (middle - point.y) / reach
+		if absf(value - expected) > 0.0001:
+			return "at x = %s the height is %f, not %f" % [point.x, value, expected]
+	return ""
+
+
+func test_t21_trace_only_layout() -> String:
+	for width in [300, 640, 1280]:
+		for height in range(100, 401) + [720, 1080]:
+			var first := {}
+			for distance in [1, 50, 100]:
+				var places := ScopeView.layout(Vector2(width, height), distance, true)
+				var where := "%dx%d, distance %d: " % [width, height, distance]
+				if places.size() != 3 or not places.has_all(["trace_area", "trace_middle", "trace_reach"]):
+					return where + "the places are %s" % [places.keys()]
+				if places["trace_area"] != Rect2(0, 0, width, height):
+					return where + "the trace area is %s" % places["trace_area"]
+				var reach: float = places["trace_reach"] + 2
+				if places["trace_middle"] - reach < 0 or places["trace_middle"] + reach > height:
+					return where + "the trace leaves the view"
+				if first.is_empty():
+					first = places
+				if places != first:
+					return where + "the distance changes the places"
+	return ""
+
+
+func test_t21_trace_only_fixed_places() -> String:
+	# Height, middle, reach.
+	for row in [[100, 50, 45], [130, 65, 58.5], [160, 80, 72], [300, 150, 135], [720, 360, 324]]:
+		var places := ScopeView.layout(Vector2(640, row[0]), 50, true)
+		if not is_equal_approx(places["trace_middle"], row[1]) \
+				or not is_equal_approx(places["trace_reach"], row[2]):
+			return "height %d: %s" % [row[0], places]
+	return ""
+
+
+func test_t22_trace_only_has_no_text() -> String:
+	var with_trace: Array[SignalData] = []
+	for type in TYPES:
+		for phase in PHASES:
+			with_trace.append(_signal(phase, type))
+		with_trace.append(_hunter(&"NEUTRAL", type))
+	var without_trace: Array[SignalData] = [null]
+	for type: StringName in [&"GHOST_SIGNAL", &"SPY_PROBE", &"TOMB_WORLD"]:
+		without_trace.append(Anomalies.create(type, _rng(1)))
+	var view := _open_trace_only()
+	var problem := ""
+	for target: SignalData in with_trace + without_trace:
+		for game_over in [false, true]:
+			view.show_signal(target, game_over)
+			var what := "%s, game over %s: " % [target.to_dict() if target != null else {}, game_over]
+			if not view.texts().is_empty():
+				problem = what + "the texts are %s" % [view.texts()]
+			elif not view.marker().is_empty():
+				problem = what + "there is a marker"
+			elif view.tooltip_text != "" or view.accessibility_name != "":
+				problem = what + "it has a tooltip or an accessible name"
+			elif view.trace_points().is_empty() != without_trace.has(target):
+				problem = what + "%d trace points" % view.trace_points().size()
+	view.free()
+	return problem
+
+
+func test_t23_same_trace_with_and_without_text() -> String:
+	var targets: Array[SignalData] = [_hunter()]
+	for type in TYPES:
+		targets.append(_signal(&"NEUTRAL", type))
+		targets.append(_signal(&"RED_SHIFT", type))
+	for target in targets:
+		var ordinary := _open()
+		var alone := _open_trace_only()
+		for view: ScopeView in [ordinary, alone]:
+			view.size = Vector2(640, 160)
+			view.show_signal(target, false)
+			_run(view, 1)
+		var xs := Array(ordinary.trace_points()).map(func(point): return point.x)
+		var problem := ""
+		if ordinary.scroll_value() == 0.0 or ordinary.scroll_value() != alone.scroll_value():
+			problem = "scroll values %f and %f" % [ordinary.scroll_value(), alone.scroll_value()]
+		elif xs != Array(alone.trace_points()).map(func(point): return point.x):
+			problem = "the points are not at the same x"
+		else:
+			problem = _trace_problem(ordinary, target, 76, 46.8)
+			if problem == "":
+				problem = _trace_problem(alone, target, 80, 72)
+		ordinary.free()
+		alone.free()
+		if problem != "":
+			return "%s, %s, Hunter %s: %s" % [
+					target.signal_type, target.phase, target.is_hunter, problem]
+	return ""
+
+
+func test_t26_trace_only_movement() -> String:
+	var view := _open_trace_only()
+	view.size = Vector2(640, 160)
+	var problems := []
+	var natural := ScopeTrace.example_signal(&"NATURAL", &"NEUTRAL")
+	var simple := ScopeTrace.example_signal(&"SIMPLE", &"NEUTRAL")
+	view.show_signal(natural, false)
+	_run(view, 1)
+	var first := view.scroll_value()
+	if first < 0.967 * 0.545455 - 0.0001 or first > 0.545455 + 0.0001:
+		problems.append("after a second it is at %f" % first)
+
+	view.show_signal(simple, false)
+	if view.scroll_value() != first:
+		problems.append("the second signal moved the scroll value")
+	var problem := _trace_problem(view, simple, 80, 72)
+	if problem != "":
+		problems.append("the second signal is not there at once: " + problem)
+	_run(view, 1)
+	var second := view.scroll_value()
+	if second - first < 0.967 * 0.545455 - 0.0001 or second - first > 1.033 * 0.545455 + 0.0001:
+		problems.append("it went from %f to %f in the next second" % [first, second])
+
+	view.show_signal(simple, true)
+	_run(view, 1)
+	if view.scroll_value() != second:
+		problems.append("it moves after the game is over")
+	view.show_signal(null, false)
+	_run(view, 1)
+	if view.scroll_value() != second:
+		problems.append("it moves on standby")
+	view.show_signal(simple, false)
+	view.hide()
+	_run(view, 1)
+	if view.scroll_value() != second:
+		problems.append("it moves while hidden")
+	view.free()
+	return "; ".join(problems)
+
+
+## R13: the signal, the scroll value and the waiting time stay.
+func test_t26_trace_only_set_while_shown() -> String:
+	var view := _open_trace_only()
+	view.show_signal(ScopeTrace.example_signal(&"NATURAL", &"NEUTRAL"), false)
+	view.advance(1.0)
+	view.advance(0.02)
+	var before := _looks(view)
+	view.trace_only = false
+	var ordinary := _looks(view)
+	view.trace_only = true
+	var after := _looks(view)
+	view.advance(0.02)
+	var moved: float = view.scroll_value() - before[3]
+	view.free()
+	if ordinary[0] != (["— NEUTRAL DOPPLER —", "NEAR", "FAR", "~50 ly"] as Array[String]) \
+			or ordinary[2].is_empty() or ordinary[1].size() != before[1].size():
+		return "with false it is not the ordinary scope: %s" % [ordinary[0]]
+	if ordinary[3] != before[3]:
+		return "setting it moved the scroll value"
+	if after != before:
+		return "with true again it looks different"
+	return "" if absf(moved - 0.04 * 0.545455) < 0.0001 else "the waiting time was lost: it moved %f" % moved
+
+
+## Waits for real frames, so an error in the drawing of the trace alone fails this test.
+func test_t26_trace_only_redraws() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var view := _open()
+	var draws := [0]
+	view.draw.connect(func(): draws[0] += 1)
+	var problems := []
+	await tree.process_frame
+	await tree.process_frame
+	# What is done, and the redraws that follow.
+	for case in [
+		["true on standby", view.set.bind("trace_only", true), 1],
+		["a frame on standby", view.advance.bind(1.0), 0],
+		["a signal", view.show_signal.bind(_signal(), false), 1],
+		["a step", view.advance.bind(0.04), 1],
+		["false", view.set.bind("trace_only", false), 1],
+		["true", view.set.bind("trace_only", true), 1],
+		["a Hunter", view.show_signal.bind(_hunter(), false), 1],
+	]:
+		draws[0] = 0
+		case[1].call()
+		await tree.process_frame
+		await tree.process_frame
+		if draws[0] != case[2]:
+			problems.append("%d redraws after %s, not %d" % [draws[0], case[0], case[2]])
+	view.free()
+	return "; ".join(problems)
+
+
+func test_t27_examples_leave_the_game_untouched() -> String:
+	var game := _ordinary_game()
+	if game == null:
+		return "no seed found"
+	var state := game.state
+	var before := state.snapshot()
+	var rng_state := game.rng.state
+	var log_size := state.log_entries.size()
+	var view := _open_trace_only()
+	var still := []
+	for type in TYPES:
+		var start := view.scroll_value()
+		view.show_signal(ScopeTrace.example_signal(type, &"NEUTRAL"), false)
+		for i in 100:
+			view.advance(1.0 / 60)
+			view.texts()
+			view.trace_points()
+			view.marker()
+		if view.scroll_value() == start:
+			still.append(type)
+	view.free()
+	if not still.is_empty():
+		return "the scope did not move with %s" % [still]
+	if state.snapshot() != before:
+		return "the snapshot changed"
+	if game.rng.state != rng_state:
+		return "the generator was used"
+	return "" if state.log_entries.size() == log_size else "there is a new log line"
+
+
+# --- T28: the ordinary scope is as before ---
+
+func test_t28_a_new_scope_is_the_ordinary_one() -> String:
+	var view := ScopeView.new()
+	var is_trace_only := view.trace_only
+	view.free()
+	if is_trace_only:
+		return "trace_only is true"
+	view = _open()
+	var problem := _standby_problem(view)
+	view.show_signal(_signal(), false)
+	if view.texts() != (["— NEUTRAL DOPPLER —", "NEAR", "FAR", "~42 ly"] as Array[String]):
+		problem = "the texts are %s" % [view.texts()]
+	elif view.marker().is_empty():
+		problem = "there is no marker"
+	for trace_only in [false, true]:
+		view.trace_only = trace_only
+		if view.get_combined_minimum_size() != Vector2(300, 100):
+			problem = "with trace_only %s its smallest size is %s" % [
+					trace_only, view.get_combined_minimum_size()]
+	view.free()
+	return problem
+
+
+func test_t28_layout_without_the_third_argument() -> String:
+	for area: Vector2 in [Vector2(300, 100), Vector2(640, 160), Vector2(1280, 400)]:
+		for distance in [1, 42, 100]:
+			if ScopeView.layout(area, distance) != ScopeView.layout(area, distance, false):
+				return "%s, distance %d: false changes the places" % [area, distance]
+	var places := ScopeView.layout(Vector2(640, 160), 50)
+	var expected := {
+		"label_box": Rect2(8, 4, 624, 18), "trace_area": Rect2(0, 24, 640, 104),
+		"trace_middle": 76.0, "trace_reach": 46.8, "rail_start": Vector2(24, 136),
+		"rail_end": Vector2(616, 136), "rail_text_box": Rect2(24, 143, 592, 16),
+		"marker_center": Vector2(320, 136),
+	}
+	if places.size() != expected.size() or not places.has_all(expected.keys()):
+		return "the places are %s" % [places.keys()]
+	for key: String in expected:
+		var same: bool = is_equal_approx(places[key], expected[key]) if expected[key] is float \
+				else places[key].is_equal_approx(expected[key])
+		if not same:
+			return "%s is %s, not %s" % [key, places[key], expected[key]]
+	return ""
