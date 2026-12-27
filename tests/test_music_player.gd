@@ -493,9 +493,63 @@ func test_freeing_only_the_output_after_the_end_of_a_track() -> String:
 	)
 
 
+# T33, R5
+func test_freeing_only_the_output_waits_only_for_the_rest_of_the_time() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		var times: Array[int] = []
+		for i in 3:
+			var player := new_sounding_player()
+			player.play_gameplay()
+			if not output_of(player).playing:
+				return "it does not play"
+			var start := Time.get_ticks_msec()
+			player.output_step.call(null)
+			OS.delay_msec(60)
+			times.append(free_output(player))
+			var msec := Time.get_ticks_msec() - start
+			if msec < FULL_WAIT_MSEC:
+				return "Output was freed %d ms after the stop" % msec
+			var problem := _check_first_gameplay_track(player)
+			if problem != "":
+				return problem
+		return "" if times.min() < FULL_WAIT_MSEC else "freeing Output took %s ms" % [times]
+	)
+
+
+# T34, R5. Godot prints its own error, "Playback can only happen when a node is inside the
+# scene tree", once for each of the three players. It is expected and fails no test.
+func test_freeing_only_the_output_does_not_wait_after_a_start_that_failed() -> String:
+	return with_files(func() -> String:
+		write(SETTINGS_PATH, "[music]\n\nvolume=0\n")
+		var times: Array[int] = []
+		for i in 3:
+			var player := new_sounding_player()
+			var root := player.get_parent()
+			player.play_gameplay()
+			var output := output_of(player)
+			if not output.playing:
+				return "it does not play"
+			# This waits until the first track is let go, so no rest of that time is left.
+			leave_tree(player)
+			player.play_gameplay()
+			if output.has_stream_playback():
+				return "it holds a track that was started outside the tree"
+			root.add_child(player)
+			if output.playing or output.has_stream_playback():
+				return "it plays or holds a track after it was put back in the tree"
+			times.append(free_output(player))
+			# The number is counted before output_step is called, so the failed start counts.
+			var problem := _check_first_gameplay_track(player, 2)
+			if problem != "":
+				return problem
+		return "" if times.min() < NO_WAIT_MSEC else "freeing Output took %s ms" % [times]
+	)
+
+
 ## That a sounding player still names the track of play_gameplay, and has logged nothing.
-func _check_first_gameplay_track(player: MusicPlayer) -> String:
-	if player.current_track() != "a.tres" or player.start_number() != 1:
+func _check_first_gameplay_track(player: MusicPlayer, start_number := 1) -> String:
+	if player.current_track() != "a.tres" or player.start_number() != start_number:
 		return "the track is '%s', number %d" % [player.current_track(), player.start_number()]
 	return check_warnings("")
 
