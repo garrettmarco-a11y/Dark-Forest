@@ -16,8 +16,9 @@ const SHAPES: Array[StringName] = [
 ]
 const PHASES: Array[StringName] = [&"BLUE_SHIFT", &"RED_SHIFT", &"NEUTRAL", &"ANOMALOUS"]
 
-## Every text of the open manual from top to bottom, with today's numbers. A text inside
-## a part has the part's name before its own.
+## Every text of the open manual from top to bottom, with today's numbers. Only the cost
+## of the Quantum Spy is read from its constant (T4). A text inside a part has the part's
+## name before its own.
 const TEXTS := [
 	["ManualTitle", "Field Manual"],
 	["Close", "Close"],
@@ -59,8 +60,8 @@ const TEXTS := [
 	["SourceProbe/SourceName", "Stealth Probe"],
 	["SourceProbe/SourceReveals", "The threat profile: whether there are hostile indicators."],
 	["SourceSpy/SourceName", "Quantum Spy"],
-	["SourceSpy/SourceReveals", "The threat profile and the traits."],
-	["SourcesNote", "The Stealth Probe and the Quantum Spy cost resources and can fail. A failure adds nothing to the readout. Neither learns anything from a Hunter."],
+	["SourceSpy/SourceReveals", "The threat profile and the traits. It also suppresses the target until the next signal: a strike that succeeds adds no detection. It cannot suppress a hive mind."],
+	["SourcesNote", "The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is %d resources, and it rises with distance." % Balance.QUANTUM_SPY_BASE_COST],
 ]
 
 const NUMBER_OR_DIGIT := "(?i)\\d|\\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten" \
@@ -249,6 +250,7 @@ func test_t5_numbers_and_templates() -> String:
 		"DECIPHER_ATTEMPTS_PER_SIGNAL": Balance.DECIPHER_ATTEMPTS_PER_SIGNAL,
 		"DECIPHER_FAIL_DETECTION": Balance.DECIPHER_FAIL_DETECTION,
 		"MAX_DETECTION_LEVEL": Balance.MAX_DETECTION_LEVEL,
+		"QUANTUM_SPY_BASE_COST": Balance.QUANTUM_SPY_BASE_COST,
 	}:
 		return "the numbers are %s" % numbers
 	var templates := FieldManual.templates()
@@ -271,10 +273,12 @@ func test_t5_numbers_and_templates() -> String:
 func test_t6_other_numbers() -> String:
 	var values := {
 		"DECIPHER_ATTEMPTS_PER_SIGNAL": 7, "DECIPHER_FAIL_DETECTION": 33, "MAX_DETECTION_LEVEL": 444,
+		"QUANTUM_SPY_BASE_COST": 68,
 	}
 	var expected := {
 		"AnalyzerAttempts": "Attempts on each signal: 7. Each attempt shows the bars with fresh noise. When the attempts are used up, the analyzer stays closed for that signal.",
 		"AnalyzerWrong": "A wrong answer uses up an attempt and raises detection by 33. If that takes detection to 444, the run is over.",
+		"SourcesNote": "The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is 68 resources, and it rises with distance.",
 	}
 	for key in expected:
 		var text := FieldManual.fill(FieldManual.templates()[key], values)
@@ -300,7 +304,8 @@ func test_t7_numbers_are_not_typed_again() -> String:
 		var found := number.search(text)
 		if found != null:
 			return "'%s' is typed in '%s'" % [found.get_string(), text]
-	for constant in ["DECIPHER_ATTEMPTS_PER_SIGNAL", "DECIPHER_FAIL_DETECTION", "MAX_DETECTION_LEVEL"]:
+	for constant in ["DECIPHER_ATTEMPTS_PER_SIGNAL", "DECIPHER_FAIL_DETECTION", "MAX_DETECTION_LEVEL",
+			"QUANTUM_SPY_BASE_COST"]:
 		if RegEx.create_from_string("\\bBalance\\.%s\\b" % constant).search(_code()) == null:
 			return "Balance.%s is not read" % constant
 	return ""
