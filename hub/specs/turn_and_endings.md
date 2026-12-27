@@ -17,7 +17,7 @@ Owned by other specs, and only given their place in the order here:
 - `signals.md`: generating a signal, and the technosignature estimate.
 - `archive.md`: the archive, and taking no action.
 - `weapons.md`: strikes and the failed-strike choice.
-- `reconnaissance.md`: the Stealth Probe, the Quantum Spy and their intel.
+- `reconnaissance.md`: the Stealth Probe, the Quantum Spy and their intel, and when a target is suppressed.
 - `research_and_upgrades.md`: paying for research, the queue, owning upgrades, hidden projects.
 - `internal_security.md`: internal stability, the detection penalty, scramblers, secret police, retrieval teams, decoys, the emergency teleport.
 - `hunters.md`: arrival, countdown and end of a Hunter, and the decoy it takes.
@@ -65,6 +65,7 @@ text, and the log gets one last line. Nothing more can be done until New Game:
 - **No timers.** Everything an action causes, the next turn included, has happened when the call returns. (`hub/decisions.md`)
 - "Start the next turn" means R4, all of it, unless the game is over.
 - "The signal" is the one on the scope (`current_civ` in the prototype).
+- **"Suppressed"** is said of a signal on which a Quantum Spy has succeeded, unless it is a Hunter or a hive mind (`reconnaissance.md`). A strike on it makes no detection roll and adds no detection when it hits (`weapons.md`).
 - "Owned" is the state of an upgrade the player has. It is owned from the moment its research is complete; nothing more is paid or done. (`hub/decisions.md`, "One resource")
 - Resources and detection are floating-point. The turn number, threats remaining, universe stability and internal stability are integers.
 
@@ -90,7 +91,7 @@ player first sees, where it differs.
 | Confirmed strikes | `confirmed_civs_neutralized` | 0 | | `weapons.md` |
 | Failed-strike choice pending | `pending_failure_resolution` | false | | `weapons.md` |
 | Weapon that failed | `failed_weapon_label` | none | | `weapons.md` |
-| Reconnaissance state, for each of two weapons (this is the intel too) | new | `UNUSED` | | `reconnaissance.md` |
+| Reconnaissance state, for each of two weapons (this is the intel too, and the spy's tells whether the signal is suppressed) | new | `UNUSED` | | `reconnaissance.md` |
 | Analyzer attempts left: `analyzer_attempts_left` (integer) | `decipher_attempts_remaining` | 2 (`DECIPHER_ATTEMPTS_PER_SIGNAL`) | | `analyzer.md` |
 | Signal verified by the analyzer: `analyzer_verified` | `decipher_solved` | false | | `analyzer.md` |
 | Hunter active | `hunter_active` | false | | `hunters.md` |
@@ -148,7 +149,7 @@ signal, and every action is refused as in R7.
 If the game is over, nothing happens. Otherwise:
 
 1. **Turn number** rises by 1.
-2. **Clearing.** An anomaly left from the last turn is dropped, and its choice with it. Both reconnaissance states go back to `UNUSED`, which removes the intel (`hub/decisions.md`, "Intel is cleared when the next signal arrives"). `analyzer_attempts_left` goes back to 2 (`DECIPHER_ATTEMPTS_PER_SIGNAL`) and `analyzer_verified` to false. All this happens on every turn, whatever step 3 or 9 then puts on the scope: also when the same Hunter stays, and with an anomaly.
+2. **Clearing.** An anomaly left from the last turn is dropped, and its choice with it. Both reconnaissance states go back to `UNUSED`, which removes the intel (`hub/decisions.md`, "Intel is cleared when the next signal arrives") and **ends the suppression** with it, since that is worked out from the spy's state and nothing else is kept. `analyzer_attempts_left` goes back to 2 (`DECIPHER_ATTEMPTS_PER_SIGNAL`) and `analyzer_verified` to false. All this happens on every turn, whatever step 3 or 9 then puts on the scope: also when the same Hunter stays, and with an anomaly.
 3. **The signal is chosen.** The first case that applies:
    - *A Hunter is active:* its countdown falls by 1.
      - If it is still above 0, or the player has no decoy, the Hunter is put on the scope. No roll is made.
@@ -195,8 +196,9 @@ The rolls of one turn, in order:
 | 5 | the Hunter's fields | the Hunter arrives |
 | 6 | the decay: `randi_range(1, 3)`, or `randi_range(0, 1)` with the secret police | the turn number is above 1 |
 
-Resetting the analyzer in step 2 makes no roll, and neither does anything the
-analyzer does later in the turn (R9). Spending a decoy makes none either.
+Clearing the intel and the suppression and resetting the analyzer in step 2 make no
+roll, and neither does anything the analyzer does later in the turn (R9). Spending a
+decoy makes none either.
 
 So a turn with a Hunter that is not out of time makes one roll, the decay, with or
 without the secret police. A turn on which a decoy is spent makes the same rolls as
@@ -265,13 +267,19 @@ can be tested alone. `weapons.md` R13 suggests that it reports `PLAYER_ACTS`,
 Use this for every action in the table. An answer on the analyzer reports
 `PLAYER_ACTS`, or `GAME_OVER` if its check ended the game, and never `NEXT_TURN`.
 
+**The rolls of an action** are in its own spec. One thing concerns every strike, the
+emergency collapse included: **on a suppressed target it makes no detection roll**,
+whether it hits or misses, just as on a powerful target. Its other rolls are the
+same and in the same order (`weapons.md`). A Quantum Spy on an ordinary signal makes
+one roll, its hit roll, as a Stealth Probe does (`reconnaissance.md`).
+
 **A wrong answer can end the game** (`_on_decipher_guess`; `hub/decisions.md`, "The
 scope and the frequency analyzer"). In order: the attempt is taken, detection rises
 by 10 to at most 100, the lines of `analyzer.md` are logged, and the ending check is
 made.
 
 - If detection is now 100, the game ends as Detected on the same turn. No new turn starts: no income, no new signal, and the ending's line has the turn number of the answer.
-- That is so from a detection of 90 upwards. If detection was already at 100, after a Quantum Spy on the same signal, a wrong answer ends the game too.
+- That is so from a detection of 90 upwards. If detection was already at 100, a wrong answer ends the game too. Play no longer brings that about: only a first miss leaves the player acting with detection at 100, and then the analyzer is closed (see "Detection at 100 without an ending"). The rule holds all the same, and a test sets the 100 directly (T53).
 - If detection is below 100, the player goes on with the same signal.
 
 **A right answer can finish Decode Ghost Signal in the middle of a turn.** Threats
@@ -280,7 +288,8 @@ check. No check is made. If one threat was left, there are now two, and destroyi
 one of them on this turn does not win the run.
 
 **The delay after a strike.** A strike that hits may bring threats remaining to
-0, detection to 100 or universe stability to 0 or below. The game is not over at
+0, detection to 100 (not on a suppressed target, where a hit adds none) or universe
+stability to 0 or below. The game is not over at
 that moment. With the strike on turn N:
 
 1. Turn N+1 starts and goes through all of R4: a new signal or anomaly, its message, income, research, which may complete, a possible Hunter, the penalty, the decay.
@@ -296,14 +305,27 @@ remaining. The turn can add to the result, though: if a strike brings universe
 stability to 0 and the penalty then brings detection to 100, the ending is
 Detected (R6).
 
-**Detection at 100 without an ending.** A spy probe attacked, a Quantum Spy and a
-first miss can bring detection to 100 too, and do not end the game by themselves.
-A Stealth Probe cannot: it never raises detection (`hub/decisions.md`,
-"Reconnaissance and the intel readout").
-The player may still act on that turn where the action allows it; the state is
-judged at the next check. The actions that make that check at once are the rows
-with "yes" above: Wait It Out, an emergency collapse that misses, the spy probe's
-broadcast, and a wrong answer on the analyzer.
+**Detection at 100 without an ending.** Three things a player does can bring
+detection to 100 and make no check themselves:
+
+- **a strike that hits**, an emergency collapse included, on a target that is not suppressed;
+- **a spy probe attacked** (the anomaly);
+- **a first miss** against a threat, suppressed or not, which adds 20.
+
+The first two start the next turn within the same call, and its step 12 judges the
+state, so the player does not act in between. **Only after a first miss does the
+player act with detection at 100.** The failed-strike choice is then pending and
+the analyzer is closed. Wait It Out, and an emergency collapse that misses, make the
+check at once. An emergency collapse that hits, or the emergency teleport, starts
+the next turn, which judges.
+
+**No reconnaissance weapon can bring detection to 100.** Neither the Stealth Probe
+nor the Quantum Spy ever raises it, on a success or on a failure
+(`hub/decisions.md`, "Reconnaissance and the intel readout").
+
+The actions that make the check at once are the rows with "yes" above: Wait It Out,
+an emergency collapse that misses, the spy probe's broadcast, and a wrong answer on
+the analyzer.
 
 ### R6. The endings
 
@@ -320,7 +342,10 @@ in order; the first that holds ends the game, and the rest are not looked at:
 
 **When two or more hold at once, the lowest number wins.** So destroying the last
 threat is a victory even with detection at 100 and the universe collapsing, unless
-Decode Ghost Signal adds a threat before the check (R5).
+Decode Ghost Signal adds a threat before the check (R5). Detection can be at 100
+then from the strike itself, if the target was not suppressed, from a first miss
+before an emergency collapse that hits, or from the penalty of the new turn.
+Reconnaissance is never the cause.
 
 **Two endings come from choices** and are not in the check. `anomalies.md` owns
 when they happen. They end the game at once, whatever the three conditions say:
@@ -607,6 +632,7 @@ balance, sensible policy: 200 games, seeds 1-200
 
 - **The fixed policy's row is the same as before Stage 3.** It never establishes the secret police, so the new decay does not reach it.
 - **The sensible policy's row is new in Stage 3**, because that policy establishes the secret police. Stage 2 and Stage 2b left the old row as it was: 90 won, 110 detected, average 39.5, lowest 1, highest 98. The new one was measured as described under "How the number was found".
+- **Stage 4b changes neither row.** Neither policy uses reconnaissance, so the Quantum Spy's price and detection do not reach them and no target of theirs is ever suppressed.
 - **The decoy and the dropped ending change neither row.** Neither policy builds a decoy, and no game ended for want of resources. The dropped ending only takes one line out of each block.
 
 The test does not assert these results, as later stages may change the balance.
@@ -639,7 +665,7 @@ included.
 | `INITIAL_RESOURCES` | 850.0 | `turn_and_endings.md` | yes |
 | `RESOURCES_PER_TURN` | 7.0 | `turn_and_endings.md` | yes |
 | `INITIAL_THREATS` | 10 | `turn_and_endings.md` | yes |
-| `MAX_DETECTION_LEVEL` | 100 | `turn_and_endings.md`; also `weapons.md`, `reconnaissance.md`, `hunters.md`, `anomalies.md`, `internal_security.md` | yes |
+| `MAX_DETECTION_LEVEL` | 100 | `turn_and_endings.md`; also `weapons.md`, `hunters.md`, `anomalies.md`, `internal_security.md` | yes |
 | `RESEARCH_COMPLETION_TURNS` | 3 | `research_and_upgrades.md` | yes |
 | `RELATIVISTIC_CIV_RESOURCE_BONUS` | (28, 50) | `weapons.md` | yes |
 | `DIMENSIONAL_CIV_RESOURCE_BONUS` | (45, 75) | `weapons.md` | yes |
@@ -668,8 +694,8 @@ drops only the five.
 `TOMB_WORLD_CHANCE` is a weight among the anomalies, not a chance per turn
 (`anomalies.md`).
 
-`reconnaissance.md` has no entry of its own in `GameConstants`; it shares
-`MAX_DETECTION_LEVEL`.
+`reconnaissance.md` has no entry in `GameConstants`. It does not use
+`MAX_DETECTION_LEVEL` either, as reconnaissance never changes detection.
 
 ### Inline numbers of this spec
 
@@ -708,7 +734,7 @@ New; not from the prototype. They belong in the test, not in `balance.gd`.
 ## Edge cases
 
 1. **A run can end on turn 1.** If turn 1 brings a spy probe and the player ignores it, it may broadcast the location, and the direct check ends the game.
-2. **The last threat and full detection together** are a victory (R6). The last threat can be destroyed even with detection already at 100, after a first miss or a Quantum Spy, since neither checks for an ending. A wrong answer on the analyzer does check, so it leaves no such chance.
+2. **The last threat and full detection together** are a victory (R6). The last threat can be destroyed even with detection already at 100, by an emergency collapse after a first miss, since a first miss does not check for an ending. That is the only way: a Quantum Spy does not raise detection, and a wrong answer on the analyzer does check, so it leaves no such chance.
 3. **A decoy's line, a Hunter's warning, an anomaly's line or a research line just before an ending.** Steps 3 to 11 run in full before the check, so a turn that ends the game can log any of them first.
 4. **Two checks close together.** After Wait It Out or a missed emergency collapse that does not end the game, the next turn starts and makes its own check. The penalty in that turn can still end the game, on turn N+1.
 5. **Detection just below 100**, such as 99.95, is not an ending, though a screen that shows no fraction or rounds it may suggest otherwise. Detection has a fraction because the penalty has one.
@@ -720,13 +746,15 @@ New; not from the prototype. They belong in the test, not in `balance.gd`.
 11. **The disaster of the tomb world** lowers internal stability by 50 and then starts a turn, so the higher penalty applies at once, in that turn's step 10.
 12. **There is no limit on the number of turns, but no run lasts for ever.** The secret police slow the decay and do not stop it. They can be established only once, and nothing else raises stability, so it falls towards 0. Below 80, or below 50 with all three scrambler levels, each turn then raises detection, by up to 4.0 a turn, or 2.5 with the scramblers, once stability is 0; and nothing lowers detection. A player who does nothing but wait, with the police established on turn 1 and no Hunter or anomaly in the way, is Detected around turn 130 without scramblers and around turn 190 with all three levels. These are averages from a simulation of the stability step alone; the decay is a roll, so there is no last turn that can be named. In a real run Hunters come from detection 55 on, and it ends sooner.
 13. **Decode Ghost Signal completes on the turn after the last threat was destroyed.** Threats remaining go from 0 to 1 in step 7, so step 12 finds no victory and the run goes on. With detection at 100, or universe stability at 0 or below, that turn ends in the defeat instead. If the project completes one turn later or more, the run has already been won.
-14. **A right answer at detection 100**, reached by a Quantum Spy on the same signal. No check is made, so the game goes on and the project gains its turn. Unless the player destroys the last threat with this turn's action, the run ends as Detected on the next turn.
+14. **A right answer at detection 100.** Play no longer brings this about: detection is at 100 only while a failed-strike choice is pending, and then the analyzer is closed. If a test sets it, no check is made, so the game goes on and the project gains its turn. Unless the player destroys the last threat with this turn's action, the run ends as Detected on the next turn.
 15. **A right answer just before the last strike.** If it takes Decode Ghost Signal from two turns left to one, the project completes in step 7 of the next turn, and edge case 13 applies: without the answer the run would have been won. If it finishes the project, the threat is added before the strike (R5).
 16. **A game ended by a wrong answer** keeps the signal on the scope and the attempts left as they are after that answer: 1 or 0. `analyzer_verified` stays false.
 17. **A decoy spent and a new Hunter on the same turn.** With detection at 55 or more the arrival roll of step 9 is made as usual. The lines are the decoy's, then the anomaly's if there is one, then the warning. A second decoy is not spent on this turn: the new Hunter has its full countdown.
 18. **A decoy spent on a turn that ends the game.** Detection may be 100 already, the penalty of step 10 may bring it there, or universe stability may be 0 or below. The decoy is spent all the same and the game ends at step 12. A decoy answers the Hunter and nothing else: it does not lower detection.
 19. **Several decoys.** One Hunter takes one. The others stay for later Hunters.
 20. **Stability at 0 with the secret police.** The roll of step 11 is still made and changes nothing.
+21. **A strike on a suppressed target with detection near 100.** A hit adds nothing, so a powerful target struck at 95 leaves 95, and the next turn does not end the run for it. A miss against a threat still adds 20 and brings detection to 100.
+22. **The same Hunter stays on the scope for the next turn, or an anomaly comes.** Step 2 has cleared the spy's state all the same. The suppression never outlasts the turn, whatever is on the scope next.
 
 ## How to test
 
@@ -767,7 +795,7 @@ first 20 such turns, so where a test starts fewer, detection is not touched by i
 | T7 | R4 | Any seed: internal stability 80, no secret police; start turn 13, then turn 14 | Detection 0 and stability 77 to 79 after turn 13: the penalty came before the decay. After turn 14, detection is (80 − the stability after turn 13) / 20. |
 | T8 | R4 | New Game with seeds 1 to 50, then start turn 2 directly | Internal stability 80 on turn 1 each time; 77 to 79 on turn 2; detection 0 on both |
 | T9 | R4 | Any seed: start turns 1 to 30, threats remaining 10, detection set to 0 before each | The income line on turns 1, 2, 10, 20 and 30 only, word for word with one decimal. Income on all 30: resources 850 + 210. Other lines are not looked at: from turn 23 on the decay may have brought stability below 80. |
-| T10 | R4 | Intel recorded for both weapons, both states `SUCCEEDED`, `analyzer_attempts_left` 1, `analyzer_verified` true, a spy probe waiting; start a turn, by result: an ordinary signal | Both states `UNUSED`, no intel, no anomaly waiting, `analyzer_attempts_left` 2, `analyzer_verified` false |
+| T10 | R4 | Intel recorded for both weapons, both states `SUCCEEDED`, `analyzer_attempts_left` 1, `analyzer_verified` true, a spy probe waiting; start a turn, by result: an ordinary signal | Both states `UNUSED`, no intel, the signal not suppressed, no anomaly waiting, `analyzer_attempts_left` 2, `analyzer_verified` false |
 | T11 | R4 | A failed-strike choice pending, any seed; start a turn directly | Still pending |
 | T12 | R4 | Compare `rng.state` over a whole turn, seeds 1 to 20: a Hunter active with 5 remaining, secret police active; then without the police. Beside each, a second generator with the same seed that makes one `randi_range(0, 1)`; then one `randi_range(1, 3)`. | `rng.state` equal to the second generator's both times; internal stability is 100 less what that generator drew |
 | T13 | R5 | Each row of the R5 table, a right answer and a wrong first and second answer on the analyzer included, resolved without the next turn, rolls fixed as in the action's own spec; resources and owned upgrades set so that it is accepted | It reports the next turn, or not, as the table says. Then made in full: the turn number rises by 1, or not at all. The three answers report `PLAYER_ACTS`. |
@@ -828,7 +856,7 @@ that the snapshot is unchanged, the log included.
 |---|---|---|---|
 | T51 | R4, step 2 | **The reset on each kind of turn.** `analyzer_attempts_left` 0 and `analyzer_verified` true, then in fresh games 1 and false; start a turn directly. By result: an ordinary signal; an anomaly; with detection 60, a Hunter that arrives after an ordinary signal, and one that arrives after an anomaly. Any seed: a Hunter active with 5 turns remaining; one with 1 turn remaining and a decoy. Beside each, a game with the same seed whose fields were 2 and false before the turn. | `analyzer_attempts_left` 2 and `analyzer_verified` false every time; the snapshots of the two games are equal, `rng.state` and log included, so the reset makes no roll and logs nothing |
 | T52 | R5, R6 | **Detected, by a wrong answer.** Threats remaining 5; detection 89.9, 90 and 100, in fresh games; one wrong answer; any seed. The same three with `analyzer_attempts_left` 1. | 89.9: detection 99.9, `PLAYER_ACTS`, not over. 90 and 100: detection 100, `GAME_OVER`, over, defeat, Detected; the last line is `DISASTER! ...`, on turn 12, straight after the answer's own lines. All six: still turn 12, the same signal, resources and `rng.state` unchanged, one attempt fewer, `analyzer_verified` false. |
-| T53 | R5 | **Detection at 100 from a Quantum Spy.** Detection 95, threats remaining 5, a hostile and powerful civilization without traits at distance 50, no upgrades; Quantum Spy, any seed (a success adds 30, a failure 20, held at 100); then a wrong answer | After the spy: detection 100, not over. After the answer: over, Detected, still turn 12. |
+| T53 | R5 | **A wrong answer with detection already at 100.** Detection 95, threats remaining 5, a hostile and powerful civilization without traits at distance 50, no upgrades; Quantum Spy, any seed; then **detection set directly to 100** (the test says in a comment that play cannot reach this: until Stage 4b the spy itself did); then a wrong answer | After the spy: detection exactly 95, not over. After the answer: over, Detected, still turn 12. |
 | T54 | R5 | A wrong answer looks at all three conditions. Threats remaining 0, set directly as play cannot reach it; detection 90 | Over, Mission Complete, turn 12 |
 | T55 | R4, R5 | **The ghost project in the middle of a turn.** The signal of T16, threats remaining 1; Decode Ghost Signal revealed and in progress with progress 2. A right answer; then the strike of T16, in full. Any seed. | After the answer: `PLAYER_ACTS`, turn 12, the project owned, threats 2, not over; the last two lines are `Research complete: Decode Ghost Signal.` and the Nemesis line, on turn 12. After the strike: turn 13, threats 1, not over. |
 | T56 | R5, edge case 15 | As T55 with progress 1; in a fresh game the same without the answer | With the answer: progress 2 after it; after the strike turn 13, the project owned, threats 1, not over. Without it: Mission Complete on turn 13. |
@@ -846,7 +874,7 @@ powerful, without traits. The prices are those of the specs that own them.
 | Relativistic Strike | 80 | nothing |
 | Dimensional Collapse | 400 | nothing |
 | Stealth Probe | 60 | nothing |
-| Quantum Spy | 204 | nothing |
+| Quantum Spy | 102 | nothing |
 | the upgrade Precision of the Relativistic Strike | 80 | nothing |
 | scramblers, one level | 75 | nothing |
 | secret police | 150 | the secret police not active |
@@ -854,6 +882,25 @@ powerful, without traits. The prices are those of the specs that own them.
 | decoy | 100 | Advanced Decoys owned |
 
 The emergency teleport is refused in the same way (`internal_security.md`).
+
+**The quiet spy and the suppression.** "The target of T53" is its civilization:
+hostile, powerful, without traits, at distance 50.
+
+| Test | Rule | How the outcome is fixed | Expect |
+|---|---|---|---|
+| T69 | R5 | **A Quantum Spy leaves detection alone.** The start of T53. Seed by draws: the hit roll, its only draw, is 50 or less, a success; in a fresh game above 50, a failure. No wrong answer after it. | Detection exactly 95 both times, `PLAYER_ACTS`, not over, still turn 12, the same signal; resources 748.0; `rng.state` equals that of a second generator with the same seed after one `randi_range(1, 100)` |
+| T70 | R4, step 2 | **The turn ends the suppression.** The target of T53, detection 10; a Quantum Spy that succeeds, as in T69. Then start a turn directly, in fresh games by result: an ordinary signal; an anomaly. In a third game New Game instead, any seed. After the ordinary signal: put the target of T53 on the scope again without touching the reconnaissance states, set detection to 10, and resolve a Relativistic Strike without the next turn, seed by draws: the hit roll is 60 or less. In a fourth game the same strike straight after the spy, with no turn between. | Suppressed after the spy. After each of the three: the spy's state `UNUSED`, no intel, not suppressed. The strike after the turn: detection 40. The strike in the fourth game: detection 10. |
+| T71 | R5, R6, edge case 21 | **A suppressed target does not end the run.** The start of T17, with threats remaining 5 and then in a fresh game 1. First a Quantum Spy, seed by draws: the hit roll is 50 or less. Then the strike of T17, with its seed, resolved without the next turn; then start the turn, any seed. | After the strike: detection 75, threats 4, then 0, not over, turn 12. After the turn: with 5 threats, turn 13, not over, detection 75. With 1: Mission Complete on turn 13, detection 75. Without the spy the first is the defeat of T17. |
+| T72 | R5, R6, edge case 2 | **Detection at 100 after a first miss.** The target of T53, detection 85, threats remaining 1. (a) A Relativistic Strike, seed by draws: the hit roll is above 60, a miss. Then the emergency collapse, resolved without the next turn, any seed: its effectiveness is 70 + 35, held at 100. Then start the turn. (b) The same miss; then a wrong answer; then Wait It Out | After the miss: detection 100, the choice pending, not over, turn 12. (a) After the collapse: threats 0, not over. Then Mission Complete, turn 13. (b) The answer is refused and changes nothing. Wait It Out: over in the same call, Detected, turn 12. |
+
+The Stage 4b acceptance lines of `hub/roadmap.md` that concern the turn:
+
+| Acceptance | Tests |
+|---|---|
+| A Quantum Spy never changes detection, and makes one draw | T53, T69 |
+| Suppression lasts until the next signal arrives | T10, T70 |
+| A strike that hits a suppressed target adds no detection | T70, T71 |
+| Both blocks of the balance check are printed and unchanged | T36, compared with the table of results in R10 |
 
 **The decoy, the decay and the five endings.**
 
@@ -889,7 +936,7 @@ The colours in R8 are appearance only and are checked by looking at the interfac
 1. **Every action is refused after an ending.** In the prototype `next_turn`, `use_weapon` and `handle_failure_choice` check for this; `handle_event_choice`, `queue_research_action`, `upgrade_scramblers`, `establish_secret_police`, `deploy_retrieval_team`, `build_decoy` and `emergency_teleport` do not, and only the game-over overlay covers their buttons. (`hub/decisions.md`, "An ending stops the game".)
 2. **First Contact and A New Path are followed by nothing.** The prototype calls `_advance_after_action()` after them. (The copy in `reference/` finds the game over there and stops, so no player could tell.) (The same correction.)
 3. **Destroying a tomb world always starts the next turn.** (`hub/decisions.md`, "Destroying a tomb world always moves the game on".)
-4. **Reconnaissance does not end the turn, and the turn clears its intel and uses.** Only the Quantum Spy can raise detection; in the prototype the Stealth Probe can too. (`hub/decisions.md`, "Reconnaissance and the intel readout".)
+4. **Reconnaissance does not end the turn, and the turn clears its intel and uses.** It never raises detection; in the prototype the Stealth Probe and the Quantum Spy both can, so there they can bring it to 100. (`hub/decisions.md`, "Reconnaissance and the intel readout".)
 5. **What is revealed is part of the run's state**, not of shared data. (`hub/decisions.md`, "Special projects are per game".)
 6. **No one-second pause after a hit.** (`hub/decisions.md`, "No timers in the rules".) In the prototype the player could use that second to act again before the result was judged. That is no longer possible. Decode Ghost Signal can still add a threat in between, but only by completing in step 7 of the next turn (R5).
 7. **The log is a list of plain values** instead of HTML in a text box, with the same words. (`hub/decisions.md`, "Rules never return markup".)
@@ -902,6 +949,7 @@ The colours in R8 are appearance only and are checked by looking at the interfac
 14. **There are five endings.** The prototype's check has one more condition, for resources below zero, with an ending of its own. No play could reach it, since every purchase that cannot be afforded is refused. It is gone: no id, no condition, no words, no constant and no line in the balance blocks. (`hub/decisions.md`, "The oddities, settled".)
 15. **A decoy saves the player when a Hunter's time runs out**, in step 3, before anything is drawn. In the prototype a decoy did nothing then; it was spent when a strike hit a Hunter, and the Hunter stayed. Now such a strike destroys the Hunter and spends no decoy. The line logged has the prototype's words. (The same decision.)
 16. **The secret police slow the decay to 0 or 1 a turn.** In the prototype they end it, and no roll is made. Now one roll is made on every turn from turn 2. (The same decision.)
+17. **A successful Quantum Spy suppresses the signal until the next turn starts.** A strike on it makes no detection roll and adds no detection when it hits, and step 2 of the turn ends it. The prototype has no such rule. The Quantum Spy also costs half as much, 102 at distance 50. (`hub/decisions.md`, "Reconnaissance and the intel readout", changed by the owner on 2026-12-26 for Stage 4b.)
 
 ## Open questions
 
@@ -916,5 +964,5 @@ Each has a default, which is what this spec says and what gets built.
 7. **Is the policy of the balance check the one the owner wants to see?** Answered by `hub/decisions.md`, "One resource": the fixed policy stays, and a second, sensible policy is played beside it, so that each stage shows how a player who uses the systems fares (R10).
 8. **Should Decode Ghost Signal be able to take back a victory (R5, edge case 13)?** If it completes on the turn after the last threat was destroyed, the run is not won, and may even end in a defeat on that turn. Default: yes; it follows from the order of the turn. The player can avoid it by not queueing the project so late. The alternative is to judge the last threat before research advances.
 9. **Is 300 turns the right limit for the sensible policy?** Default: yes. It is a safeguard found by simulation and not a proof (R10); with the decay of Stage 3 the longest of 100,000 games had 118 turns. If a later change makes games longer, raise it.
-10. **Should a wrong answer end the game at once when a Quantum Spy or a strike does not?** Default: yes, as in the prototype. A Quantum Spy that brings detection to 100 leaves the player one more action on that turn, while a wrong answer that does so ends the run on the spot.
+10. **Should a wrong answer end the game at once when a strike does not?** Default: yes, as in the prototype. A first miss that brings detection to 100 leaves the player the failed-strike choice, and an emergency collapse can still win the run, while a wrong answer that does so ends the run on the spot. (The Quantum Spy was part of this question until Stage 4b. It no longer raises detection.)
 11. **Should the turn on which a decoy is spent be free of a new Hunter?** Default: no; the arrival roll is made as on any turn, so with detection at 55 or more another Hunter follows at once one time in five.
