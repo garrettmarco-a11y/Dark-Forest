@@ -6,7 +6,8 @@ extends Node
 
 const TRACK_LIST_PATH := "res://audio/music/tracks.json"
 const SETTINGS_PATH := "user://settings.cfg"
-## How long after the stop of a playing or paused track the player may leave the tree.
+## How long after the stop of a playing or paused track Output may leave the tree, with
+## the player or freed by itself.
 ## Leaving stops such a track and waits this long; if it was stopped shortly before,
 ## leaving waits for the rest of this time. Otherwise there is no wait. The audio thread
 ## lets go of a stopped track only when it mixes next. If the engine shuts down before
@@ -30,12 +31,15 @@ var _start_number := 0
 var _logged_paths := {}
 ## When a playing or paused track was last stopped, in Time.get_ticks_msec().
 var _stopped_at_msec := -RELEASE_WAIT_MSEC
+## Whether _output was given a track that has neither ended nor been stopped here. When
+## only Output is freed, Godot has already stopped it by the time it leaves the tree.
+var _holds_track := false
 
 
 func _init() -> void:
 	_output.name = "Output"
 	_output.bus = &"Master"
-	_output.finished.connect(func() -> void: track_ended(start_number()))
+	_output.finished.connect(_on_output_finished)
 	# Not _exit_tree: Output leaves before its parent, and its track must be stopped by then.
 	_output.tree_exiting.connect(_release_output)
 	add_child(_output)
@@ -90,6 +94,12 @@ func track_ended(number: int) -> void:
 	_start_track(TrackList.next_position(_playlist, _position))
 
 
+func _on_output_finished() -> void:
+	# Before the next track starts, which sets it again.
+	_holds_track = false
+	track_ended(start_number())
+
+
 ## Falls silent and returns an empty dictionary if the list is unreadable.
 func _read_list() -> Dictionary:
 	var list := TrackList.read(track_list_path)
@@ -141,16 +151,23 @@ func _play_on_output(stream: AudioStream) -> void:
 		# True for a paused track too, unlike playing.
 		if _output.has_stream_playback():
 			_stopped_at_msec = Time.get_ticks_msec()
+		_holds_track = false
 		_output.stop()
 		return
 	_output.stream = stream
 	_output.play()
+	# False if the start failed.
+	_holds_track = _output.has_stream_playback()
 
 
 ## Not through output_step: the music is not falling silent, its output is going away.
 func _release_output() -> void:
 	if _output.has_stream_playback():
 		_play_on_output(null)
+	elif _holds_track:
+		# Only Output is being freed, and Godot stopped its track just now.
+		_stopped_at_msec = Time.get_ticks_msec()
+		_holds_track = false
 	var wait_msec := _stopped_at_msec + RELEASE_WAIT_MSEC - Time.get_ticks_msec()
 	if wait_msec > 0:
 		OS.delay_msec(wait_msec)

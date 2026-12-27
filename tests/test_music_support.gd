@@ -101,6 +101,13 @@ func leave_tree(player: MusicPlayer) -> int:
 	return Time.get_ticks_msec() - start
 
 
+## Frees Output and not the player, and returns how many milliseconds that took.
+func free_output(player: MusicPlayer) -> int:
+	var start := Time.get_ticks_msec()
+	output_of(player).free()
+	return Time.get_ticks_msec() - start
+
+
 func _enter_tree(player: MusicPlayer, list_path: String, settings_path: String) -> MusicPlayer:
 	player.track_list_path = list_path
 	player.settings_path = settings_path
