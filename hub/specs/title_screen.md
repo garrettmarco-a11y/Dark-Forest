@@ -187,7 +187,7 @@ pixels.
 | `FieldManualButton` | hides `Content`, then calls `open()` on its `FieldManual` | nothing |
 | `Quit` | sends `quit_requested` | calls `quit_action` once, and nothing else. The volume is already kept (`music.md`) |
 
-- All three are always enabled.
+- All three are always enabled. Until the manual is built, `FieldManualButton` is not: see Open question 7.
 - A `pressed` signal sent by code to a button that is not visible in the tree does nothing. That is so while the manual is open, and once the screen has been taken out. So **pressing Begin Monitoring twice starts one run.**
 - The title screen never calls the music, reads or writes the settings file, or makes a run.
 
@@ -381,4 +381,25 @@ Each has a default, which is what this spec says and what gets built.
 4. **Should there be a way to the title screen during a run?** Default: no. The roadmap puts Main Menu on the game-over message only.
 5. **Should the volume be adjustable during a run?** Default: no. The slider is on the title screen only, as in the prototype.
 6. **Should Escape do something on the title screen?** Default: no.
-7. **What if the title screen is built before the manual or the Main Menu button,** as the roadmap's order of work has it? Default: until `scenes/field_manual.tscn` exists, `FieldManualButton` is shown and disabled, and T20 and the manual's part of T16 and T25 wait for the order that adds it. Until `main_menu_requested` exists, App does not connect it, and T14, T19, T22 and the parts of other tests that press Main Menu wait too.
+7. **What if the title screen is built before the manual or the Main Menu button,** as the roadmap's order of work has it? Default: it is built without them, and what needs them waits for the order that adds them. The rules and the tests above say what holds in the end; this says what holds until then. A test not named here does not wait.
+
+   **Until `scenes/field_manual.tscn` exists,** the title screen has no node `FieldManual`, and R8 waits. `FieldManualButton` is shown and disabled, so the rule in R5 that all three buttons are always enabled holds for the other two only. A `pressed` signal sent to it by code does nothing: `Content` stays visible.
+
+   | Test | What waits | Expected until then |
+   |---|---|---|
+   | T6 | The name `FieldManual` | Every other name in the tree of R4 is found. The rest as it stands: a disabled button has the same size and place |
+   | T16 | The manual in the last part, the two clicks on `FieldManualButton` | No manual opens, no run starts and `quit_action` is not called. The focus is still on `BeginMonitoring` after the first click, which App dropped, and on `FieldManualButton` after the second: a click gives a disabled button the focus and does not press it. This part needs Main Menu too, see below |
+   | T20 | All of it | `FieldManualButton` is visible and disabled. After `pressed` is sent to it by code, `Content` is visible, the title screen is the same object, and there is no run, no quit and no new call |
+   | T25 | Pressing Field Manual and closing the manual | Only Begin Monitoring and Quit are pressed: `begin_requested` and `quit_requested` sent once each, and the title screen stays as it was |
+
+   T15 does not wait. In a trial in Godot 4.8 Tab, Up and Down stopped at a disabled button as at an enabled one, and Enter and Space did nothing on it.
+
+   **Until `main_menu_requested` exists,** App does not connect it.
+
+   | Test | What waits | Expected until then |
+   |---|---|---|
+   | T14 | Everything from the end of the run on | `music.volume()` is 30 at once, and the calls have one `set_volume` with 30, also after Begin Monitoring |
+   | T16 | The last part, since its title screen is shown by Main Menu | The first two parts as they stand |
+   | T19, T22 | All of it | Nothing: they are not run |
+   | T24 | T19 in it | T17, T18 and the slider as they stand |
+   | T25 | Pressing Main Menu | `scenes/play.tscn` loads by itself and its run ends without a script error; the play screen stays |

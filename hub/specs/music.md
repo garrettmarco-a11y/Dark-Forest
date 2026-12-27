@@ -62,9 +62,10 @@ play nothing.
 | `MusicSettings.read_volume(path: String) -> int` | R8 |
 | `MusicSettings.write_volume(path: String, percent: int) -> bool` | true if it was written (R9) |
 
-`MusicPlayer` is not an autoload. `scenes/app.tscn` holds one, and it stays while
-the screens change. `scenes/play.tscn` holds none, so loaded by itself it is
-silent.
+`MusicPlayer` is not an autoload, and no scene file contains one. `App`, the root
+of `scenes/app.tscn`, adds one to itself in its `_ready`: the one it was given in
+`App.music`, or else one it makes (`title_screen.md` R1). It stays while the
+screens change. `scenes/play.tscn` has none, so loaded by itself it is silent.
 
 What the game uses:
 
@@ -79,8 +80,10 @@ What is there for tests (R10): `track_list_path`, `settings_path`,
 
 `MusicPlayer` makes one `AudioStreamPlayer` as its child, named `Output`, on the
 `Master` bus. `play_title()` and `play_gameplay()` are called only after the
-`MusicPlayer` is in the scene tree and ready. A parent's `_ready` runs after its
-children's, so the app may call them from there.
+`MusicPlayer` is in the scene tree and ready. App may call them, and `volume()`,
+in its `_ready` as soon as it has added the player: `add_child` runs the player's
+`_ready` before it returns. This does not hold in `_enter_tree`, where the
+player's `_ready` comes only later. Both were seen in a trial in Godot 4.8.
 
 ### R2. The track list
 
@@ -266,11 +269,14 @@ stays in force for this session, and the next change tries again.
 - `start_number() -> int`: how many tracks have been started, 0 at first. It goes up at each successful start and stays when a start fails.
 - `track_ended(number)`, see R5.
 
-The first three can be set on a `MusicPlayer` before it enters the tree, also on
-the one inside an instantiated `scenes/app.tscn`. **Every test that puts a
-`MusicPlayer` or `scenes/app.tscn` in the tree sets `settings_path` first**, so
-that none reads or writes the player's settings, and replaces `output_step`,
-except T21.
+The first three can be set on a `MusicPlayer` before it enters the tree. An
+instantiated `scenes/app.tscn` has no player yet, so a test that uses it makes a
+`MusicPlayer`, sets `track_list_path`, `settings_path` and `output_step` on it, and
+gives it to `App.music` before App enters the tree (`title_screen.md` R1).
+
+**Every test that puts a `MusicPlayer` or `scenes/app.tscn` in the tree sets
+`settings_path` first**, so that none reads or writes the player's settings, and
+replaces `output_step`, except T21.
 
 ## Numbers
 
