@@ -3,8 +3,8 @@
 What the player sees when the game starts, and how they get from there to a run
 and back, with the music following.
 
-Written from `hub/decisions.md` ("The title screen, the field manual and music"),
-Stage 4 of `hub/roadmap.md`, and in `reference/darkforest.py` the class
+Written from `hub/decisions.md` ("The title screen, the field manual and music",
+"The console look"), Stages 4 and 5 of `hub/roadmap.md`, and in `reference/darkforest.py` the class
 `TitleScreen` and `DarkForestGame.__init__`, `start_new_game` and
 `return_to_title`.
 
@@ -14,13 +14,16 @@ Owned by other specs, and only referred to here:
 - `field_manual.md`: everything inside the manual, and how it is closed.
 - `scope.md`: how the scope draws and moves, `trace_only`, and `ScopeTrace.example_signal`.
 - `main_screen.md`: the play screen, its game-over message with the Main Menu button, and its own Field Manual button.
+- `console_theme.md`: the palette, the fonts, the shared theme, and what each type and type variation looks like. Which of them a node of this screen takes is decided here, in R4.
 
 ## What the player sees and does
 
 The game opens on the title screen. A scope fills the window, dimmed, and its
 trace changes shape every eight seconds. Over it stand the title, the tagline,
 three buttons and the volume slider, and along the bottom the music credit and
-the version. The title track plays.
+the version. Begin Monitoring stands out as the primary button. The volume's value
+and the version are in the console font, everything else in the regular one. The
+title track plays.
 
 - **Begin Monitoring** starts a new run and its music.
 - **Field Manual** opens the manual. Closing it brings the title screen back as it was.
@@ -39,6 +42,9 @@ spot, and Main Menu, which returns to the title screen.
 | `scripts/sim/balance.gd` (one number added) | `Balance` | `TITLE_SCOPE_SECONDS` |
 | `project.godot` (one line changed) | – | `run/main_scene="res://scenes/app.tscn"` |
 
+Stage 5 changes only `scenes/title_screen.tscn` and `scripts/ui/title_screen.gd`: R4
+says how.
+
 - `config/version` in `project.godot` is **not changed**. Only the owner changes it.
 - There is no autoload.
 - `TITLE_SCOPE_SECONDS` is 8. It stands with the numbers "for the interface", and `tests/test_balance.gd` lists it like the others.
@@ -51,6 +57,7 @@ spot, and Main Menu, which returns to the title screen.
 | `field_manual.md` | the scene `scenes/field_manual.tscn`, class `FieldManual`: `open()`, `close()`, the signal `closed`. It is hidden until opened and again after closing |
 | `scope.md` | the class `ScopeView` with `trace_only`; `ScopeTrace.example_signal(signal_type, phase)` |
 | `main_screen.md` | the class `PlayScreen` with `generator` and the signal `main_menu_requested` |
+| `console_theme.md` | `ConsoleTheme.shared()`; the variations `ScreenBackground`, `DataLabel` and `PrimaryButton`; for the tests, `ConsolePalette` |
 
 ## Rules
 
@@ -123,7 +130,7 @@ change. No time is measured.
 | `VolumeCaption` | `Music volume` |
 | `VolumeValue` | the slider's value and `%`, such as `55%` |
 | `CreditLabel` | `Music by DSTechnician · Pixabay` |
-| `VersionLabel` | `v` and the project setting `application/config/version`, such as `v0.4.0` |
+| `VersionLabel` | `v` and the project setting `application/config/version`, such as `v0.5.0` |
 
 - "·" is U+00B7.
 - **The version is read** with `ProjectSettings.get_setting`, when the screen enters the tree. No script and no scene contains the number. `VersionLabel` and `VolumeValue` are empty in the scene file.
@@ -133,7 +140,8 @@ change. No time is measured.
 ### R4. Layout
 
 ```
-TitleScreen                   fills the window
+TitleScreen                   fills the window; has the shared theme
+├─ Background                 Panel; fills the window
 ├─ Content                    fills the window; hidden while the manual is open
 │  ├─ Scope                   ScopeView with trace_only; fills the window
 │  ├─ Shade                   ColorRect; fills the window
@@ -150,7 +158,9 @@ TitleScreen                   fills the window
 ```
 
 The names are node names, so that tests can find the nodes. Containers used only
-for spacing may be added. Later nodes lie over earlier ones.
+for spacing may be added. Later nodes lie over earlier ones. The manual has a
+`Background` of its own, so a test takes this one as a child of `TitleScreen` and
+does not search the whole tree for the name.
 
 | Part | Size |
 |---|---|
@@ -161,20 +171,57 @@ for spacing may be added. Later nodes lie over earlier ones.
 | `VolumeValue` | at least 48 wide, so that the row stays still between `0%` and `100%` |
 | `CreditLabel`, `VersionLabel` | font size 14 |
 
-- **Readable text over the moving scope:** `Shade` is black at opacity 0.6 and lies between the scope and everything else. It dims the trace from (170, 170, 180) to about (68, 68, 72). White text over the brightest part of the trace then has a contrast of about 9.7 to 1, where without the shade it would be 2.3 to 1. The trace stays visible.
-- `Scope` and `Shade` do not catch the mouse.
-- Apart from the shade and the sizes above, everything uses Godot's default theme. Console styling is Stage 5.
-- At 1280×720 and at every larger size, everything lies inside the window and, apart from the three layers, nothing overlaps. Nothing is scaled: a larger window gives a larger scope and more space around the middle.
+- **Readable text over the moving scope:** `Shade` is black at opacity 0.6 and lies between the scope and everything else. It dims the trace from (170, 170, 180) to about (68, 68, 72). The trace stays visible. What this means for the text is under "Contrast" below.
+- `Background`, `Scope` and `Shade` do not catch the mouse.
+- At 1280×720 and at every larger size, everything lies inside the window and, apart from `Background`, `Scope` and `Shade`, nothing overlaps. Nothing is scaled: a larger window gives a larger scope and more space around the middle.
 
-**Measured** in a trial of this tree in Godot 4.8. `Layout` needs 611×409.
+**The look.** `title_screen.gd` sets `ConsoleTheme.shared()` as the root's `theme`
+in `_init()`, so it is there also when the scene is loaded by itself
+(`console_theme.md` R2). Each node takes this from it:
+
+| Node | Type | Variation |
+|---|---|---|
+| `Background` | `Panel` | `ScreenBackground` |
+| `TitleLabel`, `TaglineLabel`, `VolumeCaption`, `CreditLabel` | `Label` | none: the default font, in Text |
+| `VolumeValue`, `VersionLabel` | `Label` | `DataLabel`: the console font, in Text |
+| `BeginMonitoring` | `Button` | `PrimaryButton` |
+| `FieldManualButton`, `Quit` | `Button` | none: ordinary buttons |
+| `VolumeSlider` | `HSlider` | none |
+| `Scope`, `Shade` | – | their own colors, which are not part of the palette and do not change |
+
+- The font sizes above are set on the nodes. No node overrides a color, a font or a box, and the scene's only color is the black of `Shade`.
+- `Background` is behind everything. The scope is opaque and as large, so `Background` is not seen while `Content` is shown; it is there so that nothing but the console's own background can ever show through. It stays visible when `Content` is hidden, and then the manual covers it.
+- **Where `console_theme.md` R4 lists this screen otherwise, this table holds**, as that spec says itself. It differs in three things: there is a `ScreenBackground`; `VersionLabel` is a `DataLabel` and not a `DetailLabel`; and the three captions are plain labels and not `CaptionLabel`, for the reason that follows. T18 of `console_theme.md`, which reads the variations, goes by this table for this screen.
+
+**Contrast** of text over the brightest part of the trace, as the WCAG ratio:
+
+| Color of the text | With the shade | Without it |
+|---|---|---|
+| Text, used by all six labels | **8.2** to 1 | 2.0 to 1 |
+| Dim text, used by none | **4.2** to 1 | 1.0 to 1 |
+
+- **How it was worked out.** The brightest color the scope draws is the trace of the `NEUTRAL` theme. The shade leaves 0.4 of each component: (68, 68, 72). In a rendered trial that was the brightest pixel under the text for each of the six shapes. The relative luminance (each component made linear, then 0.2126 red + 0.7152 green + 0.0722 blue) is 0.058 for it, 0.406 for the unshaded trace, 0.842 for Text and 0.400 for Dim text. The ratio is (lighter + 0.05) / (darker + 0.05), so (0.842 + 0.05) / (0.058 + 0.05) = 8.2, and (0.400 + 0.05) / (0.058 + 0.05) = 4.2.
+- **Dim text falls below 4.5 to 1**, the least usually asked of small text. So `TaglineLabel`, `VolumeCaption` and `CreditLabel`, which are captions and would otherwise be `CaptionLabel`, are plain labels. If the owner changes a color or the shade so that Dim text reaches 4.5, they can be `CaptionLabel` after all.
+- The trace does reach all three. At 1280×720 it runs from y 36 to 684 at its highest and lowest, and the bottom row begins at 676. `NATURAL`, `COMPLEX` and `BROADCAST` get that low.
+- The labels of the buttons stand on the buttons' own fill, not on the trace; their contrast is in `console_theme.md` R4.
+
+**Measured** in Godot 4.8 with the shared theme and the looks above. `Layout` needs
+611×409.
 
 | Window | `TitleLabel`, top | `BeginMonitoring` | `Quit` | Bottom row, top |
 |---|---|---|---|---|
-| 1280×720 | 179 | x 500, y 301 | x 500, y 429 | 676 |
-| 1920×1080 | 359 | x 820, y 481 | x 820, y 609 | 1036 |
-| 2560×1440 | 539 | x 1140, y 661 | x 1140, y 789 | 1396 |
+| 1280×720 | 179 | x 499, y 301 | x 499, y 429 | 676 |
+| 1920×1080 | 359 | x 819, y 481 | x 819, y 609 | 1036 |
+| 2560×1440 | 539 | x 1139, y 661 | x 1139, y 789 | 1396 |
 
-These figures are orientation. A test checks what the list above says and not the
+The theme moves none of these: the same measurement without it gives the same
+figures (x was given as 500, 820 and 1140 before, one pixel off). `100%` in the console
+font is 39 wide and fits in the 48 of `VolumeValue`. The version is wider, 51
+instead of 40, and takes that from the free space beside the credit. Side margins of
+a button from 3 to 12 and upper and lower margins from 4 to 8 were tried; the buttons
+stay 280×48 with all of them.
+
+These figures are orientation. A test checks what the rules above say and not the
 pixels.
 
 ### R5. The buttons
@@ -230,7 +277,7 @@ always has the `NEUTRAL` theme.
 
 ### R8. The manual over the title screen
 
-- **Opening:** `Content` is hidden before `open()` is called. So the title, the buttons, the slider and the scope are gone from sight, and none of them can be pressed or have the focus. Godot takes the focus from a control that is hidden.
+- **Opening:** `Content` is hidden before `open()` is called. So the title, the buttons, the slider and the scope are gone from sight (`Background` stays, behind the manual, which is opaque), and none of them can be pressed or have the focus. Godot takes the focus from a control that is hidden.
 - **On `closed`:** `Content` is shown again and `FieldManualButton` gets the focus. The slider has the value it had.
 - **While it is open, the scope and the cycle stand still.** `advance_cycle` does nothing while `Content` is not visible in the tree, and the scope does the same by itself (`scope.md` R12). On closing, both go on from where they were: the same shape, with the same time left, and no jump.
 - The music goes on.
@@ -268,6 +315,7 @@ run.**
 - **Size:** as in `main_screen.md`, "Setting up". The screen or App goes into a plain `Control` of the size to be tested. Wait two frames before reading a position. Free it at the end, and set the window's smallest size back.
 - **Music:** App is handed a `MusicPlayer` that is silent and uses another settings file, as `music.md` says. For counting calls, use a subclass that notes each call of `play_title`, `play_gameplay` and `set_volume` and then calls the original. "The calls" below are that list.
 - **Runs:** App is handed a generator with seed 1.
+- **Look:** "the default font" is the font of a `Label` in the tree without any theme. "The console font" is `load("res://fonts/JetBrainsMonoNL-Regular.woff2")`. A font is read with `get_theme_font("font")`, a color with `get_theme_color("font_color")`, a box with `get_theme_stylebox`.
 - **Quit:** App is handed a `quit_action` that counts.
 - **Time:** stop `_process` on the title screen and on its scope with `set_process(false)`, and step with `advance_cycle` and the scope's `advance`. Steps such as 7.875 and 0.125 are exact in a `float`; a step of 1/60 is not.
 - **Pressing:** the helper that refuses a hidden or disabled button. "By code" means `pressed.emit()` without it.
@@ -315,6 +363,16 @@ title's scope draws that shape.
 | **By themselves** | | | |
 | T24 | Edge case 5 | App with a `MusicPlayer` whose track list does not exist, set up as in `music.md`; do T17, T18 and T19 without the lines on tracks; move the slider to 20 | All as there, no script error, and `music.volume()` is 20 |
 | T25 | Edge cases 7, 8 | Load the title screen by itself and press all three buttons, closing the manual. Load `scenes/play.tscn` by itself, end the run, press Main Menu | `begin_requested` and `quit_requested` sent once each, `main_menu_requested` sent once; the screens stay as they were |
+| **The look** | | | |
+| T26 | R4 | Instantiate the title screen by itself; read the root's `theme` before it enters the tree and after. Read it also in App, at launch and after Main Menu | Each time the object `ConsoleTheme.shared()` |
+| T27 | R4 | At the three sizes of T6 read the child of `TitleScreen` named `Background`, by its path | It is the first child, and `Content` comes after it. It is a `Panel` with the variation `ScreenBackground`, as large as the window, and ignores the mouse. Its `panel` box has the color `ConsolePalette.BACKGROUND`, with alpha 1 |
+| T28 | R4 | Collect every `BaseButton` of the title screen, those of its manual too, and read their variations. Read the `normal` box and the font of the three buttons | `BeginMonitoring` is the only `PrimaryButton`; the others have no variation. Its box has the color `ConsolePalette.PRIMARY`, that of the two others `ConsolePalette.PANEL`. The font of all three is the default one |
+| T29 | R4 | Read variation, font and color of the six labels in `Content` | `VolumeValue` and `VersionLabel` are `DataLabel` in the console font. `TitleLabel`, `TaglineLabel`, `VolumeCaption` and `CreditLabel` have no variation and the default font. All six are in `ConsolePalette.TEXT` |
+| T30 | R4 | Work out the WCAG contrast of each of the six labels: its color as read from the node, over the `trace_color` of `ScopeTrace.theme(Ids.NEUTRAL, false)` under the color and opacity read from `Shade` | At least 4.5 each time (it is 8.2). |
+
+That no color of the palette is typed in the scene or the script, and that the
+scene's only color is that of `Shade`, is checked for all screens by T9 and T10 of
+`console_theme.md`.
 
 ### Tests that exist already
 
@@ -326,7 +384,19 @@ expects the play screen. When `run/main_scene` changes:
 - `test_t1_main_scene_starts_a_run` keeps what it checks: the scene file, `Turn: 1`, a readout, no game-over message, and the state that New Game alone gives. It is renamed to `test_t1_play_scene_starts_a_run`, and its message no longer says "main scene".
 - What `run/main_scene` names is checked by T1 here.
 
-These changes belong in the same order as the change to `project.godot`.
+These changes belong in the same order as the change to `project.godot`. They are
+done.
+
+**With Stage 5** no existing test of the title screen has to change. In a trial with
+the theme and the looks of R4, every test of `tests/test_title_screen.gd` and
+`tests/test_app.gd` passed as it stands. In particular:
+
+- `test_t3_texts` and `test_t7_scope_and_shade` read only what is in `Content`, so they do not meet `Background`.
+- `test_t4_the_version_is_the_projects` reads the version from the project setting.
+- `test_t6_sizes` still finds every font size.
+
+The one test that must change belongs to the manual (`field_manual.md`, "Tests that
+exist already").
 
 ### Stage 4 acceptance
 
@@ -348,16 +418,32 @@ These changes belong in the same order as the change to `project.godot`.
 | A missing track or track list never stops the game | Edge case 5 | T24; the rest: `music.md` |
 | No test plays sound or waits for a track to end | – | "Setting up", for all tests here |
 
+### Stage 5 acceptance
+
+| Line in `hub/roadmap.md`, Stage 5 | Rules | Tests |
+|---|---|---|
+| One theme, from one place | R4 | T26 |
+| One palette; no scene and no script states a color of it again | R4 | `console_theme.md` T9, T10 |
+| The scope's own colors do not change | R4, R7 | T7 for the shade; the colors: `scope.md` |
+| Numbers in the console font; headings, button labels and running text in the default font | R4 | T28, T29 |
+| The background and the text in the palette's colors | R4 | T27, T29 |
+| Begin Monitoring is a primary button | R4 | T28 |
+| The version is the project's | R3 | T4 |
+| Every test of the earlier stages still passes | "Tests that exist already" | T1 to T25 |
+
 ### For a person to look at
 
 1. Is the text easy to read over every one of the six shapes, `NATURAL` and `BROADCAST` above all?
 2. Is the scope still worth looking at behind the shade, or is 0.6 too dark?
 3. Does the moving scope help the title or distract from it? Is the change of shape every eight seconds too sudden?
-4. Do the default grey buttons and slider look acceptable until Stage 5?
+4. Is it plain that Begin Monitoring is the button to press first, and do the other two still look like buttons over the dark scope?
 5. Does the volume follow the slider while it is dragged, without clicks or gaps?
 6. Is the change of track at Begin Monitoring and at Main Menu too abrupt?
 7. Does a double click on Begin Monitoring or on Main Menu do only what one click does?
 8. Does Quit close the window at once?
+9. Do the tagline, `Music volume` and the credit draw too much attention now that they are as bright as the title?
+10. Do the volume's value and the version look right in the console font, beside text in the regular one?
+11. Can the focus be followed with Tab over the three buttons and the slider?
 
 ## Differences from the prototype
 
@@ -368,7 +454,7 @@ These changes belong in the same order as the change to `project.godot`.
 5. **Screens are made anew each time.** The prototype keeps both in a `QStackedWidget`, and starts a run by resetting the one play screen.
 6. **New Game on the game-over message does not touch the music.** In the prototype that button calls `start_new_game`, which starts another gameplay track. (`hub/roadmap.md`, Stage 4.)
 7. **No tooltip on the slider.** The prototype has `Adjust background music volume`; the caption says it.
-8. **No colours, gradients or letter spacing.** They wait for Stage 5.
+8. **No gradients and no letter spacing.** The colours are the shared theme's. (`hub/decisions.md`, "The console look".)
 9. **The second half of a double click is dropped** after a change of screen.
 
 ## Open questions
@@ -403,3 +489,5 @@ Each has a default, which is what this spec says and what gets built.
    | T19, T22 | All of it | Nothing: they are not run |
    | T24 | T19 in it | T17, T18 and the slider as they stand |
    | T25 | Pressing Main Menu | `scenes/play.tscn` loads by itself and its run ends without a script error; the play screen stays |
+
+8. **Should the tagline, the volume caption and the credit be dim after all?** In Dim text they would have 4.2 to 1 where the trace passes behind them. Default: no, they are in Text. The other way is a darker shade: from an opacity of about 0.65 on, Dim text has more than 4.5 to 1, but the scope is fainter.
