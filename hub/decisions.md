@@ -138,6 +138,23 @@ Decided by the owner on 2026-12-27 for Stage 5.
 - **The version becomes `v0.5.0`.**
 - **Only the owner can judge the look.** Tests cover that the theme is applied, which font and colour each part uses, the meter's bands and that the overlay blocks the screen.
 
+## Worlds that remember
+
+Decided by the owner on 2026-12-27 for Stage 6.
+
+- **Why.** The premise says a spared world can grow into a threat. Until now a signal was gone once the player decided, so sparing cost nothing later.
+- **Every spared civilization is listed. Only real threats come back.** A world that was never a threat stays quiet for the rest of the run, and the player is not told which those are. A world that was a threat develops in three stages and returns to the scope.
+- **A grown world hurts through detection,** the rule the player already knows: an advanced world adds 1 detection every turn until it is dealt with.
+- **A return is a second chance at a rising price.** A developing world costs a quarter more to strike. An advanced world is powerful, by the existing rule.
+- **A return is honest information:** if a world came back, it was a threat.
+- **Sparing a returning world does not repeat the escalation rolls.** The world itself is now the consequence.
+- **Victory does not change** in this stage.
+- **The numbers:** growth 0.10 a turn, return 0.20 a turn, 1 detection a turn for each advanced world, cost times 1.25 from developing.
+- **Why harmless worlds never return.** In the first draft every spared world could return. Simulated over 400 seeded games, a player who spares distant, receding worlds fell from 43% wins to 16%, and to 27% at the gentlest numbers, while a player who strikes everything stayed at 36%. Sparing became simply wrong, which removes the game's dilemma. Most of the harm came from harmless worlds taking up turns.
+- **What the simulation showed for the rule as decided** (same 400 games, same sparing player): 39% if a returning world is struck at once, 24% if the player waits until it is advanced, 16% if returns are ignored. Striking everything stays at 36%. An average game had 3 to 4 spared worlds and 2 to 4 returns. The sparing player is a stand-in for a careful human, not a measurement of one.
+- **Worlds that go quiet or die out on their own** are wanted, and come later.
+- **The version becomes `v0.6.0`.**
+
 ## Not yet decided
 
 The planner plans nothing listed here.

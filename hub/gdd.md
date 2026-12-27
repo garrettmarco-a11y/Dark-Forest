@@ -123,9 +123,16 @@ manual: the prototype's blue-black palette, a monospace font for the readout,
 the log and numbers, a detection meter that turns amber and then red, and an
 ending that covers the screen with a short summary of the run.
 
+### Worlds that remember (Stage 6)
+
+A civilization the player leaves alone goes on a list of known worlds. Those
+that were threats develop, return to the scope stronger, and in the end
+broadcast loudly enough to raise detection every turn. Those that were
+harmless stay quiet, and the player cannot tell which is which.
+
 ### Later
 
-A galactic map with sectors; civilizations that develop over time and react to
+A galactic map with sectors; civilizations that go quiet, die out or react to
 the player; more defensive and signal technologies; limited diplomacy; crisis
 events and a "Harvester" end-game; discoverable lore and several endings.
 
