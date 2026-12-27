@@ -10,7 +10,7 @@ const REGIONS := {
 	"": ["Content"],
 	"Content": ["Header", "Meters", "Centre", "Bottom", "GameOver"],
 	"Header": [
-		"TurnLabel", "ResourcesLabel", "ThreatsLabel", "ArchiveLabel",
+		"TurnLabel", "ResourcesLabel", "ThreatsLabel", "ArchiveLabel", "FieldManualButton",
 	],
 	"Meters": ["DetectionMeter", "UniverseMeter", "InternalMeter"],
 	"Meters/DetectionMeter": ["Heading", "Bar", "ValueLabel"],
@@ -57,6 +57,7 @@ const REGIONS := {
 
 ## The text of each fixed heading, label and button.
 const TEXTS := {
+	"FieldManualButton": "Field Manual",
 	"DetectionMeter/Heading": "Detection Level",
 	"UniverseMeter/Heading": "Universe Stability",
 	"InternalMeter/Heading": "Internal Stability",
@@ -126,6 +127,7 @@ const EMPTY := ["Readout", "LogText", "GameOverTitle", "GameOverText"]
 
 ## Every button of the scene by itself, in tree order.
 const BUTTONS := [
+	"FieldManualButton",
 	"OpenAnalyzer", "CloseAnalyzer",
 	"NATURAL", "SIMPLE", "COMPLEX", "MATHEMATICAL", "BROADCAST", "REPEATING_ECHO",
 	"DoNothing", "QuantumSpy", "StealthProbe", "RelativisticStrike", "DimensionalCollapse",
@@ -495,6 +497,11 @@ func _check_neutral(screen: Control) -> String:
 			return "%s is shown" % wanted
 	if _find(screen, "MainMenuButton").is_visible_in_tree():
 		return "MainMenuButton is shown"
+	var manual_button: Button = _find(screen, "FieldManualButton")
+	if not manual_button.is_visible_in_tree() or manual_button.disabled:
+		return "FieldManualButton is not shown and enabled"
+	if _find(screen, "FieldManual") != null:
+		return "the layout scene has a FieldManual"
 	if not _find(screen, "Spectrum").get_levels().is_empty():
 		return "Spectrum has bars"
 	return _check_standby(_find(screen, "Scope"))

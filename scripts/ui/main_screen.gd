@@ -13,6 +13,7 @@ extends MarginContainer
 @onready var resources_label: Label = %ResourcesLabel
 @onready var threats_label: Label = %ThreatsLabel
 @onready var archive_label: Label = %ArchiveLabel
+@onready var field_manual_button: Button = %FieldManualButton
 
 # Meters
 @onready var detection_bar: ProgressBar = %DetectionMeter/Bar

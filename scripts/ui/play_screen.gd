@@ -1,9 +1,10 @@
 class_name PlayScreen
 extends MainScreen
-## The main screen with a running game (hub/specs/main_screen.md R1, R2, R11, R17).
+## The main screen with a running game (hub/specs/main_screen.md R1, R2, R11, R17, R18).
 ## Each press calls one method of Game and then redraws everything, also if the rules
-## refused the action. Opening and closing the analyzer panel calls none, and Main Menu only
-## sends a signal, without a redraw. Nothing is decided here.
+## refused the action. Opening and closing the analyzer panel calls none. Main Menu only
+## sends a signal and Field Manual only opens the manual, both without a redraw. Nothing
+## is decided here.
 
 ## The player pressed Main Menu after an ending. Sent once for each press.
 signal main_menu_requested
@@ -19,6 +20,12 @@ var _signal_view := SignalView.new()
 var _analyzer_view := AnalyzerView.new()
 var _action_view := ActionView.new()
 var _research_view := ResearchView.new()
+
+## True from an opening or closing of the manual until the next press of a mouse button.
+var _awaits_first_press := false
+
+## Lies over Content, which is hidden while it is open.
+@onready var field_manual: FieldManual = %FieldManual
 
 
 func _ready() -> void:
@@ -45,8 +52,25 @@ func _ready() -> void:
 	_connect_press(emergency_teleport, _act.bind(game.emergency_teleport))
 	_connect_press(new_game_button, _act.bind(game.new_game))
 	_connect_press(main_menu_button, main_menu_requested.emit)
+	_connect_press(field_manual_button, _open_manual)
+	field_manual.closed.connect(_on_manual_closed)
 
 	_act(game.new_game)
+
+
+## Drops the second half of a double click whose first half opened or closed the manual.
+## The manual's Close lies where the Field Manual button is, so it would undo the first.
+func _input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if not _awaits_first_press or click == null or not click.pressed:
+		return
+	# The four directions of the wheel, which are between these, count as buttons in Godot.
+	# Turning it is no press.
+	if click.button_index > MOUSE_BUTTON_MIDDLE and click.button_index < MOUSE_BUTTON_XBUTTON1:
+		return
+	_awaits_first_press = false
+	if click.double_click:
+		get_viewport().set_input_as_handled()
 
 
 ## Makes the whole screen match the state. May be repeated any number of times.
@@ -63,7 +87,32 @@ func redraw() -> void:
 	_research_view.redraw(game.state)
 
 
+## Content goes first: nothing in it may keep the focus or be pressed behind the manual.
+func _open_manual() -> void:
+	content.hide()
+	_block_analyzer_buttons(true)
+	field_manual.open()
+	_awaits_first_press = true
+
+
+func _on_manual_closed() -> void:
+	_block_analyzer_buttons(false)
+	content.show()
+	field_manual_button.grab_focus()
+	_awaits_first_press = true
+
+
+## For `pressed` sent by code: AnalyzerView only asks whether these two are disabled, and
+## opens or closes its panel before it tells this screen. All its other buttons end in _act.
+func _block_analyzer_buttons(blocked: bool) -> void:
+	open_analyzer.set_block_signals(blocked)
+	close_analyzer.set_block_signals(blocked)
+
+
 func _act(action: Callable) -> void:
+	# The views only ask whether their buttons are disabled, not whether the manual is open.
+	if not content.visible:
+		return
 	action.call()
 	redraw()
 
