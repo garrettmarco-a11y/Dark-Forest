@@ -202,6 +202,12 @@ func test_costs_nothing_and_leaves_the_rest_alone() -> String:
 		if ArchiveScript.take_no_action(state, Helpers.rng_for(LOW)) != &"NEXT_TURN":
 			return "refused with resources 0"
 		var after := state.snapshot()
+		# A civilization goes on the list of known worlds, a natural source does not.
+		if target.is_civilization:
+			before["known_worlds"] = [{
+				"number": 1, "signal_data": target.to_dict(), "first_turn": 6, "last_seen_turn": 6,
+				"stage": &"EMERGING", "seen_stage": &"EMERGING", "destroyed_turn": 0,
+			}]
 		for field in before:
 			if field in ["archive", "log_entries", "threats_remaining"]:
 				continue

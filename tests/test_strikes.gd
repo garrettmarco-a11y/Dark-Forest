@@ -290,6 +290,15 @@ func _choose(state: GameState, choice: StringName, draws: Array, outcome: String
 			draws, outcome, all, lines)
 
 
+## The change to the list of known worlds when the first civilization is left alone by a
+## choice: one record of it (known_worlds.md R2, R3).
+func _added(target: SignalData) -> Dictionary:
+	return {"known_worlds": [{
+		"number": 1, "signal_data": target.to_dict(), "first_turn": 12, "last_seen_turn": 12,
+		"stage": &"EMERGING", "seen_stage": &"EMERGING", "destroyed_turn": 0,
+	}]}
+
+
 func _strike_refused(state: GameState, weapon: StringName, reason: StringName, lines := []) -> String:
 	var before := state.snapshot()
 	var given := StrikesScript.strike_refusal(state, weapon)
@@ -358,7 +367,8 @@ func test_worked_run_b_two_misses() -> String:
 	return _first([
 		_miss(state, RELATIVISTIC, [_hit_roll(41)], {"resources": 730, "detection": 40}),
 		_choose(state, EMERGENCY, [_damage_roll(10), _hit_roll(86)], &"NEXT_TURN",
-				{"resources": 130, "universe_stability": 90, "detection": 65, "threats_remaining": 11},
+				{"resources": 130, "universe_stability": 90, "detection": 65, "threats_remaining": 11}
+						.merged(_added(state.current_signal)),
 				[AUTHORIZED, _damaged(10), COLLAPSE_FAILED]),
 	])
 
@@ -368,7 +378,8 @@ func test_worked_run_c_a_miss_then_waiting() -> String:
 	return _first([
 		_miss(state, RELATIVISTIC, [_hit_roll(41)], {"resources": 730, "detection": 40}),
 		_choose(state, WAIT, [NO_THREAT_ADDED, CIV_ADDED], &"NEXT_TURN",
-				{"detection": 52, "threats_remaining": 11}, [HOLD_FIRE, MOMENTUM]),
+				{"detection": 52, "threats_remaining": 11}.merged(_added(state.current_signal)),
+				[HOLD_FIRE, MOMENTUM]),
 	])
 
 
@@ -792,8 +803,10 @@ func test_wait_it_out_for_each_kind_of_signal() -> String:
 		var lines := [HOLD_FIRE]
 		if case[3] != "":
 			lines.append(case[3])
-		results.append(_choose(state, WAIT, case[1], &"NEXT_TURN",
-				{"detection": state.detection + 12, "threats_remaining": 10 + case[2]}, lines))
+		var changes := {"detection": state.detection + 12, "threats_remaining": 10 + case[2]}
+		if case[0].is_civilization and not case[0].is_hunter:
+			changes.merge(_added(case[0]))
+		results.append(_choose(state, WAIT, case[1], &"NEXT_TURN", changes, lines))
 	return _first(results)
 
 
@@ -833,7 +846,8 @@ func test_a_carried_over_choice_is_about_the_new_signal() -> String:
 		state.set(field, NO_HUNTER[field])
 	state.current_signal = _harmless()
 	results.append(_choose(state, WAIT, [CIV_ADDED], &"NEXT_TURN",
-			{"detection": 92, "threats_remaining": 11}, [HOLD_FIRE, MOMENTUM]))
+			{"detection": 92, "threats_remaining": 11}.merged(_added(state.current_signal)),
+			[HOLD_FIRE, MOMENTUM]))
 	return _first(results)
 
 
@@ -866,7 +880,8 @@ func test_detection_100_on_a_first_miss_ends_nothing_until_the_choice() -> Strin
 	var state := _state(_hostile(true), {"detection": 85.0, "threats_remaining": 5})
 	return _first([
 		_miss(state, RELATIVISTIC, [_hit_roll(61, 100)], {"resources": 4920, "detection": 100}),
-		_choose(state, WAIT, [THREAT_ADDED], &"GAME_OVER", {"threats_remaining": 6},
+		_choose(state, WAIT, [THREAT_ADDED], &"GAME_OVER",
+				{"threats_remaining": 6}.merged(_added(state.current_signal)),
 				[HOLD_FIRE, MATRIX, DISASTER]),
 	])
 
@@ -876,7 +891,8 @@ func test_a_missed_emergency_collapse_can_end_the_game() -> String:
 	var state := _pending(_hostile(true, [&"TECHNOLOGICALLY_ADVANCED"]),
 			{"detection": 80.0, "threats_remaining": 5})
 	return _choose(state, EMERGENCY, [_damage_roll(10), _hit_roll(86, 100)], &"GAME_OVER",
-			{"resources": 4600, "universe_stability": 90, "detection": 100, "threats_remaining": 6},
+			{"resources": 4600, "universe_stability": 90, "detection": 100, "threats_remaining": 6}
+					.merged(_added(state.current_signal)),
 			[AUTHORIZED, _damaged(10), COLLAPSE_FAILED, DISASTER])
 
 
@@ -1189,7 +1205,8 @@ func test_a_miss_costs_the_same_on_a_suppressed_target() -> String:
 		# (a)
 		_spy(plain, true),
 		_miss(plain, RELATIVISTIC, [_hit_roll(91, 100)], {"resources": 668, "detection": 30}),
-		_choose(plain, WAIT, [NO_THREAT_ADDED, NO_CIV_ADDED], &"NEXT_TURN", {"detection": 42}, [HOLD_FIRE]),
+		_choose(plain, WAIT, [NO_THREAT_ADDED, NO_CIV_ADDED], &"NEXT_TURN",
+				{"detection": 42}.merged(_added(plain.current_signal)), [HOLD_FIRE]),
 		# (b)
 		_spy(powerful, true),
 		_miss(powerful, DIMENSIONAL, [_damage_roll(10), _hit_roll(71, 100)],
@@ -1199,11 +1216,12 @@ func test_a_miss_costs_the_same_on_a_suppressed_target() -> String:
 		_miss(advanced, RELATIVISTIC, [_hit_roll(41, 100)], {"resources": 668, "detection": 30}),
 		_choose(advanced, EMERGENCY, [_damage_roll(10), _hit_roll(86, 100)], &"NEXT_TURN", {
 			"resources": 268, "detection": 55, "threats_remaining": 11, "universe_stability": 90,
-		}, [AUTHORIZED, _damaged(10), COLLAPSE_FAILED]),
+		}.merged(_added(advanced.current_signal)), [AUTHORIZED, _damaged(10), COLLAPSE_FAILED]),
 		# (d)
 		_spy(harmless, true),
 		_miss(harmless, RELATIVISTIC, [_hit_roll(91, 100)], {"resources": 668, "detection": 10}),
-		_choose(harmless, WAIT, [NO_CIV_ADDED], &"NEXT_TURN", {"detection": 22}, [HOLD_FIRE]),
+		_choose(harmless, WAIT, [NO_CIV_ADDED], &"NEXT_TURN",
+				{"detection": 22}.merged(_added(harmless.current_signal)), [HOLD_FIRE]),
 	])
 
 

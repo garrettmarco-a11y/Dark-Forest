@@ -49,13 +49,17 @@ static func stability_multiplier(weapon: StringName, owned: Dictionary,
 
 # --- Cost and effectiveness (R4, R5, R11) ---
 
-## Not rounded, neither to compare nor to pay.
+## The one cost: what is shown, compared with the resources and paid. Not rounded. A
+## strike on a returning world that has developed costs more, reconnaissance does not.
 static func cost(state: GameState, weapon: StringName, target: SignalData) -> float:
 	if target.is_event:
 		return Balance.ANOMALY_WEAPON_COST
 	var full: float = BASE_COSTS[weapon] \
 			* (1.0 + target.distance / Balance.WEAPON_COST_DISTANCE_DIVISOR)
-	return full * (1.0 - cost_reduction(weapon, state.owned_upgrades))
+	var usual := full * (1.0 - cost_reduction(weapon, state.owned_upgrades))
+	if Strikes.STRIKES.has(weapon):
+		return usual * KnownWorlds.strike_cost_multiplier(state, target)
+	return usual
 
 
 ## A percentage from 0 to 100.

@@ -242,7 +242,7 @@ func test_first_turn() -> String:
 		_fields(problems, "seed %d" % seed_value, state, {
 			"turn": 1, "resources": 857.0,
 			"detection": 0.0, "threats_remaining": 10, "universe_stability": 100,
-			"archive": {}, "confirmed_strikes": 0,
+			"archive": {}, "known_worlds": [], "confirmed_strikes": 0,
 			"failure_choice_pending": false, "failed_weapon": &"",
 			"recon_states": {&"STEALTH_PROBE": &"UNUSED", &"QUANTUM_SPY": &"UNUSED"},
 			"analyzer_attempts_left": 2, "analyzer_verified": false,
@@ -284,6 +284,7 @@ func _used_state() -> GameState:
 	_add_anomaly(state, &"SPY_PROBE")
 	state.current_estimate = &"EVENT"
 	state.archive = {[&"NEUTRAL", &"GAS_GIANT", &"SIMPLE"]: true}
+	state.known_worlds = [KnownWorld.new()]
 	state.confirmed_strikes = 6
 	state.failure_choice_pending = true
 	state.failed_weapon = &"RELATIVISTIC_STRIKE"
@@ -936,6 +937,15 @@ func test_rolls_of_taking_no_action() -> String:
 		_same(problems, "%s: outcome" % case[0], _pass_turn(states[0], rng), &"NEXT_TURN")
 		for i in case[5]:
 			second.randf()
+		# A threat left alone may grow and return on the turn that follows. That turn's
+		# rolls are the same with the same world on the list (known_worlds.md R14).
+		if case[2]:
+			var world := KnownWorld.new()
+			world.number = 1
+			world.signal_data = states[1].current_signal
+			world.first_turn = 12
+			world.last_seen_turn = 12
+			states[1].known_worlds.append(world)
 		_start(states[1], second)
 		_same(problems, "%s: rng.state" % case[0], rng.state, second.state)
 	return "; ".join(problems)

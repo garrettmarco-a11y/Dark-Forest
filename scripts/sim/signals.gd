@@ -2,8 +2,8 @@ class_name Signals
 extends RefCounted
 ## The rules for ordinary signals and Hunters: generation, what is a threat, the
 ## technosignature estimate and the base readout (hub/specs/signals.md).
-## Only generate(), generate_hunter() and estimate() use chance, all of it from the
-## generator they are given. Tests replay their rolls, so the order matters.
+## Only generate(), generate_hunter(), generate_returning() and estimate() use chance,
+## all of it from the generator they are given. Tests replay their rolls, so the order matters.
 
 const HUNTER_BANNER := "TRACK CLASS: HOSTILE INTERCEPT — respond immediately"
 const ARCHIVE_CATALOGUED := "Catalogued — prior encounter on record"
@@ -39,6 +39,17 @@ static func generate_hunter(rng: RandomNumberGenerator) -> SignalData:
 	for id in [Ids.AGGRESSIVE, Ids.TECHNOLOGICALLY_ADVANCED]:
 		if not result.has_trait(id):
 			result.traits.append(id)
+	_roll_reading(result, rng)
+	return result
+
+
+## The signal of a known world that returns (R13): the world as it was first met, with a
+## new reading. An advanced world is powerful. The record is not changed.
+static func generate_returning(world: KnownWorld, rng: RandomNumberGenerator) -> SignalData:
+	var result := world.signal_data.copy()
+	result.known_world = world.number
+	if world.stage == Ids.ADVANCED:
+		result.is_powerful = true
 	_roll_reading(result, rng)
 	return result
 

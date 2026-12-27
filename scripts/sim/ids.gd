@@ -238,6 +238,27 @@ const ANOMALY_READOUTS: Dictionary[StringName, Array] = {
 	],
 }
 
+# --- Known worlds (known_worlds.md R2 and R13) ---
+
+const EMERGING := &"EMERGING"
+const DEVELOPING := &"DEVELOPING"
+const ADVANCED := &"ADVANCED"
+
+## In the order a world goes through them.
+const WORLD_STAGES: Array[StringName] = [EMERGING, DEVELOPING, ADVANCED]
+
+const WORLD_STAGE_NAMES: Dictionary[StringName, String] = {
+	EMERGING: "emerging",
+	DEVELOPING: "developing",
+	ADVANCED: "advanced",
+}
+
+const QUIET := &"QUIET"
+const RETURNED := &"RETURNED"
+const DESTROYED := &"DESTROYED"
+
+const WORLD_STATUSES: Array[StringName] = [QUIET, RETURNED, DESTROYED]
+
 # --- Endings (turn_and_endings.md R6) ---
 
 const MISSION_COMPLETE := &"MISSION_COMPLETE"

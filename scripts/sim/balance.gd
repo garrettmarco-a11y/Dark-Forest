@@ -169,6 +169,13 @@ const FIRST_CONTACT_UNIVERSE_STABILITY := 100
 const TOMB_WORLD_DISASTER_CHANCE := 0.25
 const TOMB_WORLD_DISASTER_STABILITY_LOSS := 50
 
+# --- Known worlds (known_worlds.md) ---
+
+const KNOWN_WORLD_GROWTH_CHANCE := 0.10
+const KNOWN_WORLD_SHOUT_DETECTION := 1  # Each turn, for each advanced world.
+const KNOWN_WORLD_RETURN_CHANCE := 0.20
+const KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER := 1.25  # For strikes, from developing on.
+
 # --- The frequency analyzer (analyzer.md) ---
 
 ## The spectrum of each signal type without noise, from the lowest frequency to the highest.
