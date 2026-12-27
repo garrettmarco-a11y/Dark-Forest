@@ -6,7 +6,7 @@ run, and never affects a run.
 
 Written from `hub/decisions.md` ("The title screen, the field manual and
 music", "The scope and the frequency analyzer", "Reconnaissance and the intel
-readout") and Stage 4 of `hub/roadmap.md`. What it says of the Quantum Spy
+readout", "The console look") and Stages 4 and 5 of `hub/roadmap.md`. What it says of the Quantum Spy
 follows the owner's change of 2026-12-26 for Stage 4b. The prototype has no
 manual.
 
@@ -16,6 +16,7 @@ Owned by other specs, and only referred to here:
 - `analyzer.md`, `reconnaissance.md`, `weapons.md`, `signals.md`, `hunters.md`, `anomalies.md`: the rules the manual describes. "What each statement rests on" names the rule for every sentence. If one of those rules changes, the sentence here changes with it.
 - `title_screen.md`, `main_screen.md`: the two Field Manual buttons, and hiding and showing the screen behind the manual.
 - `music.md`: the music, which the manual does not touch.
+- `console_theme.md`: the palette, the fonts, the shared theme, and what each type and type variation looks like.
 
 ## What the player sees and does
 
@@ -182,8 +183,8 @@ goes to the node inside it (R8): a shape's to `ShapeLine`, a phase's to
 ### R8. Layout
 
 ```
-FieldManual                   fills the window; hidden until opened
-├─ Background                 ColorRect, fills the window, (26, 26, 31), opaque; catches the mouse
+FieldManual                   fills the window; hidden until opened; has the shared theme
+├─ Background                 Panel, fills the window, opaque; catches the mouse
 └─ ManualLayout               fills the window, with a margin of 16
    └─ (column)                8 between its rows
       ├─ ManualTitleRow       one row: ManualTitle, and Close at its right end
@@ -225,23 +226,43 @@ spacing may be added.
 - At 1280×720 and at every larger size, everything in `Page` is inside its width and nothing overlaps.
 - **At 1280×720 all six shapes, with their names and lines, are in view when the manual opens.** 150 high and 400 wide is also close to the scope of the play screen at that size, 375×157, so a shape has nearly the same proportions in both places.
 - `Background` stops every click and turn of the wheel that nothing before it takes.
-- Apart from the color of `Background` and the sizes above, everything uses Godot's default theme.
 
-**Measured** in a trial of this tree with these texts in Godot 4.8. `ManualLayout`
-needs 980×72. The trial had a `trace_only` of its own, since `scope.md` did not have
-one yet; no figure here depends on what the scope draws. The trial was made before
-Stage 4b lengthened two texts of R7, `SourceSpy` and `SourcesNote`. **The page is
-now a little longer** than the table says, and scrolls a little further where it
-scrolls. Both texts stand below the shapes, so the shapes are where they were, and
-all six are still in view when the manual opens at 1280×720.
+**The look.** `field_manual.gd` sets `ConsoleTheme.shared()` as the root's `theme`
+in `_init()` (`console_theme.md` R2). So the manual has it when it is loaded by
+itself and inside either screen, whether or not that screen has it too. The
+scene's own theme `ManualTheme`, which held only the font size 14, goes: 14 is the
+shared theme's default. Each node takes this from it:
+
+| Node | Type | Variation |
+|---|---|---|
+| `Background` | `Panel` | `ScreenBackground` |
+| `ManualTitle`, the four headings, `ShapeName`, `SourceName` | `Label` | none: the default font, in Text |
+| `ShapesIntro`, `ShapeLine`, `PhasesIntro`, `PhaseMeaning`, `SourcesIntro`, `SourceReveals`, `SourcesNote`, and the six `Analyzer…` texts under the heading | `Label` | none: the same |
+| `PhaseLabel` | `Label` | none: the default font. Its color is the scope's (R5), set on the node |
+| `Close` | `Button` | none: an ordinary button |
+| The bar of `Scroll` | `VScrollBar` | none |
+| `ShapeScope`, `PhaseSample` | – | the scope's own colors (R4, R5), which are not part of the palette and do not change |
+
+- **No text of the manual is in the console font.** Its numbers stand inside sentences, and a number in a sentence keeps the font of the sentence (`console_theme.md` R4). There is no primary button.
+- The font sizes above are set on the nodes. The scene holds no color. The only colors the script sets are the two it reads from `ScopeTrace.theme`.
+
+**Measured** in Godot 4.8 with the shared theme, the looks above and the texts of R4
+to R7. `ManualLayout` needs 980×72.
 
 | Window | `Scroll` | `ShapeScope` | Both rows of shapes end at y | Height of `Page` | It scrolls by |
 |---|---|---|---|---|---|
-| 1280×720 | 1248×648, from y 56 | 400×150 | 342 and 601 | 1209 | 561 |
-| 1920×1080 | 1888×1008 | 613×150 | 319 and 555 | 1129 | 121 |
+| 1280×720 | 1248×648, from y 56 | 400×150 | 342 and 601 | 1252 | 604 |
+| 1920×1080 | 1888×1008 | 614×150 | 319 and 555 | 1129 | 121 |
 | 2560×1440 | 2528×1368 | 827×150 | 319 and 555 | 1106 | nothing |
 
-These figures are orientation. A test checks what the list above says, not the
+The theme changes none of these: the same measurement without it gives the same
+figures. The height at 1280×720 was given as 1209 before Stage 4b lengthened two
+texts of R7. Side margins of a button from 3 to 12 were tried and change nothing, and
+neither do upper and lower margins up to 6. With 8, `Close` is 36 high and all below it
+moves down by 4; the shapes then end at y 605, and `Scroll` at 704, so all six are
+still in view.
+
+These figures are orientation. A test checks what the rules above say, not the
 pixels.
 
 ### R9. When the scopes move
@@ -328,6 +349,7 @@ Tests are headless. No test plays sound or waits for a length of real time;
 - **A still manual** is one whose six scopes have had `set_process(false)` straight after the first `open()`, before any frame. They are then moved only by `advance`.
 - **Real input** (T12 to T14): set the root window's size to 1280×720 first, since it is 100×100 when headless, and use `push_input` on the root. A key is a press and a release. Set the size back.
 - **A reference scope** is another `ScopeView` with `trace_only`, of the same size as the scope under test, stopped, and given `ScopeTrace.example_signal(id, Ids.NEUTRAL)`. While neither has been moved, equal `trace_points()` prove that the two draw the same modulation.
+- **Look:** "the default font" is the font of a `Label` in the tree without any theme. A font is read with `get_theme_font("font")`, a color with `get_theme_color("font_color")`, a box with `get_theme_stylebox`.
 - "Every text" means the text of every `Label` and `Button` in the manual, hidden ones too.
 
 ### Tests
@@ -353,12 +375,20 @@ Tests are headless. No test plays sound or waits for a length of real time;
 | T13 | R10 | Open a manual and send Enter; open it and send Space. Now that it is closed, send Down and Enter | Closed each time, `closed` sent twice in all. The last two keys do nothing |
 | T14 | R8, R10 | Behind the manual, in the same window and before it in the tree, put a `Button` as large as the window. Open the manual and send a click at (600, 200), one at (4, 4), and a turn of the wheel at (600, 200) | The button is never pressed. The wheel moves the page down |
 | **Layout** | | | |
-| T15 | R8 | Open a manual at 1280×720, 1920×1080 and 2560×1440 | Every name in the tree of R8 is found. The manual and `Background` are as large as the window, and the color of `Background` has alpha 1. The least size of `ManualLayout` is at most 1280×720. Everything in `Page` lies within the left and right edges of `Scroll`, left of its bar. No two of the texts, scopes and samples overlap, other than a `PhaseLabel` in its `PhaseSample`. Each `ShapeScope` is 150 high and at least 300 wide |
+| T15 | R8 | Open a manual at 1280×720, 1920×1080 and 2560×1440 | Every name in the tree of R8 is found. The manual and `Background` are as large as the window, and the `panel` box of `Background` has alpha 1. The least size of `ManualLayout` is at most 1280×720. Everything in `Page` lies within the left and right edges of `Scroll`, left of its bar. No two of the texts, scopes and samples overlap, other than a `PhaseLabel` in its `PhaseSample`. Each `ShapeScope` is 150 high and at least 300 wide |
 | T16 | R8 | At 1280×720, straight after opening; then scrolled to the end | At first each of the six shapes' nodes lies whole inside `Scroll`. At the end `SourcesNote` does. `Close` is whole inside the window and at the same place both times |
 | **It never affects a run** | | | |
 | T17 | R1, edge cases 4 to 8 | **In each situation of the table below,** with the play screen and a manual in one window: note `state.snapshot()`, the number of log entries and the generator's `state`; `open()`; 100 frames; scroll to the end; `close()`; note them again. Then redraw the play screen | The snapshots, the number of log entries and `rng.state` are equal before and after. Every text of the play screen is as before, and so is whether its analyzer panel is open |
 | T18 | R1 | Read the code of `field_manual.gd`, without comments and strings | No random function, no `randomize`, `RandomNumberGenerator`, `Game`, `GameState`, `PlayScreen`, `TitleScreen`, `MusicPlayer`, `App`, `add_log` or `signal_type`, each as a whole word. The checks of `tests/test_sources.gd` pass |
 | T19 | R6 | Compare the beginning of `AnalyzerUse` with the text of `OpenAnalyzer` in `scenes/main_screen.tscn` | It begins with that text |
+| **The look** | | | |
+| T20 | R8 | Read the `theme` of the manual's root: loaded by itself, before it enters the tree and after `open()`; in the title screen, after Field Manual is pressed there; in `scenes/play.tscn` during a run, after Field Manual is pressed there | Each time the object `ConsoleTheme.shared()` |
+| T21 | R8 | In the same three places, with the manual open, read the child of `FieldManual` named `Background`, by its path | A `Panel` with the variation `ScreenBackground` that stops the mouse. Its `panel` box has the color `ConsolePalette.BACKGROUND`, with alpha 1 |
+| T22 | R8 | In the same three places, with the manual open, read variation, font and color of every `Label` and of `Close`, and the `normal` box of `Close` | There are 41 labels. No label and no button has a variation, so there is no primary button. Every font is the default one: that of `ShapesHeading`, `AnalyzerAttempts` (a sentence with a number) and `Close` among them. Every color is `ConsolePalette.TEXT`, except that of the four `PhaseLabel`s, which T3 checks. The box has the color `ConsolePalette.PANEL` |
+
+That no color of the palette is typed in the scene or the script is checked for all
+screens by T9 of `console_theme.md`, and that the scene holds no color and no theme
+of its own by its T10.
 
 **The situations of T17.** Each on the play screen with a generator of seed 1,
 followed by a redraw. "By hand" is allowed as in the tests of `main_screen.md`.
@@ -376,6 +406,19 @@ T17 uses a manual of its own beside the play screen, so it can be written before
 the play screen holds one. That the play screen's own button opens its own
 manual, hides the content and brings it back is tested in `main_screen.md`, and
 the same for the title screen in `title_screen.md`.
+
+### Tests that exist already
+
+**With Stage 5** one test has to change. It was found in a trial with the theme and
+the looks of R8, in which every other test in `tests/` passed as it stands.
+
+| Test | Why | What it checks then |
+|---|---|---|
+| `test_t15_layout_at_three_sizes` in `tests/test_field_manual_window.gd`, in its helper `_layout_problem` | It puts `Background` into a variable of the type `ColorRect`, which is a script error for a `Panel`, and compares its `color` with the old one | `Background` is a `Panel` as large as the window, and its `panel` box is opaque in `ConsolePalette.BACKGROUND`. The rest of the test stays |
+
+- The `ColorRect` in `test_field_manual.gd` is a `PhaseSample`. It stays one.
+- T14 passes unchanged, since a `Panel` stops the mouse by default as a `ColorRect` does. The settings of `Background` for the mouse and the wheel stay as they are in the scene.
+- **The tests of T8 to T10 and T17, and those of `main_screen.md` that open the manual during a run, are not touched.** Opening and closing it still changes nothing in a run.
 
 ### Stage 4 acceptance
 
@@ -398,6 +441,19 @@ the same for the title screen in `title_screen.md`.
 | The field manual says what the spy now reveals and does | R7 | T4, T5 |
 | Its numbers are read from `scripts/sim/balance.gd` | R3 | T5, T6, T7 |
 
+### Stage 5 acceptance
+
+| Line in `hub/roadmap.md`, Stage 5 | Rules | Tests |
+|---|---|---|
+| One theme, from one place | R8 | T20 |
+| One palette; no scene and no script states a color of it again | R8 | `console_theme.md` T9, T10 |
+| The scope's own colors do not change | R4, R5 | T2, T3 |
+| Headings, button labels and running text in the default font | R8 | T22 |
+| The background, the text and the button in the palette's colors | R8 | T21, T22 |
+| The two primary buttons are on other screens | R8 | T22 |
+| The manual still opens and closes without changing a run | R1, R2 | T17, T18, unchanged; with the play screen's own button: `main_screen.md` |
+| Every test of the earlier stages still passes | "Tests that exist already" | T1 to T19 |
+
 ### For a person to look at
 
 1. After reading the manual, can a new player name the shape on the scope and give a right answer on a near signal?
@@ -407,6 +463,9 @@ the same for the title screen in `title_screen.md`.
 5. Is it plain that the page goes on below the shapes?
 6. Are the four samples easy to read, and do the arrows show as arrows?
 7. Do `Echo decay` and the anomalous shift read as "you will not meet this", and not as something the player is missing?
+8. Is the page easy to read through in the new colors, and do the headings, set apart only by their size, still stand out?
+9. Do the scopes and the four samples stand out from the new background? The wash of a scope is nearly as dark.
+10. Does the manual look like part of the screen it was opened from, both from the title screen and during a run?
 
 ## Open questions
 
