@@ -109,9 +109,11 @@ One line for each of these, in this order, and only if it applies:
 | `Known worlds broadcasting: {count}` | `Known worlds broadcasting: 2` | the count is above 0 |
 
 - `+` for a rise, `−` (U+2212) for a fall. At most one decimal, and no `.0`.
+- **The text of every number comes from `NumberFormat.text`** (`main_screen.md` R3), the count of the last line included. `turn_report_format.gd` rounds nothing by a format of its own and does not contain `%.1f`.
+- **The sign is added by the report.** `NumberFormat.text` writes a fall with an ordinary minus, so it is only ever given the size of the change, without its sign: `+` or `−` is chosen by whether the difference is above or below 0, and `NumberFormat.text` of its absolute value follows.
 - **The turn** is counted from the moment the player got it to the moment the next one is theirs. So the figures include the purchases, the probe's cost and the analyzer's penalty of the turn, the action itself, and of the next turn the broadcast, the income, a finished research project and the stability penalty.
 - **Each change is the difference between two numbers the player has seen**, never the rounded difference of the exact values:
-  - *Resources:* both values are rounded to one decimal as in the header, by `"%.1f"`, and then subtracted. Subtract whole tenths, so that no `−58.599999` appears.
+  - *Resources:* the difference of the two texts of the header, worked out in whole tenths. For each value, `tenths = roundi(NumberFormat.text(value).to_float() * 10.0)`, an `int`. The difference is `tenths` after minus `tenths` before. If it is 0 there is no line; otherwise the number is `NumberFormat.text(absi(difference) / 10.0)`, behind its sign. Take the tenths from the text and never from the value: a value that ends in a half tenth is then rounded once only, by the header's own function, and no `−58.599999` appears. So 850.75 and then 807.04, in the header `850.8` and `807`, give `−43.8`, although the values differ by 43.71.
   - *Detection:* both values lose their fraction and are held to 0 to 100, as in the meter (`main_screen.md` R3), and are then subtracted. From 49.9 to 50.4 is `+1%`. From 0 to 0.15 is no change and no line, although the log has one.
   - *Latent threats:* the number in the header.
 - If nothing applies, only the outcome is shown.
@@ -195,7 +197,7 @@ A strike draws `randf()` for detection (0.3 or more: no rise), then 1 to 100 for
 | T7 | R4 | Harmless; Stealth Probe (60) succeeds; then no action, nothing escalates, no anomaly | After the probe no report, and `turn_facts` is `null`. Then `No action taken.` and `Resources: −53 res` |
 | T8 | R4 | As T7 with the Stealth Probe's Logistics owned (cost 49.2) | `Resources: −42.2 res` |
 | T9 | R4 | Harmless, and two living threats on the list that are `ADVANCED`; no action, nothing escalates, an anomaly comes | `Resources: +7 res / Detection: +2% / Known worlds broadcasting: 2`. The log line has the same count |
-| T10 | R4 | No action from detection 49.9 with stability 70; from 0 with stability 77 | `Detection: +1%`; no line for detection, though the log has one. Every figure is the difference of the header's or the meter's texts before and after |
+| T10 | R4 | No action from detection 49.9 with stability 70; from 0 with stability 77. Then give `TurnReportFormat` facts with resources from 850.75 to 807.04; from 100.04 to 107.75; from 100.01 to 100.04 | `Detection: +1%`; no line for detection, though the log has one. Every figure is the difference of the header's or the meter's texts before and after. By facts: `Resources: −43.8 res`; `Resources: +7.8 res`; no line for resources |
 | T11 | R4 | Give `TurnReportFormat` facts with all figures equal and no broadcast | The changes are empty, and `ReportChanges` is hidden |
 | T12 | R1 | After opening the screen; after New Game by its button; a press on a strike that is only ineffective; a purchase; an analyzer answer; no action at detection 100; the Spy Probe's crisis | No report each time, and `turn_facts` is `null` |
 | T13 | R6 | Show a report and step 3.9, 0.35, 0.25 seconds | Visible with opacity 1; visible with 0.5; hidden. A second turn at 4.25 shows its report with opacity 1, and it is still there 4 seconds later |
@@ -204,7 +206,7 @@ A strike draws `randf()` for detection (0.3 or more: no rise), then 1 to 100 for
 | T16 | R7 | With a report shown: a click on `FieldManualButton`, then close the manual; the same by code; New Game by code | No report behind any of them |
 | T17 | R5 | At 1280×720 and 1920×1080, Special Projects shown and hidden, the longest text of R5 | The panel is 351 wide, placed on `Scope` as in R5, inside the window, and overlaps neither `ActionsPanel` nor `Readout`. Every text of R2, with `KW-100`, is at most 339 wide. The rectangles of all regions and the least size of the screen are the same with and without it |
 | T18 | R3, R7 | Play one seed to its end twice by a fixed policy: on the screen, and with `Game` alone. After every action compare `snapshot()`, the log and `rng.state` | Equal at every step. `tests/test_stage_5_replay.gd` passes unchanged |
-| T19 | R3 | Search `turn_report.gd` and `turn_report_format.gd` for `log_entries` and `add_log`, and `scripts/sim/` for `TurnReport` | Nothing |
+| T19 | R3, R4 | Search `turn_report.gd` and `turn_report_format.gd` for `log_entries` and `add_log`, `turn_report_format.gd` for `%.1f`, and `scripts/sim/` for `TurnReport` | Nothing |
 
 **Tests that exist already.** In a trial build these failed, only because of the new nodes
 and constants, and follow this spec:
