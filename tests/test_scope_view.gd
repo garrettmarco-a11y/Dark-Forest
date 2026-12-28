@@ -56,6 +56,13 @@ func _hunter(phase := &"NEUTRAL", type := &"COMPLEX") -> SignalData:
 	return result
 
 
+## The height of a signal's trace, with its own seed and factors.
+func _height(target: SignalData, position: float, time: float) -> float:
+	var factors := ScopeTrace.variation_for(target)
+	return ScopeTrace.height(target.signal_type, target.phase, ScopeTrace.seed_for(target),
+			position, time, factors["frequency"], factors["amplitude"], factors["shift"])
+
+
 func _run(view: ScopeView, seconds: float, frames_per_second := 60) -> void:
 	for i in roundi(seconds * frames_per_second):
 		view.advance(1.0 / frames_per_second)
@@ -175,9 +182,11 @@ func test_r10_trace_points() -> String:
 			problem = "width %d: %d points from %s to %s" % [case[0], points.size(), points[0], points[-1]]
 		for i in points.size():
 			var x := minf(i * case[1], case[0])
-			# Seed 9641: 41 + 100 * 11 + 8500. A positive height goes up.
+			# Seed 9341: 41 + 800 + 8500. The shares of R15 are 17, 81 and 11. A positive
+			# height goes up.
 			var y := 76 - 46.8 * ScopeTrace.height(
-					&"NATURAL", &"RED_SHIFT", 9641, x / case[0], view.scroll_value())
+					&"NATURAL", &"RED_SHIFT", 9341, x / case[0], view.scroll_value(),
+					0.75 + 0.5 * 17 / 99, 0.7 + 0.3 * 81 / 99, 0.11)
 			if problem == "" and not points[i].is_equal_approx(Vector2(x, y)):
 				problem = "width %d: point %d is %s, not %s" % [case[0], i, points[i], Vector2(x, y)]
 	view.free()
@@ -236,8 +245,8 @@ func test_t13_same_signal_again_then_another() -> String:
 	view.show_signal(second, false)
 	var after := _looks(view)
 	var places := ScopeView.layout(view.size, 80)
-	var expected_start: float = places["trace_middle"] - places["trace_reach"] * ScopeTrace.height(
-			&"NATURAL", &"RED_SHIFT", ScopeTrace.seed_for(second), 0.0, view.scroll_value())
+	var expected_start: float = places["trace_middle"] - places["trace_reach"] * _height(
+			second, 0.0, view.scroll_value())
 	view.free()
 	if before[3] == 0.0:
 		return "it did not move in the first second"
@@ -354,6 +363,9 @@ func test_t15_the_game_is_untouched() -> String:
 	var target: SignalData = state.current_signal
 	var seed_value := ScopeTrace.seed_for(target)
 	ScopeTrace.height(target.signal_type, target.phase, seed_value, 0.3, 1.0)
+	ScopeTrace.variation_for(target)
+	_height(target, 0.3, 1.0)
+	ScopeTrace.example_signal(target.signal_type, target.phase)
 	ScopeTrace.noise(0.3, seed_value, 1.0)
 	ScopeTrace.theme(target.phase, target.is_hunter)
 	ScopeTrace.theme_for(target)
@@ -394,6 +406,9 @@ func test_t16_no_chance_in_the_source() -> String:
 		var found := _forbidden_calls(text)
 		if not found.is_empty():
 			return "%s has %s" % [path, found]
+	# The factors of R15 are worked out in a file that was read.
+	if not FileAccess.get_file_as_string(SOURCES[0]).contains("\nstatic func variation_for("):
+		return "variation_for is not in %s" % SOURCES[0]
 	return ""
 
 
@@ -478,8 +493,8 @@ func test_t18_hunter_stays_the_same() -> String:
 		var target: SignalData = state.current_signal
 		var seed_value := ScopeTrace.seed_for(target)
 		# The position and time of case A of T1.
-		var now := [seed_value, ScopeTrace.theme_for(target), _looks(view),
-				ScopeTrace.height(target.signal_type, target.phase, seed_value, 0.2, 0.0)]
+		var now := [seed_value, ScopeTrace.variation_for(target), ScopeTrace.theme_for(target),
+				_looks(view), _height(target, 0.2, 0.0)]
 		turns += 1
 		if first.is_empty():
 			first = now
@@ -588,8 +603,7 @@ func _trace_problem(view: ScopeView, target: SignalData, middle: float, reach: f
 	if points.is_empty():
 		return "there is no trace"
 	for point in points:
-		var expected := ScopeTrace.height(target.signal_type, target.phase,
-				ScopeTrace.seed_for(target), point.x / view.size.x, view.scroll_value())
+		var expected := _height(target, point.x / view.size.x, view.scroll_value())
 		var value := (middle - point.y) / reach
 		if absf(value - expected) > 0.0001:
 			return "at x = %s the height is %f, not %f" % [point.x, value, expected]
@@ -682,6 +696,29 @@ func test_t23_same_trace_with_and_without_text() -> String:
 			return "%s, %s, Hunter %s: %s" % [
 					target.signal_type, target.phase, target.is_hunter, problem]
 	return ""
+
+
+## R13: the signal alone decides whether its trace is varied, not trace_only.
+func test_r13_trace_only_does_not_decide_the_variation() -> String:
+	var real := _signal(&"NEUTRAL", &"SIMPLE", 50)
+	real.source = &"NEUTRON_STAR"
+	var example := ScopeTrace.example_signal(&"SIMPLE", &"NEUTRAL")
+	var view := _open()
+	view.size = Vector2(640, 160)
+	var problem := ""
+	# Whether the trace is alone, its middle and its reach.
+	for case in [[false, 76, 46.8], [true, 80, 72]]:
+		view.trace_only = case[0]
+		# The highest point: 0.85, and for the real signal 0.85 * 0.969697.
+		for pair in [[example, 0.85], [real, 0.824242]]:
+			view.show_signal(pair[0], false)
+			var highest := 0.0
+			for point in view.trace_points():
+				highest = maxf(highest, (case[1] - point.y) / case[2])
+			if absf(highest - pair[1]) > 0.0001:
+				problem = "trace_only %s: the pulses are %f high, not %f" % [case[0], highest, pair[1]]
+	view.free()
+	return problem
 
 
 func test_t26_trace_only_movement() -> String:
