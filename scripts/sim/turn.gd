@@ -53,9 +53,10 @@ static func _choose_signal(state: GameState, rng: RandomNumberGenerator) -> void
 		state.current_signal = Signals.generate(rng)
 
 
-## Steps 5 and 6. The income comes every turn, its message only on some.
+## Steps 5 and 6. The income comes every turn, its message only on some, and there
+## a whole amount has no ".0".
 static func _add_income(state: GameState) -> void:
 	state.resources += Balance.RESOURCES_PER_TURN
 	if state.turn <= Balance.INCOME_MESSAGE_FIRST_TURNS \
 			or state.turn % Balance.INCOME_MESSAGE_INTERVAL == 0:
-		state.add_log("Income: +%.1f res." % Balance.RESOURCES_PER_TURN)
+		state.add_log("Income: +%s res." % ("%.1f" % Balance.RESOURCES_PER_TURN).trim_suffix(".0"))

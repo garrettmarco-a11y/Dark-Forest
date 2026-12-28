@@ -42,7 +42,7 @@ static func take_no_action(state: GameState, rng: RandomNumberGenerator) -> Stri
 	if no_action_refusal(state) != &"":
 		return Ids.PLAYER_ACTS
 	var target: SignalData = state.current_signal
-	state.add_log("No action taken. Signal logged to archive.")
+	state.add_log("No action taken.")
 	# A returning world is itself the consequence of having been left alone.
 	if target.known_world == 0:
 		_roll_for_a_threat(state, target, rng)

@@ -38,20 +38,42 @@ func test_a_game_that_spares_nothing_plays_as_in_stage_5() -> String:
 	return _report(problems)
 
 
-## What must hold after every action of K56. "before" is the stage of each world then.
+## What must hold after every action of K56. "before" has the stage and the seen stage of
+## each world before it.
 func _check_worlds(problems: Array, label: String, state: GameState, before: Array) -> void:
 	var entries := KnownWorlds.panel_entries(state)
+	var by_designation := {}
+	for i in entries.size():
+		by_designation[entries[i]["designation"]] = entries[i]
+		if i > 0:
+			_same(problems, "%s: entry %d is older than the one before" % [label, i],
+					entries[i]["status_turn"] < entries[i - 1]["status_turn"], true)
+	_same(problems, "%s: entries" % label, by_designation.size(), state.known_worlds.size())
 	var advanced := 0
+	var due := []
+	var returned := []
 	for i in state.known_worlds.size():
 		var world: KnownWorld = state.known_worlds[i]
 		_same(problems, "%s: number" % label, world.number, i + 1)
-		var steps := STAGES.find(world.stage) - (STAGES.find(before[i]) if i < before.size() else 0)
+		# A world that this action has added was seen as emerging.
+		var old: Array = before[i] if i < before.size() else [&"EMERGING", &"EMERGING"]
+		var steps := STAGES.find(world.stage) - STAGES.find(old[0])
 		_same(problems, "%s: steps of %d are 0 or 1" % [label, i + 1], steps in [0, 1], true)
 		if world.signal_data.is_threat:
 			advanced += 1 if world.stage == &"ADVANCED" else 0
+			if world.stage != old[1]:
+				due.append(world)
+			if world.last_seen_turn == state.turn:
+				returned.append(world)
 		else:
 			_same(problems, "%s: harmless stage" % label, world.stage, &"EMERGING")
-			_same(problems, "%s: harmless status" % label, entries[i]["status"], &"QUIET")
+			_same(problems, "%s: harmless status" % label,
+					by_designation[world.designation()]["status"], &"QUIET")
+	_same(problems, "%s: returns" % label, returned.size(), _lines(state, state.turn).filter(
+			func(line: String) -> bool: return line.ends_with("has returned to the scope.")).size())
+	for world: KnownWorld in returned:
+		_same(problems, "%s: %s could return" % [label, world.designation()],
+				world in due or (due.is_empty() and world.stage == &"ADVANCED"), true)
 	var broadcasts := _lines(state, state.turn).filter(
 			func(line: String) -> bool: return line.begins_with("Known worlds broadcasting"))
 	_same(problems, "%s: broadcast" % label, broadcasts,
@@ -70,7 +92,7 @@ func test_a_player_who_spares_everything() -> String:
 		while not state.game_over and state.turn <= 100:
 			var turn := state.turn
 			var before := state.known_worlds.map(
-					func(world: KnownWorld) -> StringName: return world.stage)
+					func(world: KnownWorld) -> Array: return [world.stage, world.seen_stage])
 			var outcome := Archive.take_no_action(state, rng) if state.active_event == null \
 					else Anomalies.choose(state, &"IGNORE", rng)
 			Turn.after_action(state, outcome, rng)

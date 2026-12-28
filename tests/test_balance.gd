@@ -147,7 +147,8 @@ const EXPECTED_NUMBERS := {
 	# known_worlds.md, K57
 	"KNOWN_WORLD_GROWTH_CHANCE": 0.10,
 	"KNOWN_WORLD_SHOUT_DETECTION": 1,
-	"KNOWN_WORLD_RETURN_CHANCE": 0.20,
+	"KNOWN_WORLD_RETURN_CHANCE": 0.50,
+	"KNOWN_WORLD_ADVANCED_RETURN_CHANCE": 0.20,
 	"KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER": 1.25,
 	# analyzer.md
 	"SPECTRUM_PROFILES": {
@@ -245,7 +246,7 @@ const EXPECTED_TREE := [
 	{
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"EMERGENCY_TELEPORT", "name": "Emergency Teleport",
 		"price": 600, "prerequisite": &"ADVANCED_DECOYS",
-		"tooltip": "One-time emergency displacement — breaks Hunter lock at a loyalty cost.",
+		"tooltip": "One-time emergency displacement — breaks Hunter lock at a cost in internal stability.",
 	},
 	{
 		"category": &"SPECIAL", "group": &"UNIQUE_SIGNALS", "id": &"DECODE_GHOST_SIGNAL", "name": "Decode Ghost Signal",
