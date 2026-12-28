@@ -1,6 +1,6 @@
 extends RefCounted
 ## Tests of scripts/ui/scope_trace.gd: T1 to T10, T24 and T25 of hub/specs/scope.md,
-## whose numbers these are. Ids, colours and values are literals copied from it.
+## whose numbers these are. T29 to T36 are in test_scope_variation.gd. Ids, colours and values are literals copied from it.
 
 const TYPES: Array[StringName] = [
 	&"NATURAL", &"SIMPLE", &"COMPLEX", &"MATHEMATICAL", &"BROADCAST", &"REPEATING_ECHO",
@@ -28,6 +28,12 @@ const HEIGHTS := {
 }
 ## By case. The spec gives none for D.
 const NOISES := {0: 0.225709, 1: 0.784811, 2: 0.200698, 4: 0.603437, 5: -0.364582}
+
+## T3: the lowest and the highest frequency of each type.
+const FREQUENCY_LIMITS := {
+	&"NATURAL": [0.75, 1.25], &"SIMPLE": [0.75, 1.25], &"COMPLEX": [0.75, 0.89],
+	&"MATHEMATICAL": [1.00, 1.40], &"BROADCAST": [1.07, 1.30], &"REPEATING_ECHO": [0.75, 1.25],
+}
 
 ## R7 and R6: trace colour, wash, label, speed, a Hunter's speed.
 const THEMES := {
@@ -68,6 +74,13 @@ func _signal(phase := &"NEUTRAL", type := &"COMPLEX", source := &"HABITABLE_PLAN
 	return result
 
 
+## The height of a signal's trace, with its own seed and factors.
+func _height(target: SignalData, position: float, time: float) -> float:
+	var factors := ScopeTrace.variation_for(target)
+	return ScopeTrace.height(target.signal_type, target.phase, ScopeTrace.seed_for(target),
+			position, time, factors["frequency"], factors["amplitude"], factors["shift"])
+
+
 func _hunter(phase: StringName, type := &"COMPLEX") -> SignalData:
 	var result := _signal(phase, type)
 	result.is_hunter = true
@@ -105,6 +118,8 @@ func test_t1_fixed_heights() -> String:
 		for i in CASES.size():
 			var case: Array = CASES[i]
 			var value := ScopeTrace.height(type, case[0], case[1], case[2], case[3])
+			if ScopeTrace.height(type, case[0], case[1], case[2], case[3], 1.0, 1.0, 0.0) != value:
+				problems.append("%s case %s: the neutral factors change it" % [type, "ABCDEF"[i]])
 			checked += 1
 			if absf(value - HEIGHTS[type][i]) > TOLERANCE:
 				problems.append("%s case %s: %f, not %f" % [type, "ABCDEF"[i], value, HEIGHTS[type][i]])
@@ -142,14 +157,22 @@ func test_t2_shapes_differ() -> String:
 
 func test_t3_heights_stay_in_range() -> String:
 	for type in TYPES:
+		# Frequency, amplitude and shift.
+		var sets := [[1.0, 1.0, 0.0]]
+		for frequency: float in FREQUENCY_LIMITS[type]:
+			for amplitude: float in [0.7, 1.0]:
+				for shift: float in [0.0, 0.99]:
+					sets.append([frequency, amplitude, shift])
 		for phase in PHASES:
 			for seed_value in [0, 1, 7, 13041, 65535]:
 				for time: float in [-300.0, -2.0, 0.0, 0.7, 300.0]:
-					for i in 101:
-						var value := ScopeTrace.height(type, phase, seed_value, i * 0.01, time)
-						if not is_finite(value) or absf(value) > 1.0:
-							return "%s, %s, seed %d, position %f, time %f: %f" % [
-									type, phase, seed_value, i * 0.01, time, value]
+					for factors: Array in sets:
+						for i in 101:
+							var value := ScopeTrace.height(type, phase, seed_value, i * 0.01, time,
+									factors[0], factors[1], factors[2])
+							if not is_finite(value) or absf(value) > 1.0:
+								return "%s, %s, seed %d, position %f, time %f, factors %s: %f" % [
+										type, phase, seed_value, i * 0.01, time, factors, value]
 	return ""
 
 
@@ -161,6 +184,8 @@ func _all_results(type: StringName, phase: StringName, position: float, time: fl
 	var result := [
 		seed_value,
 		ScopeTrace.height(type, phase, seed_value, position, time),
+		ScopeTrace.variation_for(target),
+		_height(target, position, time),
 		ScopeTrace.noise(position * 80, seed_value, time),
 		ScopeTrace.theme(phase, false),
 		ScopeTrace.theme(phase, true),
@@ -183,7 +208,7 @@ func test_t4_same_values_give_same_results() -> String:
 			for phase in PHASES:
 				for time: float in [-3.7, 0.0, 12.9]:
 					var results := _all_results(type, phase, 0.37, time)
-					if results.size() != 10:
+					if results.size() != 12:
 						return results.back()
 					if round_number == 0:
 						first.append(results)
@@ -239,18 +264,20 @@ func test_t5_unknown_ids() -> String:
 
 
 func test_t6_fixed_seeds() -> String:
-	# Phase, source, distance, range error, seed. The last two are ids not in the table.
+	# Phase, source, distance, seed. The last two are ids not in the table.
 	for case in [
-		[&"RED_SHIFT", &"NEUTRON_STAR", 42, 3, 13041],
-		[&"BLUE_SHIFT", &"HABITABLE_PLANET", 42, 3, 1141],
-		[&"BLUE_SHIFT", &"HABITABLE_PLANET", 1, -8, 0],
-		[&"NEUTRAL", &"BINARY_SYSTEM", 100, 8, 25499],
-		[&"NO_SUCH_PHASE", &"HABITABLE_PLANET", 42, 3, 1141],
-		[&"BLUE_SHIFT", &"NO_SUCH_SOURCE", 42, 3, 1141],
+		[&"RED_SHIFT", &"NEUTRON_STAR", 42, 12741],
+		[&"BLUE_SHIFT", &"HABITABLE_PLANET", 42, 841],
+		[&"BLUE_SHIFT", &"HABITABLE_PLANET", 1, 800],
+		[&"NEUTRAL", &"BINARY_SYSTEM", 100, 24699],
+		[&"NO_SUCH_PHASE", &"HABITABLE_PLANET", 42, 841],
+		[&"BLUE_SHIFT", &"NO_SUCH_SOURCE", 42, 841],
 	]:
-		var result := ScopeTrace.seed_for(_signal(case[0], &"COMPLEX", case[1], case[2], case[3]))
-		if result != case[4]:
-			return "%s gives %d" % [case, result]
+		for range_error in [-8, 0, 3, 8]:
+			var result := ScopeTrace.seed_for(
+					_signal(case[0], &"COMPLEX", case[1], case[2], range_error))
+			if result != case[3]:
+				return "%s with range error %d gives %d" % [case, range_error, result]
 	# R5: never outside 0 to 65535, whatever comes in.
 	for distance in [-5000, 0, 1000000]:
 		for range_error in [-1000, 1000]:
@@ -266,7 +293,8 @@ func test_t7_what_the_seed_depends_on() -> String:
 	var original := ScopeTrace.seed_for(target)
 	var hidden := {
 		"signal_type": &"BROADCAST", "threat_level": 77, "is_threat": true,
-		"is_civilization": true, "is_powerful": true,
+		"is_civilization": true, "is_powerful": true, "range_error": 4, "confidence": &"HIGH",
+		"known_world": 2,
 	}
 	for field: String in hidden:
 		target.set(field, hidden[field])
@@ -275,9 +303,7 @@ func test_t7_what_the_seed_depends_on() -> String:
 	target.traits.append(&"HIVE_MIND")
 	if ScopeTrace.seed_for(target) != original:
 		return "a trait changes the seed"
-	var shown := {
-		"phase": &"RED_SHIFT", "source": &"GAS_GIANT", "distance": 43, "range_error": 4,
-	}
+	var shown := {"phase": &"RED_SHIFT", "source": &"GAS_GIANT", "distance": 43}
 	for field: String in shown:
 		var changed := _signal()
 		changed.set(field, shown[field])
@@ -295,15 +321,13 @@ func test_t7_every_ordinary_seed_differs() -> String:
 			&"HABITABLE_PLANET", &"GAS_GIANT", &"NEUTRON_STAR", &"ROGUE_PLANET", &"BINARY_SYSTEM",
 		]:
 			target.source = source
-			for range_error in range(-8, 9):
-				target.range_error = range_error
-				for distance in range(1, 101):
-					target.distance = distance
-					var seed_value := ScopeTrace.seed_for(target)
-					if seed_value < 0 or seed_value > 25499:
-						return "seed %d is out of range" % seed_value
-					found[seed_value] = true
-	return "" if found.size() == 25500 else "%d different seeds, not 25500" % found.size()
+			for distance in range(1, 101):
+				target.distance = distance
+				var seed_value := ScopeTrace.seed_for(target)
+				if seed_value < 800 or seed_value > 24699:
+					return "seed %d is out of range" % seed_value
+				found[seed_value] = true
+	return "" if found.size() == 1500 else "%d different seeds, not 1500" % found.size()
 
 
 func test_t8_theme_for_every_phase_and_modulation() -> String:
@@ -431,13 +455,21 @@ func test_t24_example_signal_seed_and_theme() -> String:
 	return ""
 
 
+func test_t24_example_signal_is_not_varied() -> String:
+	for type in TYPES:
+		for phase in PHASES:
+			var factors := ScopeTrace.variation_for(ScopeTrace.example_signal(type, phase))
+			if factors != {"frequency": 1.0, "amplitude": 1.0, "shift": 0.0}:
+				return "%s, %s: %s" % [type, phase, factors]
+	return ""
+
+
 func test_t24_example_signal_heights() -> String:
 	var problems := []
 	for type in TYPES:
 		var example := ScopeTrace.example_signal(type, &"NEUTRAL")
 		for i in EXAMPLE_PLACES.size():
-			var value := ScopeTrace.height(example.signal_type, example.phase,
-					ScopeTrace.seed_for(example), EXAMPLE_PLACES[i][0], EXAMPLE_PLACES[i][1])
+			var value := _height(example, EXAMPLE_PLACES[i][0], EXAMPLE_PLACES[i][1])
 			if absf(value - EXAMPLE_HEIGHTS[type][i]) > TOLERANCE:
 				problems.append("%s at %s: %f, not %f" % [
 						type, EXAMPLE_PLACES[i], value, EXAMPLE_HEIGHTS[type][i]])
@@ -449,8 +481,7 @@ func test_t24_example_shapes_differ() -> String:
 		var traces := []
 		for type in TYPES:
 			var example := ScopeTrace.example_signal(type, phase)
-			traces.append(range(40).map(func(i): return ScopeTrace.height(example.signal_type,
-					example.phase, ScopeTrace.seed_for(example), (i + 0.5) / 40, 0.3)))
+			traces.append(range(40).map(func(i): return _height(example, (i + 0.5) / 40, 0.3)))
 		for a in TYPES.size():
 			for b in range(a + 1, TYPES.size()):
 				var largest := 0.0

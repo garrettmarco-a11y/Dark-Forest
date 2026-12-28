@@ -113,6 +113,7 @@ func trace_points() -> PackedVector2Array:
 		return result
 	var places := layout(size, _signal.distance, trace_only)
 	var seed_value := ScopeTrace.seed_for(_signal)
+	var variation := ScopeTrace.variation_for(_signal)
 	var step := maxi(TRACE_STEP_MIN, int(size.x / TRACE_POINTS_MAX))
 	var xs: Array[float] = []
 	for x in range(0, ceili(size.x), step):
@@ -120,7 +121,8 @@ func trace_points() -> PackedVector2Array:
 	xs.append(size.x)
 	for x in xs:
 		var value := ScopeTrace.height(
-				_signal.signal_type, _signal.phase, seed_value, x / size.x, _scroll)
+				_signal.signal_type, _signal.phase, seed_value, x / size.x, _scroll,
+				variation["frequency"], variation["amplitude"], variation["shift"])
 		result.append(Vector2(x, places["trace_middle"] - value * places["trace_reach"]))
 	return result
 
