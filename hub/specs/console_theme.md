@@ -10,6 +10,7 @@ Written from `hub/decisions.md` ("The console look"), Stage 5 of
 Owned by other specs, and only referred to here:
 
 - `main_screen.md`: the play screen's nodes and sizes, the known-worlds panel, the game-over overlay and its run summary, and when the detection meter is redrawn.
+- `turn_report.md`: the nodes, texts, size, time and fade of the turn report.
 - `title_screen.md` and `field_manual.md`: the nodes, sizes and texts of those screens.
 - `scope.md`, and R16 of `main_screen.md`: the colors of the scope and of the spectrum.
 
@@ -23,8 +24,8 @@ A dark blue-black screen with slightly lighter panels in thin borders. What is
 read as data, that is the readout, the log, the list of known worlds and the
 values, is in a monospace font. Headings, buttons and running text are in the regular font. One button on
 a screen may be blue, the one that starts a run. Dimensional Collapse has a red
-border. The detection meter is green, then amber, then red. Nothing glows, moves
-or fades.
+border. The detection meter is green, then amber, then red. Nothing glows or moves,
+and only the turn report fades (`turn_report.md` R6).
 
 ## Files and classes
 
@@ -193,7 +194,7 @@ the focus is seen there.
 
 **The rule for fonts.** The console font is for the readout, the log, the list of
 known worlds, and every label that exists to show a value; such a label is **wholly** in it, words
-included (`Turn: 1`, `Loyalty: 80%`, a cost). A number inside a button label, a
+included (`Turn: 1`, `Cost: 102 res`). A number inside a button label, a
 heading or a sentence keeps the font of that label. So the price on an upgrade
 button is in the default font.
 
@@ -206,15 +207,17 @@ on the node or by a small theme on a container.
 | Nodes | Type or variation | Font size |
 |---|---|---|
 | `Background`, behind every region | `ScreenBackground` | – |
-| `SignalPanel`, `ActionsPanel`, `LogPanel`, `KnownWorldsPanel`, `SecurityPanel`, `ResearchPanel`, `GameOverPanel` | `PanelContainer` | – |
+| `SignalPanel`, `ActionsPanel`, `LogPanel`, `KnownWorldsPanel`, `SecurityPanel`, `ResearchPanel`, `GameOverPanel`, `TurnReportPanel` | `PanelContainer` | – |
 | `TurnLabel`, `ResourcesLabel`, `ThreatsLabel`, `ArchiveLabel` | `DataLabel` | 14 |
 | the three `ValueLabel`s | `DataLabel` | 14 |
 | `AttemptsLabel` | `DataLabel` | 14 |
-| `ScramblerStatus`, on two lines (R6), `PoliceStatus`, `RetrievalStatus`, `DecoyStatus` | `DataLabel` | **12** |
+| `DecoyStatus` | `DataLabel` | **12** |
+| `ReportOutcome` of the turn report | `Label` | 14 |
+| `ReportChanges` of the turn report | `DataLabel` | 14 |
 | `CurrentLabel`, `QueueLabel` | `DataLabel` | 14 |
 | `SummaryTurn`, `SummaryDetection`, `SummaryInternal`, `SummaryResources` | `DataLabel` | 14 |
 | every detail label: of the five actions, of the choices and of the five security buttons | `DetailLabel` | **12** |
-| the sub-headings `Actions` and `Defense Status`; the group titles `Quantum`, `Stealth`, `Relativistic`, `Dimensional`, `Core Systems` and `Unique Signals` | `CaptionLabel` | 14 |
+| the sub-heading `Actions`; the group titles `Quantum`, `Stealth`, `Relativistic`, `Dimensional`, `Core Systems` and `Unique Signals` | `CaptionLabel` | 14 |
 | every other heading: of the meters and of the panels, `Known Worlds` included, `Weapons`, `Defensive`, `Special Projects`, `AnalyzerTitle`; `SignalTitle`, `GameOverText` | `Label` | 14 |
 | `GameOverTitle` | `Label` | 32 |
 | `Readout`, `LogText` | `ConsoleText` | 14 |
@@ -229,8 +232,15 @@ on the node or by a small theme on a container.
 | `Scope`, `Spectrum` | their own colors | – |
 
 `AttemptsLabel` is there to show a value, the attempts left, so it is wholly in the
-console font, the words after the number too. `PoliceStatus` and `QueueLabel` show
-values that are words, and stand beside values that are numbers.
+console font, the words after the number too. `QueueLabel` shows values that are
+words, and stands beside values that are numbers.
+
+**The turn report needs no variation of its own.** Its panel is a plain
+`PanelContainer`: opaque, with the border of every panel, which sets it apart from the
+dark scope behind it. The outcome is a sentence, so it is in the default font. The
+changes are values, so they are in the console font. A rise and a fall have the same
+color. While it fades, only the opacity of the whole node changes and no color of the
+theme.
 
 **Only `DimensionalCollapse` carries the danger accent.** The emergency collapse
 among the failed-strike choices does not.
@@ -272,10 +282,10 @@ behind them, and dim text is too weak there (see "Contrast").
 | Constant | Play screen | Title screen | Field manual |
 |---|---|---|---|
 | `BACKGROUND` | the background; a pressed button | the background, behind the scope; a pressed button | the background; `Close` pressed |
-| `PANEL` | panels, readout, log, list of known worlds, buttons, empty meters, scroll bars | buttons, the empty part of the slider | `Close`, the scroll bar |
+| `PANEL` | panels, the turn report, readout, log, list of known worlds, buttons, empty meters, scroll bars | buttons, the empty part of the slider | `Close`, the scroll bar |
 | `BORDER` | borders; a button under the pointer | the same; the filled part of the slider | the same as on the play screen |
-| `TEXT` | the plain headings, values, readout, log, list of known worlds, button labels, focus ring | all six labels, button labels, focus ring, the slider in use | all text, focus ring |
-| `DIM_TEXT` | detail labels, sub-headings and group titles, two meters, scroll grabbers | – | the scroll grabber |
+| `TEXT` | the plain headings, values, the turn report, readout, log, list of known worlds, button labels, focus ring | all six labels, button labels, focus ring, the slider in use | all text, focus ring |
+| `DIM_TEXT` | detail labels, the sub-heading and the group titles, two meters, scroll grabbers | – | the scroll grabber |
 | `DISABLED_TEXT`, `DISABLED_FILL` | disabled buttons | – (all three are always enabled) | – |
 | `PRIMARY`, `PRIMARY_HOVER` | `NewGameButton` | `BeginMonitoring` | – |
 | `CALM`, `AMBER` | the detection meter | – | – |
@@ -314,60 +324,32 @@ behind them, and dim text is too weak there (see "Contrast").
 
 ### R6. The play screen must still fit
 
-The play screen may need at most 1280×720. Before this look it needed 1263×707.
-The console font is wider than the default (ten digits at size 14 are 85 wide
-instead of 80, and other letters differ more) and exactly as high: a line is 20
-in both, at size 14.
+The play screen may need at most 1280×720. The console font is wider than the default
+(ten digits at size 14 are 85 wide instead of 80, and other letters differ more) and
+exactly as high: a line is 20 in both, at size 14.
 
-**Measured** in Godot 4.8, headless, on 2026-12-27, in a temporary copy of the project
-with the theme exactly as in R3, the variations and font sizes of R4, and the tree and
-sizes of `main_screen.md`. The figure is `get_combined_minimum_size()` of the root of
-`scenes/play.tscn`, which is `scenes/main_screen.tscn` with the hidden manual, in a
-`Control` of 1280×720, three frames after each change. As for the figures in
-`main_screen.md`, every upgrade button is shown with the longest of its labels,
-all five security buttons are shown, and the values are long ones
-(`Resources: 9999.9`, `Cost: 1000.0 resources`, `Stability: 100%`). That is wider
-than play can get.
+**`main_screen.md`, "Sizes", has the present figures:** the least size of the screen, and
+what the readout and the log get. Those that stood here were measured before Stage 6b,
+with texts and labels that are gone, and are not repeated. That the screen fits is
+checked by T20 and by T3 of `main_screen.md`, not by comparing with a figure.
 
-| Analyzer panel | Special Projects shown | Special Projects hidden |
-|---|---|---|
-| closed | 1231×665 | 1231×571 |
-| open | **1231×701** | 1231×607 |
-
-The known-worlds panel in the right column, with a list of 12 worlds, changes none of
-the four (measured on the same day).
-
-**These figures, and those below, are orientation.** That the screen fits is checked by
-T20 and by T3 of `main_screen.md`, not by comparing with them.
+**How it is measured:** `get_combined_minimum_size()` of the root of `scenes/play.tscn` in
+a `Control` of 1280×720, three frames after each change, with every upgrade button shown
+with the longest of its labels, all five security buttons shown, and long values
+(`Resources: 9999.9`, `Cost: 1000 res`, `100%`). That is wider than play can get.
 
 **The width is decided by `Bottom`**, that is by the security panel and the
-research panel together. The least width, by the side margin of a button and by what
-is done to the labels, each step added to the one before:
+research panel together. For it to fit:
 
-| Side margin of a button | Everything at 14 | The detail labels at 12 | The four status lines at 12 | `ScramblerStatus` on two lines |
-|---|---|---|---|---|
-| 2 | 1311 | 1295 | 1260 | 1219 |
-| **3** | 1323 | 1307 | 1272 | **1231** |
-| 4 (Godot's default) | 1335 | 1319 | 1284 | 1243 |
-| 7 | 1371 | 1355 | 1320 | 1279 |
-| 8 | 1383 | 1367 | 1332 | 1291 |
+1. The side margin of a button is 3. Each pixel more made the screen 12 wider.
+2. **Every detail label, those of the actions and of the choices included, and `DecoyStatus` have font size 12.** It is set on the nodes, as `theme_override_font_sizes/font_size` in the scene and by `action_view.gd` for the choices, and not in the theme (R2).
 
-1. The side margin of a button is 3.
-2. **Every detail label, those of the actions and of the choices included, and the four defense status lines have font size 12.** It is set on the nodes, as `theme_override_font_sizes/font_size` in the scene and by `action_view.gd` for the choices, and not in the theme (R2).
-3. **`ScramblerStatus` wraps on two lines.** How is in `main_screen.md`, "Sizes".
+A change to a font, a margin or a text in `Bottom` needs a new measurement. The turn
+report takes no space (`turn_report.md` R5).
 
-49 pixels of width and 19 of height are left. A change to a font, a margin or a text in
-`Bottom` needs a new measurement.
-
-**The readout and the log.** With Special Projects shown, `Readout` is 563×155 at
-1280×720. With 3 above and below, 149 are left for text: seven whole lines and a part
-of the eighth. The log has room for about 31 letters a line. What this means for the
-suppression line and the blocks of intel is in `main_screen.md`, "Sizes", and is tested
-by its T11 and T73.
-
-**The list of known worlds** has room for 37 letters a line at size 12. The size is set
-on `KnownWorldsText`, as `theme_override_font_sizes/normal_font_size`, and not in the
-theme (R2).
+**The list of known worlds** has font size 12. How many letters a line has room for is
+in `main_screen.md`, "Sizes". The size is set on `KnownWorldsText`, as
+`theme_override_font_sizes/normal_font_size`, and not in the theme (R2).
 
 **The other two screens** need no more than before: `Layout` of the title screen
 611×409, `ManualLayout` 980×72. In the manual all six shapes are still in view at
@@ -381,9 +363,26 @@ there.
 
 | Screen | Change | Existing tests that must follow |
 |---|---|---|
-| Play | `_init()`; no `ScreenTheme`; the variations and font sizes of R4, `Background` included; `ScramblerStatus` on two lines; the band at each redraw; `DetailLabel` at size 12 on the detail labels that `action_view.gd` makes; what the overlay leaves open, below | `main_screen.md`: the table under "These change in Stage 5" |
+| Play | `_init()`; no `ScreenTheme`; the variations and font sizes of R4, `Background` included; the band at each redraw; `DetailLabel` at size 12 on the detail labels that `action_view.gd` makes; what the overlay leaves open, below | `main_screen.md`: the table under "These change in Stage 5" |
 | Title | `_init()`; `Background`; the variations of R4 | `title_screen.md`: none |
 | Manual | `_init()`; no `ManualTheme`; `Background` a `Panel` | `field_manual.md`: one, `test_t15_layout_at_three_sizes` |
+
+**For Stage 6b** the play screen loses three status labels and a sub-heading, gains the
+turn report, and shows shorter texts. No script of the theme or the palette changes, so
+`tests/test_console_theme.gd` passes unchanged. These tests of the look must follow, in
+the order that makes the change:
+
+| Test in `tests/` | What it reads |
+|---|---|
+| `test_console_play_screen.gd`: the table `LOOKS`, for `test_main_t76_theme_t18_look_of_every_node` | the status labels, of which `DecoyStatus` stays; the sub-heading; the three nodes of the turn report |
+| `test_console_play_screen.gd`: `test_main_t75_fonts_and_sizes` | the font size of a status label that goes; `DecoyStatus` takes its place |
+| `test_console_play_screen.gd`: `_fill_to_the_widest`, for `test_theme_t20_least_size_of_the_screen` | the long values: a cost in `resources`, a meter with a word before its percentage |
+| `test_main_screen_layout.gd`: the tables of regions and stand-in texts, for `test_every_named_node_is_in_its_region` and `test_texts` | the same nodes and texts |
+| `test_play_screen.gd`: `STAND_INS` for `test_t40_first_redraw_replaces_every_stand_in`, `TURN_1_TEXTS` for `test_t4_texts_of_turn_1`, `_check_defense_status`, `_press_security_buttons` | the same |
+| `test_status_view.gd`: `test_status_lines`, `test_t4_header_and_meters_on_turn_1`, `test_t5_header_and_meters_later`, `test_meters_are_held_at_0_to_100`, `test_t23_security_buttons_shown` | the same |
+
+Tests that read only a changed text, such as a cost in `test_action_view.gd`, are in
+`main_screen.md`; those that meet the new nodes of the turn report in `turn_report.md`.
 
 **The overlay is built before the play screen takes the theme** (`main_screen.md` R11).
 `GameOverShade` already has the variation name `ShadePanel` then, but no theme that
@@ -455,7 +454,7 @@ manual uses them.
 | T15 | R5 | In `play.tscn` set detection to 0, 49, 49.9, 50, 74, 74.9, 75, 100, then 74, then 49, with a redraw each time; read the color of the `fill` box of the detection meter's `Bar`, and its `ValueLabel` | `#4caf7a` for 0, 49 and 49.9 (`49%`); `#e0a030` for 50, 74 and 74.9 (`74%`); `#d04848` for 75 and 100; then `#e0a030`, then `#4caf7a`. The fills of the two other bars are `#a8a8bc` throughout | P |
 | T16 | R4 | In `play.tscn` read the font of `Readout`, `LogText` and `KnownWorldsText` (`normal_font`), `TurnLabel`, `ResourcesLabel`, the three `ValueLabel`s, `AttemptsLabel`, `StealthProbeDetail` and `ScramblersDetail`; then of `SignalTitle`, a panel's `Heading`, the group title `Quantum`, `StealthProbe` and an upgrade button | The Regular file for the first group, the default font for the second | P |
 | T17 | R4 | In `play.tscn` collect every button that has a border in `#d04848`: on a plain signal with enough resources, with 0 resources, during a failed-strike choice, and after an ending | Only `DimensionalCollapse`, each time. In the second and the fourth it is disabled. `EmergencyCollapse` is not among them | P |
-| T18 | R4 | Read the variation and the font size of every node named in R4 | As in R4, where a node listed with its plain type has no variation. So `AttemptsLabel` and `VersionLabel` are `DataLabel`, the eight sub-headings and group titles of the play screen are the only `CaptionLabel`s, and no label of the title screen or the manual is one. `NewGameButton` and `BeginMonitoring` are the only primary buttons | P, T, M |
+| T18 | R4 | Read the variation and the font size of every node named in R4 | As in R4, where a node listed with its plain type has no variation. So `AttemptsLabel` and `VersionLabel` are `DataLabel`, the sub-heading `Actions` and the six group titles of the play screen are the only `CaptionLabel`s, and no label of the title screen or the manual is one. `NewGameButton` and `BeginMonitoring` are the only primary buttons | P, T, M |
 | T19 | R2 | On the play screen and on the title screen compare `get_theme_default_font()` of `Scope` and `Spectrum` with that of a `Control` without any theme | The same | P, T |
 | T20 | R6 | Measure the minimum size of `main_screen.tscn` as R6 describes, in all four cases, with an empty list of known worlds and with one of 12 | At most 1280×720 each time | P |
 
@@ -494,7 +493,7 @@ T19 name only the screens that are ready.
 
 ### For a person to look at
 
-1. Is the text easy to read, for an hour and not just at first sight? Above all the dim text of the sub-headings and under the buttons, and the details and status lines at size 12.
+1. Is the text easy to read, for an hour and not just at first sight? Above all the dim text of the sub-headings and under the buttons, and the details and `DecoyStatus` at size 12.
 2. Do the readout and the log read better in the console font, or do the wider letters break too many lines?
 3. Do panels, borders and background separate well on the owner's screen? The contrast between the three is low on purpose.
 4. Do the meter's three colors read as calm, warning and danger? For someone who does not tell red from green, the number beside the bar must be enough.
@@ -520,6 +519,7 @@ Each has a default, which is what this spec says and what gets built.
 2. **What fills an ordinary button under the pointer and while pressed?** The palette names no color for it. Default: `BORDER` and `BACKGROUND`. At rest it is `PANEL`, so on a panel only its border sets it apart.
 3. **Should the price on an upgrade button be in the console font?** Default: no. A button has one font, and in the console font the research panel would be wider still.
 4. **Should the emergency collapse carry the danger accent too?** It harms the universe as well. Default: no, as `hub/decisions.md` marks only Dimensional Collapse.
-5. **Are the detail labels and the four defense status lines right at size 12?** With all of them at 14, and `ScramblerStatus` on one line, the play screen needs 1323 of 1280. Default: yes, on every detail label, so that those of the actions look like those of Internal Security. The other ways are shorter texts, such as `Scramblers: 0 / 3`, or a new layout, which Stage 5 leaves out.
+5. **Are the detail labels and `DecoyStatus` right at size 12?** At 14 the screen did not fit before Stage 6b. Default: yes, on every detail label, so that those of the actions look like those of Internal Security.
 6. **Should the operator note stay slanted?** The console font has no italic file. Default: yes, the Regular letters leaned by Godot, so that the note is still set apart from the lines above it.
 7. **Is `TEXT` on `PRIMARY_HOVER`, at 4.4, enough?** It is just under the 4.5 usually asked of small text, and only while the pointer is on the button. Default: yes; both values are the owner's.
+8. **Should the turn report have a stronger border, or color a rise and a fall?** Default: no, it looks like every other panel. If it is easy to miss, a brighter border is the first thing to try.
