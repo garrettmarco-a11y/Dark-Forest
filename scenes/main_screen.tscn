@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/ui/main_screen.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/ui/scope_view.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/ui/spectrum_view.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/ui/turn_report.gd" id="4"]
 
 [sub_resource type="Theme" id="SmallTheme"]
 default_font_size = 12
@@ -610,6 +611,33 @@ text = "Unique Signals"
 unique_name_in_owner = true
 custom_minimum_size = Vector2(169, 0)
 theme = SubResource("SmallTheme")
+
+[node name="TurnReport" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+mouse_filter = 2
+script = ExtResource("4")
+
+[node name="TurnReportPanel" type="PanelContainer" parent="TurnReport"]
+unique_name_in_owner = true
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="TurnReport/TurnReportPanel"]
+mouse_filter = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 6
+
+[node name="Column" type="VBoxContainer" parent="TurnReport/TurnReportPanel/Margin"]
+mouse_filter = 2
+
+[node name="ReportOutcome" type="Label" parent="TurnReport/TurnReportPanel/Margin/Column"]
+unique_name_in_owner = true
+
+[node name="ReportChanges" type="Label" parent="TurnReport/TurnReportPanel/Margin/Column"]
+unique_name_in_owner = true
+theme_type_variation = &"DataLabel"
 
 [node name="GameOver" type="MarginContainer" parent="."]
 unique_name_in_owner = true

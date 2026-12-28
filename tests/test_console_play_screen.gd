@@ -23,10 +23,10 @@ const LOOKS := [
 	["Panel", "ScreenBackground", 0, ["Background"]],
 	["Panel", "ShadePanel", 0, ["GameOverShade"]],
 	["PanelContainer", "", 0, ["SignalPanel", "ActionsPanel", "LogPanel", "KnownWorldsPanel",
-		"SecurityPanel", "ResearchPanel", "GameOverPanel"]],
+		"SecurityPanel", "ResearchPanel", "GameOverPanel", "TurnReportPanel"]],
 	["Label", "DataLabel", 14, ["TurnLabel", "ResourcesLabel", "ThreatsLabel", "ArchiveLabel",
 		"DetectionMeter/ValueLabel", "UniverseMeter/ValueLabel", "InternalMeter/ValueLabel",
-		"AttemptsLabel", "CurrentLabel", "QueueLabel",
+		"AttemptsLabel", "CurrentLabel", "QueueLabel", "ReportChanges",
 		"SummaryTurn", "SummaryDetection", "SummaryInternal", "SummaryResources"]],
 	["Label", "DataLabel", 12, ["DecoyStatus"]],
 	["Label", "DetailLabel", 12, ["DoNothingDetail", "QuantumSpyDetail", "StealthProbeDetail",
@@ -42,7 +42,7 @@ const LOOKS := [
 		"ActionsPanel/Heading", "LogPanel/Heading", "KnownWorldsPanel/Heading",
 		"SecurityPanel/Heading", "ResearchPanel/Heading",
 		"Weapons/Heading", "Defensive/Heading", "SpecialProjects/Heading",
-		"AnalyzerTitle", "SignalTitle", "GameOverText"]],
+		"AnalyzerTitle", "SignalTitle", "GameOverText", "ReportOutcome"]],
 	["Label", "", 32, ["GameOverTitle"]],
 	["RichTextLabel", "ConsoleText", 14, ["Readout", "LogText"]],
 	["RichTextLabel", "ConsoleText", 12, ["KnownWorldsText"]],
@@ -412,9 +412,8 @@ func _fill_to_the_widest(f: Fixture, special: bool, open: bool) -> String:
 	_play._widest_upgrade_labels(f)
 	for wanted in ["BuildDecoy", "DecoyRow", "BuildDecoyDetail", "EmergencyTeleport", "EmergencyTeleportDetail"]:
 		f.find(wanted).show()
-	# LATER ORDER: "Cost: 1000 res".
 	for wanted in ["QuantumSpy", "StealthProbe", "RelativisticStrike", "DimensionalCollapse"]:
-		f.find(wanted + "Detail").text = "Cost: 1000.0 resources\nEffectiveness: 100%"
+		f.find(wanted + "Detail").text = "Cost: 1000 res\nEffectiveness: 100%"
 	await _frames()
 	if problem == "" and (f.text("ResourcesLabel") != "Resources: 9999.9 (+7)"
 			or f.text("UniverseMeter/ValueLabel") != "100%"

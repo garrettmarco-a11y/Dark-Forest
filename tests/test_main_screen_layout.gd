@@ -7,7 +7,7 @@ const SCENE := "res://scenes/main_screen.tscn"
 
 ## Each named node, by the path of named regions above it.
 const REGIONS := {
-	"": ["Background", "Content", "GameOver"],
+	"": ["Background", "Content", "TurnReport", "GameOver"],
 	"Content": ["Header", "Meters", "Centre", "Bottom"],
 	"Header": [
 		"TurnLabel", "ResourcesLabel", "ThreatsLabel", "ArchiveLabel", "FieldManualButton",
@@ -50,6 +50,8 @@ const REGIONS := {
 	],
 	"Bottom/ResearchPanel/UpgradeTrees/Defensive": ["Heading", "CORE_SYSTEMS"],
 	"Bottom/ResearchPanel/UpgradeTrees/SpecialProjects": ["Heading", "UNIQUE_SIGNALS"],
+	"TurnReport": ["TurnReportPanel"],
+	"TurnReport/TurnReportPanel": ["ReportOutcome", "ReportChanges"],
 	"GameOver": ["GameOverShade", "GameOverPanel"],
 	"GameOver/GameOverPanel": [
 		"GameOverTitle", "GameOverText", "GameOverSummary", "NewGameButton", "MainMenuButton",
@@ -125,7 +127,7 @@ const STAND_INS := {
 
 ## Empty in the scene by itself (R13).
 const EMPTY := [
-	"Readout", "LogText", "KnownWorldsText", "GameOverTitle", "GameOverText",
+	"Readout", "LogText", "KnownWorldsText", "ReportOutcome", "ReportChanges", "GameOverTitle", "GameOverText",
 	"SummaryTurn", "SummaryDetection", "SummaryInternal", "SummaryResources",
 ]
 
@@ -150,7 +152,7 @@ const GROUP_TITLES := {
 
 const HIDDEN := [
 	"OpenAnalyzer", "AnalyzerPanel", "ChoiceButtons", "BuildDecoy", "DecoyRow", "EmergencyTeleport",
-	"EmergencyTeleportDetail", "SpecialProjects", "GameOver",
+	"EmergencyTeleportDetail", "SpecialProjects", "TurnReport", "GameOver",
 ]
 
 
@@ -252,9 +254,8 @@ func _check_names_in_play(screen: PlayScreen) -> String:
 	for node in _all_nodes(screen):
 		if String(node.name) in REMOVED or str(node.get("text")).contains("Defense Status"):
 			return "%s is still there" % screen.get_path_to(node)
-	# LATER ORDER: TurnReport comes between Content and GameOver.
 	var children := screen.get_children().map(func(n): return String(n.name))
-	if children != ["Background", "Content", "GameOver", "FieldManual"]:
+	if children != ["Background", "Content", "TurnReport", "GameOver", "FieldManual"]:
 		return "the children of MainScreen are %s" % [children]
 	for node in _all_nodes(screen.content):
 		if String(node.name).begins_with("GameOver") or String(node.name).begins_with("Summary") \
@@ -494,7 +495,7 @@ func test_content_holds_every_region() -> String:
 	return await _in_the_tree(func(screen: Control) -> String:
 		var content: Control = screen.get_node("Content")
 		var children := screen.get_children().map(func(n): return String(n.name))
-		if children != ["Background", "Content", "GameOver"]:
+		if children != ["Background", "Content", "TurnReport", "GameOver"]:
 			return "the children of MainScreen are %s" % [children]
 		for wanted in ["Header", "Meters", "Centre", "Bottom"]:
 			if not content.is_ancestor_of(_find(screen, wanted)):

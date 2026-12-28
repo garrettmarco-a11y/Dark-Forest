@@ -62,6 +62,9 @@ extends MarginContainer
 @onready var defensive: Container = %Defensive
 @onready var special_projects: Container = %SpecialProjects
 
+# The report of the last turn
+@onready var turn_report: TurnReport = %TurnReport
+
 # Game over
 @onready var game_over: Container = %GameOver
 @onready var game_over_title: Label = %GameOverTitle
