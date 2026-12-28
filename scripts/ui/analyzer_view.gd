@@ -1,16 +1,16 @@
 class_name AnalyzerView
 extends RefCounted
 ## The frequency analyzer on the main screen: its button and its panel, which takes the
-## place of the readout (hub/specs/main_screen.md R15). It shows what the rules return
-## and hands an answer to the caller. It never changes the game, and does not know which
-## answer is right.
+## place of the readout (hub/specs/main_screen.md R15). A click on the scope presses the
+## button too (R17). It shows what the rules return and hands an answer to the caller. It
+## never changes the game, and does not know which answer is right.
 ## The caller keeps the view for as long as the screen: the buttons do not hold it.
 
 var _screen: MainScreen
 var _on_change: Callable
 var _on_answer: Callable
 var _answer_buttons: Array[Button] = []
-## Whether the player has the panel open. Only a press opens it.
+## Whether the player has the panel open. Only a press, or a click on the scope, opens it.
 var _open := false
 
 ## What was on the scope at the last redraw, to notice a new signal. Both are needed: a
@@ -33,6 +33,8 @@ func setup(screen: MainScreen, on_change: Callable, on_answer: Callable) -> void
 		var button := screen.answer_button(id)
 		_answer_buttons.append(button)
 		_connect_press(button, _on_answer.bind(id))
+	screen.scope.mouse_filter = Control.MOUSE_FILTER_STOP
+	screen.scope.gui_input.connect(_on_scope_input)
 
 
 ## Makes the button and the panel match the state, and closes the panel on a new signal
@@ -47,6 +49,7 @@ func redraw(state: GameState) -> void:
 
 	_screen.open_analyzer.visible = view["is_open"]
 	_screen.open_analyzer.disabled = _open or not view["is_open"]
+	_show_pointer()
 	_screen.analyzer_panel.visible = _open
 	_screen.readout.visible = not _open
 	# Also while they are hidden, so that they are disabled then.
@@ -56,6 +59,22 @@ func redraw(state: GameState) -> void:
 	_screen.attempts_label.text = "Attempts remaining: %d · Wrong match raises detection" \
 			% view["attempts_left"]
 	_screen.spectrum.set_levels(view["bands"])
+
+
+## The hand over the scope while a click there would open the panel. From the button's own
+## `visible`: a redraw behind the open manual, where it is not visible in the tree, would
+## otherwise leave the arrow there after closing.
+func _show_pointer() -> void:
+	var button := _screen.open_analyzer
+	_screen.scope.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND \
+			if button.visible and not button.disabled else Control.CURSOR_ARROW
+
+
+## A left click on the scope is a press on the open button (R17).
+func _on_scope_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		_press(_screen.open_analyzer, _set_open.bind(true))
 
 
 func _set_open(open: bool) -> void:
