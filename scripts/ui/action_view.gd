@@ -137,4 +137,4 @@ static func _can_press_weapon(state: GameState, weapon: StringName) -> bool:
 
 
 static func _detail(cost: float, effectiveness: int) -> String:
-	return "Cost: %.1f resources\nEffectiveness: %d%%" % [cost, effectiveness]
+	return "Cost: %s res\nEffectiveness: %d%%" % [NumberFormat.text(cost), effectiveness]

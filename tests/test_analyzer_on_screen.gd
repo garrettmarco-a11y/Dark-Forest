@@ -28,9 +28,9 @@ const ORDINARY_TYPES: Array[StringName] = [
 const TWO_LEFT := "Attempts remaining: 2 · Wrong match raises detection"
 const ONE_LEFT := "Attempts remaining: 1 · Wrong match raises detection"
 const NONE_LEFT := "Attempts remaining: 0 · Wrong match raises detection"
-const MISMATCH := "Turn 1: Decipher mismatch — spectrogram does not fit that class. +10 detection."
-const EXHAUSTED := "Turn 1: Analyzer exhausted on this signature."
-const DETECTED := "Turn 1: DISASTER! A powerful civilization has detected you!"
+const MISMATCH := "Decipher mismatch — spectrogram does not fit that class. +10 detection."
+const EXHAUSTED := "Analyzer exhausted on this signature."
+const DETECTED := "DISASTER! A powerful civilization has detected you!"
 const VERIFIED_HEADING := "── DECIPHERED INTELLIGENCE ──"
 const PROBE_HEADING := "── STEALTH PROBE INTEL ──"
 const SPY_HEADING := "── QUANTUM SPY INTEL ──"
@@ -340,8 +340,8 @@ func test_one_redraw_for_each_press() -> String:
 func test_t45_right_answer() -> String:
 	var problem := await _on_plain(func(f: Fixture) -> String:
 		return _check_right_answer(f, "[color=lime]CONFIRMED — artificial origin[/color]", [
-			"Turn 1: Decipher success. Pattern matches Complex modulation.",
-			"Turn 1: Verified technosignature — artificial origin confirmed."]))
+			"Decipher success. Pattern matches Complex modulation.",
+			"Verified technosignature — artificial origin confirmed."]))
 	if problem != "":
 		return "a civilization: " + problem
 	problem = await _on_plain(func(f: Fixture) -> String:
@@ -349,7 +349,7 @@ func test_t45_right_answer() -> String:
 		f.state.current_signal.is_civilization = false
 		f.screen.redraw()
 		return _check_right_answer(f, "[color=#888]NOT DETECTED — natural[/color]", [
-			"Turn 1: Decipher success. Pattern matches Complex modulation."]))
+			"Decipher success. Pattern matches Complex modulation."]))
 	return "" if problem == "" else "no civilization: " + problem
 
 
@@ -374,7 +374,7 @@ func _check_right_answer(f: Fixture, technosignature: String, lines: Array) -> S
 			+ technosignature):
 		return "the readout has no such block: '%s'" % raw
 	log_before.append_array(PackedStringArray(lines))
-	if f.log_lines() != log_before:
+	if f.log_lines() != log_before or f.log_under(1) != log_before.slice(1):
 		return "the log is %s" % [f.log_lines()]
 	if actions.size() != 5 or f.enabled().filter(
 			func(wanted): return wanted in PlayTests.ACTIONS) != actions:
@@ -390,7 +390,7 @@ func test_t46_right_answer_finishes_research() -> String:
 		f.state.research_progress = 2
 		f.state.research_queue = [PRECISION.duplicate()]
 		f.screen.redraw()
-		if not f.text("RelativisticStrikeDetail").begins_with("Cost: 80.0 resources") \
+		if f.text("RelativisticStrikeDetail") != "Cost: 80 res\nEffectiveness: 90%" \
 				or f.can_press("RelativisticStrike"):
 			return "before, the strike is '%s'" % f.text("RelativisticStrikeDetail")
 		var found := f.press_all(["OpenAnalyzer", "COMPLEX"])
@@ -399,7 +399,7 @@ func test_t46_right_answer_finishes_research() -> String:
 		if found != "":
 			return found
 		return f.compare_texts({"TurnLabel": "Turn: 1",
-			"RelativisticStrikeDetail": "Cost: 65.6 resources\nEffectiveness: 90%",
+			"RelativisticStrikeDetail": "Cost: 65.6 res\nEffectiveness: 90%",
 			"RELATIVISTIC_STRIKE_LOGISTICS": "Logistics · 70 res\nOwned",
 			"CurrentLabel": "Researching: Precision (0/3)", "QueueLabel": "Queue: —"}))
 	if problem != "":
@@ -440,8 +440,8 @@ func test_t47_first_wrong_answer() -> String:
 			return "the answers look different"
 		if f.screen.readout.text != readout:
 			return "the hidden readout changed"
-		if f.log_lines()[-1] != MISMATCH:
-			return "the last line is '%s'" % f.log_lines()[-1]
+		if not f.log_ends_with(1, [MISMATCH]):
+			return "the log is %s" % [f.log_lines()]
 		problem = f.press_all(["CloseAnalyzer", "OpenAnalyzer"])
 		if problem == "":
 			problem = _first_problem([_check_open(f), f.compare_texts(after)])
@@ -459,8 +459,8 @@ func test_t48_second_wrong_answer() -> String:
 				"DetectionMeter/ValueLabel": "40%", "AttemptsLabel": NONE_LEFT, "TurnLabel": "Turn: 1"})])
 		if problem != "":
 			return problem
-		if f.log_lines().slice(-3) != PackedStringArray([MISMATCH, MISMATCH, EXHAUSTED]):
-			return "the log ends with %s" % [f.log_lines().slice(-3)]
+		if not f.log_ends_with(1, [MISMATCH, MISMATCH, EXHAUSTED]):
+			return "the log is %s" % [f.log_lines()]
 		var before := _snapshot(f)
 		var texts := f.texts_without_log()
 		f.find("SIMPLE").pressed.emit()
@@ -486,8 +486,8 @@ func test_t49_wrong_answer_that_ends_the_run() -> String:
 					or f.enabled() != ["NewGameButton", "MainMenuButton"]:
 				return "the message is shown: %s, enabled are %s" % [
 						f.screen.game_over.is_visible_in_tree(), f.enabled()]
-			if f.log_lines()[-1] != DETECTED:
-				return "the last line is '%s'" % f.log_lines()[-1]
+			if not f.log_ends_with(1, [DETECTED]):
+				return "the log is %s" % [f.log_lines()]
 			var scope := f.screen.scope
 			var value := scope.scroll_value()
 			scope.advance(1.0)
@@ -1039,6 +1039,7 @@ func _check_t58(f: Fixture, size: Vector2, special: bool, answers: Array, places
 # --- A Hunter and decoys, by presses ---
 
 const DECOY_LOST := "A decoy was destroyed, saving you from the Hunter's attack!"
+const TRACKED_DOWN := "FAILURE! The Hunter tracked you down!"
 const HUNTER_DESTROYED := "HUNTER DESTROYED! You are safe... for now."
 const HUNTER_SEED_LIMIT := 1000
 
@@ -1119,8 +1120,8 @@ func test_t59_a_decoy_saves_the_player() -> String:
 			return problem
 		if not f.text("InternalMeter/ValueLabel") in ["99%", "100%"]:
 			return "it says '%s'" % f.text("InternalMeter/ValueLabel")
-		if _log_lines_with(f, "Turn 13: ") != ["Turn 13: " + DECOY_LOST]:
-			return "the lines of turn 13 are %s" % [_log_lines_with(f, "Turn 13: ")]
+		if f.log_under(13) != PackedStringArray([DECOY_LOST]):
+			return "the lines of turn 13 are %s" % [f.log_under(13)]
 		if _log_lines_with(f, DECOY_LOST).size() != 1 or _log_lines_with(f, "FAILURE!") != []:
 			return "the log is %s" % [f.log_lines()]
 		if f.screen.game_over.visible:
@@ -1147,12 +1148,12 @@ func test_t60_no_decoy_when_time_runs_out() -> String:
 			return problem
 		if not f.screen.game_over.is_visible_in_tree():
 			return "the game-over message is not shown"
-		if _log_lines_with(f, "FAILURE!") != ["Turn 13: FAILURE! The Hunter tracked you down!"]:
+		if _log_lines_with(f, "FAILURE!") != [TRACKED_DOWN] or not f.log_under(13).has(TRACKED_DOWN):
 			return "the log is %s" % [f.log_lines()]
 		if _log_lines_with(f, "A decoy was destroyed") != []:
 			return "the log has the decoy's line"
-		if f.log_lines()[-1] != "Turn 13: DISASTER! A powerful civilization has detected you!":
-			return "the last line is '%s'" % f.log_lines()[-1]
+		if not f.log_ends_with(13, [DETECTED]):
+			return "the log is %s" % [f.log_lines()]
 		if f.enabled() != ["NewGameButton", "MainMenuButton"]:
 			return "enabled are %s" % [f.enabled()]
 		return _first_problem([
@@ -1179,14 +1180,15 @@ func test_t61_a_strike_spends_no_decoy() -> String:
 			f.screen.redraw()
 			var available := {"DecoyStatus": "Decoys: %d" % decoys}
 			var found := f.compare_texts({"RelativisticStrikeDetail":
-					"Cost: 80.0 resources\nEffectiveness: 40%"}.merged(available))
+					"Cost: 80 res\nEffectiveness: 40%"}.merged(available))
 			if found != "":
 				return "before: " + found
 			f.screen.generator.seed = press_seed
 			found = f.press("RelativisticStrike")
 			if found != "":
 				return found
-			if _log_lines_with(f, HUNTER_DESTROYED) != ["Turn 12: " + HUNTER_DESTROYED]:
+			if _log_lines_with(f, HUNTER_DESTROYED) != [HUNTER_DESTROYED] \
+					or not f.log_under(12).has(HUNTER_DESTROYED):
 				return "the log is %s" % [f.log_lines()]
 			if _log_lines_with(f, "A decoy was destroyed") != []:
 				return "the log has the decoy's line"

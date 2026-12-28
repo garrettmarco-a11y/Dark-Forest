@@ -64,13 +64,16 @@ func _press(upgrade: Array) -> void:
 	_on_queue.call(upgrade.duplicate())
 
 
-## The name and price, and under them the state.
+## The name and price, and under them the state if there is something to say.
 static func _label(values: Dictionary, upgrade_state: StringName) -> String:
 	if upgrade_state == Research.HIDDEN:
 		return ""
-	return "%s · %d res\n%s" % [values["name"], values["price"], _state_text(values, upgrade_state)]
+	var first_line := "%s · %d res" % [values["name"], values["price"]]
+	var state_text := _state_text(values, upgrade_state)
+	return first_line if state_text.is_empty() else first_line + "\n" + state_text
 
 
+## Empty for an upgrade that can be queued or is only too dear.
 static func _state_text(values: Dictionary, upgrade_state: StringName) -> String:
 	match upgrade_state:
 		Research.OWNED:
@@ -82,9 +85,7 @@ static func _state_text(values: Dictionary, upgrade_state: StringName) -> String
 			return "Queued"
 		Research.NEEDS_PREREQUISITE:
 			return "Needs %s" % values["prerequisite_name"]
-		Research.CANNOT_AFFORD:
-			return "Cannot afford"
-	return "Available"
+	return ""
 
 
 static func _current_text(state: GameState) -> String:

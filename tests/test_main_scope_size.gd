@@ -220,10 +220,11 @@ func _button_problem(f: Fixture, upgrade: Array) -> String:
 		if Research.upgrade_state(f.state, upgrade) != row[0]:
 			return "the state is not %s" % row[0]
 		f.screen.redraw()
+		if (button.text == first_line) != (row[0] in [&"CANNOT_AFFORD", &"AVAILABLE"]):
+			return "%s: it says '%s'" % [row[0], button.text]
 		await _frames(2)
 		sizes.get_or_add(button.size, []).append(row)
-	# LATER ORDER: an upgrade that is available or too dear has the first line only. Until
-	# then the label is put there by code, on every button, as that is the worst case.
+	# One line on every button, which no state of a game gives: the worst case.
 	for other: Array in ResearchTests.FIRST_LINES:
 		f.find("%s_%s" % other).text = ResearchTests.FIRST_LINES[other][0]
 	await _frames(2)
