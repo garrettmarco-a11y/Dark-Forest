@@ -448,7 +448,9 @@ func test_t31_log() -> String:
 			state.turn = i + 1
 			var message := "Entry %d" % i if i != 30 else "[b]bold[/b] and [lb]"
 			state.add_log(message)
-			expected.append("Turn %d: %s" % [i + 1, message])
+			expected.append_array(["Turn %d" % (i + 1), message])
+		if expected.size() != 120:
+			return "%d lines are expected, not 120" % expected.size()
 		var log_text := screen.log_text
 		var bar := log_text.get_v_scroll_bar()
 		StatusView.show_log(screen, state)
@@ -470,8 +472,10 @@ func test_t31_log() -> String:
 		state.add_log("One more")
 		StatusView.show_log(screen, state)
 		await _frames()
-		if not log_text.get_parsed_text().ends_with("\nTurn 60: One more"):
-			return "the new entry is not the last line"
+		# The 121st line, with no second heading.
+		expected.append("One more")
+		if log_text.get_parsed_text() != "\n".join(expected):
+			return "after a new entry the log shows '%s'" % log_text.get_parsed_text()
 		if not _at_end(log_text):
 			return "not at its end after a new entry"
 		return "")
@@ -555,7 +559,7 @@ func test_t32_game_over_message() -> String:
 					"SummaryTurn": "Turn: 1", "SummaryDetection": "Detection Level: 0%",
 					"SummaryInternal": "Internal Stability: 80%", "SummaryResources": "Resources: 857"}),
 				"" if screen.game_over_title.get_theme_color("font_color") == color else "wrong colour",
-				"" if screen.log_text.get_parsed_text() == "Turn 1: " + words[2] else "wrong log line",
+				"" if screen.log_text.get_parsed_text() == "Turn 1\n" + words[2] else "wrong log line",
 				Helpers.press(screen.new_game_button),
 				_check_enabled(screen, []),
 			])
@@ -579,7 +583,7 @@ func test_nothing_is_left_after_a_reset() -> String:
 		_show_all(screen, state)
 		if screen.game_over.visible:
 			return "GameOver is still shown"
-		if screen.log_text.get_parsed_text() != "Turn 1: A new entry":
+		if screen.log_text.get_parsed_text() != "Turn 1\nA new entry":
 			return "the log shows '%s'" % screen.log_text.get_parsed_text()
 		var three := ["Scramblers", "SecretPolice", "RetrievalTeam"]
 		var problem := _first_problem([_check_shown(screen, three), _check_enabled(screen, three)])
