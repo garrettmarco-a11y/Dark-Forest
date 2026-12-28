@@ -25,7 +25,8 @@ Owned by other specs, and only referred to here:
 The "Research & Development" panel shows what is being researched, how far it is,
 and what is waiting. Below that is one button for each upgrade, in three
 categories: Weapons (four groups, one per weapon), Defensive and Special
-Projects. Each button shows the upgrade's price in resources and its state.
+Projects. Each button shows the upgrade's name and price, and its state when there is
+something to say (`main_screen.md` R9).
 
 One payment, one wait, then the upgrade works:
 
@@ -41,10 +42,13 @@ an anomaly reveals it.
 The log of the example in R7 contains these lines:
 
 ```
-Turn 1: Queued research: Logistics
-Turn 1: Queued research: Precision
-Turn 4: Research complete: Logistics.
-Turn 7: Research complete: Precision.
+Turn 1
+Queued research: Logistics
+Queued research: Precision
+Turn 4
+Research complete: Logistics.
+Turn 7
+Research complete: Precision.
 ```
 
 Queueing research does not end the turn.
@@ -60,7 +64,7 @@ Queueing research does not end the turn.
 - A **project** is an upgrade that has been paid for and is not yet owned: it is in progress or waiting in the queue.
 - "The research step" is step 7 of a new turn (`turn_and_endings.md` R4), and nothing else.
 - **"An advance"** is one pass through the steps of R7. The research step makes one, and so does a right answer on the frequency analyzer (`analyzer.md` R8). "A right answer" always means that.
-- Resources are a float and may have a fraction, as weapon costs do. They are compared with a price as they are, without rounding or tolerance.
+- Resources are a float and may have a fraction, as weapon costs do. They are compared with a price as they are, without rounding or tolerance. An amount such as 857.0 in an example or a test here is that value, not a text: shown to the player it is `857` (`main_screen.md` R3).
 
 ### R2. Ids
 
@@ -148,6 +152,10 @@ is spent when a Hunter's countdown runs out: the Hunter takes it and leaves, and
 strike on a Hunter spends none (`hub/decisions.md`, "The oddities, settled";
 `hunters.md` R7 and R8). Its price, prerequisite and effect are the prototype's.
 
+**The tooltip of Emergency Teleport names the meter as the screen does.** It ends
+`at a cost in internal stability.`; the prototype's last words use another name for
+it. (`hub/roadmap.md`, Stage 6b.)
+
 The tooltip text of each, word for word:
 
 | Group | Upgrade id | `tooltip` |
@@ -166,7 +174,7 @@ The tooltip text of each, word for word:
 | `DIMENSIONAL_COLLAPSE` | `OBLIVION` | Oblivion yield: +18% effectiveness (stacks), −30% stability damage. |
 | `CORE_SYSTEMS` | `IMPROVED_CLOAKING` | Reduces detection gained from offensive actions by 10%. |
 | `CORE_SYSTEMS` | `ADVANCED_DECOYS` | Unlocks construction of high-energy decoys. A decoy saves you when a Hunter's time runs out. |
-| `CORE_SYSTEMS` | `EMERGENCY_TELEPORT` | One-time emergency displacement — breaks Hunter lock at a loyalty cost. |
+| `CORE_SYSTEMS` | `EMERGENCY_TELEPORT` | One-time emergency displacement — breaks Hunter lock at a cost in internal stability. |
 | `UNIQUE_SIGNALS` | `DECODE_GHOST_SIGNAL` | Decode the repeating echo from the destroyed system. |
 
 The minus sign is "−" (U+2212), not a hyphen, and the dash is "—" (U+2014).
@@ -464,7 +472,10 @@ Beside the state, the rules return for each upgrade:
 - The rules also return the item in progress, its progress (0, 1 or 2) and the queue in order without the item in progress, for the status row.
 
 **The labels of the buttons and the words of the status row are in
-`main_screen.md`.** The ids, conditions and values are here.
+`main_screen.md` R9.** The ids, conditions and values are here. A button shows no text
+for `CANNOT_AFFORD` and `AVAILABLE`, only the name and the price. Both states stay, with
+their conditions: they decide whether the button can be pressed. The "Tooltip status"
+in the table is not a button's text.
 
 **Rules, not buttons.** The prototype's `queue_research` checks only the payment.
 Everything else is enforced by which buttons are visible and enabled. Here each
@@ -487,7 +498,7 @@ refusal the rules return.
 blank line and the status from the table:
 
 1. The `tooltip` text
-2. `Price: {price} resources`
+2. `Price: {price} res`
 3. `Requires: {prerequisite name}`, which is `Requires: Basic` for `BASIC`
 4. `Cost reduction: {percent}%`, a whole number: 18
 5. `Effectiveness: +{bonus}% (when owned)`
@@ -632,11 +643,11 @@ revealed set and threats remaining.
 
 | Test | Rule | Set up and do | Expect |
 |---|---|---|---|
-| T1 | R2, R3 | Read the tree | 16 entries, 12 + 3 + 1 by category; every `price`, prerequisite, effect value, `hidden` flag, display name and tooltip equal to R3; no other fields, so one price each; every prerequisite is `BASIC` or in the same group; prices from 70 to 600 except Decode Ghost Signal at 50, adding up to 3,400 |
+| T1 | R2, R3 | Read the tree | 16 entries, 12 + 3 + 1 by category; every `price`, prerequisite, effect value, `hidden` flag, display name and tooltip equal to R3, so that of Emergency Teleport is exactly `One-time emergency displacement — breaks Hunter lock at a cost in internal stability.`; no other fields, so one price each; every prerequisite is `BASIC` or in the same group; prices from 70 to 600 except Decode Ghost Signal at 50, adding up to 3,400 |
 | T2 | R2, R6 | Resources 370; queue the four Logistics: spy, probe, strike, collapse. Then three research steps. | All accepted, resources 0.0. Then only the Quantum Spy's cost reduction is 0.18 and only its Logistics is owned; the others are `IN_PROGRESS`, `QUEUED`, `QUEUED`. |
 | T3 | R2 | Queue `BASIC` in a group, and a pair that does not exist | Both refused, `UNKNOWN_UPGRADE`; no log line; unchanged |
 | T4 | R4 | New game; start turns 2 to 10 with nothing queued. In a second game, the same with Strike Logistics queued on turn 1. | Resources 857.0 on turn 1 and 920.0 on turn 10; in the second game exactly 70.0 less from the moment of queueing, on every turn, the one it finishes on included |
-| T5 | R7 | Turn 9, a project with progress 2; start turn 10 | The lines of turn 10 include `Income: +7.0 res.` and then the completion line |
+| T5 | R7 | Turn 9, a project with progress 2; start turn 10 | The lines of turn 10 include `Income: +7 res.` and then the completion line |
 | T6 | R5 (D) | One upgrade owned, one in progress with progress 1, two in the queue, the ghost project revealed; New Game | On turn 1: resources 857.0, nothing in progress, progress 0, queue and both sets empty; every combined value is that of "none owned" |
 | T7 | R6 | Resources 150; queue Strike Logistics, then Precision | Resources 80.0, then 0.0, so the waiting one is paid for too; Logistics in progress at 0; the queue is Precision only; two `Queued research: {name}` lines; turn number unchanged; nothing owned |
 | T8 | R6 | Queue Strike Logistics with resources 69.9, then with 70.0 | First refused, `NOT_ENOUGH_RESOURCES`, with the line `Not enough resources to research this.`, otherwise unchanged; then accepted, resources 0.0, game not over |
@@ -712,6 +723,20 @@ That of Stage 4b on the two upgrades of the Quantum Spy:
 | Their tooltips no longer mention detection | T1, T60 |
 | A Quantum Spy never changes detection, with or without upgrades | T59 |
 
+**What changes for the new wording** (Stage 6b). In `scripts/sim/`: the `tooltip` of
+Emergency Teleport in `UPGRADE_TREE` in `balance.gd`. The income line of T5 is in
+`turn.gd` and belongs to `turn_and_endings.md`. The other tooltip lines of R11 are not
+in the code. In `tests/`, only in the text they expect:
+
+| File | Where |
+|---|---|
+| `test_balance.gd` | the `tooltip` of Emergency Teleport in `EXPECTED_TREE`, read by `test_every_field_of_every_upgrade` (T1) |
+| `test_turn.gd` | the constant `INCOME`, which T5 uses |
+
+The recording of the Stage 5 replay has the income line in the former wording;
+`turn_and_endings.md` R9 says how its test handles that. Tests of the interface are
+named in `main_screen.md`.
+
 ## Differences from the prototype
 
 1. **Research is paid for in resources, once, and a finished project is owned** (R3 to R8, R11, R13). This replaces the prototype's research economy: its payments, its income, the step between finishing a project and having the upgrade, and the log lines and tooltip lines that went with them. (`hub/decisions.md`, "One resource".)
@@ -729,6 +754,7 @@ That of Stage 4b on the two upgrades of the Quantum Spy:
 13. **The tooltip of Advanced Decoys says what a decoy does now** (R3). The prototype's is `Unlocks construction of high-energy decoys that can absorb Hunter strikes.`, which describes its own rule: there a strike that hits a Hunter uses up a decoy. Here a decoy is spent when a Hunter's time runs out, and a strike spends none. The upgrade's price, prerequisite and effect are unchanged. (`hub/decisions.md`, "The oddities, settled".)
 
 14. **The Quantum Spy's upgrades no longer reduce detection, and Improved Cloaking does not concern the spy** (R3, R10, R12). A spy never raises detection. In the prototype it can add 30 or 10 on a success and 20 on a failure, Advanced multiplies the rolled part by 0.9 and Singularity by 0.8, and their tooltips say so. Both keep their price, prerequisite and effectiveness, and their tooltips lose the words about detection. "Elite suppression" stays: in the prototype it names nothing, and here every successful spy suppresses its target, with or without Singularity. (`hub/decisions.md`, "Reconnaissance and the intel readout", changed by the owner on 2026-12-26 for Stage 4b.)
+15. **The tooltip of Emergency Teleport says "at a cost in internal stability"** (R3), **and the price line of a tooltip uses `res`** (R11). The cost itself, 20 stability, is unchanged. (`hub/roadmap.md`, Stage 6b.)
 
 ## Open questions
 
@@ -739,7 +765,7 @@ Each has a default, which is what this spec says and what gets built.
 3. **Should refusals other than too few resources say anything?** Default: no log line, only a reason returned.
 4. **Is the ghost project meant to be worth its price?** It costs 50 resources and only adds a threat. Default: keep it, as in the prototype.
 5. **Should the tooltips stop promising better intel and "elite" suppression?** Suppression is now a rule of the Quantum Spy itself (`reconnaissance.md`), but Singularity adds nothing to it, and no upgrade makes intel better (edge case 16). Default: keep the words.
-6. **Are the new tooltip words right?** The decision gives none. Default: `Price: {price} resources`, `(when owned)`, and the statuses "Owned", "Queued" and "Insufficient resources" (R11). Nothing shows them yet.
+6. **Are the new tooltip words right?** The decision gives none. Default: `Price: {price} res`, `(when owned)`, and the statuses "Owned", "Queued" and "Insufficient resources" (R11). Nothing shows them yet.
 7. **`hub/decisions.md` says the ghost project stays revealed in the prototype's next game**, while the copy in `reference/` resets it (Differences, 3). Default: build what the decision asks for. The result is the same either way.
 8. **Should a turn taken off a project be logged?** Default: no. The answer's own lines say it was right, and the turns left on the button and the status row show the rest. A project that finishes has its completion line as always.
 9. **Are Cloaked and Phantom still worth 100 and 300 resources** now that they give effectiveness only? Default: keep the prices, as Stage 2b changes no other number.
