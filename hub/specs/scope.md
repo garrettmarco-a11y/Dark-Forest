@@ -12,14 +12,15 @@ Written from `reference/scope_widget.py` and `_refresh_scope` in
 `reference/darkforest.py`. `hub/decisions.md` ("The scope and the frequency
 analyzer") overrides the prototype. The trace-only scope and the example
 signals (R14) are not in the prototype; they follow "The title screen, the field
-manual and music" in the same file.
+manual and music" in the same file. Neither is the variation within a family
+(R15), which follows "After the Stage 6 playtest".
 
 Owned by other specs, and only referred to here:
 
-- `signals.md`: the fields and ids of a signal, the readout.
+- `signals.md`: the fields and ids of a signal, the readout, how a returning world's signal is made (R13).
 - `hunters.md`, `anomalies.md`: when a Hunter or an anomaly is there.
 - `analyzer.md`: the spectrum and the answers. The scope and the analyzer share no code and no seed.
-- `main_screen.md`: where the scope sits and how large it is.
+- `main_screen.md`: where the scope sits, how large it is, and what a click on it does.
 - `title_screen.md`, `field_manual.md`: where the trace-only scopes sit, how large they are, which shape each shows and when.
 
 ## What the player sees and does
@@ -48,12 +49,14 @@ distance:
 | `BROADCAST` | a fast wave under one slow, wide envelope |
 | `REPEATING_ECHO` | one burst that dies away (not seen in play, but shown on the title screen and in the field manual, R8) |
 
+- **Two signals of one shape do not look the same.** Each has its own frequency, amplitude and phase: its waves, pulses or steps are closer or wider, higher or lower, and begin elsewhere. The same signal always looks the same, and so does a known world that comes back.
 - **The colour, the background, the label and the movement tell the Doppler phase.** A Hunter is red, with its own label.
 - During an anomaly the scope is on standby.
 - **On the title screen and in the field manual** the same scope shows the trace alone: no label, no rail, no marker and no text. The title screen shows the six shapes one after another, the field manual all six at once, both in the neutral colours. The names of the shapes in the manual are written by the manual, beside the scope and not on it.
 
-The scope is only looked at. It has no buttons and no tooltip, it takes no mouse
-input, and it never says which modulation it shows.
+The scope has no buttons and no tooltip, and it never says which modulation it
+shows. A `ScopeView` does nothing with the mouse by itself; the play screen makes
+its own scope clickable (`main_screen.md` R17).
 
 ## Rules
 
@@ -64,7 +67,7 @@ input, and it never says which modulation it shows.
 - "Time" `t` is the scroll value of R6, not seconds. It can be negative.
 - "Seed" `s` is an integer from R5. It is used as a plain number; nothing is generated from it.
 - All angles are in radians. All arithmetic is in GDScript `float` (64 bits), except where a rule says integer.
-- The functions of R2 to R8 are static functions in `scripts/ui/scope_trace.gd` (`class_name ScopeTrace`). They draw nothing, keep nothing between calls, change nothing they are given and take no random generator.
+- The functions of R2 to R8 and R15 are static functions in `scripts/ui/scope_trace.gd` (`class_name ScopeTrace`). They draw nothing, keep nothing between calls, change nothing they are given and take no random generator.
 - `example_signal` (R14) is a static function in the same file, and the same holds for it, except that it makes a new object and returns it.
 
 Suggested signatures. (`seed` is a built-in GDScript function, so the parameter
@@ -72,7 +75,8 @@ is `seed_value`.)
 
 | Function | Returns | Rule |
 |---|---|---|
-| `height(signal_type, phase, seed_value, position, time)` | float, -1 to 1 | R2 to R4 |
+| `height(signal_type, phase, seed_value, position, time, frequency := 1.0, amplitude := 1.0, shift := 0.0)` | float, -1 to 1 | R2 to R4 |
+| `variation_for(signal_data)` | `{frequency, amplitude, shift}`, three floats | R15 |
 | `seed_for(signal_data)` | int | R5 |
 | `theme(phase, is_hunter)` | `{trace_color, wash, label, scroll_speed}` | R7 |
 | `is_standby(signal_data)` | bool | R8 |
@@ -94,7 +98,7 @@ the divisor. GDScript's `%` and `fmod` do not: `-3 % 8` is -3 and
 `int(-19.2)` is -19. Where a formula says `int`, use `int`, not `floor`. The
 noise formula is the only one that uses `floor`.
 
-**The frequency factor** `f`, by phase:
+**The Doppler factor** `f`, by phase:
 
 | Phase | `f` |
 |---|---|
@@ -121,45 +125,52 @@ is the same each time for the same values.
 
 (Source: `_wave_y`.)
 
-With `x = p × TAU + t`:
+With `x = p × TAU + t`, and with the three factors of R15: the frequency `v`, the
+amplitude `a` and the shift `w`. **The height is `a` × the value of this table.**
+A clamp comes before `a` is multiplied in.
 
-| Signal type | Height | Clamped |
+| Signal type | Value | Clamped |
 |---|---|---|
-| `NATURAL` | 0.35 × sin(x × 3.1 × f + s) + 0.25 × sin(x × 7.7 + s × 0.5) + 0.45 × noise(p × 80, s, t) | to -1…1 |
-| `SIMPLE` | 0.85 if `fposmod(p + t × 0.15, 0.14)` < 0.14 × 0.45, otherwise -0.85 | no |
-| `COMPLEX` | sin(x × 5.5 × f + s × 0.1) × (0.55 + 0.45 × sin(x × 1.2 + t × 0.8)) | no |
-| `MATHEMATICAL` | `LEVELS[posmod(int((p + t × 0.08) × 8) + s, 8)]` | no |
-| `BROADCAST` | sin(x × 9.0 × f + s) × (0.35 + 0.65 × abs(sin((p + t × 0.12) × PI))) | no |
-| `REPEATING_ECHO` | c × exp(−(p − 0.35)² × 40) + c × Σ aₖ × exp(−(p − oₖ)² × 55), with c = sin(x × 4.0 + s) | to -1…1 |
+| `NATURAL` | 0.35 × sin(x × 3.1 × f × v + s + w × TAU) + 0.25 × sin(x × 7.7 × v + s × 0.5) + 0.45 × noise(p × 80, s, t) | to -1…1 |
+| `SIMPLE` | with P = 0.14 ÷ v: 0.85 if `fposmod(p + t × 0.15 + w × P, P)` < P × 0.45, otherwise -0.85 | no |
+| `COMPLEX` | sin(x × 5.5 × f × v + s × 0.1) × (0.55 + 0.45 × sin(x × 1.2 + t × 0.8 + w × TAU)) | no |
+| `MATHEMATICAL` | `LEVELS[posmod(int((p + t × 0.08) × 8 × v + 8 × w) + s, 8)]` | no |
+| `BROADCAST` | sin(x × 9.0 × f × v + s) × (0.35 + 0.65 × abs(sin((p + t × 0.12 + w) × PI))) | no |
+| `REPEATING_ECHO` | c × exp(−(p − 0.35)² × 40) + c × Σ aₖ × exp(−(p − oₖ)² × 55), with c = sin(x × 4.0 × v + s + w × TAU) | to -1…1 |
 | none (`&""`) or an unknown id | 0.0 | no |
 
 `LEVELS` = 0.2, 0.55, -0.3, 0.75, -0.65, 0.4, -0.15, 0.9.
 The three echoes (oₖ, aₖ) are (0.22, 0.5), (0.38, 0.28), (0.52, 0.14).
 
-Those marked "no" cannot leave -1 to 1, so they need no clamp.
+Those marked "no" cannot leave -1 to 1, so they need no clamp. As `a` is never
+above 1, no height leaves -1 to 1.
 
-**What uses the frequency factor:** the first term of `NATURAL`, and the fast
+**With v = 1, a = 1 and w = 0**, the defaults of `height`, these are exactly the
+prototype's formulas. These three are called the **neutral factors**.
+
+**What uses the Doppler factor:** the first term of `NATURAL`, and the fast
 wave of `COMPLEX` and of `BROADCAST`. `SIMPLE`, `MATHEMATICAL` and
-`REPEATING_ECHO` have the same shape in every phase.
+`REPEATING_ECHO` have the same shape in every phase. What the factors of R15 do is
+in the tables there.
 
 **What uses the seed:** all but `SIMPLE`, whose pulses are the same for every
 signal; and the slow swell of `COMPLEX` and the envelope of `BROADCAST` do not
 use it either. In `MATHEMATICAL` it only chooses where in the list of levels the
 trace begins, so only its remainder by 8 counts.
 
-Worked example: `COMPLEX`, `NEUTRAL`, seed 1141, p = 0.2, t = 0.
+Worked example: `COMPLEX`, `NEUTRAL`, seed 1141, p = 0.2, t = 0, neutral factors.
 x = 1.256637; sin(6.911504 + 114.1) = 0.998189; the swell is
 0.55 + 0.45 × sin(1.507964) = 0.999112; the height is their product, 0.997303.
-This is case A of T1.
+This is case A of T1. An example with factors of its own is in R15.
 
 ### R5. The seed
 
-The seed gives each signal a trace of its own and keeps it the same at every
-redraw. In integer arithmetic:
+The seed sets where the waves of a trace begin and what its noise is, and keeps
+them the same at every redraw. In integer arithmetic:
 
 ```
 seed = ((distance − 1)
-      + 100  × (range_error + 8)
+      + 800
       + 1700 × source_index
       + 8500 × phase_index) & 0xFFFF
 ```
@@ -177,10 +188,11 @@ seed = ((distance − 1)
 
 An id not in the table counts as 0.
 
-- **Range:** 0 to 25499 for an ordinary signal or a Hunter, a different seed for each combination of the four values. Never outside 0 to 65535 for any input.
-- **Worked example:** distance 42, range error 3, source `NEUTRON_STAR` (2), phase `RED_SHIFT` (1): 41 + 100 × 11 + 1700 × 2 + 8500 × 1 = 41 + 1100 + 3400 + 8500 = **13041**.
+- **Range:** 800 to 24699 for an ordinary signal or a Hunter, a different seed for each of the 1,500 combinations of the three values. Never outside 0 to 65535 for any input.
+- **Worked example:** distance 42, source `NEUTRON_STAR` (2), phase `RED_SHIFT` (1): 41 + 800 + 1700 × 2 + 8500 × 1 = **12741**.
 - **Inputs:** only values the readout already shows the player. The modulation, the traits, the threat level and whether the signal is a threat are left out, so the trace cannot hint at them other than by its shape.
-- Two signals alike in all four values have the same seed. That is harmless.
+- **The range error is not in it, and neither is the confidence.** Both are rolled anew when a known world returns (`signals.md` R13), and the world would then not be recognised. Until Stage 6b the seed had 100 × (range error + 8) in place of the 800. The 800 is what a range error of 0 gave, so the example signals (R14) keep their seeds.
+- Two signals alike in all three values have the same seed. If their modulation is the same too, their traces are the same. That is harmless.
 - **It is worked out from the signal's fields each time.** None of them changes while a signal is on the scope, so it is the same at each redraw. A Hunter is one object for as long as it stays (`hunters.md` R6), so its seed is the same every turn.
 - It never uses `hash`, an object's id, the turn number, the clock or a random draw.
 
@@ -208,7 +220,8 @@ the trace moves **left**: blue shift and neutral move left, red shift moves
 right. The prototype's opening comment says the opposite. The formula wins, and
 it agrees with the labels, whose arrows point left for blue and right for red.
 (In `REPEATING_ECHO` the wave moves but the burst stays where it is. The noise
-of `NATURAL` flickers and does not move.)
+of `NATURAL` flickers and does not move.) The factors of R15 do not change the
+speed: they stretch the pattern, and `t` moves it as before.
 
 **Timing.** (Source: `_on_tick`.)
 
@@ -253,7 +266,7 @@ Decided from the signal on the scope now (`current_signal`) and nothing else, in
 this order:
 
 1. **No signal:** standby.
-2. **A Hunter** (`is_hunter`): the Hunter alert, with the trace shape of the Hunter's own modulation and the frequency factor of its own phase.
+2. **A Hunter** (`is_hunter`): the Hunter alert, with the trace shape of the Hunter's own modulation and the Doppler factor of its own phase.
 3. **An anomaly** (`is_event`): standby.
 4. **Any other signal:** the theme of its phase, and the shape of its modulation.
 
@@ -419,12 +432,13 @@ With true:
 | `texts()` | always an empty list | |
 | `marker()` | always an empty dictionary | |
 | `trace_points()` | as always, in the larger trace area; none on standby | R10 |
-| Shape, seed, colours, scroll, speed, when it moves | the same | R4 to R8, R12 |
-| Smallest size, clipping, no mouse input, no tooltip | the same | R9 |
+| Shape, seed, the three factors, colours, scroll, speed, when it moves | the same | R4 to R8, R12, R15 |
+| Smallest size, clipping, nothing done with the mouse, no tooltip | the same | R9 |
 
 - "Always" covers every signal, a Hunter, an anomaly, no signal, and a game that is over.
 - A Hunter would be shown in its red theme, without `◀◀ HOSTILE TRACK`. Neither of the two screens shows one.
 - **It may be set at any time.** Setting it redraws the scope and changes nothing else: the signal, `t` and the counter of R6 stay as they are. Setting it back to false gives the ordinary scope again.
+- **It does not decide whether a trace is varied.** That comes from the signal alone (R15): a trace-only scope given a real signal shows it varied, and an ordinary scope given an example shows it unvaried.
 - **It is one view with a switch, not a second view.** The trace is worked out by the same code, so the title screen and the field manual cannot show another shape than the game does.
 - The scope carries no name for the shape it shows. On the title screen the shapes are therefore shown and not explained; in the field manual the text beside each scope explains it. (`hub/decisions.md`, "The title screen, the field manual and music".)
 
@@ -450,11 +464,13 @@ sets only `signal_type`, `phase`, `distance`, `range_error` and `source`. The
 source is one that never holds a civilization (`signals.md` R6), so
 `is_civilization` is right for all six types.
 
+- **It is of a class of its own.** The function makes a `ScopeTrace.ExampleSignal`, an inner class of `scope_trace.gd` that extends `SignalData` and adds nothing: no field and no method. It is there because an example has the fields of a possible real signal, one 50 light years away at a neutron star, and must still be told apart from it.
+- **It is not varied.** `variation_for` (R15) gives every `ExampleSignal` the neutral factors. So the title screen and the field manual look exactly as before Stage 6b, and neither of them, nor `SignalData`, nor any rule needs a change for it.
 - **A new object each time.** Two calls share nothing, and nothing is kept.
 - **No chance, and no run.** It reads no game state. The signal is given to a scope and to nothing else: never to the rules, the archive or the state.
 - The ids are not checked. One the scope does not know behaves as in edge case 3.
 
-**The seed** by R5 is 49 + 100 × 8 + 1700 × 2 + 8500 × `phase_index`. The type is
+**The seed** by R5 is 49 + 800 + 1700 × 2 + 8500 × `phase_index`. The type is
 not in it, so all six types have the same seed in one phase:
 
 | Phase | Seed |
@@ -479,6 +495,173 @@ of R4 at 401 positions, for seed 21249 in `NEUTRAL`, at every step of 0.018 in
 | `BROADCAST` | 18 crossings of the middle; the envelope always reaches at least 0.99 somewhere |
 | `REPEATING_ECHO` | the burst reaches both 1 and -1, and right of position 0.8 the trace is flat, within 0.003 of 0 |
 
+### R15. The variation within a family
+
+(New. Source: `hub/decisions.md`, "After the Stage 6 playtest". Not in the
+prototype.)
+
+`ScopeTrace.variation_for(signal_data) -> Dictionary` gives the three factors that
+the trace of this signal has in R4. The view works them out where it works out the
+seed, and gives them to `height`.
+
+**1. Three shares.** With d = distance − 1 and i = the `source_index` of R5, in
+integer arithmetic:
+
+```
+frequency_share = posmod(37 × d + 20 × i, 100)
+amplitude_share = posmod(41 × d + 40 × i, 100)
+shift_share     = posmod(71 × d + 60 × i, 100)
+```
+
+Each is a whole number from 0 to 99. The multipliers are chosen so that signals at
+neighbouring distances are far apart.
+
+**2. The factors.**
+
+```
+frequency v = low + (high − low) × frequency_share ÷ 99
+amplitude a = 0.70 + 0.30 × amplitude_share ÷ 99
+shift     w = shift_share ÷ 100
+```
+
+The limits `low` and `high` belong to the family. Both ends are reached. The
+amplitude is from 0.70 to 1, and the shift from 0 up to 0.99, for every family.
+
+| Signal type | low | high | Seen across the scope, over all signals and the three phases of play |
+|---|---|---|---|
+| `NATURAL` | 0.75 | 1.25 | 1.8 to 4.7 waves of the slow swell, 5.8 to 9.6 of the faster one, under the noise |
+| `SIMPLE` | 0.75 | 1.25 | 5.4 to 8.9 pulses |
+| `COMPLEX` | 0.75 | 0.89 | **3.2 to 6.0** waves |
+| `MATHEMATICAL` | 1.00 | 1.40 | 8 to 11.2 steps, so all eight levels are always there |
+| `BROADCAST` | 1.07 | 1.30 | **7.5 to 14.3** waves |
+| `REPEATING_ECHO` | 0.75 | 1.25 | 3 to 5 waves, most of them hidden by the burst's edges (never varied in play) |
+
+A type the function does not know gets the neutral factors; its trace is flat
+anyway.
+
+**3. What each factor does.**
+
+| Signal type | Frequency `v` | Shift `w` | Amplitude `a` |
+|---|---|---|---|
+| `NATURAL` | both waves under the noise are closer or wider; the noise is as dense as ever | moves the slow swell by up to one wave | the whole trace, noise included, is lower |
+| `SIMPLE` | the pulses are narrower or wider; high and low keep their shares of 45% and 55% | moves the pulses by up to one pulse | the pulses are lower: 0.595 to 0.85 |
+| `COMPLEX` | the fast wave is closer or wider; the swell keeps its length | moves the swell, so the trace is thin elsewhere | the whole trace is lower |
+| `MATHEMATICAL` | the steps are narrower or wider | begins up to eight steps later in the list | the levels lie closer together; their order and proportions stay |
+| `BROADCAST` | the fast wave is closer or wider; the envelope keeps its length | moves the envelope, so the trace is widest elsewhere | the whole trace is lower |
+| `REPEATING_ECHO` | the wave in the burst is closer or wider; the burst keeps its place and width | moves the wave in the burst | the burst is lower |
+
+`SIMPLE` uses neither the seed nor the Doppler factor. All its variety comes from
+here.
+
+**4. Where it comes from.**
+
+- **Only the distance and the source** make the shares. The Doppler phase works through `f` and the seed. The readout shows the player all three.
+- **The modulation only picks the row of limits.** The shares are the same whatever it is, so the factors say no more about it than the shape does.
+- Never used: the traits, the threat level, `is_threat`, `is_powerful`, `is_civilization`, `is_hunter`, `known_world`, the range error, the confidence, the turn, the clock, `t`, `hash`, an object's id or a random draw. So the game plays the same.
+- **They are worked out from the signal each time** and are the same at each redraw. A Hunter is varied like any signal and keeps its trace over all its turns.
+- **A known world that returns looks as it did when it was first seen.** `signals.md` R13 keeps its distance, source, phase and modulation, and nothing else enters the factors or the seed. So the same trace comes back, its noise and its beginning included; only the scroll value `t` is another. A stage gained changes nothing.
+- **An example signal (R14) gets the neutral factors.** The function asks `signal_data is ExampleSignal`, and does not compare fields.
+- It is asked only for a signal with a trace. On standby (R8) there is no trace and the view does not call it.
+
+**5. The families stay distinct.** Take the heights of a trace at the 401 positions
+i ÷ 400, at one time, and from them four **features**:
+
+| Feature | What it is |
+|---|---|
+| **levels** | how many different heights there are, each rounded to 4 decimals |
+| **turns** | how often the trace changes between rising and falling. Neighbours less than 1e-9 apart are passed over |
+| **crossings** | how often a height of 0 or more is followed by one below 0, or the other way round |
+| **tail** | the largest distance from 0 at positions 0.8 and above ÷ the largest anywhere |
+
+A trace is told by the first of these that fits:
+
+1. levels at most 2: `SIMPLE`;
+2. levels at most 8: `MATHEMATICAL`;
+3. turns at least 100: `NATURAL`;
+4. tail below 0.03: `REPEATING_ECHO`;
+5. crossings at most 13: `COMPLEX`; 14 or more: `BROADCAST`.
+
+This holds for every signal in every phase of play. Measured in Godot 4.8 with all
+distances from 1 to 100, the five sources and the three phases of play, at 9 times
+each from -200 to 200, which is 13,500 traces of each family:
+
+| Signal type | Levels | Turns | Crossings | Tail | Largest height |
+|---|---|---|---|---|---|
+| `NATURAL` | 378 to 401 | **236** to 298 | 82 to 163 | 0.595 to 1 | 0.595 to 1 |
+| `SIMPLE` | **2** | 9 to 17 | 10 to 18 | 1 | 0.595 to 0.85 |
+| `COMPLEX` | 363 to 401 | 6 to 12 | 6 to **12** | 0.112 to 1 | 0.651 to 1 |
+| `MATHEMATICAL` | **8** | 6 to 11 | 5 to 10 | 0.222 to 1 | 0.63 to 0.9 |
+| `BROADCAST` | 375 to 401 | 15 to 29 | **15** to 29 | 0.470 to 1 | 0.696 to 1 |
+| `REPEATING_ECHO` | 258 to 301 | 6 to 11 | 6 to 10 | 0.0003 to **0.0022** | 0.7 to 1 |
+
+The **distinctness** of two families is the gap in the feature that parts them,
+between any trace of the one and any of the other, whatever their distances,
+sources, phases and times:
+
+| Pair | Feature | Least gap |
+|---|---|---|
+| `SIMPLE` and `MATHEMATICAL` | levels | 2 against 8 |
+| `SIMPLE` and each of the other four | levels | 2 against 258 or more |
+| `MATHEMATICAL` and each of the other four | levels | 8 against 258 or more |
+| `NATURAL` and `COMPLEX` | turns | 236 against 12 |
+| `NATURAL` and `BROADCAST` | turns | 236 against 29 |
+| `NATURAL` and `REPEATING_ECHO` | turns | 236 against 11 |
+| `REPEATING_ECHO` and `COMPLEX` | tail | 0.0022 against 0.112 |
+| `REPEATING_ECHO` and `BROADCAST` | tail | 0.0022 against 0.470 |
+| `COMPLEX` and `BROADCAST` | crossings | **12 against 15** |
+
+**`COMPLEX` and `BROADCAST` set the limits.** The Doppler factor is multiplied with
+`v`, so what counts is the product: at most 1.22 × 0.89 = 1.0858 for `COMPLEX`, and
+at least 0.78 × 1.07 = 0.8346 for `BROADCAST`.
+
+- The closest `COMPLEX` has 5.5 × 1.0858 = 5.97 waves, and the widest `BROADCAST` 9 × 0.8346 = 7.51. A wave crosses the middle twice, and neither envelope reaches 0, so that is at most 12 crossings against at least 15, at every time.
+- Within one phase the gap is wider: `BROADCAST` has at least 9 × 1.07 ÷ (5.5 × 0.89) = 1.97 times the waves of `COMPLEX`.
+- Without the variation it was 6.71 waves in blue shift against 7.02 in red. So in play the two are now further apart than before. One range around 1 for both would make them overlap from ±2.3% on; that is why their ranges lie on two sides of 1.
+- The envelopes still differ as before: `COMPLEX` thins to a tenth of its greatest width, `BROADCAST` never to less than about a third.
+
+`ANOMALOUS` is not covered: its factor swings from 0.65 to 1.35, and it is on no
+scope.
+
+**6. It can be read at every size.** On the play screen at 1280×720 the scope is
+249 high (`main_screen.md`, Sizes), so the reach (R9) is 86.85 pixels. With the
+lowest amplitude the pulses of `SIMPLE` are 103 pixels from top to bottom, and the
+smallest step between two neighbouring levels of `MATHEMATICAL` is 21. On a scope
+100 high, the smallest there is, these are 23.6 and 4.9 pixels; the line is 2.
+
+**7. The variation can be seen.** The **difference** of two traces is the mean of
+the distance between their heights at the 101 positions i ÷ 100, at the same time.
+For signals alike but for their distance or source, the least over the three
+phases and the times 0, 0.3, 2, 10, -7.3 and -40:
+
+| Signal type | 42 ly and 43 ly, both habitable planet | habitable planet and gas giant, both 42 ly | habitable planet 20 ly, neutron star 80 ly |
+|---|---|---|---|
+| `NATURAL` | 0.346 | 0.290 | 0.341 |
+| `SIMPLE` | 0.694 | 0.617 | 0.741 |
+| `COMPLEX` | 0.314 | 0.284 | 0.226 |
+| `MATHEMATICAL` | 0.272 | 0.453 | 0.495 |
+| `BROADCAST` | 0.499 | 0.370 | 0.457 |
+
+So it is at least **0.2** for each of the five families of play. Between any two
+sources at one distance, and between neighbouring distances of one source, at least
+one of the three shares is 40 or more apart. (The shift goes round: 99 and 0 are 1
+apart.) No two of the 500 combinations of distance and source have the same three
+shares. Some lie close: in about 1% of all pairs no share is 15 or more apart. Such two
+look much alike, but for where the waves begin, and are unlikely to follow each
+other.
+
+**Worked example:** distance 42, `NEUTRON_STAR`, so d = 41 and i = 2. The shares
+are 1557, 1761 and 3031 by 100: 57, 61 and 31. For `COMPLEX`
+v = 0.75 + 0.14 × 57 ÷ 99 = **0.830606**, a = 0.70 + 0.30 × 61 ÷ 99 =
+**0.884848**, w = **0.31**. In red shift the product with `f` is 0.647873, which
+gives 3.6 waves.
+
+**Worked height:** `COMPLEX`, `NEUTRAL`, distance 42, `HABITABLE_PLANET`, p = 0.2,
+t = 0. The seed is 41 + 800 + 0 + 17000 = 17841. The shares are 17, 81 and 11, so
+v = 0.774040, a = 0.945455, w = 0.11. x = 1.256637; the wave is
+sin(1.256637 × 5.5 × 0.774040 + 1784.1) = -0.951486; the swell is
+0.55 + 0.45 × sin(1.507964 + 0.691150) = 0.914058; the height is their product × a,
+**-0.822274**. This is case G of T30.
+
 ## Numbers
 
 None of these is a balance number: no rule of the game reads them. So they live
@@ -501,8 +684,7 @@ In `scripts/ui/scope_trace.gd`:
 | `BROADCAST_FREQ`, `BROADCAST_ENVELOPE_BASE`, `BROADCAST_ENVELOPE_AMP`, `BROADCAST_DRIFT` | 9.0, 0.35, 0.65, 0.12 | R4 |
 | `ECHO_FREQ`, `ECHO_MAIN_CENTER`, `ECHO_MAIN_WIDTH`, `ECHO_WIDTH` | 4.0, 0.35, 40, 55 | R4 |
 | `ECHOES` | (0.22, 0.5), (0.38, 0.28), (0.52, 0.14) | R4 |
-| `SEED_RANGE_ERROR`, `SEED_SOURCE`, `SEED_PHASE`, `SEED_MASK` | 100, 1700, 8500, 0xFFFF | R5 |
-| `SEED_RANGE_ERROR_SHIFT` | 8 | R5 |
+| `SEED_BASE`, `SEED_SOURCE`, `SEED_PHASE`, `SEED_MASK` | 800, 1700, 8500, 0xFFFF. `SEED_RANGE_ERROR` and `SEED_RANGE_ERROR_SHIFT` are removed | R5 |
 | `SEED_PHASES`, `SEED_SOURCES` | the two orders of R5 | R5 |
 | `TICK_SECONDS` | 0.033 | R6 |
 | `STEP_BLUE_SHIFT`, `STEP_RED_SHIFT`, `STEP_NEUTRAL`, `STEP_ANOMALOUS` | 0.032, -0.028, 0.018, 0.022; a speed is a step ÷ `TICK_SECONDS` | R6 |
@@ -511,6 +693,15 @@ In `scripts/ui/scope_trace.gd`:
 | `MARKER_NEAR_BELOW`, `MARKER_MIDDLE_BELOW`, `RAIL_FULL_DISTANCE` | 30, 70, 100 | R11 |
 | `MARKER_NEAR_COLOR`, `MARKER_MIDDLE_COLOR`, `MARKER_FAR_COLOR` | the table of R11 | R11 |
 | `EXAMPLE_DISTANCE`, `EXAMPLE_RANGE_ERROR`, `EXAMPLE_SOURCE` | 50, 0, `NEUTRON_STAR` | R14 |
+| `FREQUENCY_LIMITS` | by type, low and high: `NATURAL`, `SIMPLE` and `REPEATING_ECHO` 0.75, 1.25; `COMPLEX` 0.75, 0.89; `MATHEMATICAL` 1.00, 1.40; `BROADCAST` 1.07, 1.30 | R15 |
+| `AMPLITUDE_MIN`, `AMPLITUDE_MAX` | 0.70, 1.0 | R15 |
+| `FREQUENCY_BY_DISTANCE`, `FREQUENCY_BY_SOURCE` | 37, 20 | R15 |
+| `AMPLITUDE_BY_DISTANCE`, `AMPLITUDE_BY_SOURCE` | 41, 40 | R15 |
+| `SHIFT_BY_DISTANCE`, `SHIFT_BY_SOURCE` | 71, 60 | R15 |
+| `VARIATION_STEPS` | 100: the shares are remainders by it, a frequency or amplitude share is divided by 99, a shift share by 100 | R15 |
+
+The numbers of the features in R15, part 5, are for tests only and are not in the
+game's code.
 
 In `scripts/ui/scope_view.gd`:
 
@@ -536,25 +727,32 @@ The trace-only scope has no numbers of its own. It uses `TRACE_REACH`,
 ## Edge cases
 
 1. **Time below zero.** Under red shift `t` soon is. All six shapes work there, given the remainders of R2.
-2. **A double-width step.** Because `int` cuts toward zero, a `MATHEMATICAL` trace has one step twice as wide where p + 0.08 × t crosses 0. That point is on the scope only while `t` is between -12.5 and 0, which is about 15 seconds of red shift. This is the prototype's behaviour (Open question 5).
+2. **A double-width step.** Because `int` cuts toward zero, a `MATHEMATICAL` trace has one step twice as wide where p + 0.08 × t crosses −w ÷ v. That point is on the scope only while `t` is between −12.5 × (1 + w ÷ v) and −12.5 × w ÷ v, which is about 15 seconds of red shift. For an example signal that is from -12.5 to 0. All eight levels are on the scope then too. This is the prototype's behaviour (Open question 5).
 3. **A phase or type the functions do not know** gives the neutral theme, or a flat line at 0. Neither happens in play.
-4. **A distance outside 1 to 100** (anomalies, not drawn): the marker stays at the end of the rail and the text shows the number as it is.
+4. **A distance outside 1 to 100** (anomalies, not drawn): the marker stays at the end of the rail and the text shows the number as it is. The shares of R15 are remainders and stay from 0 to 99.
 5. **A long pause between frames,** such as a dragged window: `t` moves by speed × the whole pause in one step. The trace jumps, and nothing else follows from it.
 6. **The font has no `◀`, `▶` or `▲`.** Godot's default font lacks them and borrows them from the operating system. This was seen to work on Windows. If a build shows boxes instead, draw them as triangles of the same colour; do not change the words.
-7. **A new signal just like the last one** looks as if nothing happened on the scope. The rest of the screen shows the new turn.
+7. **A new signal just like the last one** in modulation, phase, source and distance looks as if nothing happened on the scope, also when its range error or its confidence is another. The rest of the screen shows the new turn.
 8. **The game ends on standby or with a Hunter on the scope.** That stays, and does not move.
 9. **A trace-only scope that was never given a signal** is on standby: the wash of the standby theme, the grid and the border, and nothing else. It is empty, not broken.
 10. **A trace-only scope that is hidden,** such as one in a closed field manual, does not move. When it is shown again its trace goes on from where it was (R12).
 11. **Several scopes at once,** as in the field manual: each has its own `t`. Those created together, in the same phase and always visible together, stay in step. Nothing depends on it.
+12. **A real signal at 50 light years from a neutron star** has the fields of an example, but it is varied: v by its family, a = 0.969697, w = 0.99. The two are told apart by their class (R14).
 
 ## How to test
 
-Tests are headless. T1 to T10, T24 and T25 call `ScopeTrace` alone. "The six types" are the
+Tests are headless. T1 to T10, T24, T25 and T29 to T36 call `ScopeTrace` alone. "The six types" are the
 six of R4 and "the four phases" those of R7. `Color8(r, g, b)` makes the
 colours to compare with.
 
-**T1. Fixed heights** (R2 to R4), tolerance 0.0001. The values come from the
-prototype's own `_wave_y`.
+"The three phases of play" are `BLUE_SHIFT`, `RED_SHIFT` and `NEUTRAL`, and "the
+five sources" those from `HABITABLE_PLANET` to `BINARY_SYSTEM` in R5. "The factors
+of a signal" are what `variation_for` gives for it, and "its height" is `height`
+with its type, phase, seed and factors.
+
+**T1. Fixed heights** (R2 to R4), tolerance 0.0001, **with the neutral factors**,
+once left out and once given as 1, 1 and 0. The values come from the prototype's
+own `_wave_y` and are the same as before Stage 6b.
 
 | Case | Phase | Seed | Position | Time |
 |---|---|---|---|---|
@@ -582,12 +780,12 @@ F -0.364582.
 
 | # | Covers | Do | Expect |
 |---|---|---|---|
-| T2 | R4 | For seeds 0, 1141 and 13041 and each of the four phases, at time 0.3, take each type's height at the 40 positions (i + 0.5) ÷ 40 | For every pair of the six types the largest difference is over 0.5 (the smallest found was 0.956) |
-| T3 | R4 | Every type and phase; seeds 0, 1, 7, 13041, 65535; positions 0 to 1 in steps of 0.01; times -300, -2, 0, 0.7, 300 | Every height is from -1 to 1 and is a finite number |
+| T2 | R4 | Neutral factors. For seeds 0, 1141 and 13041 and each of the four phases, at time 0.3, take each type's height at the 40 positions (i + 0.5) ÷ 40 | For every pair of the six types the largest difference is over 0.5 (the smallest found was 0.956) |
+| T3 | R4, R15 | Every type and phase; the neutral factors, and each of the 8 sets of the lowest or highest v of the type, a = 0.7 or 1, and w = 0 or 0.99; seeds 0, 1, 7, 13041, 65535; positions 0 to 1 in steps of 0.01; times -300, -2, 0, 0.7, 300 | Every height is from -1 to 1 and is a finite number |
 | T4 | R1, R3, R4 | Call every function twice with the same values, with other calls between | The same results, exactly |
-| T5 | R2, R4 | `SIMPLE`, `MATHEMATICAL` and `REPEATING_ECHO` in each phase; `NATURAL`, `COMPLEX` and `BROADCAST` in blue, red and neutral at case A | The first three do not differ between phases; the other three do. An unknown type and `&""` give 0.0; an unknown phase gives the same as `NEUTRAL` |
-| T6 | R5 | Signals made by hand | Distance 42, error 3, neutron star, red shift: 13041. The same with habitable planet and blue shift: 1141. Distance 1, error -8, habitable planet, blue shift: 0. Distance 100, error 8, binary system, neutral: 25499 |
-| T7 | R5 | One signal; change in turn its modulation, traits, threat level, `is_threat`, `is_civilization`, `is_powerful`; then its phase, source, distance and range error | The seed stays the same for the first six and changes for each of the last four. All 25,500 combinations of the four give different seeds, all from 0 to 25499 |
+| T5 | R2, R4 | Neutral factors. `SIMPLE`, `MATHEMATICAL` and `REPEATING_ECHO` in each phase; `NATURAL`, `COMPLEX` and `BROADCAST` in blue, red and neutral at case A | The first three do not differ between phases; the other three do. An unknown type and `&""` give 0.0; an unknown phase gives the same as `NEUTRAL` |
+| T6 | R5 | Signals made by hand | Distance 42, neutron star, red shift: 12741. The same with habitable planet and blue shift: 841. Distance 1, habitable planet, blue shift: 800. Distance 100, binary system, neutral: 24699. Each is the same with range error -8, 0, 3 and 8 |
+| T7 | R5 | One signal; change in turn its modulation, traits, threat level, `is_threat`, `is_civilization`, `is_powerful`, range error, confidence, `known_world`; then its phase, source and distance | The seed stays the same for the first nine and changes for each of the last three. All 1,500 combinations of the three give different seeds, all from 800 to 24699 |
 | T8 | R6, R7 | **The theme for every phase with every modulation.** `theme_for` a signal of each of the four phases with each of the six types; `theme` for a Hunter in each phase; `theme(&"", false)`; an unknown phase | Colours, wash, label and speed as in R7 and R6 (speeds within 0.000001). For each phase all six types give the same theme. The four phases, the Hunter and standby give six different trace colours and labels |
 | T9 | R8 | `theme_for` and `is_standby`: no signal; each of the three anomalies; an ordinary signal; a Hunter of each modulation | Standby for the first four; the phase's theme; the Hunter's theme with its phase's speed × 1.35 |
 | T10 | R11 | `marker_color` and `marker_fraction` for 1, 29, 30, 69, 70, 100, and 0 and 150 | Red, red, orange, orange, green, green; 0.01, 0.29, 0.3, 0.69, 0.7, 1.0. For 0 and 150: red and green; 0.0 and 1.0 |
@@ -598,17 +796,56 @@ F -0.364582.
 | T15 | R12 | A game with a set seed and a signal on the play screen; note `state.snapshot()` and `rng.state`; call every `ScopeTrace` function and run 100 frames of the scope | Both unchanged; no new log line |
 | T16 | R1, R5 | Read the code of `scope_trace.gd` and the scope view, without comments and strings | No random function, no `RandomNumberGenerator`, no `hash(`, no `get_instance_id` |
 | T17 | R8 | A turn on which an anomaly is drawn and a Hunter arrives (by result: try seeds until one does, as in `hunters.md` T10) | The Hunter alert, not standby. After the choice, the next turn shows the same Hunter with the same seed |
-| T18 | R5, R8 | A Hunter on the scope; take no action until the countdown is 1 | The seed, theme and trace at case A's position and time are the same on all 10 turns |
+| T18 | R5, R8 | A Hunter on the scope; take no action until the countdown is 1 | The seed, the three factors, the theme and the height at case A's position and time are the same on all 10 turns |
 | T19 | R8, R11 | For each of the six types, collect every text the scope shows, its tooltip and its accessible name | None contains a signal type's display name or id. For signals alike except in the type, the texts, colours and layout are all equal |
 | T20 | R8 | The layout scene by itself, with no game | Standby: no trace, no marker, no distance |
 | T21 | R9, R13 | `layout` with `trace_only` true at every height from 100 to 400 and at 720 and 1080, at widths 300, 640 and 1280, with distances 1, 50 and 100 | Only `trace_area`, `trace_middle` and `trace_reach`; the area is (0, 0, w, h); the same for the three distances. The trace at height ±1 with half the glow's width (2) stays between 0 and h. The five rows of the trace-only table in R9 are matched |
 | T22 | R8, R10, R13 | A trace-only scope with: a signal of each of the six types in each of the four phases; a Hunter of each type; no signal; each of the three anomalies. Each with the game not over and over | `texts()` is an empty list and `marker()` an empty dictionary every time; tooltip and accessible name are empty. `trace_points()` is empty for no signal and the anomalies, and for no other |
-| T23 | R4, R6, R13 | Two scopes of 640×160, one ordinary and one trace-only. Give both the same signal and the same frames for 1 second. For each of the six types in `NEUTRAL` and in `RED_SHIFT`, and for a Hunter | The scroll values are equal. Both have the same number of points at the same x. At each point (middle − y) ÷ reach is the same for both, and is `height` for that signal, x ÷ 640 and the scroll value, within 0.0001. Middle and reach are 76 and 46.8 on the ordinary one, 80 and 72 on the other |
-| T24 | R5, R8, R14 | `example_signal` for each of the six types in each of the four phases | Every field as in the table of R14. The seeds are 4249, 12749, 21249 and 29749 by phase, the same for all six types. `is_standby` is false and `theme_for` gives the phase's theme. In `NEUTRAL` the heights are those of the table below, within 0.0001. In each phase, at time 0.3 and the 40 positions of T2, the largest difference is over 0.5 for every pair of types (the smallest found was 0.900 in `NEUTRAL`) |
+| T23 | R4, R6, R13 | Two scopes of 640×160, one ordinary and one trace-only. Give both the same signal and the same frames for 1 second. For each of the six types in `NEUTRAL` and in `RED_SHIFT`, and for a Hunter | The scroll values are equal. Both have the same number of points at the same x. At each point (middle − y) ÷ reach is the same for both, and is the signal's height, with its own factors, at x ÷ 640 and the scroll value, within 0.0001. Middle and reach are 76 and 46.8 on the ordinary one, 80 and 72 on the other |
+| T24 | R5, R8, R14 | `example_signal` for each of the six types in each of the four phases | Every field as in the table of R14. The seeds are 4249, 12749, 21249 and 29749 by phase, the same for all six types. `is_standby` is false and `theme_for` gives the phase's theme. The factors are 1, 1 and 0, exactly. In `NEUTRAL` the heights with these factors are those of the table below, within 0.0001. In each phase, at time 0.3 and the 40 positions of T2, the largest difference is over 0.5 for every pair of types (the smallest found was 0.900 in `NEUTRAL`) |
 | T25 | R14 | Call `example_signal` twice with the same values; then change the first one's distance and add a trait to it; then call a third time | Two different objects with equal `to_dict()`. The second is not changed by the change to the first, and the third equals the second. (For this function, "the same results" in T4 means equal `to_dict()`) |
 | T26 | R6, R12, R13 | A trace-only scope with `example_signal(NATURAL, NEUTRAL)`. Run it 1 second; give it the example of `SIMPLE`; run it 1 second; then 1 second each: with the game over; on standby; hidden. Last, shown with a signal and visible, set `trace_only` to false and back to true | After the first second `t` is between 0.967 and 1 times 0.545455, give or take 0.0001. The second signal's shape is there at once and `t` goes on from where it was. `t` stands still in the three last cases. Setting `trace_only` leaves `t` and the signal as they were, and with true again the trace points are the same as before |
 | T27 | R12, R14 | A game with a set seed; note `state.snapshot()` and `rng.state`; make all six examples, show each on a trace-only scope and run 100 frames of it | Both unchanged; no new log line |
 | T28 | R9, R13 | A new `ScopeView`, with nothing set | `trace_only` is false. `layout` with two arguments equals `layout` with false as the third, and has the places of T11. With a signal in `NEUTRAL` at distance 42 the texts are `— NEUTRAL DOPPLER —`, `NEAR`, `FAR`, `~42 ly`, and there is a marker; on standby they are `— STANDBY —`, `NEAR`, `FAR`, `Awaiting signal…`, and there is none. The smallest size is 300×100, with `trace_only` false and true |
+| T29 | R15 | `variation_for` signals made by hand, each of the six types | The table for T29 below, within 0.000001. Over all distances 1 to 100 and the five sources: v is never outside the limits of its type and reaches both; a is from 0.7 to 1 and reaches both; w is from 0 to 0.99 and reaches both. An unknown type: 1, 1, 0 |
+| T30 | R4, R15 | The heights of the signals of the table for T30 below | As in the table, within 0.0001 |
+| T31 | R15 | **The families are distinct.** All distances 1 to 100, the five sources, the three phases of play and the six types, at one time each: 0, 0.3, 10, -7.3 or -40 for a distance whose remainder by 5 is 0, 1, 2, 3 or 4. Work out the four features of R15 from 401 heights | Every height is from -1 to 1. Every trace is told as its own type by the five steps of R15. The least and the largest of each feature: `SIMPLE` has 2 levels; `MATHEMATICAL` 8; the other four at least 200. `NATURAL` has at least 200 turns; the other five at most 40. The tail of `REPEATING_ECHO` is below 0.01, that of `COMPLEX` and `BROADCAST` above 0.05. `COMPLEX` has at most 12 crossings, `BROADCAST` at least 15. The largest height of every trace is at least 0.5 |
+| T32 | R15 | **Two signals of one family differ.** The three pairs of the table in R15, part 7, for the five types of play, in the three phases and at the six times given there | The difference is at least 0.2 each time. The factors of the two signals of a pair are not equal in any of v, a and w |
+| T33 | R5, R15 | **A returning world is recognised.** For each of the five types: a signal in red shift, gas giant, distance 73, range error -8, confidence `HIGH`; a record of it at the stage `DEVELOPING`, and one at `ADVANCED`; make its returning signal (`Signals.generate_returning`) with generators of seeds 0 to 19 | The three factors, the seed and the height at 40 positions at time 0.3 are exactly those of the first signal, every time. Among the 20 there are at least two different range errors and both confidences, or the test proves nothing |
+| T34 | R14, R15 | A signal made by hand with the fields of the example (`NEUTRAL`, neutron star, distance 50, range error 0), and the example, for each of the six types | Their `to_dict()` are equal. The example has 1, 1 and 0, the other a = 0.969697 and w = 0.99. `ScopeTrace.example_signal` returns an `ExampleSignal`; `SignalData.new()` is none |
+| T35 | R15 | One signal of each type; change in turn its traits, threat level, `is_threat`, `is_civilization`, `is_powerful`, `is_hunter`, range error, confidence, `known_world` and phase; then its distance and its source. Then its type, with the share of v worked out as (v − low) ÷ (high − low) | The three factors stay exactly the same for the first ten. Each of distance (42 to 43) and source (habitable planet to gas giant) changes all three. With another type a and w are the same, and the share of v is the same within 0.000001 |
+| T36 | R4, R15 | For each type, from the neutral factors at seed 1141, `NEUTRAL`, time 0.3 and 401 positions: v to the type's highest, then a to 0.7, then w to 0.5, one at a time | Each changes the trace: the largest difference is over 0.1. With a = 0.7 every height is 0.7 times the one before, within 0.000001 |
+
+T16 covers `variation_for` as it stands: the source of `scope_trace.gd` has no
+random function and no `hash(`.
+
+**For T29.** Distance and source, then the factors:
+
+| Distance, source | a | w | v: `NATURAL`, `SIMPLE`, `REPEATING_ECHO` | v: `COMPLEX` | v: `MATHEMATICAL` | v: `BROADCAST` |
+|---|---|---|---|---|---|---|
+| 42, `HABITABLE_PLANET` | 0.945455 | 0.11 | 0.835859 | 0.774040 | 1.068687 | 1.109495 |
+| 7, `GAS_GIANT` | 0.960606 | 0.86 | 0.962121 | 0.809394 | 1.169697 | 1.167576 |
+| 42, `NEUTRON_STAR` | 0.884848 | 0.31 | 1.037879 | 0.830606 | 1.230303 | 1.202424 |
+| 100, `BINARY_SYSTEM` | 0.757576 | 0.69 | 0.967172 | 0.810808 | 1.173737 | 1.169899 |
+| 50, `NEUTRON_STAR` | 0.969697 | 0.99 | 1.017677 | 0.824949 | 1.214141 | 1.193131 |
+
+**For T30.** Computed in Godot 4.8 with the formulas of R4, R5 and R15:
+
+| Case | Phase | Source | Distance | Seed | Position | Time |
+|---|---|---|---|---|---|---|
+| G | `NEUTRAL` | `HABITABLE_PLANET` | 42 | 17841 | 0.2 | 0.0 |
+| H | `BLUE_SHIFT` | `GAS_GIANT` | 7 | 2506 | 0.2 | 2.0 |
+| I | `RED_SHIFT` | `NEUTRON_STAR` | 42 | 12741 | 0.8 | -40.0 |
+| J | `NEUTRAL` | `BINARY_SYSTEM` | 100 | 24699 | 0.47 | 10.0 |
+
+| Signal type | G | H | I | J |
+|---|---|---|---|---|
+| `NATURAL` | 0.007336 | 0.257230 | 0.051490 | -0.145551 |
+| `SIMPLE` | 0.803636 | 0.816515 | -0.752121 | 0.643939 |
+| `COMPLEX` | -0.822274 | -0.092656 | -0.132626 | 0.530570 |
+| `MATHEMATICAL` | 0.709091 | -0.624394 | 0.176970 | -0.492424 |
+| `BROADCAST` | 0.102925 | 0.068590 | -0.732482 | -0.631579 |
+| `REPEATING_ECHO` | 0.889317 | -0.856364 | -0.000061 | -0.495455 |
 
 Heights for T24, with `NEUTRAL` and seed 21249. The values come from the
 prototype's formula, as those of T1 do.
@@ -621,6 +858,28 @@ prototype's formula, as those of T1 do.
 | `MATHEMATICAL` | -0.3 | 0.9 | 0.4 | 0.75 |
 | `BROADCAST` | -0.668869 | -0.055125 | -0.581616 | 0.348938 |
 | `REPEATING_ECHO` | -0.861888 | 0.002172 | -0.519851 | 0.639602 |
+
+### Existing tests that change with Stage 6b
+
+Found by building R4, R5, R14 and R15 in a temporary copy of the game and running
+all its tests: these seven fail, and no other.
+
+| Test | What changes |
+|---|---|
+| `test_scope_trace.gd`: `test_t6_fixed_seeds` | the seeds of T6: 12741, 841, 800, 24699, and 841 for the two unknown ids |
+| `test_scope_trace.gd`: `test_t7_what_the_seed_depends_on` | the range error no longer changes the seed; it moves to the fields that do not |
+| `test_scope_trace.gd`: `test_t7_every_ordinary_seed_differs` | 1,500 combinations of phase, source and distance, from 800 to 24699 |
+| `test_scope_view.gd`: `test_r10_trace_points` | the seed is 9341 (41 + 800 + 8500), and the heights need the signal's factors |
+| `test_scope_view.gd`: `test_t13_same_signal_again_then_another` | the expected height needs the signal's factors |
+| `test_scope_view.gd`: `test_t23_same_trace_with_and_without_text` | the same, in the helper `_trace_problem` |
+| `test_analyzer_on_screen.gd`: `test_t56_movement_and_redraws_leave_each_other_alone` | the expected height needs the signal's factors |
+
+These pass as they are and are extended for the new parts of T1, T3, T4 (with
+`variation_for` in `_all_results`), T18 and T24: `test_t1_fixed_heights`,
+`test_t3_heights_stay_in_range`, `test_t4_same_values_give_same_results`,
+`test_t18_hunter_stays_the_same` and `test_t24_example_signal_heights`. The values
+of T1 and T24 stay. The tests of the title screen, of the field manual and of the
+analyzer do not change for this.
 
 ### Stage 2 acceptance
 
@@ -644,9 +903,24 @@ Only the scope's part of each line. The rest is in `title_screen.md` and
 | Opening or closing the manual during a run changes nothing in the run | T25, T27 |
 | `scenes/play.tscn` still works (its scope is as before) | T28, and T11 to T20 unchanged |
 
+### Stage 6b acceptance
+
+Only the scope's part. Clicking the scope and its fixed size are in
+`main_screen.md`.
+
+| Part of the line "Two signals of one family no longer look the same" in `hub/roadmap.md`, Stage 6b | Tests |
+|---|---|
+| Each signal's trace has its own frequency, amplitude and phase | T29, T30, T32, T36 |
+| Within limits, so that the six families stay distinct | T3, T31 |
+| They come from the signal's own data, not from the game's random draws | T7, T15, T16, T35 |
+| A signal looks the same every time it is shown | T4, T13, T18, T33 |
+| The game plays the same | T15 |
+| The reader test of the analyzer still passes at its present thresholds | T38 of `analyzer.md`, unchanged; the two share no code |
+| The title screen's cycling scopes are unchanged | T24, T34, and the tests of `title_screen.md` and `field_manual.md`, unchanged |
+
 ### For a person to look at
 
-1. At 1280×720, over a dozen signals: can the five shapes seen in play be told apart at a glance? Look hardest at `COMPLEX` against `BROADCAST`, which are both waves that swell and fade.
+1. At 1280×720, over a dozen signals: can the five shapes seen in play be told apart at a glance, with their variation? Look hardest at `COMPLEX` against `BROADCAST`, which are both waves that swell and fade.
 2. Are the shapes still clear at the height the scope has at 1280×720, and at the largest window?
 3. Can the label and the rail's texts be read, and do the arrows show as arrows?
 4. Can red shift (orange-red) be told from the Hunter alert (red) without reading the label?
@@ -654,12 +928,15 @@ Only the scope's part of each line. The rest is in `title_screen.md` and
 6. Does the noise of a natural signal look alive, not flat and not distracting?
 7. Does the trace freeze at the end of the game and move again after New Game?
 8. On a trace-only scope, on the title screen and at the size it has in the field manual: is each of the six shapes clear, does the trace use the whole height without touching the border, and is there really no text?
+9. Over a dozen signals: do two of one shape now look like two different signals? Is one with a low amplitude still easy to read, and does it look like a weaker signal and not like a fault?
+10. When a known world returns, does its trace look familiar?
+11. In the field manual, does each shape still teach what the varied ones in play look like, above all `COMPLEX` with 5.5 waves and `BROADCAST` with 9?
 
 ## Differences from the prototype
 
 1. **The trace is in the theme's colour.** The prototype colours it by modulation (`_wave_color`), which gives the answer away. A Hunter's trace is (255, 70, 70), not (255, 90, 90). (`hub/decisions.md`, "The scope and the frequency analyzer".)
 2. **Anomalies show standby.** The prototype shows a trace for them. (Same decision.)
-3. **The seed is plain arithmetic** on the signal's values, not Python's `hash`. (`hub/decisions.md`, "Corrections to the prototype".) It also includes the distance and the range error, so that signals with the same signature differ, and leaves out the modulation.
+3. **The seed is plain arithmetic** on the signal's values, not Python's `hash`. (`hub/decisions.md`, "Corrections to the prototype".) It also includes the distance, so that signals with the same signature differ, and leaves out the modulation.
 4. **Speeds are per second,** and `t` follows the frame's real length.
 5. **Standby has no marker and no distance.** The prototype leaves the last signal's there.
 6. **The scope stops when the game is over.** The prototype's goes on.
@@ -671,6 +948,7 @@ Only the scope's part of each line. The rest is in `title_screen.md` and
 12. **No modulation, or one it does not know, gives a flat line.** For an unknown one the prototype draws a plain sine.
 13. **Font sizes are in Godot's pixels,** chosen to match the prototype's 9, 8 and 11 points or fit the space.
 14. **The scope can be shown without text,** and there are example signals for it. The prototype has a scope only in a run. (`hub/decisions.md`, "The title screen, the field manual and music".)
+15. **Signals of one family differ in frequency, amplitude and phase** (R15). In the prototype they differ only by the seed, and all `SIMPLE` traces are the same. With the neutral factors the formulas are the prototype's. (`hub/decisions.md`, "After the Stage 6 playtest".)
 
 ## Open questions
 
@@ -681,6 +959,9 @@ Each has a default, which is what this spec says and what gets built.
 3. **Should a Hunter's scope also name its Doppler phase?** Default: no, as in the prototype. The direction of the trace and the readout's radial line still tell it.
 4. **Is the red of the Hunter alert too close to red shift's?** Default: keep both colours, as decided; the label and the readout's banner also set them apart. The owner judges by playing.
 5. **Should the double-width step (edge case 2) be removed,** by using `floor`? Default: no; keep the prototype's formula.
-6. **Should `COMPLEX` and `BROADCAST` be made less alike?** Default: no; the shapes are the prototype's, by decision. The owner judges by playing.
+6. **Should `COMPLEX` and `BROADCAST` be made less alike?** Default: their formulas stay, by decision. In play the limits of R15 now keep their numbers of waves apart, at most 6.0 against at least 7.5. The owner judges by playing.
 7. **Should there be a setting to stop the movement,** for players it disturbs? Default: no; there is no settings screen yet.
 8. **Should the example signals have other fixed values?** Default: distance 50, range error 0, neutron star (R14). They only choose where in its pattern each trace begins; the six shapes are typical with them.
+9. **Is the variation strong enough, or too strong?** Default: the limits of R15. `NATURAL`, `SIMPLE` and the amplitude have room for more. `COMPLEX` can only go lower and `BROADCAST` only higher, or the two meet.
+10. **Should the frequency or the amplitude mean something,** such as a weaker trace for a distant signal? Default: no; neighbouring distances are made to look different, and the rail shows the distance.
+11. **Should the example signals stay at 5.5 and 9 waves,** although no `COMPLEX` or `BROADCAST` in neutral shift has exactly these in play (4.1 to 4.9 and 9.6 to 11.7)? Default: yes, as the roadmap says that the title screen does not change.
