@@ -1,6 +1,6 @@
 extends RefCounted
 ## Tests of scenes/field_manual.tscn and scripts/ui/field_manual.gd: what the manual shows,
-## its numbers, opening and closing, its code and its look. T1 to T11 and T18 to T24 of
+## its numbers, opening and closing, its code and its look. T1 to T11 and T18 to T25 of
 ## hub/specs/field_manual.md, whose numbers these are. T12 to T16 are in
 ## test_field_manual_window.gd and T17 is in test_field_manual_in_play.gd.
 ## Names and texts are written out here on purpose.
@@ -24,7 +24,7 @@ const TEXTS := [
 	["ManualTitle", "Field Manual"],
 	["Close", "Close"],
 	["ShapesHeading", "The shapes"],
-	["ShapesIntro", "The shape of the trace shows the modulation. A shape alone never proves a civilization: the origin must be a habitable planet as well."],
+	["ShapesIntro", "The shape of the trace shows the modulation. A shape alone never proves a civilization: the origin must be a habitable planet as well. Signals with the same modulation differ in how fast and how high the trace swings; the kind of shape is what counts."],
 	["Shape_NATURAL/ShapeName", "Natural noise"],
 	["Shape_NATURAL/ShapeLine", "Jagged noise over a slow swell. Suggests a natural source, not a civilization."],
 	["Shape_SIMPLE/ShapeName", "Simple pulse"],
@@ -48,7 +48,7 @@ const TEXTS := [
 	["Phase_ANOMALOUS/PhaseSample/PhaseLabel", "▲ ANOMALOUS DOPPLER ▲"],
 	["Phase_ANOMALOUS/PhaseMeaning", "Violet. A shift that fits none of the others. No ordinary signal has it. It belongs to anomalies, and for an anomaly the scope goes to standby, so do not expect to see this color."],
 	["AnalyzerHeading", "The frequency analyzer"],
-	["AnalyzerUse", "Open Frequency Analyzer shows the signal as bars, from low to high frequency. Compare the bars with the shape on the scope and pick the answer that fits. This costs no resources and does not end the turn."],
+	["AnalyzerUse", "Open Frequency Analyzer, or a click on the scope, shows the signal as bars, from low to high frequency. Compare the bars with the shape on the scope and pick the answer that fits. This costs no resources and does not end the turn."],
 	["AnalyzerAttempts", "Attempts on each signal: 2. Each attempt shows the bars with fresh noise. When the attempts are used up, the analyzer stays closed for that signal."],
 	["AnalyzerWrong", "A wrong answer uses up an attempt and raises detection by 10. If that takes detection to 100, the run is over."],
 	["AnalyzerRight", "A right answer adds the verified modulation to the readout, and whether a technosignature is present. It also takes a turn off the research project in progress, if there is a project."],
@@ -66,9 +66,9 @@ const TEXTS := [
 	["WorldsHeading", "Known worlds"],
 	["WorldsListed", "A civilization you leave alone goes on the list of known worlds. That happens when you take no action, when you wait it out after a failed strike, and when an emergency collapse misses. Natural sources, Hunters and anomalies never go on the list."],
 	["WorldsThreats", "Only a threat develops and returns to the scope. A harmless world stays quiet for the rest of the run. While a world is quiet, the list does not say which kind it is."],
-	["WorldsChances", "A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 10%, until it is advanced. On a turn that would bring an ordinary signal, the chance that a threat from the list returns instead is 50%."],
-	["WorldsStages", "An emerging world costs no more to strike than a new signal. From developing on, every strike costs 25% more. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 1 to detection every turn, whether it is on the scope or not."],
-	["WorldsReturn", "A return is another chance to deal with a threat, at a price that rises as the world develops. A world that comes back is always a threat. If you take no action again, no new threat is added, but the world stays on the list. A world you destroy never returns."],
+	["WorldsChances", "A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 10%, until it is advanced. It comes back to show each new stage, and then stays away until the next. Only an advanced world keeps coming back. On a turn that would bring an ordinary signal, the chance that a threat with a new stage to show returns instead is 50%. If there is none, the chance that an advanced world returns is 20%."],
+	["WorldsStages", "A world that comes back is developing or advanced, and every strike on it costs 25% more than usual. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 1 to detection every turn, whether it is on the scope or not."],
+	["WorldsReturn", "A return is another chance to deal with a threat, at a higher price. A world that comes back is always a threat. If you take no action again, no new threat is added, but the world stays on the list. A world you destroy never returns."],
 ]
 
 const NUMBER_OR_DIGIT := "(?i)\\d|\\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten" \
@@ -261,6 +261,8 @@ func test_t5_numbers_and_templates() -> String:
 		"QUANTUM_SPY_BASE_COST": Balance.QUANTUM_SPY_BASE_COST,
 		"KNOWN_WORLD_GROWTH_CHANCE": roundi(100 * Balance.KNOWN_WORLD_GROWTH_CHANCE),
 		"KNOWN_WORLD_RETURN_CHANCE": roundi(100 * Balance.KNOWN_WORLD_RETURN_CHANCE),
+		"KNOWN_WORLD_ADVANCED_RETURN_CHANCE":
+				roundi(100 * Balance.KNOWN_WORLD_ADVANCED_RETURN_CHANCE),
 		"KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER":
 				roundi(100 * (Balance.KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER - 1)),
 		"KNOWN_WORLD_SHOUT_DETECTION": Balance.KNOWN_WORLD_SHOUT_DETECTION,
@@ -290,15 +292,15 @@ func test_t6_other_numbers() -> String:
 	var values := {
 		"DECIPHER_ATTEMPTS_PER_SIGNAL": 7, "DECIPHER_FAIL_DETECTION": 33, "MAX_DETECTION_LEVEL": 444,
 		"QUANTUM_SPY_BASE_COST": 68, "KNOWN_WORLD_GROWTH_CHANCE": 3,
-		"KNOWN_WORLD_RETURN_CHANCE": 44, "KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER": 66,
-		"KNOWN_WORLD_SHOUT_DETECTION": 5,
+		"KNOWN_WORLD_RETURN_CHANCE": 44, "KNOWN_WORLD_ADVANCED_RETURN_CHANCE": 12,
+		"KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER": 66, "KNOWN_WORLD_SHOUT_DETECTION": 5,
 	}
 	var expected := {
 		"AnalyzerAttempts": "Attempts on each signal: 7. Each attempt shows the bars with fresh noise. When the attempts are used up, the analyzer stays closed for that signal.",
 		"AnalyzerWrong": "A wrong answer uses up an attempt and raises detection by 33. If that takes detection to 444, the run is over.",
 		"SourcesNote": "The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is 68 resources, and it rises with distance.",
-		"WorldsChances": "A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 3%, until it is advanced. On a turn that would bring an ordinary signal, the chance that a threat from the list returns instead is 44%.",
-		"WorldsStages": "An emerging world costs no more to strike than a new signal. From developing on, every strike costs 66% more. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 5 to detection every turn, whether it is on the scope or not.",
+		"WorldsChances": "A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 3%, until it is advanced. It comes back to show each new stage, and then stays away until the next. Only an advanced world keeps coming back. On a turn that would bring an ordinary signal, the chance that a threat with a new stage to show returns instead is 44%. If there is none, the chance that an advanced world returns is 12%.",
+		"WorldsStages": "A world that comes back is developing or advanced, and every strike on it costs 66% more than usual. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 5 to detection every turn, whether it is on the scope or not.",
 	}
 	for key in expected:
 		var text := FieldManual.fill(FieldManual.templates()[key], values)
@@ -326,15 +328,16 @@ func test_t7_numbers_are_not_typed_again() -> String:
 			return "'%s' is typed in '%s'" % [found.get_string(), text]
 	for constant in ["DECIPHER_ATTEMPTS_PER_SIGNAL", "DECIPHER_FAIL_DETECTION", "MAX_DETECTION_LEVEL",
 			"QUANTUM_SPY_BASE_COST", "KNOWN_WORLD_GROWTH_CHANCE", "KNOWN_WORLD_RETURN_CHANCE",
-			"KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER", "KNOWN_WORLD_SHOUT_DETECTION"]:
+			"KNOWN_WORLD_ADVANCED_RETURN_CHANCE", "KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER",
+			"KNOWN_WORLD_SHOUT_DETECTION"]:
 		if RegEx.create_from_string("\\bBalance\\.%s\\b" % constant).search(_code()) == null:
 			return "Balance.%s is not read" % constant
 	return ""
 
 
 func test_t23_percent_rounds() -> String:
-	for case in [[0.0, 0], [0.07, 7], [0.10, 10], [0.125, 13], [0.20, 20], [0.29, 29], [1.0, 100],
-			[1.15 - 1.0, 15], [1.25 - 1.0, 25]]:
+	for case in [[0.0, 0], [0.07, 7], [0.10, 10], [0.125, 13], [0.20, 20], [0.29, 29], [0.50, 50],
+			[1.0, 100], [1.15 - 1.0, 15], [1.25 - 1.0, 25]]:
 		var shown := FieldManual.percent(case[0])
 		if shown != case[1]:
 			return "%s is shown as %d, not %d" % [case[0], shown, case[1]]
@@ -361,6 +364,14 @@ func test_t24_the_stages_are_called_as_in_the_rules() -> String:
 func _place_of_word(word: String, key: String) -> int:
 	var found := RegEx.create_from_string("\\b%s\\b" % word).search(FieldManual.templates()[key])
 	return -1 if found == null else found.get_start()
+
+
+func test_t25_no_text_speaks_of_loyalty() -> String:
+	return await _on_open(func(f: Fixture) -> String:
+		for node in f.text_nodes():
+			if node.text.containsn("loyal"):
+				return "%s says '%s'" % [node.name, node.text]
+		return "")
 
 
 # --- Opening and closing ---
@@ -480,6 +491,8 @@ func test_t19_names_the_button_that_opens_the_analyzer() -> String:
 	var text: String = FieldManual.templates()["AnalyzerUse"]
 	if label == "" or not text.begins_with(label):
 		return "'%s' does not begin with '%s'" % [text, label]
+	if text.find("a click on the scope", label.length()) == -1:
+		return "'%s' does not name the click on the scope after the button" % text
 	return ""
 
 
