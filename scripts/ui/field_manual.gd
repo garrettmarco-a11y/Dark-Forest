@@ -1,10 +1,10 @@
 class_name FieldManual
 extends Control
-## The field manual: a page that teaches the shapes and colors of the scope, the analyzer
-## and what each source of intelligence reveals (hub/specs/field_manual.md). It starts
-## hidden, with an empty page that the first open() fills. It knows nothing of a run, so
-## it cannot affect one. The screen that holds it hides its own content before open() and
-## shows it again on `closed`.
+## The field manual: a page that teaches the shapes and colors of the scope, the analyzer,
+## what each source of intelligence reveals and what becomes of a civilization left alone
+## (hub/specs/field_manual.md). It starts hidden, with an empty page that the first open()
+## fills. It knows nothing of a run, so it cannot affect one. The screen that holds it
+## hides its own content before open() and shows it again on `closed`.
 
 ## Sent once for each closing, when the manual is already hidden.
 signal closed
@@ -31,7 +31,7 @@ const PHASES: Array[StringName] = [
 	Ids.BLUE_SHIFT, Ids.RED_SHIFT, Ids.NEUTRAL, Ids.ANOMALOUS,
 ]
 
-# --- Texts (R4 to R7) ---
+# --- Texts (R4 to R7a) ---
 
 ## Numbers stand as {NAME}, see numbers(). No text may contain a digit or a number word.
 const TEMPLATES: Dictionary[String, String] = {
@@ -63,6 +63,12 @@ const TEMPLATES: Dictionary[String, String] = {
 	"SourceProbe": "The threat profile: whether there are hostile indicators.",
 	"SourceSpy": "The threat profile and the traits. It also suppresses the target until the next signal: a strike that succeeds adds no detection. It cannot suppress a hive mind.",
 	"SourcesNote": "The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is {QUANTUM_SPY_BASE_COST} resources, and it rises with distance.",
+	"WorldsHeading": "Known worlds",
+	"WorldsListed": "A civilization you leave alone goes on the list of known worlds. That happens when you take no action, when you wait it out after a failed strike, and when an emergency collapse misses. Natural sources, Hunters and anomalies never go on the list.",
+	"WorldsThreats": "Only a threat develops and returns to the scope. A harmless world stays quiet for the rest of the run. While a world is quiet, the list does not say which kind it is.",
+	"WorldsChances": "A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of {KNOWN_WORLD_GROWTH_CHANCE}%, until it is advanced. On a turn that would bring an ordinary signal, the chance that a threat from the list returns instead is {KNOWN_WORLD_RETURN_CHANCE}%.",
+	"WorldsStages": "An emerging world costs no more to strike than a new signal. From developing on, every strike costs {KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER}% more. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds {KNOWN_WORLD_SHOUT_DETECTION} to detection every turn, whether it is on the scope or not.",
+	"WorldsReturn": "A return is another chance to deal with a threat, at a price that rises as the world develops. A world that comes back is always a threat. If you take no action again, no new threat is added, but the world stays on the list. A world you destroy never returns.",
 }
 
 @onready var _close_button: Button = %Close
@@ -103,14 +109,26 @@ static func templates() -> Dictionary:
 	return TEMPLATES.duplicate()
 
 
-## The value for each placeholder.
+## The value for each placeholder, as it is shown: always an int.
 static func numbers() -> Dictionary:
 	return {
 		"DECIPHER_ATTEMPTS_PER_SIGNAL": Balance.DECIPHER_ATTEMPTS_PER_SIGNAL,
 		"DECIPHER_FAIL_DETECTION": Balance.DECIPHER_FAIL_DETECTION,
 		"MAX_DETECTION_LEVEL": Balance.MAX_DETECTION_LEVEL,
 		"QUANTUM_SPY_BASE_COST": Balance.QUANTUM_SPY_BASE_COST,
+		"KNOWN_WORLD_GROWTH_CHANCE": percent(Balance.KNOWN_WORLD_GROWTH_CHANCE),
+		"KNOWN_WORLD_RETURN_CHANCE": percent(Balance.KNOWN_WORLD_RETURN_CHANCE),
+		# What it adds to the cost.
+		"KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER":
+				percent(Balance.KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER - 1.0),
+		"KNOWN_WORLD_SHOUT_DETECTION": Balance.KNOWN_WORLD_SHOUT_DETECTION,
 	}
+
+
+## A share as a whole percentage. Rounded, not cut off: as floats some shares come out
+## just below the whole number.
+static func percent(share: float) -> int:
+	return roundi(share * 100.0)
 
 
 static func fill(template: String, values: Dictionary) -> String:
@@ -175,6 +193,10 @@ func _fill_page() -> void:
 	_add_source("SourceProbe", Ids.WEAPON_LABELS[Ids.STEALTH_PROBE], texts)
 	_add_source("SourceSpy", Ids.WEAPON_LABELS[Ids.QUANTUM_SPY], texts)
 	_add_paragraph("SourcesNote", texts)
+
+	_add_heading("WorldsHeading", texts)
+	for key in ["WorldsListed", "WorldsThreats", "WorldsChances", "WorldsStages", "WorldsReturn"]:
+		_add_paragraph(key, texts)
 
 
 func _add_heading(key: String, texts: Dictionary) -> void:

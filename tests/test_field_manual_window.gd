@@ -14,7 +14,8 @@ const NAMES := ["Background", "ManualLayout", "ManualTitleRow", "ManualTitle", "
 	"Scroll", "Page", "ShapesHeading", "ShapesIntro", "Shapes", "PhasesHeading", "PhasesIntro",
 	"AnalyzerHeading", "AnalyzerUse", "AnalyzerAttempts", "AnalyzerWrong", "AnalyzerRight",
 	"AnalyzerNoise", "AnalyzerClosed", "SourcesHeading", "SourcesIntro", "SourceAnalyzer",
-	"SourceProbe", "SourceSpy", "SourcesNote"]
+	"SourceProbe", "SourceSpy", "SourcesNote", "WorldsHeading", "WorldsListed", "WorldsThreats",
+	"WorldsChances", "WorldsStages", "WorldsReturn"]
 const IN_A_SHAPE := ["ShapeScope", "ShapeName", "ShapeLine"]
 const IN_A_PHASE := ["PhaseSample", "PhaseSample/PhaseLabel", "PhaseMeaning"]
 const IN_A_SOURCE := ["SourceName", "SourceReveals"]
@@ -262,8 +263,8 @@ func test_t16_what_is_in_view() -> String:
 		problem = "Close is not inside the window"
 	f.scroll().scroll_vertical = _end(f)
 	await ManualTests.frames()
-	if problem == "" and not _whole_inside(f.scroll(), f.find("SourcesNote")):
-		problem = "SourcesNote is not in view at the end"
+	if problem == "" and not _whole_inside(f.scroll(), f.find("WorldsReturn")):
+		problem = "WorldsReturn is not in view at the end"
 	if problem == "" and f.close_button().get_global_rect() != place:
 		problem = "Close moved"
 	f.free_all()
