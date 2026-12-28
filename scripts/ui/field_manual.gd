@@ -36,7 +36,7 @@ const PHASES: Array[StringName] = [
 ## Numbers stand as {NAME}, see numbers(). No text may contain a digit or a number word.
 const TEMPLATES: Dictionary[String, String] = {
 	"ShapesHeading": "The shapes",
-	"ShapesIntro": "The shape of the trace shows the modulation. A shape alone never proves a civilization: the origin must be a habitable planet as well.",
+	"ShapesIntro": "The shape of the trace shows the modulation. A shape alone never proves a civilization: the origin must be a habitable planet as well. Signals with the same modulation differ in how fast and how high the trace swings; the kind of shape is what counts.",
 	"Shape_NATURAL": "Jagged noise over a slow swell. Suggests a natural source, not a civilization.",
 	"Shape_SIMPLE": "Even square pulses. Suggests a natural source, however regular it looks.",
 	"Shape_COMPLEX": "A wave that swells and fades. Suggests a civilization, if the origin is a habitable planet.",
@@ -50,7 +50,7 @@ const TEMPLATES: Dictionary[String, String] = {
 	"Phase_NEUTRAL": "Gray. No significant shift either way.",
 	"Phase_ANOMALOUS": "Violet. A shift that fits none of the others. No ordinary signal has it. It belongs to anomalies, and for an anomaly the scope goes to standby, so do not expect to see this color.",
 	"AnalyzerHeading": "The frequency analyzer",
-	"AnalyzerUse": "Open Frequency Analyzer shows the signal as bars, from low to high frequency. Compare the bars with the shape on the scope and pick the answer that fits. This costs no resources and does not end the turn.",
+	"AnalyzerUse": "Open Frequency Analyzer, or a click on the scope, shows the signal as bars, from low to high frequency. Compare the bars with the shape on the scope and pick the answer that fits. This costs no resources and does not end the turn.",
 	"AnalyzerAttempts": "Attempts on each signal: {DECIPHER_ATTEMPTS_PER_SIGNAL}. Each attempt shows the bars with fresh noise. When the attempts are used up, the analyzer stays closed for that signal.",
 	"AnalyzerWrong": "A wrong answer uses up an attempt and raises detection by {DECIPHER_FAIL_DETECTION}. If that takes detection to {MAX_DETECTION_LEVEL}, the run is over.",
 	"AnalyzerRight": "A right answer adds the verified modulation to the readout, and whether a technosignature is present. It also takes a turn off the research project in progress, if there is a project.",
@@ -66,9 +66,9 @@ const TEMPLATES: Dictionary[String, String] = {
 	"WorldsHeading": "Known worlds",
 	"WorldsListed": "A civilization you leave alone goes on the list of known worlds. That happens when you take no action, when you wait it out after a failed strike, and when an emergency collapse misses. Natural sources, Hunters and anomalies never go on the list.",
 	"WorldsThreats": "Only a threat develops and returns to the scope. A harmless world stays quiet for the rest of the run. While a world is quiet, the list does not say which kind it is.",
-	"WorldsChances": "A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of {KNOWN_WORLD_GROWTH_CHANCE}%, until it is advanced. On a turn that would bring an ordinary signal, the chance that a threat from the list returns instead is {KNOWN_WORLD_RETURN_CHANCE}%.",
-	"WorldsStages": "An emerging world costs no more to strike than a new signal. From developing on, every strike costs {KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER}% more. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds {KNOWN_WORLD_SHOUT_DETECTION} to detection every turn, whether it is on the scope or not.",
-	"WorldsReturn": "A return is another chance to deal with a threat, at a price that rises as the world develops. A world that comes back is always a threat. If you take no action again, no new threat is added, but the world stays on the list. A world you destroy never returns.",
+	"WorldsChances": "A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of {KNOWN_WORLD_GROWTH_CHANCE}%, until it is advanced. It comes back to show each new stage, and then stays away until the next. Only an advanced world keeps coming back. On a turn that would bring an ordinary signal, the chance that a threat with a new stage to show returns instead is {KNOWN_WORLD_RETURN_CHANCE}%. If there is none, the chance that an advanced world returns is {KNOWN_WORLD_ADVANCED_RETURN_CHANCE}%.",
+	"WorldsStages": "A world that comes back is developing or advanced, and every strike on it costs {KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER}% more than usual. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds {KNOWN_WORLD_SHOUT_DETECTION} to detection every turn, whether it is on the scope or not.",
+	"WorldsReturn": "A return is another chance to deal with a threat, at a higher price. A world that comes back is always a threat. If you take no action again, no new threat is added, but the world stays on the list. A world you destroy never returns.",
 }
 
 @onready var _close_button: Button = %Close
@@ -118,6 +118,8 @@ static func numbers() -> Dictionary:
 		"QUANTUM_SPY_BASE_COST": Balance.QUANTUM_SPY_BASE_COST,
 		"KNOWN_WORLD_GROWTH_CHANCE": percent(Balance.KNOWN_WORLD_GROWTH_CHANCE),
 		"KNOWN_WORLD_RETURN_CHANCE": percent(Balance.KNOWN_WORLD_RETURN_CHANCE),
+		"KNOWN_WORLD_ADVANCED_RETURN_CHANCE":
+				percent(Balance.KNOWN_WORLD_ADVANCED_RETURN_CHANCE),
 		# What it adds to the cost.
 		"KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER":
 				percent(Balance.KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER - 1.0),
