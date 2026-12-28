@@ -129,22 +129,23 @@ TurnReport                 Control, fills the window, hidden at the start
 ```
 
 - `TurnReport` is a plain `Control` with no least size, so it takes no space from any region and `Centre` keeps its size. It is not the panel itself, because `MainScreen` is a container and would stretch it over the window.
-- **The panel is 360 wide**, as high as its text, and **centred on `Scope`**, on whole pixels. It is placed when it is shown and again in each step of R6, so it follows a change of the window's size.
+- **The panel is 351 wide**, as high as its text, and **centred on `Scope`**, with both coordinates of its upper left corner rounded down to a whole pixel. It is placed when it is shown and again in each step of R6, so it follows a change of the window's size.
 - **Why there:** the eye is near the actions, and the readout, the log, the meters and every button stay free. The trace is covered for the time of the report.
-- No text wraps. The widest line, `Dimensional Collapse hit: the Hunter is destroyed.`, is 339 of the 348 there are.
+- No text wraps. The widest line, `Dimensional Collapse hit: the Hunter is destroyed.`, is 339 wide, and with 6 at each side this gives the 351. A longer text would need a new measurement: at 1280×720 the panel ends 2 pixels before the readout, so it can be at most 5 wider.
 
-Measured in Godot 4.8, headless, on the layout before Stage 6b, with the longest text,
-two lines and all four changes:
+Measured in Godot 4.8, headless, with the longest text, two lines and all four changes,
+and with `Scope` as `main_screen.md`, "Sizes", has it for Stage 6b. There the scope has
+the same rectangle in every mode, with Special Projects shown or hidden, and so has the
+panel:
 
-| Window | Special Projects | `Scope`, position and size | The panel | Top of `ActionButtons` |
+| Window | `Scope`, position and size | The panel | `Readout` begins at | Top of `ActionButtons` |
 |---|---|---|---|---|
-| 1280×720 | shown | 14, 102; 375×155 | 22, 107; 360×**146** | 297 |
-| 1280×720 | hidden | 14, 102; 375×249 | 22, 154; 360×146 | 391 |
-| 1920×1080 | shown | 14, 102; 578×515 | 123, 287; 360×146 | 657 |
-| 1920×1080 | hidden | 14, 102; 578×609 | 123, 334; 360×146 | 751 |
+| 1280×720 | 14, 102; 339×249 | 8, 153; 351×**146** | 361 | 391 |
+| 1920×1080 | 14, 102; 578×609 | 127, 333; 351×146 | 600 | 751 |
 
-With one line and two changes it is 77 high. `main_screen.md` has the present size of the
-scope; the rule above holds for whatever that is.
+With one line and two changes it is 77 high. At 1280×720 the panel is wider than the
+scope by 6 pixels at each side. They lie over the margin of the signal panel and the gap
+before the readout, where there is nothing to read or to press.
 
 ### R6. Time
 
@@ -164,7 +165,7 @@ scope; the rule above holds for whatever that is.
 ## Edge cases
 
 1. **The emergency teleport while a choice is pending.** It ends the turn, so its report has two lines: `Relativistic Strike missed.` and the teleport's. The choice stays pending, and the report after it names the missed weapon again. The costs of the miss are in the first report only.
-2. **A click on the panel is a click on the scope.** Once the scope opens the analyzer (`main_screen.md`), such a click closes the report and opens the analyzer, if its button is enabled then.
+2. **A click on the panel is a click on the scope,** except on the 6 pixels at each side that lie beside it at 1280×720 (R5), where it only closes the report. Once the scope opens the analyzer (`main_screen.md`), such a click closes the report and opens the analyzer, if its button is enabled then.
 3. **The Hunter was left alone and a decoy sent it away** on the new turn: the text is still `NO_ACTION_HUNTER`. The log has the decoy.
 4. **Decode Ghost Signal is finished** on the turn a threat was destroyed: latent threats fell by 1 and rose by 1, so there is no line for them.
 5. **A purchase while the report is shown** closes it. Its cost is in the next report.
@@ -201,7 +202,7 @@ A strike draws `randf()` for detection (0.3 or more: no rise), then 1 to 100 for
 | T14 | R7 | With real input at 1280×720 and a report shown, move the panel over `DoNothing` and send there: a movement, a turn of the wheel, a press, the release | The first two leave it open. The press closes it and the turn is the same. The release ends the turn, and the new report is shown. Then the same with the report at 4.25 seconds |
 | T15 | R7 | `DoNothing` has the focus and a report is shown: Enter; then the key A; then a repeat (`echo`) with a report shown | Enter ends the turn and shows the new report. A closes it and does nothing else. The repeat leaves it open |
 | T16 | R7 | With a report shown: a click on `FieldManualButton`, then close the manual; the same by code; New Game by code | No report behind any of them |
-| T17 | R5 | At 1280×720 and 1920×1080, Special Projects shown and hidden, the longest text of R5 | The panel is 360 wide, centred on `Scope` to within a pixel, inside the window, and overlaps neither `ActionsPanel` nor `Readout`. The rectangles of all regions and the least size of the screen are the same with and without it |
+| T17 | R5 | At 1280×720 and 1920×1080, Special Projects shown and hidden, the longest text of R5 | The panel is 351 wide, placed on `Scope` as in R5, inside the window, and overlaps neither `ActionsPanel` nor `Readout`. Every text of R2, with `KW-100`, is at most 339 wide. The rectangles of all regions and the least size of the screen are the same with and without it |
 | T18 | R3, R7 | Play one seed to its end twice by a fixed policy: on the screen, and with `Game` alone. After every action compare `snapshot()`, the log and `rng.state` | Equal at every step. `tests/test_stage_5_replay.gd` passes unchanged |
 | T19 | R3 | Search `turn_report.gd` and `turn_report_format.gd` for `log_entries` and `add_log`, and `scripts/sim/` for `TurnReport` | Nothing |
 

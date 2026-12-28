@@ -347,9 +347,9 @@ research panel together. For it to fit:
 A change to a font, a margin or a text in `Bottom` needs a new measurement. The turn
 report takes no space (`turn_report.md` R5).
 
-**The list of known worlds** has room for 37 letters a line at size 12. The size is set
-on `KnownWorldsText`, as `theme_override_font_sizes/normal_font_size`, and not in the
-theme (R2).
+**The list of known worlds** has font size 12. How many letters a line has room for is
+in `main_screen.md`, "Sizes". The size is set on `KnownWorldsText`, as
+`theme_override_font_sizes/normal_font_size`, and not in the theme (R2).
 
 **The other two screens** need no more than before: `Layout` of the title screen
 611×409, `ManualLayout` 980×72. In the manual all six shapes are still in view at
