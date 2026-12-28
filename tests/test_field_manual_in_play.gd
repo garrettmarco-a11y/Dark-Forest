@@ -4,6 +4,7 @@ extends RefCounted
 
 const Helpers := preload("res://tests/helpers.gd")
 const ManualTests := preload("res://tests/test_field_manual.gd")
+const Worlds := preload("res://tests/test_known_worlds_support.gd")
 
 const PLAY_SCENE := "res://scenes/play.tscn"
 const FRAMES := 100
@@ -177,3 +178,25 @@ func test_t17f_game_over() -> String:
 				if problem == "" and not screen.game_over.is_visible_in_tree():
 					problem = "the game is not over"
 				return problem)
+
+
+func test_t17g_known_world_on_the_scope() -> String:
+	return await _read_during(
+			func(screen: PlayScreen) -> String:
+				var state := screen.game.state
+				state.turn = 12
+				var worlds := Worlds.new()
+				worlds._returned(&"DEVELOPING", null, state)
+				worlds._add(state, worlds._threat())
+				worlds._add(state, worlds._harmless())
+				return "",
+			func(screen: PlayScreen) -> String:
+				var state := screen.game.state
+				var threats := state.known_worlds.map(
+						func(world: KnownWorld) -> bool: return world.signal_data.is_threat)
+				if threats != [true, true, false] or state.snapshot()["known_worlds"].size() != 3:
+					return "the threats on the list are %s" % [threats]
+				var shown := KnownWorlds.readout_values(state)
+				return "" if shown.get("designation") == "KW-01" \
+						and shown.get("stage_name") == "developing" \
+						else "the world on the scope is %s" % shown)

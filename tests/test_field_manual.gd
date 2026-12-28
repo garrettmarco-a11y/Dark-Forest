@@ -1,6 +1,6 @@
 extends RefCounted
 ## Tests of scenes/field_manual.tscn and scripts/ui/field_manual.gd: what the manual shows,
-## its numbers, opening and closing, its code and its look. T1 to T11 and T18 to T22 of
+## its numbers, opening and closing, its code and its look. T1 to T11 and T18 to T24 of
 ## hub/specs/field_manual.md, whose numbers these are. T12 to T16 are in
 ## test_field_manual_window.gd and T17 is in test_field_manual_in_play.gd.
 ## Names and texts are written out here on purpose.
@@ -63,14 +63,20 @@ const TEXTS := [
 	["SourceSpy/SourceName", "Quantum Spy"],
 	["SourceSpy/SourceReveals", "The threat profile and the traits. It also suppresses the target until the next signal: a strike that succeeds adds no detection. It cannot suppress a hive mind."],
 	["SourcesNote", "The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is %d resources, and it rises with distance." % Balance.QUANTUM_SPY_BASE_COST],
+	["WorldsHeading", "Known worlds"],
+	["WorldsListed", "A civilization you leave alone goes on the list of known worlds. That happens when you take no action, when you wait it out after a failed strike, and when an emergency collapse misses. Natural sources, Hunters and anomalies never go on the list."],
+	["WorldsThreats", "Only a threat develops and returns to the scope. A harmless world stays quiet for the rest of the run. While a world is quiet, the list does not say which kind it is."],
+	["WorldsChances", "A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 10%, until it is advanced. On a turn that would bring an ordinary signal, the chance that a threat from the list returns instead is 20%."],
+	["WorldsStages", "An emerging world costs no more to strike than a new signal. From developing on, every strike costs 25% more. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 1 to detection every turn, whether it is on the scope or not."],
+	["WorldsReturn", "A return is another chance to deal with a threat, at a price that rises as the world develops. A world that comes back is always a threat. If you take no action again, no new threat is added, but the world stays on the list. A world you destroy never returns."],
 ]
 
 const NUMBER_OR_DIGIT := "(?i)\\d|\\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten" \
-		+ "|hundred|once|twice|first|second|both|double|half)\\b"
+		+ "|hundred|once|twice|first|second|both|double|half|third|quarter|twenty)\\b"
 
 const FORBIDDEN := "\\b(?:randf|randi|randf_range|randi_range|randfn|rand_weighted|rand_from_seed" \
-		+ "|seed|pick_random|shuffle|randomize|RandomNumberGenerator|Game|GameState|PlayScreen" \
-		+ "|TitleScreen|MusicPlayer|App|add_log|signal_type)\\b"
+		+ "|seed|pick_random|shuffle|randomize|RandomNumberGenerator|Game|GameState|KnownWorlds" \
+		+ "|KnownWorld|known_worlds|PlayScreen|TitleScreen|MusicPlayer|App|add_log|signal_type)\\b"
 
 
 ## The manual in a plain Control in the root. Not opened yet.
@@ -232,7 +238,7 @@ func test_t4_every_text() -> String:
 
 # --- Numbers ---
 
-## The path of the node that shows a template, from its key (the end of R7).
+## The path of the node that shows a template, from its key (the end of R7a).
 func _node_of(key: String) -> String:
 	if key == "SourceAnalyzerName":
 		return "SourceAnalyzer/SourceName"
@@ -247,15 +253,24 @@ func _node_of(key: String) -> String:
 
 func test_t5_numbers_and_templates() -> String:
 	var numbers := FieldManual.numbers()
+	# The percentages are worked out here, without FieldManual.percent().
 	if numbers != {
 		"DECIPHER_ATTEMPTS_PER_SIGNAL": Balance.DECIPHER_ATTEMPTS_PER_SIGNAL,
 		"DECIPHER_FAIL_DETECTION": Balance.DECIPHER_FAIL_DETECTION,
 		"MAX_DETECTION_LEVEL": Balance.MAX_DETECTION_LEVEL,
 		"QUANTUM_SPY_BASE_COST": Balance.QUANTUM_SPY_BASE_COST,
+		"KNOWN_WORLD_GROWTH_CHANCE": roundi(100 * Balance.KNOWN_WORLD_GROWTH_CHANCE),
+		"KNOWN_WORLD_RETURN_CHANCE": roundi(100 * Balance.KNOWN_WORLD_RETURN_CHANCE),
+		"KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER":
+				roundi(100 * (Balance.KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER - 1)),
+		"KNOWN_WORLD_SHOUT_DETECTION": Balance.KNOWN_WORLD_SHOUT_DETECTION,
 	}:
 		return "the numbers are %s" % numbers
+	for constant in numbers:
+		if not numbers[constant] is int:
+			return "%s is not an int" % constant
 	var templates := FieldManual.templates()
-	if templates.size() != 28:
+	if templates.size() != 34:
 		return "there are %d templates" % templates.size()
 	return await _on_open(func(f: Fixture) -> String:
 		for key: String in templates:
@@ -274,12 +289,16 @@ func test_t5_numbers_and_templates() -> String:
 func test_t6_other_numbers() -> String:
 	var values := {
 		"DECIPHER_ATTEMPTS_PER_SIGNAL": 7, "DECIPHER_FAIL_DETECTION": 33, "MAX_DETECTION_LEVEL": 444,
-		"QUANTUM_SPY_BASE_COST": 68,
+		"QUANTUM_SPY_BASE_COST": 68, "KNOWN_WORLD_GROWTH_CHANCE": 3,
+		"KNOWN_WORLD_RETURN_CHANCE": 44, "KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER": 66,
+		"KNOWN_WORLD_SHOUT_DETECTION": 5,
 	}
 	var expected := {
 		"AnalyzerAttempts": "Attempts on each signal: 7. Each attempt shows the bars with fresh noise. When the attempts are used up, the analyzer stays closed for that signal.",
 		"AnalyzerWrong": "A wrong answer uses up an attempt and raises detection by 33. If that takes detection to 444, the run is over.",
 		"SourcesNote": "The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is 68 resources, and it rises with distance.",
+		"WorldsChances": "A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 3%, until it is advanced. On a turn that would bring an ordinary signal, the chance that a threat from the list returns instead is 44%.",
+		"WorldsStages": "An emerging world costs no more to strike than a new signal. From developing on, every strike costs 66% more. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 5 to detection every turn, whether it is on the scope or not.",
 	}
 	for key in expected:
 		var text := FieldManual.fill(FieldManual.templates()[key], values)
@@ -297,7 +316,7 @@ func test_t7_numbers_are_not_typed_again() -> String:
 			texts.append(found.get_string())
 	var in_scene := RegEx.create_from_string("(?m)^text = (\"[^\"]*\")").search_all(
 			FileAccess.get_file_as_string(SCENE))
-	if texts.size() <= 28 or in_scene.size() != 2:
+	if texts.size() <= 34 or in_scene.size() != 2:
 		return "found %d texts in the script and %d in the scene" % [texts.size(), in_scene.size()]
 	for found in in_scene:
 		texts.append(found.get_string(1))
@@ -306,10 +325,42 @@ func test_t7_numbers_are_not_typed_again() -> String:
 		if found != null:
 			return "'%s' is typed in '%s'" % [found.get_string(), text]
 	for constant in ["DECIPHER_ATTEMPTS_PER_SIGNAL", "DECIPHER_FAIL_DETECTION", "MAX_DETECTION_LEVEL",
-			"QUANTUM_SPY_BASE_COST"]:
+			"QUANTUM_SPY_BASE_COST", "KNOWN_WORLD_GROWTH_CHANCE", "KNOWN_WORLD_RETURN_CHANCE",
+			"KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER", "KNOWN_WORLD_SHOUT_DETECTION"]:
 		if RegEx.create_from_string("\\bBalance\\.%s\\b" % constant).search(_code()) == null:
 			return "Balance.%s is not read" % constant
 	return ""
+
+
+func test_t23_percent_rounds() -> String:
+	for case in [[0.0, 0], [0.07, 7], [0.10, 10], [0.125, 13], [0.20, 20], [0.29, 29], [1.0, 100],
+			[1.15 - 1.0, 15], [1.25 - 1.0, 25]]:
+		var shown := FieldManual.percent(case[0])
+		if shown != case[1]:
+			return "%s is shown as %d, not %d" % [case[0], shown, case[1]]
+	return ""
+
+
+func test_t24_the_stages_are_called_as_in_the_rules() -> String:
+	var names := Ids.WORLD_STAGES.map(func(stage): return Ids.WORLD_STAGE_NAMES[stage])
+	if names.size() != 3:
+		return "the stages are %s" % [names]
+	var last := -1
+	for stage_name: String in names:
+		var place := _place_of_word(stage_name, "WorldsChances")
+		if place <= last:
+			return "'%s' is missing or out of order in WorldsChances" % stage_name
+		last = place
+	for stage_name: String in names.slice(1):
+		if _place_of_word(stage_name, "WorldsStages") == -1:
+			return "'%s' is not in WorldsStages" % stage_name
+	return ""
+
+
+## Where the template first has this as a whole word, or -1.
+func _place_of_word(word: String, key: String) -> int:
+	var found := RegEx.create_from_string("\\b%s\\b" % word).search(FieldManual.templates()[key])
+	return -1 if found == null else found.get_start()
 
 
 # --- Opening and closing ---
@@ -496,7 +547,7 @@ func test_t22_labels_and_close_in_each_place() -> String:
 	return await _in_each_place(func(manual: FieldManual) -> String:
 		var labels := manual.find_children("*", "Label", true, false)
 		var buttons := manual.find_children("*", "BaseButton", true, false)
-		if labels.size() != 41 or _names(buttons) != ["Close"]:
+		if labels.size() != 47 or _names(buttons) != ["Close"]:
 			return "there are %d labels, and the buttons %s" % [labels.size(), _names(buttons)]
 		for node: Control in labels + buttons:
 			var path := manual.get_path_to(node)
