@@ -37,19 +37,25 @@ static func no_action_refusal(state: GameState) -> StringName:
 
 
 ## Leaves the signal alone (R6, steps 1 to 6). Returns what comes next, an id from
-## Ids.OUTCOMES. The caller starts the next turn.
-static func take_no_action(state: GameState, rng: RandomNumberGenerator) -> StringName:
+## Ids.OUTCOMES, and says in the facts what was done. The caller starts the next turn.
+static func take_no_action(state: GameState, rng: RandomNumberGenerator,
+		facts := TurnFacts.new()) -> StringName:
 	if no_action_refusal(state) != &"":
 		return Ids.PLAYER_ACTS
 	var target: SignalData = state.current_signal
 	state.add_log("No action taken.")
+	facts.result = Ids.NO_ACTION
 	# A returning world is itself the consequence of having been left alone.
 	if target.known_world == 0:
 		_roll_for_a_threat(state, target, rng)
+	else:
+		facts.result = Ids.NO_ACTION_RETURNED
+		facts.designation = KnownWorlds.world_of(state, target).designation()
 	catalogue(state, target)
 	KnownWorlds.add_from_scope(state)
 	if state.hunter_active:
 		state.add_log("You cannot ignore a Hunter! It continues its approach.")
+		facts.result = Ids.NO_ACTION_HUNTER
 	return Ids.NEXT_TURN
 
 

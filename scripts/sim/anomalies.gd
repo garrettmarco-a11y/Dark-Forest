@@ -79,19 +79,21 @@ static func choice_refusal(state: GameState, choice: StringName) -> StringName:
 
 
 ## Carries out a choice (R8 to R10). Returns what comes next, an id from
-## Ids.OUTCOMES. The caller starts the next turn.
-static func choose(state: GameState, choice: StringName, rng: RandomNumberGenerator) -> StringName:
+## Ids.OUTCOMES, and says in the facts what was done, unless it ended the game. The
+## caller starts the next turn.
+static func choose(state: GameState, choice: StringName, rng: RandomNumberGenerator,
+		facts := TurnFacts.new()) -> StringName:
 	if choice_refusal(state, choice) != &"":
 		return Ids.PLAYER_ACTS
 	var anomaly: SignalData = state.active_event
 	state.active_event = null
 	match anomaly.anomaly_type:
 		Ids.GHOST_SIGNAL:
-			_choose_ghost_signal(state, anomaly, choice, rng)
+			_choose_ghost_signal(state, anomaly, choice, rng, facts)
 		Ids.SPY_PROBE:
-			_choose_spy_probe(state, choice, rng)
+			_choose_spy_probe(state, choice, rng, facts)
 		Ids.TOMB_WORLD:
-			_choose_tomb_world(state, choice, rng)
+			_choose_tomb_world(state, choice, rng, facts)
 	return Ids.GAME_OVER if state.game_over else Ids.NEXT_TURN
 
 
@@ -108,7 +110,7 @@ static func _refusal_of_any(state: GameState) -> StringName:
 
 ## R8.
 static func _choose_ghost_signal(state: GameState, anomaly: SignalData, choice: StringName,
-		rng: RandomNumberGenerator) -> void:
+		rng: RandomNumberGenerator, facts: TurnFacts) -> void:
 	match choice:
 		Ids.INVESTIGATE:
 			anomaly.stage = 1
@@ -118,17 +120,20 @@ static func _choose_ghost_signal(state: GameState, anomaly: SignalData, choice: 
 			state.add_log("Probe reveals a destroyed system. Recovered %d resources from debris." % gain)
 			state.add_log("The ghost signal's data is available under Special Projects in Research.")
 			state.revealed_upgrades[GHOST_PROJECT] = true
+			facts.result = Ids.GHOST_INVESTIGATED
 		Ids.IGNORE:
 			state.add_log("The anomalous signal is dismissed as a natural phenomenon.")
+			facts.result = Ids.GHOST_IGNORED
 
 
 ## R9. Only the crisis makes the ending check.
 static func _choose_spy_probe(state: GameState, choice: StringName,
-		rng: RandomNumberGenerator) -> void:
+		rng: RandomNumberGenerator, facts: TurnFacts) -> void:
 	match choice:
 		Ids.ATTACK:
 			state.add_log("You destroy the probe. The energy signature will increase your detection level.")
 			state.raise_detection(Balance.SPY_PROBE_ATTACK_DETECTION)
+			facts.result = Ids.PROBE_ATTACKED
 		Ids.IGNORE:
 			state.add_log("You choose to ignore the probe, hoping it is friendly... or blind.")
 			if rng.randf() < Balance.SPY_PROBE_CRISIS_CHANCE:
@@ -137,6 +142,7 @@ static func _choose_spy_probe(state: GameState, choice: StringName,
 				Endings.check(state)
 			else:
 				state.add_log("It seems nothing has come of it.")
+				facts.result = Ids.PROBE_IGNORED
 		Ids.CONTACT:
 			state.add_log("You send a simple, peaceful message to the probe...")
 			# Rolled first, so that a damaged universe does not skip the roll.
@@ -145,19 +151,23 @@ static func _choose_spy_probe(state: GameState, choice: StringName,
 				Endings.finish(state, Ids.FIRST_CONTACT)
 			else:
 				state.add_log("The probe immediately accelerates and vanishes. Your message was not received... or was ignored.")
+				facts.result = Ids.PROBE_CONTACTED
 
 
 ## R10.
 static func _choose_tomb_world(state: GameState, choice: StringName,
-		rng: RandomNumberGenerator) -> void:
+		rng: RandomNumberGenerator, facts: TurnFacts) -> void:
 	match choice:
 		Ids.DESTROY:
 			state.add_log("You destroy the tomb world. The resulting subspace shockwave is... concerning.")
+			facts.result = Ids.TOMB_DESTROYED
 			if rng.randf() < Balance.TOMB_WORLD_DISASTER_CHANCE:
 				state.add_log("DISASTER! A chain reaction has destabilized your home system!")
+				facts.result = Ids.TOMB_DISASTER
 				state.internal_stability = maxi(
 						0, state.internal_stability - Balance.TOMB_WORLD_DISASTER_STABILITY_LOSS)
 		Ids.IGNORE:
 			state.add_log("You leave the tomb world undisturbed.")
+			facts.result = Ids.TOMB_IGNORED
 		Ids.INVESTIGATE:
 			Endings.finish(state, Ids.NEW_PATH)

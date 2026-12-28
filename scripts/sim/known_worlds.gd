@@ -39,17 +39,25 @@ static func living_threats(state: GameState) -> Array[KnownWorld]:
 	return result
 
 
+## How many known worlds broadcast: the living threats that are advanced. No stage changes
+## after step 2a of the turn, so until the next turn this is the count of its log line.
+static func broadcasting_count(state: GameState) -> int:
+	var result := 0
+	for world in living_threats(state):
+		if world.stage == Ids.ADVANCED:
+			result += 1
+	return result
+
+
 # --- The turn ---
 
 ## Step 2a of the turn (R5, R6): all growth rolls, then the broadcasts. Nothing tells the
 ## player of the growth.
 static func grow_and_broadcast(state: GameState, rng: RandomNumberGenerator) -> void:
-	var broadcasting := 0
 	for world in living_threats(state):
 		if world.stage != Ids.ADVANCED and rng.randf() < Balance.KNOWN_WORLD_GROWTH_CHANCE:
 			world.stage = Ids.WORLD_STAGES[Ids.WORLD_STAGES.find(world.stage) + 1]
-		if world.stage == Ids.ADVANCED:
-			broadcasting += 1
+	var broadcasting := broadcasting_count(state)
 	if broadcasting == 0:
 		return
 	var amount := broadcasting * Balance.KNOWN_WORLD_SHOUT_DETECTION

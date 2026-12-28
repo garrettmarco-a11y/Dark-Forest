@@ -193,7 +193,7 @@ static func teleport_refusal(state: GameState) -> StringName:
 
 ## Steps 1 to 5 of R12. The signal on the scope and a waiting anomaly are left to
 ## the next turn. A pending failed-strike choice stays pending (R13).
-static func emergency_teleport(state: GameState) -> StringName:
+static func emergency_teleport(state: GameState, facts := TurnFacts.new()) -> StringName:
 	if _refused(state, teleport_refusal(state), _TELEPORT_REFUSAL_LINES):
 		return Ids.PLAYER_ACTS
 	state.resources -= Balance.EMERGENCY_TELEPORT_COST
@@ -203,6 +203,7 @@ static func emergency_teleport(state: GameState) -> StringName:
 	state.hunter_turns_remaining = 0
 	_lose_stability(state, Balance.EMERGENCY_TELEPORT_STABILITY_COST)
 	state.add_log("Emergency Teleport Activated! The Hunter has lost your trail, but the massive energy expenditure has destabilized your society.")
+	facts.result = Ids.TELEPORTED
 	return Ids.NEXT_TURN
 
 
