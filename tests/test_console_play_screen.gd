@@ -28,14 +28,14 @@ const LOOKS := [
 		"DetectionMeter/ValueLabel", "UniverseMeter/ValueLabel", "InternalMeter/ValueLabel",
 		"AttemptsLabel", "CurrentLabel", "QueueLabel",
 		"SummaryTurn", "SummaryDetection", "SummaryInternal", "SummaryResources"]],
-	["Label", "DataLabel", 12, ["ScramblerStatus", "PoliceStatus", "RetrievalStatus", "DecoyStatus"]],
+	["Label", "DataLabel", 12, ["DecoyStatus"]],
 	["Label", "DetailLabel", 12, ["DoNothingDetail", "QuantumSpyDetail", "StealthProbeDetail",
 		"RelativisticStrikeDetail", "DimensionalCollapseDetail",
 		"ScramblersDetail", "SecretPoliceDetail", "RetrievalTeamDetail", "BuildDecoyDetail",
 		"EmergencyTeleportDetail",
 		"EmergencyCollapseDetail", "WaitItOutDetail", "InvestigateDetail", "IgnoreDetail",
 		"AttackDetail", "ContactDetail", "DestroyDetail"]],
-	["Label", "CaptionLabel", 14, ["SecurityActions/Heading", "DefenseStatus/Heading",
+	["Label", "CaptionLabel", 14, ["SecurityActions/Heading",
 		"QuantumGroup/Title", "StealthGroup/Title", "RelativisticGroup/Title",
 		"DimensionalGroup/Title", "CoreSystemsGroup/Title", "UniqueSignalsGroup/Title"]],
 	["Label", "", 14, ["DetectionMeter/Heading", "UniverseMeter/Heading", "InternalMeter/Heading",
@@ -197,7 +197,7 @@ func test_main_t75_fonts_and_sizes() -> String:
 		if heading.get_theme_font_size("font_size") != 14:
 			return "the heading has the wrong size"
 		var sizes := {"Readout": 14, "LogText": 14, "KnownWorldsText": 12, "TurnLabel": 14, "DoNothing": 14,
-			"StealthProbeDetail": 12, "ScramblerStatus": 12, "CloseAnalyzer": 12, "SIMPLE": 12,
+			"StealthProbeDetail": 12, "DecoyStatus": 12, "CloseAnalyzer": 12, "SIMPLE": 12,
 			"RELATIVISTIC_STRIKE_PRECISION": 12}
 		for wanted: String in sizes:
 			var node: Control = f.find(wanted)
@@ -215,7 +215,7 @@ func test_theme_t16_console_font_for_data_only() -> String:
 				return "%s is not in the console font" % wanted
 		for wanted in ["TurnLabel", "ResourcesLabel", "DetectionMeter/ValueLabel",
 				"UniverseMeter/ValueLabel", "InternalMeter/ValueLabel", "AttemptsLabel",
-				"StealthProbeDetail", "ScramblersDetail"]:
+				"StealthProbeDetail", "ScramblersDetail", "DecoyStatus"]:
 			if not is_same(f.find(wanted).get_theme_font("font"), regular):
 				return "%s is not in the console font" % wanted
 		var plain := _default_font()
@@ -405,16 +405,19 @@ func _fill_to_the_widest(f: Fixture, special: bool, open: bool) -> String:
 	if special:
 		Research.reveal_ghost_project(f.state)
 	f.state.resources = 9999.9
+	f.state.decoys = 99
+	f.state.retrieval_teams = 12
 	f.screen.redraw()
 	var problem := f.press("OpenAnalyzer") if open else ""
 	_play._widest_upgrade_labels(f)
-	for wanted in ["BuildDecoy", "BuildDecoyDetail", "EmergencyTeleport", "EmergencyTeleportDetail"]:
+	for wanted in ["BuildDecoy", "DecoyRow", "BuildDecoyDetail", "EmergencyTeleport", "EmergencyTeleportDetail"]:
 		f.find(wanted).show()
+	# LATER ORDER: "Cost: 1000 res".
 	for wanted in ["QuantumSpy", "StealthProbe", "RelativisticStrike", "DimensionalCollapse"]:
 		f.find(wanted + "Detail").text = "Cost: 1000.0 resources\nEffectiveness: 100%"
 	await _frames()
-	if problem == "" and (f.text("ResourcesLabel") != "Resources: 9999.9"
-			or f.text("UniverseMeter/ValueLabel") != "Stability: 100%"
+	if problem == "" and (f.text("ResourcesLabel") != "Resources: 9999.9 (+7)"
+			or f.text("UniverseMeter/ValueLabel") != "100%"
 			or f.screen.special_projects.visible != special
 			or f.screen.analyzer_panel.visible != open
 			or f.shown_in("SecurityActions").size() != 5):

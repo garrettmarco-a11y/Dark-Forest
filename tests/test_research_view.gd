@@ -393,7 +393,7 @@ func test_modes() -> String:
 ## the labels are put there by hand. T3 is in test_play_screen.gd.
 func test_fits_the_window() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
-		for path in ["%BuildDecoy", "%BuildDecoyDetail", "%EmergencyTeleport", "%EmergencyTeleportDetail"]:
+		for path in ["%BuildDecoy", "%DecoyRow", "%BuildDecoyDetail", "%EmergencyTeleport", "%EmergencyTeleportDetail"]:
 			f.screen.get_node(path).show()
 		Research.reveal_ghost_project(f.state)
 		f.state.current_research = TELEPORT.duplicate()

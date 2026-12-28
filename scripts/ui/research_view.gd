@@ -5,6 +5,10 @@ extends RefCounted
 ## a press to the caller. It never changes the game and works out no condition.
 ## The caller keeps the view for as long as the screen: the buttons do not hold it.
 
+## The height of a label of two lines. It holds with one line too, so that no button, and
+## with it the scope, changes its size with the state of an upgrade.
+const BUTTON_HEIGHT := 42
+
 var _screen: MainScreen
 var _on_queue: Callable
 var _buttons := {}  ## Keyed by upgrade, [group_id, upgrade_id].
@@ -20,6 +24,7 @@ func setup(screen: MainScreen, on_queue: Callable) -> void:
 		var button := Button.new()
 		button.name = "%s_%s" % upgrade
 		button.disabled = true
+		button.custom_minimum_size.y = BUTTON_HEIGHT
 		button.pressed.connect(_press.bind(upgrade))
 		_buttons[upgrade] = button
 		screen.upgrade_container(data["group"]).add_child(button)

@@ -248,7 +248,8 @@ func test_t73_both_intel_blocks() -> String:
 			var between := text.substr(probe, text.find("\n\n" + SPY_HEADING + "\n") - probe)
 			if probe == -1 or between.count("\n") != 3:
 				return "the probe's block is not right above the spy's: %s" % text
-			return _spy_block_problem(readout))
+			var found := _block_problem(readout, PROBE_HEADING, 2)
+			return found if found != "" else _spy_block_problem(readout))
 		if problem != "":
 			return "%s first: %s" % [order[0], problem]
 	return ""
@@ -512,12 +513,14 @@ func test_t49_wrong_answer_that_ends_the_run() -> String:
 ## R4, rule 4, when the run ends on the same turn: the message must not disturb the layout
 ## of the screen behind it. Once by a wrong answer, with the readout hidden until then, and
 ## once by a redraw with the readout in view.
+## SPEC GAP: T49. The spec says to fill the readout with all three blocks. With the verified
+## one the analyzer cannot be opened, so it has the other two, which are enough to scroll.
 func test_t49_an_ending_keeps_the_position() -> String:
 	for by_answer: bool in [true, false]:
 		for start: int in [6, 20, 40]:
 			var problem := await _on_plain(func(f: Fixture) -> String:
 				Research.reveal_ghost_project(f.state)
-				f.state.recon_states[&"STEALTH_PROBE"] = &"SUCCEEDED"
+				f.state.recon_states = {&"STEALTH_PROBE": &"SUCCEEDED", &"QUANTUM_SPY": &"SUCCEEDED"}
 				f.state.detection = 90.0
 				f.screen.redraw()
 				await _frames()
@@ -673,10 +676,11 @@ func test_t51_other_presses_leave_it_open() -> String:
 
 
 ## R4, rule 4: by hand, opening and closing leaves the readout where the player had it.
+## With two blocks, for the same reason as in test_t49_an_ending_keeps_the_position.
 func test_r4_opening_and_closing_keeps_the_position() -> String:
 	return await _on_plain(func(f: Fixture) -> String:
 		Research.reveal_ghost_project(f.state)
-		f.state.recon_states[&"STEALTH_PROBE"] = &"SUCCEEDED"
+		f.state.recon_states = {&"STEALTH_PROBE": &"SUCCEEDED", &"QUANTUM_SPY": &"SUCCEEDED"}
 		f.screen.redraw()
 		await _frames()
 		var bar := f.screen.readout.get_v_scroll_bar()
@@ -990,32 +994,45 @@ func test_r17_the_scope_moves_by_itself() -> String:
 
 func test_t58_nothing_jumps_when_the_panel_opens() -> String:
 	for size: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
-		for answers: Array in [["COMPLEX"], ["SIMPLE", "SIMPLE"]]:
-			var problem := await _on_plain(func(f: Fixture) -> String:
-				f.window.size = size
-				Research.reveal_ghost_project(f.state)
-				f.screen.redraw()
-				await _frames()
-				var scope := f.screen.scope.get_global_rect()
-				var readout := f.screen.readout.get_global_rect()
-				if scope.size.y < 145 or readout.size.y < 145:
-					return "the scope is %s, the readout %s" % [scope.size, readout.size]
-				for wanted: String in ["OpenAnalyzer"] + answers:
-					var found := f.press(wanted)
-					if found != "":
-						return found
-					await _frames()
-					if f.screen.scope.get_global_rect() != scope:
-						return "after %s the scope is at %s, not %s" % [
-								wanted, f.screen.scope.get_global_rect(), scope]
-					var panel := f.screen.analyzer_panel
-					var beside: Control = panel if panel.visible else f.screen.readout
-					if beside.get_global_rect() != readout:
-						return "after %s %s is at %s, not %s" % [
-								wanted, beside.name, beside.get_global_rect(), readout]
-				return "")
-			if problem != "":
-				return "%s, %s: %s" % [size, answers, problem]
+		# The rectangles of the scope and the readout, the same in all runs of this size.
+		var places := []
+		for special: bool in [false, true]:
+			for answers: Array in [["COMPLEX"], ["SIMPLE", "SIMPLE"]]:
+				var problem := await _on_plain(_check_t58.bind(size, special, answers, places))
+				if problem != "":
+					return "%s, Special Projects %s, %s: %s" % [size, special, answers, problem]
+	return ""
+
+
+func _check_t58(f: Fixture, size: Vector2, special: bool, answers: Array, places: Array) -> String:
+	f.window.size = size
+	if special:
+		Research.reveal_ghost_project(f.state)
+	f.screen.redraw()
+	await _frames()
+	if f.screen.special_projects.is_visible_in_tree() != special:
+		return "Special Projects is wrongly shown or hidden"
+	var scope := f.screen.scope.get_global_rect()
+	var readout := f.screen.readout.get_global_rect()
+	if places.is_empty():
+		places.assign([scope, readout])
+	if places != [scope, readout]:
+		return "scope and readout are at %s, before at %s" % [[scope, readout], places]
+	if scope.size.y < 240 or readout.size.y < 240:
+		return "the scope is %s, the readout %s" % [scope.size, readout.size]
+	for wanted: String in ["OpenAnalyzer"] + answers:
+		var found := f.press(wanted)
+		if found != "":
+			return found
+		await _frames()
+		if f.screen.scope.get_global_rect() != scope:
+			return "after %s the scope is at %s, not %s" % [
+					wanted, f.screen.scope.get_global_rect(), scope]
+		var panel := f.screen.analyzer_panel
+		var beside: Control = panel if panel.visible else f.screen.readout
+		if beside.get_global_rect() != readout:
+			return "after %s %s is at %s, not %s" % [
+					wanted, beside.name, beside.get_global_rect(), readout]
 	return ""
 
 
@@ -1091,7 +1108,7 @@ func test_t59_a_decoy_saves_the_player() -> String:
 		f.screen.redraw()
 		var problem := _first_problem([
 			f.compare_texts({"SignalTitle": "HUNTER ANALYSIS (1 turns remaining)",
-				"DecoyStatus": "Decoys Available: 1"}),
+				"DecoyStatus": "Decoys: 1"}),
 			_check_scope(f.screen.scope, ALERT + [PHASES[&"NEUTRAL"][3] * 1.35], true),
 		])
 		if problem != "":
@@ -1100,7 +1117,7 @@ func test_t59_a_decoy_saves_the_player() -> String:
 		problem = f.press("DoNothing")
 		if problem != "":
 			return problem
-		if not f.text("InternalMeter/ValueLabel") in ["Loyalty: 99%", "Loyalty: 100%"]:
+		if not f.text("InternalMeter/ValueLabel") in ["99%", "100%"]:
 			return "it says '%s'" % f.text("InternalMeter/ValueLabel")
 		if _log_lines_with(f, "Turn 13: ") != ["Turn 13: " + DECOY_LOST]:
 			return "the lines of turn 13 are %s" % [_log_lines_with(f, "Turn 13: ")]
@@ -1113,8 +1130,8 @@ func test_t59_a_decoy_saves_the_player() -> String:
 		if not f.can_press("DoNothing") or not f.can_press("OpenAnalyzer"):
 			return "Do Nothing or the analyzer cannot be pressed"
 		return _first_problem([
-			f.compare_texts({"TurnLabel": "Turn: 13", "DecoyStatus": "Decoys Available: 0",
-				"DetectionMeter/ValueLabel": "60%", "ResourcesLabel": "Resources: 857.0"}),
+			f.compare_texts({"TurnLabel": "Turn: 13", "DecoyStatus": "Decoys: 0",
+				"DetectionMeter/ValueLabel": "60%", "ResourcesLabel": "Resources: 857 (+7)"}),
 			_check_ordinary_title(f, default_color),
 			_check_scope(f.screen.scope, PHASES[f.state.current_signal.phase], true),
 		]))
@@ -1142,7 +1159,7 @@ func test_t60_no_decoy_when_time_runs_out() -> String:
 			f.compare_texts({"GameOverTitle": "Detected",
 				"GameOverText": PlayTests.ENDINGS[&"DETECTED"][1],
 				"DetectionMeter/ValueLabel": "100%", "TurnLabel": "Turn: 13",
-				"DecoyStatus": "Decoys Available: 0"}),
+				"DecoyStatus": "Decoys: 0"}),
 			_check_scope(f.screen.scope, ALERT, false),
 		]))
 
@@ -1160,7 +1177,7 @@ func test_t61_a_strike_spends_no_decoy() -> String:
 			var default_color := f.screen.signal_title.get_theme_color(&"font_color")
 			_put_hunted_run(f.state, 5, decoys, 20.0)
 			f.screen.redraw()
-			var available := {"DecoyStatus": "Decoys Available: %d" % decoys}
+			var available := {"DecoyStatus": "Decoys: %d" % decoys}
 			var found := f.compare_texts({"RelativisticStrikeDetail":
 					"Cost: 80.0 resources\nEffectiveness: 40%"}.merged(available))
 			if found != "":
@@ -1181,7 +1198,7 @@ func test_t61_a_strike_spends_no_decoy() -> String:
 					f.texts_without_log().filter(func(item): return item[0] != "DecoyStatus")])
 			return _first_problem([
 				f.compare_texts({"TurnLabel": "Turn: 13", "DetectionMeter/ValueLabel": "50%",
-					"ResourcesLabel": "Resources: 777.0", "ThreatsLabel": "Latent threats: 10",
+					"ResourcesLabel": "Resources: 777 (+7)", "ThreatsLabel": "Latent threats: 10",
 				}.merged(available)),
 				_check_ordinary_title(f, default_color),
 				_check_scope(f.screen.scope, PHASES[f.state.current_signal.phase], true),
