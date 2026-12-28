@@ -53,10 +53,7 @@ static func show_security(screen: MainScreen, state: GameState) -> void:
 
 ## Scrolls to the end only if the text has changed, wherever the player had scrolled.
 static func show_log(screen: MainScreen, state: GameState) -> void:
-	var lines := PackedStringArray()
-	for entry: Dictionary in state.log_entries:
-		lines.append("Turn %d: %s" % [entry["turn"], entry["message"]])
-	var text := "\n".join(lines)
+	var text := _log_as_text(state.log_entries)
 	var log_text := screen.log_text
 	if log_text.text == text:
 		return
@@ -97,6 +94,17 @@ static func show_game_over(screen: MainScreen, state: GameState) -> void:
 	screen.summary_detection.text = "Detection Level: %d%%" % _shown_percent(state.detection)
 	screen.summary_internal.text = "Internal Stability: %d%%" % _shown_percent(state.internal_stability)
 	screen.summary_resources.text = _resources_text(state)
+
+
+## The messages, each on its own line, and a heading wherever the turn changes.
+static func _log_as_text(entries: Array) -> String:
+	var lines := PackedStringArray()
+	for i in entries.size():
+		var turn: int = entries[i]["turn"]
+		if i == 0 or entries[i - 1]["turn"] != turn:
+			lines.append("Turn %d" % turn)
+		lines.append(entries[i]["message"])
+	return "\n".join(lines)
 
 
 static func _world_status_text(entry: Dictionary) -> String:

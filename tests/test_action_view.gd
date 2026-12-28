@@ -28,10 +28,10 @@ const ACTION_CALLS := {
 ## Name, label and detail of the five actions against the plain signal.
 const PLAIN_ROWS := [
 	["DoNothing", "Do Nothing", "No cost"],
-	["QuantumSpy", "Quantum Spy", "Cost: 102.0 resources\nEffectiveness: 80%"],
-	["StealthProbe", "Stealth Probe", "Cost: 60.0 resources\nEffectiveness: 60%"],
-	["RelativisticStrike", "Relativistic Strike", "Cost: 80.0 resources\nEffectiveness: 90%"],
-	["DimensionalCollapse", "Dimensional Collapse", "Cost: 400.0 resources\nEffectiveness: 100%"],
+	["QuantumSpy", "Quantum Spy", "Cost: 102 res\nEffectiveness: 80%"],
+	["StealthProbe", "Stealth Probe", "Cost: 60 res\nEffectiveness: 60%"],
+	["RelativisticStrike", "Relativistic Strike", "Cost: 80 res\nEffectiveness: 90%"],
+	["DimensionalCollapse", "Dimensional Collapse", "Cost: 400 res\nEffectiveness: 100%"],
 ]
 
 
@@ -212,7 +212,7 @@ func test_owned_upgrades_count() -> String:
 		}
 		f.redraw()
 		return f.check_texts("RelativisticStrike", "Relativistic Strike",
-				"Cost: 65.6 resources\nEffectiveness: 100%"))
+				"Cost: 65.6 res\nEffectiveness: 100%"))
 
 
 ## T14.
@@ -259,7 +259,7 @@ func test_ineffective_weapon_can_be_pressed() -> String:
 		f.on_press = func():
 			Reconnaissance.use(f.state, &"QUANTUM_SPY", rng)
 			f.redraw()
-		var texts := ["QuantumSpy", "Quantum Spy", "Cost: 102.0 resources\nEffectiveness: 0%"]
+		var texts := ["QuantumSpy", "Quantum Spy", "Cost: 102 res\nEffectiveness: 0%"]
 		var problem := _first_problem([
 			f.check(ACTIONS, ACTIONS),
 			f.check_texts(texts[0], texts[1], texts[2]),
@@ -283,7 +283,7 @@ func test_failure_choices() -> String:
 		return _first_problem([
 			f.check(FAILURE_CHOICES, FAILURE_CHOICES),
 			f.check_texts("EmergencyCollapse", "Emergency Dimensional Collapse",
-					"Cost: 400.0 resources\nEffectiveness: 100%"),
+					"Cost: 400 res\nEffectiveness: 100%"),
 			f.check_texts("WaitItOut", "Wait It Out", ""),
 		]))
 
@@ -302,12 +302,12 @@ func test_emergency_effectiveness_has_its_bonus() -> String:
 			return "this signal does not tell the two apart"
 		f.redraw()
 		var action := f.check_texts("DimensionalCollapse", "Dimensional Collapse",
-				"Cost: 400.0 resources\nEffectiveness: %d%%" % normal)
+				"Cost: 400 res\nEffectiveness: %d%%" % normal)
 		f.set_failure_pending()
 		f.redraw()
 		return _first_problem([action,
 			f.check_texts("EmergencyCollapse", "Emergency Dimensional Collapse",
-					"Cost: 400.0 resources\nEffectiveness: %d%%" % emergency)]))
+					"Cost: 400 res\nEffectiveness: %d%%" % emergency)]))
 
 
 ## T18.
@@ -358,7 +358,7 @@ func test_failure_choice_with_an_anomaly_on_the_scope() -> String:
 		return _first_problem([
 			f.check(FAILURE_CHOICES, ["WaitItOut"]),
 			f.check_texts("EmergencyCollapse", "Emergency Dimensional Collapse",
-					"Cost: 99999.0 resources\nEffectiveness: 0%"),
+					"Cost: 99999 res\nEffectiveness: 0%"),
 			f.check_texts("WaitItOut", "Wait It Out", ""),
 		]))
 
@@ -528,7 +528,7 @@ func test_fits_the_window() -> String:
 			for frame in 2:
 				await f.window.get_tree().process_frame
 			if mode in ["ordinary", "hunter"] \
-					and not f.detail("DimensionalCollapse").text.begins_with("Cost: 600.0 "):
+					and not f.detail("DimensionalCollapse").text.begins_with("Cost: 600 res\n"):
 				return "%s: '%s' is not the longest" % [mode, f.detail("DimensionalCollapse").text]
 			var least := f.screen.get_combined_minimum_size()
 			if least.x > 1280 or least.y > 720:

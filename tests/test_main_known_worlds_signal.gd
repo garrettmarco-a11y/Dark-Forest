@@ -107,9 +107,9 @@ func test_t92_longest_line_fits() -> String:
 
 func test_t93_costs_of_a_returning_world() -> String:
 	var table := {
-		&"EMERGING": ["102.0, 80", "60.0, 60", "80.0, 90", "400.0, 100"],
-		&"DEVELOPING": ["102.0, 80", "60.0, 60", "100.0, 90", "500.0, 100"],
-		&"ADVANCED": ["102.0, 50", "60.0, 30", "100.0, 60", "500.0, 70"],
+		&"EMERGING": ["102, 80", "60, 60", "80, 90", "400, 100"],
+		&"DEVELOPING": ["102, 80", "60, 60", "100, 90", "500, 100"],
+		&"ADVANCED": ["102, 50", "60, 30", "100, 60", "500, 70"],
 	}
 	var weapons := ["QuantumSpy", "StealthProbe", "RelativisticStrike", "DimensionalCollapse"]
 	for stage: StringName in table:
@@ -118,7 +118,7 @@ func test_t93_costs_of_a_returning_world() -> String:
 			f.screen.redraw()
 			for i in weapons.size():
 				var values: PackedStringArray = table[stage][i].split(", ")
-				var expected := "Cost: %s resources\nEffectiveness: %s%%" % [values[0], values[1]]
+				var expected := "Cost: %s res\nEffectiveness: %s%%" % [values[0], values[1]]
 				if f.text(weapons[i] + "Detail") != expected or not f.can_press(weapons[i]):
 					return "%s says '%s'" % [weapons[i], f.text(weapons[i] + "Detail")]
 			return "")
@@ -137,7 +137,7 @@ func test_t93_costs_of_a_returning_world() -> String:
 		for resources: float in [500.0, 499.9]:
 			f.state.resources = resources
 			f.screen.redraw()
-			if f.text("EmergencyCollapseDetail").get_slice("\n", 0) != "Cost: 500.0 resources":
+			if f.text("EmergencyCollapseDetail").get_slice("\n", 0) != "Cost: 500 res":
 				return "the emergency collapse says '%s'" % f.text("EmergencyCollapseDetail")
 			if f.can_press("EmergencyCollapse") != (resources == 500.0) or not f.can_press("WaitItOut"):
 				return "with %s resources the wrong choices can be pressed" % resources
@@ -229,8 +229,7 @@ func test_t94_spared_returned_and_destroyed_by_play() -> String:
 		var line := f.screen.readout.get_parsed_text().get_slice("\n", 0)
 		if problem == "" and line != "Known world: KW-01 · first logged turn 12 · stage: developing":
 			problem = "the readout begins with '%s'" % line
-		# LATER ORDER: the turn becomes a heading over the lines of the log.
-		if problem == "" and f.log_lines().count("Turn 14: Known world KW-01 has returned to the scope.") != 1:
+		if problem == "" and f.log_under(14).count("Known world KW-01 has returned to the scope.") != 1:
 			problem = "the log is %s" % [f.log_lines()]
 		if problem != "":
 			return "(b) " + problem
@@ -262,18 +261,19 @@ func test_t95_a_broadcast() -> String:
 			return problem
 		if f.text("DetectionMeter/ValueLabel") != "21%":
 			return "detection is %s" % f.text("DetectionMeter/ValueLabel")
-		var lines := Array(f.log_lines()).filter(func(line: String) -> bool:
-			return line.begins_with("Turn 13: "))
+		var lines := f.log_under(13)
 		if lines.is_empty() \
-				or lines[0] != "Turn 13: Known worlds broadcasting: 1. Detection increased by 1.":
+				or lines[0] != "Known worlds broadcasting: 1. Detection increased by 1.":
 			return "the lines of turn 13 are %s" % [lines]
 		if f.text("KnownWorldsText") != list:
 			return "the panel now says '%s'" % f.text("KnownWorldsText")
 		if f.text("LogText").to_lower().count("broadcast") != 1:
 			return "the log speaks of broadcasting more than once"
 		for item: Array in _analyzer._all_texts(f):
-			# One of the analyzer's answers is called Broadcast, after a modulation.
+			# One of the analyzer's answers is called Broadcast, after a modulation. The report
+			# of the turn may say how many worlds broadcast (turn_report.md R4).
 			var node := String(item[0]).get_file()
-			if node != "LogText" and node != "BROADCAST" and item[2].to_lower().contains("broadcast"):
+			if not node in ["LogText", "BROADCAST", "ReportChanges"] \
+					and item[2].to_lower().contains("broadcast"):
 				return "%s of %s is '%s'" % [item[1], item[0], item[2]]
 		return "")

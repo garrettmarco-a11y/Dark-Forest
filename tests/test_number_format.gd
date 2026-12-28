@@ -21,8 +21,6 @@ func test_t103_numbers() -> String:
 
 
 func test_t103_nothing_else_formats_a_number() -> String:
-	# LATER ORDER: action_view.gd writes the costs by itself until they have their new form.
-	var allowed := ["number_format.gd", "action_view.gd"]
 	var read := 0
 	for file in DirAccess.get_files_at(FOLDER):
 		if not file.ends_with(".gd"):
@@ -31,7 +29,7 @@ func test_t103_nothing_else_formats_a_number() -> String:
 		if text == "":
 			return "cannot read %s" % file
 		read += 1
-		if text.contains("%.1f") and not file in allowed:
+		if text.contains("%.1f") and file != "number_format.gd":
 			return "%s contains %%.1f" % file
 	return "" if read > 10 else "only %d files were read" % read
 

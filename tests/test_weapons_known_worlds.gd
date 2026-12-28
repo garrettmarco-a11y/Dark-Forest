@@ -166,7 +166,7 @@ func test_cost_for_each_stage_and_weapon() -> String:
 
 
 # weapons.md T80
-# SPEC GAP: T80 wants "Cost: 82.0 resources (18% logistics discount)". The screen has no
+# SPEC GAP: T80 wants "Cost: 82 res (18% logistics discount)". The screen has no
 # notes in brackets (main_screen.md, "Differences from the prototype", 2), so the text is
 # checked without the note, and the 18% by its value.
 func test_one_cost_is_shown_compared_and_paid() -> String:
@@ -174,9 +174,9 @@ func test_one_cost_is_shown_compared_and_paid() -> String:
 	for case in [
 		# stage, weapon, button, cost, its text, draws of a miss, refusal
 		[&"DEVELOPING", RELATIVISTIC, "RelativisticStrike", 100.0,
-				"Cost: 100.0 resources\nEffectiveness: 90%", [ANY_RANDF, _hit_roll(91, 100)], TOO_POOR],
+				"Cost: 100 res\nEffectiveness: 90%", [ANY_RANDF, _hit_roll(91, 100)], TOO_POOR],
 		[&"ADVANCED", DIMENSIONAL, "DimensionalCollapse", 500.0,
-				"Cost: 500.0 resources\nEffectiveness: 70%", [_damage(), _hit_roll(71, 100)],
+				"Cost: 500 res\nEffectiveness: 70%", [_damage(), _hit_roll(71, 100)],
 				TOO_POOR_FOR_COLLAPSE],
 	]:
 		var state := _returned(case[0])
@@ -202,7 +202,7 @@ func test_one_cost_is_shown_compared_and_paid() -> String:
 	var logistics := _returned(&"DEVELOPING")
 	logistics.owned_upgrades = {[RELATIVISTIC, &"LOGISTICS"]: true}
 	_same(problems, "Logistics: shown", _shown(logistics, "RelativisticStrike"),
-			["Cost: 82.0 resources\nEffectiveness: 90%", true])
+			["Cost: 82 res\nEffectiveness: 90%", true])
 	_same(problems, "Logistics: reduction",
 			WeaponMath.cost_reduction(RELATIVISTIC, logistics.owned_upgrades), 0.18)
 	return _report(problems)
@@ -473,8 +473,8 @@ func test_a_listed_world_is_not_added_again() -> String:
 func test_the_emergency_collapse_at_the_higher_cost() -> String:
 	var problems := []
 	_same(problems, "bonus", Balance.DESPERATION_COLLAPSE_BONUS, 35)
-	for case in [[&"DEVELOPING", 500.0, "500.0"], [&"EMERGING", 400.0, "400.0"]]:
-		var text := "Cost: %s resources\nEffectiveness: 100%%" % case[2]
+	for case in [[&"DEVELOPING", 500.0, "500"], [&"EMERGING", 400.0, "400"]]:
+		var text := "Cost: %s res\nEffectiveness: 100%%" % case[2]
 		var rich := _with_choice(_returned(case[0]))
 		rich.resources = case[1]
 		_same(problems, "%s: shown" % case[0], _shown(rich, "EmergencyCollapse"), [text, true])
