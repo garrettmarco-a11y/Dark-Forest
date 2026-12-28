@@ -259,7 +259,7 @@ func test_penalty_table() -> String:
 # T3
 func test_penalty_line() -> String:
 	var results := []
-	for case in [[79, 0, 10.05, "0.1"], [60, 0, 11.0, "1.0"], [40, 0, 12.0, "2.0"], [40, 3, 10.5, "0.5"]]:
+	for case in [[79, 0, 10.05, "0.1"], [60, 0, 11.0, "1"], [40, 0, 12.0, "2"], [40, 3, 10.5, "0.5"]]:
 		for fall in [0, 1]:
 			var state := _with(_state(), {
 				"secret_police_active": true, "internal_stability": case[0], "scrambler_level": case[1],
@@ -277,9 +277,9 @@ func test_penalty_stops_at_the_maximum() -> String:
 		values["detection"] = 98.5
 		var problem := _first_problem([
 			_step(high, {"detection": 100.0, "internal_stability": 60 - fall},
-					[PENALTY % "1.0"], _police(fall)),
+					[PENALTY % "1"], _police(fall)),
 			_step(_with(_state(), values), {"detection": 99.5, "internal_stability": 60 - fall},
-					[PENALTY % "1.0"], _police(fall)),
+					[PENALTY % "1"], _police(fall)),
 		])
 		if problem != "":
 			return "decay %d: %s" % [fall, problem]
@@ -327,7 +327,7 @@ func test_decay_starts_on_turn_2() -> String:
 
 # R5: the penalty has no turn condition.
 func test_penalty_on_turn_1() -> String:
-	return _step(_with(_state(), {"turn": 1, "internal_stability": 60}), {"detection": 11.0}, [PENALTY % "1.0"])
+	return _step(_with(_state(), {"turn": 1, "internal_stability": 60}), {"detection": 11.0}, [PENALTY % "1"])
 
 
 # T9
@@ -375,7 +375,7 @@ func test_no_police_decay_on_turn_1() -> String:
 # T48
 func test_police_decay_stops_at_zero() -> String:
 	return _step(_with(_state(), {"secret_police_active": true, "internal_stability": 0}),
-			{"internal_stability": 0, "detection": 14.0}, [PENALTY % "4.0"], _police(1))
+			{"internal_stability": 0, "detection": 14.0}, [PENALTY % "4"], _police(1))
 
 
 # T49
@@ -414,7 +414,7 @@ func test_decay_stops_at_zero() -> String:
 		_step(_with(_state(), {"internal_stability": 2}),
 				{"internal_stability": 0, "detection": 13.9}, [PENALTY % "3.9"], _decay(3)),
 		_step(_with(_state(), {"internal_stability": 0}),
-				{"detection": 14.0}, [PENALTY % "4.0"], [{"randi": [1, 3], "in": [1, 3]}]),
+				{"detection": 14.0}, [PENALTY % "4"], [{"randi": [1, 3], "in": [1, 3]}]),
 	])
 
 
@@ -441,6 +441,7 @@ func test_share_of_each_decay() -> String:
 # T44
 func test_penalty_text_in_all_260_cases() -> String:
 	var checked := 0
+	var whole := 0
 	for level in 4:
 		var highest := 79 - 10 * level
 		if PENALTY_TENTHS[level].size() != highest + 1:
@@ -448,7 +449,8 @@ func test_penalty_text_in_all_260_cases() -> String:
 		for i in PENALTY_TENTHS[level].size():
 			var tenths: int = PENALTY_TENTHS[level][i]
 			@warning_ignore("integer_division")
-			var text := "%d.%d" % [tenths / 10, tenths % 10]
+			var text := "%d" % (tenths / 10) if tenths % 10 == 0 else "%d.%d" % [tenths / 10, tenths % 10]
+			whole += 0 if text.contains(".") else 1
 			var state := _with(_state(), {
 				"secret_police_active": true, "internal_stability": highest - i, "scrambler_level": level,
 			})
@@ -463,11 +465,11 @@ func test_penalty_text_in_all_260_cases() -> String:
 			if rng.state != second.state:
 				return "stability %d, level %d: not exactly one roll" % [highest - i, level]
 			checked += 1
-	return "" if checked == 260 else "checked %d cases" % checked
+	return "" if checked == 260 and whole == 28 else "checked %d cases, %d without a decimal" % [checked, whole]
 
 
 func test_penalty_text_of_zero() -> String:
-	return "" if Security.penalty_text(0.0) == "0.0" else Security.penalty_text(0.0)
+	return "" if Security.penalty_text(0.0) == "0" else Security.penalty_text(0.0)
 
 
 # --- Scramblers, secret police, retrieval team, decoy ---

@@ -55,7 +55,7 @@ const FROM_HUNTER := {
 }
 const RECON_USED_SPY := "Quantum spy device has already been used on this signal."
 const FOUND_NOTHING := "Retrieval team found nothing of value."
-const NO_ACTION := "No action taken. Signal logged to archive."
+const NO_ACTION := "No action taken."
 const ESCALATED := "Inaction has allowed a latent threat to escalate!"
 const CANNOT_IGNORE := "You cannot ignore a Hunter! It continues its approach."
 const SALVAGED := "Salvage from confirmed civilization: +28 resources."

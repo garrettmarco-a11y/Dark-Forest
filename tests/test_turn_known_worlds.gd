@@ -1,5 +1,5 @@
 extends "res://tests/test_known_worlds_support.gd"
-## Known worlds in the turn: T75 to T88 of hub/specs/turn_and_endings.md, whose numbers
+## Known worlds in the turn: T75 to T88 and T90 to T94 of hub/specs/turn_and_endings.md, whose numbers
 ## these are. The rolls of a turn are replayed from the table in its R4 and from the specs
 ## of what is rolled, never by calling the rules. Expected numbers and texts are literals
 ## copied from the specs.
@@ -11,7 +11,7 @@ const FullRun := preload("res://tests/test_full_run.gd")
 const GHOST_PROJECT := [&"UNIQUE_SIGNALS", &"DECODE_GHOST_SIGNAL"]
 const TELEPORT := [&"CORE_SYSTEMS", &"EMERGENCY_TELEPORT"]
 
-const INCOME := "Income: +7.0 res."
+const INCOME := "Income: +7 res."
 const DECOY_LOST := "A decoy was destroyed, saving you from the Hunter's attack!"
 const VICTORY := "VICTORY! All imminent threats neutralized."
 const DISASTER := "DISASTER! A powerful civilization has detected you!"
@@ -19,6 +19,8 @@ const COLLAPSE_MISSED := "Emergency collapse failed. The target endures — the 
 
 ## The detection roll of a strike that then adds no detection.
 const QUIET_STRIKE := {"randf": [0.3, 1.0]}
+## A return roll below 0.20: it succeeds for a due world and for one seen advanced.
+const BELOW_20 := {"randf": [0.0, 0.20]}
 ## The first and the last twentieth of randf(), for the choices of an anomaly.
 const LOW := {"randf": [0.0, 0.05]}
 const HIGH := {"randf": [0.95, 1.0]}
@@ -32,7 +34,9 @@ var _turn_tests := TurnTests.new()
 # --- Set-up ---
 
 ## Puts "a threat", or "a harmless world", on the list as it is described above T75.
-func _put(state: GameState, stage := &"EMERGING", threat := true, destroyed_turn := 0) -> KnownWorld:
+## With a stage it has not been seen at, a threat is due.
+func _put(state: GameState, stage := &"EMERGING", threat := true, destroyed_turn := 0,
+		seen_stage := &"EMERGING") -> KnownWorld:
 	var target := SignalData.new()
 	target.phase = &"RED_SHIFT"
 	target.source = &"HABITABLE_PLANET"
@@ -48,9 +52,15 @@ func _put(state: GameState, stage := &"EMERGING", threat := true, destroyed_turn
 	world.first_turn = 5
 	world.last_seen_turn = 5
 	world.stage = stage
+	world.seen_stage = seen_stage
 	world.destroyed_turn = destroyed_turn
 	state.known_worlds.append(world)
 	return world
+
+
+## A threat "seen" at its stage, which is not due.
+func _put_seen(state: GameState, stage: StringName) -> KnownWorld:
+	return _put(state, stage, true, 0, stage)
 
 
 ## The start of turn_and_endings.md with this detection and one advanced threat.
@@ -80,6 +90,10 @@ func _hunter_arrived(state: GameState) -> bool:
 	return _lines(state).has(WARNING)
 
 
+func _return_lines(state: GameState) -> Array:
+	return _lines(state).filter(func(line: String) -> bool: return line.begins_with("Known world "))
+
+
 func _world_returned(state: GameState) -> bool:
 	return _lines(state).any(func(line: String) -> bool: return line.ends_with("returned to the scope."))
 
@@ -102,23 +116,40 @@ func _replay_return(rng: RandomNumberGenerator) -> Dictionary:
 	return result
 
 
-## The rolls of T78's turn, by the table in R4. The list has two worlds that can grow and
-## three living threats; no Hunter is active and the secret police are.
-func _replay_turn(rng: RandomNumberGenerator, exposed: bool) -> Dictionary:
-	var result := {"grown": [rng.randf() < 0.10, rng.randf() < 0.10]}  # A
+## The rolls of T78's turn, by the table in R4, worked out from the list as it is before the
+## turn. No Hunter is active and the secret police are. "stages" is the stage of each world
+## after the growth, "pick" the index of the one that returns, "rolled" whether roll B is made.
+func _replay_turn(rng: RandomNumberGenerator, worlds: Array, exposed: bool) -> Dictionary:
+	var stages := []
+	var due := []
+	var advanced := []
+	for i in worlds.size():
+		var stage: StringName = worlds[i].stage
+		if worlds[i].signal_data.is_threat and worlds[i].destroyed_turn == 0:
+			if stage != &"ADVANCED" and rng.randf() < 0.10:  # A
+				stage = &"DEVELOPING" if stage == &"EMERGING" else &"ADVANCED"
+			if stage != worlds[i].seen_stage:
+				due.append(i)
+			if stage == &"ADVANCED":
+				advanced.append(i)
+		stages.append(stage)
+	var result := {"stages": stages, "rolled": false}
+	var can_return := advanced if due.is_empty() else due
 	if rng.randf() < 0.12:  # 1
 		result["kind"] = "ANOMALY"
 		# 2, from anomalies.md R3 and R4. A tomb world has a fixed distance.
 		match rng.rand_weighted(PackedFloat32Array([0.5, 0.4, 0.02])):
 			0: rng.randi_range(80, 150)
 			1: rng.randi_range(1, 5)
-	elif rng.randf() < 0.20:  # B
-		result["kind"] = "RETURN"
-		result["pick"] = rng.randi_range(0, 2)  # C
-		result.merge(_replay_return(rng))  # D, E, 3
 	else:
-		result["kind"] = "NEW"
-		_turn_tests._replay_estimate(rng, _turn_tests._replay_signal(rng, false))  # 2, 3
+		result["rolled"] = not can_return.is_empty()
+		if result["rolled"] and rng.randf() < (0.20 if due.is_empty() else 0.50):  # B
+			result["kind"] = "RETURN"
+			result["pick"] = can_return[rng.randi_range(0, can_return.size() - 1)]  # C
+			result.merge(_replay_return(rng))  # D, E, 3
+		else:
+			result["kind"] = "NEW"
+			_turn_tests._replay_estimate(rng, _turn_tests._replay_signal(rng, false))  # 2, 3
 	result["hunter"] = exposed and rng.randf() < 0.2  # 4
 	if result["hunter"]:
 		_turn_tests._replay_signal(rng, true)  # 5
@@ -217,55 +248,98 @@ func test_t77_no_living_threat_no_new_roll() -> String:
 	return _report(problems)
 
 
-# T78
-func test_t78_every_roll_of_a_turn_with_known_worlds() -> String:
-	var problems := []
-	var seen := {}
-	for detection in [0.0, 60.0]:
-		for seed_value in range(1, 401):
-			var label := "detection %d, seed %d" % [detection, seed_value]
-			var state := _state(_natural())
-			state.detection = detection
+## The three lists of T78, by name.
+func _put_list(state: GameState, list: String) -> void:
+	match list:
+		"i":
 			_put(state)
 			_put(state, &"EMERGING", false)
 			_put(state, &"DEVELOPING")
 			_put(state, &"EMERGING", true, 8)
-			_put(state, &"ADVANCED")
-			var rng := _rng(seed_value)
-			var second := _rng(seed_value)
-			var replayed := _replay_turn(second, detection == 60.0)
-			Turn.start(state, rng)
-			_same(problems, label + ": rng.state", rng.state, second.state)
-			_check_replayed(problems, label, state, replayed)
-			seen[replayed["kind"]] = true
-			if replayed["kind"] == "RETURN":
-				seen["world %d" % replayed["pick"]] = true
-				if replayed["hunter"]:
+			_put_seen(state, &"ADVANCED")
+		"ii":
+			_put_seen(state, &"ADVANCED")
+			_put(state, &"EMERGING", false)
+			_put_seen(state, &"DEVELOPING")
+			_put(state, &"ADVANCED", true, 8)
+			_put_seen(state, &"ADVANCED")
+		"iii":
+			_put(state)
+			_put(state, &"EMERGING", false)
+			_put_seen(state, &"DEVELOPING")
+			_put(state, &"ADVANCED", true, 8)
+
+
+# T78
+func test_t78_every_roll_of_a_turn_with_known_worlds() -> String:
+	var problems := []
+	# The worlds that may return, each with the world it depends on and whether that one must
+	# have grown on this turn, or must not. Every one of them is to be seen.
+	var may_return := {
+		"i": {1: [1, true], 3: []},
+		"ii": {1: [3, false], 5: [3, false], 3: [3, true]},
+		"iii": {1: [1, true], 3: [3, true]},
+	}
+	for list: String in may_return:
+		var seen := {}
+		for detection in [0.0, 60.0]:
+			for seed_value in range(1, 401):
+				var label := "list %s, detection %d, seed %d" % [list, detection, seed_value]
+				var state := _state(_natural())
+				state.detection = detection
+				_put_list(state, list)
+				var before := _records(state)
+				var rng := _rng(seed_value)
+				var second := _rng(seed_value)
+				var replayed := _replay_turn(second, state.known_worlds, detection == 60.0)
+				Turn.start(state, rng)
+				_same(problems, label + ": rng.state", rng.state, second.state)
+				_check_replayed(problems, label, state, before, replayed)
+				seen[replayed["kind"]] = true
+				if replayed["kind"] == "NEW" and not replayed["rolled"]:
+					seen["NEW without a return roll"] = true
+				if not _world_returned(state):
+					continue
+				# From the log, not from the replay.
+				var number: int = _return_lines(state)[0].get_slice("KW-", 1).to_int()
+				seen["world %d" % number] = true
+				if _hunter_arrived(state):
 					seen["Hunter after a return"] = true
-	for wanted in ["ANOMALY", "NEW", "RETURN", "world 0", "world 1", "world 2", "Hunter after a return"]:
-		_same(problems, "%s seen" % wanted, seen.has(wanted), true)
+				if not may_return[list].has(number):
+					problems.append("%s: world %d returned" % [label, number])
+				elif not may_return[list][number].is_empty():
+					var index: int = may_return[list][number][0] - 1
+					_same(problems, "%s: world %d returned, and world %d has grown" % [
+							label, number, index + 1],
+							state.known_worlds[index].stage != before[index]["stage"],
+							may_return[list][number][1])
+		var wanted := ["ANOMALY", "NEW", "RETURN", "Hunter after a return"]
+		if list == "iii":
+			wanted.append("NEW without a return roll")
+		for number in may_return[list]:
+			wanted.append("world %d" % number)
+		for what in wanted:
+			_same(problems, "list %s: %s seen" % [list, what], seen.has(what), true)
 	return _report(problems)
 
 
-## Whether the turn of T78 brought what the replay says.
-func _check_replayed(problems: Array, label: String, state: GameState, replayed: Dictionary) -> void:
-	var grown: Array = replayed["grown"]
-	_same(problems, label + ": stages",
-			state.known_worlds.map(func(world: KnownWorld) -> StringName: return world.stage), [
-				&"DEVELOPING" if grown[0] else &"EMERGING", &"EMERGING",
-				&"ADVANCED" if grown[1] else &"DEVELOPING", &"EMERGING", &"ADVANCED",
-			])
+## Whether the turn of T78 brought what the replay says. "before" is the list before it.
+func _check_replayed(problems: Array, label: String, state: GameState, before: Array,
+		replayed: Dictionary) -> void:
 	_same(problems, label + ": fall of stability", 100 - state.internal_stability, replayed["fall"])
 	_same(problems, label + ": Hunter", state.hunter_active, replayed["hunter"])
 	_same(problems, label + ": Hunter on the scope", state.current_signal.is_hunter, replayed["hunter"])
 	_same(problems, label + ": anomaly", state.active_event != null, replayed["kind"] == "ANOMALY")
 	# The log and the records tell a return also when a Hunter has taken its place.
+	var expected := before.duplicate(true)
+	for i in expected.size():
+		expected[i]["stage"] = replayed["stages"][i]
 	var returned := []
-	var last_seen := [5, 5, 5, 5, 5]
 	if replayed["kind"] == "RETURN":
-		var index: int = [0, 2, 4][replayed["pick"]]
+		var index: int = replayed["pick"]
 		returned.append(RETURNED % ("KW-0%d" % (index + 1)))
-		last_seen[index] = 13
+		expected[index]["last_seen_turn"] = 13
+		expected[index]["seen_stage"] = expected[index]["stage"]
 		_same(problems, label + ": estimate", state.current_estimate, replayed["estimate"])
 		if not replayed["hunter"]:
 			_fields(problems, label, state.current_signal, {
@@ -274,35 +348,37 @@ func _check_replayed(problems: Array, label: String, state: GameState, replayed:
 			})
 	elif not replayed["hunter"]:
 		_same(problems, label + ": known_world", state.current_signal.known_world, 0)
-	_same(problems, label + ": return lines", _lines(state).filter(
-			func(line: String) -> bool: return line.begins_with("Known world ")), returned)
-	_same(problems, label + ": last seen", state.known_worlds.map(
-			func(world: KnownWorld) -> int: return world.last_seen_turn), last_seen)
+	_same(problems, label + ": return lines", _return_lines(state), returned)
+	_same(problems, label + ": records", _records(state), expected)
 
 
 # T79
-# SPEC GAP: T79 concludes from rng.state that the pick is rolled also for a single world.
-# known_worlds.md R7 says that randi_range(0, 0) leaves the generator as it was, and in
-# Godot 4.8 it does. So this test makes the call where the table has it, but would also
-# pass if the rules left it out. Any roll that does move the generator is noticed.
+# In Godot 4.8 randi_range(0, 0) leaves the generator as it was. So this test makes the call
+# where the table has it, but would also pass if the rules left it out. Any roll that does
+# move the generator is noticed.
 func test_t79_the_rolls_of_a_single_world() -> String:
 	var problems := []
-	var state := _with_advanced(0.0)
-	var rng := Helpers.rng_for([PLAIN, BACK])
-	var second := _rng(rng.seed)
-	second.randf()
-	second.randf()
-	second.randi_range(0, 0)
-	var reading := _replay_return(second)
-	var fall := second.randi_range(0, 1)
-	Turn.start(state, rng)
-	_same(problems, "rng.state", rng.state, second.state)
-	_fields(problems, "signal", state.current_signal, {
-		"known_world": 1, "range_error": reading["range_error"], "confidence": reading["confidence"],
-	})
-	_fields(problems, "state", state, {
-		"current_estimate": reading["estimate"], "internal_stability": 100 - fall,
-	})
+	# It is due, or it has been seen advanced.
+	for case in [["a", &"EMERGING", BACK], ["b", &"ADVANCED", BELOW_20]]:
+		var label := "(%s) " % case[0]
+		var state := _state(_natural())
+		_put(state, &"ADVANCED", true, 0, case[1])
+		var rng := Helpers.rng_for([PLAIN, case[2]])
+		var second := _rng(rng.seed)
+		second.randf()
+		second.randf()
+		second.randi_range(0, 0)
+		var reading := _replay_return(second)
+		var fall := second.randi_range(0, 1)
+		Turn.start(state, rng)
+		_same(problems, label + "rng.state", rng.state, second.state)
+		_fields(problems, label + "signal", state.current_signal, {
+			"known_world": 1, "range_error": reading["range_error"],
+			"confidence": reading["confidence"],
+		})
+		_fields(problems, label + "state", state, {
+			"current_estimate": reading["estimate"], "internal_stability": 100 - fall,
+		})
 	return _report(problems)
 
 
@@ -348,7 +424,8 @@ func test_t86_a_hunter_replaces_a_returning_world() -> String:
 	_same(problems, "Hunter on the scope",
 			state.current_signal.is_hunter and state.current_signal == state.hunter_signal, true)
 	_same(problems, "worlds", state.known_worlds.size(), 1)
-	_fields(problems, "record", state.known_worlds[0], {"last_seen_turn": 13, "destroyed_turn": 0})
+	_fields(problems, "record", state.known_worlds[0],
+			{"last_seen_turn": 13, "seen_stage": &"ADVANCED", "destroyed_turn": 0})
 	var second := _rng(used[1])
 	second.randf()
 	second.randf()
@@ -587,18 +664,160 @@ func test_t85_the_teleport_and_anomalies_add_nothing() -> String:
 
 
 # T87
-func test_t87_a_spared_world_returns_on_the_next_turn() -> String:
+func test_t87_back_on_the_next_turn_only_if_it_has_developed() -> String:
 	var problems := []
-	var state := _find(func() -> GameState: return _state(_threat()),
-			func(tried: GameState, rng: RandomNumberGenerator) -> void:
-				Turn.after_action(tried, Archive.take_no_action(tried, rng), rng),
-			_world_returned)
-	if state == null:
-		return "no seed brings the world back on the next turn"
-	_same(problems, "turn", state.turn, 13)
-	_same(problems, "worlds", state.known_worlds.size(), 1)
-	_fields(problems, "record", state.known_worlds[0], {"first_turn": 12, "last_seen_turn": 13})
-	_same(problems, "world on the scope", state.current_signal.known_world, 1)
+	var returned := []
+	for seed_value in range(1, 1001):
+		var state := _state(_threat())
+		var rng := _rng(seed_value)
+		Turn.after_action(state, Archive.take_no_action(state, rng), rng)
+		if not _world_returned(state):
+			continue
+		returned.append(seed_value)
+		var label := "seed %d" % seed_value
+		_same(problems, label + ": turn", state.turn, 13)
+		_same(problems, label + ": worlds", state.known_worlds.size(), 1)
+		_fields(problems, label + ": record", state.known_worlds[0], {
+			"first_turn": 12, "last_seen_turn": 13, "stage": &"DEVELOPING", "seen_stage": &"DEVELOPING",
+		})
+		_same(problems, label + ": world on the scope", state.current_signal.known_world, 1)
+	_same(problems, "seeds with a return", returned.size(), 54)
+	_same(problems, "the first of them", returned.front(), 29)
+	return _report(problems)
+
+
+# --- Which worlds can return (R4, step 3) ---
+
+## Starts the next turn, whose first rolls are these. Adds a problem if no seed gives them.
+func _start_with(problems: Array, state: GameState, draws: Array) -> void:
+	var rng := Helpers.rng_for(draws)
+	if rng == null:
+		problems.append("no seed gives %s" % [draws])
+		return
+	Turn.start(state, rng)
+
+
+## Nothing came back: an ordinary signal, no line of a return.
+func _check_ordinary(problems: Array, label: String, state: GameState) -> void:
+	_fields(problems, label, state.current_signal,
+			{"known_world": 0, "is_event": false, "is_hunter": false})
+	_same(problems, label + ": return lines", _return_lines(state), [])
+
+
+# T90
+func test_t90_a_due_world_beside_one_seen_advanced() -> String:
+	var problems := []
+	for draws in [[PLAIN, BACK], [PLAIN, AWAY, BELOW_20]]:
+		var returns: bool = draws.size() == 2
+		var label := "(a)" if returns else "(b)"
+		var state := _state(_natural())
+		_put_seen(state, &"ADVANCED")
+		_put(state, &"ADVANCED")
+		var expected := _records(state)
+		_start_with(problems, state, draws)
+		if returns:
+			expected[1]["last_seen_turn"] = 13
+			expected[1]["seen_stage"] = &"ADVANCED"
+			_same(problems, label + " world on the scope", state.current_signal.known_world, 2)
+		else:
+			_check_ordinary(problems, label, state)
+		_same(problems, label + " records", _records(state), expected)
+		_same(problems, label + " detection", state.detection, 2.0)
+	return _report(problems)
+
+
+# T91
+func test_t91_none_due_some_advanced() -> String:
+	var problems := []
+	# Draws after the anomaly's, and the world that returns.
+	for case in [[[BELOW_20, _pick(0, 2)], 1], [[BELOW_20, _pick(1, 2)], 4], [[REST], 0]]:
+		var label := "world %d" % case[1]
+		var state := _state(_natural())
+		_put_seen(state, &"ADVANCED")
+		_put_seen(state, &"DEVELOPING")
+		_put(state, &"EMERGING", false)
+		_put_seen(state, &"ADVANCED")
+		_start_with(problems, state, [STAY, PLAIN] + case[0])
+		if case[1] == 0:
+			_check_ordinary(problems, label, state)
+		else:
+			_same(problems, label, state.current_signal.known_world, case[1])
+			_same(problems, label + ": return lines", _return_lines(state), [RETURNED % ("KW-0%d" % case[1])])
+	return _report(problems)
+
+
+func _put_undeveloped(state: GameState) -> void:
+	_put(state)
+	_put_seen(state, &"DEVELOPING")
+
+
+# T92
+func test_t92_no_return_draw_while_threats_are_undeveloped() -> String:
+	var problems := []
+	var state := _state(_natural())
+	_put_undeveloped(state)
+	var before := _records(state)
+	_start_with(problems, state, [STAY, STAY, PLAIN, BELOW_20])
+	_check_ordinary(problems, "(a)", state)
+	_same(problems, "(a) records", _records(state), before)
+	var kept := 0
+	for seed_value in range(1, 401):
+		var empty_rng := _rng(seed_value)
+		var growth := [empty_rng.randf(), empty_rng.randf()]
+		if growth.min() < 0.10:
+			continue
+		kept += 1
+		var label := "(b) seed %d" % seed_value
+		var full := _state(_natural())
+		_put_undeveloped(full)
+		var empty := _state(_natural())
+		var rng := _rng(seed_value)
+		Turn.start(full, rng)
+		Turn.start(empty, empty_rng)
+		_same(problems, label + ": rng.state", rng.state, empty_rng.state)
+		_same(problems, label + ": state", _without_worlds(full), _without_worlds(empty))
+	_same(problems, "(b) seeds kept", kept, 322)
+	return _report(problems)
+
+
+# T93
+func test_t93_the_pick_among_several_due_worlds() -> String:
+	var problems := []
+	for i in 2:
+		var state := _state(_natural())
+		_put(state, &"DEVELOPING")
+		_put_seen(state, &"ADVANCED")
+		_put(state, &"ADVANCED", true, 0, &"DEVELOPING")
+		_start_with(problems, state, [STAY, PLAIN, BACK, _pick(i, 2)])
+		_same(problems, "pick %d" % i, state.current_signal.known_world, [1, 3][i])
+	return _report(problems)
+
+
+# T94
+func test_t94_once_for_each_new_stage() -> String:
+	var problems := []
+	var state := _state(_natural())
+	_put(state)
+	# Draws, whether the world returns, its stage and its seen stage after the turn.
+	for case in [
+		[[GROW, PLAIN, BACK], true, &"DEVELOPING"],
+		[[STAY, PLAIN, BELOW_20], false, &"DEVELOPING"],
+		[[GROW, PLAIN, BACK], true, &"ADVANCED"],
+		[[PLAIN, REST], false, &"ADVANCED"],
+		[[PLAIN, BELOW_20], true, &"ADVANCED"],
+	]:
+		var before := _return_lines(state).size()
+		_start_with(problems, state, case[0])
+		var label := "turn %d" % state.turn
+		_same(problems, label + ": known_world", state.current_signal.known_world, 1 if case[1] else 0)
+		_same(problems, label + ": anomaly", state.active_event, null)
+		_same(problems, label + ": new return lines", _return_lines(state).size() - before,
+				1 if case[1] else 0)
+		_fields(problems, label, state.known_worlds[0], {"stage": case[2], "seen_stage": case[2]})
+		if case[1]:
+			_same(problems, label + ": last seen", state.known_worlds[0].last_seen_turn, state.turn)
+	_same(problems, "last turn", state.turn, 17)
+	_same(problems, "detection", state.detection, 3.0)
 	return _report(problems)
 
 

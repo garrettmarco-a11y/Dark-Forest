@@ -52,7 +52,8 @@ static func detection_penalty(state: GameState) -> float:
 	return maxf(penalty, 0.0)
 
 
-## The penalty with one decimal, an exact half going to the even tenth (R5).
+## The penalty rounded to one decimal, an exact half going to the even tenth, and then
+## without a trailing ".0" (R5): 1.9 is "1.9", 1.0 is "1" and 2.05 is "2".
 ## For 0 and for penalties from 0.05 to 4.0. "%.1f" is not used because it leaves
 ## the rounding to the platform. Multiplying by 2^57 is exact.
 static func penalty_text(penalty: float) -> String:
@@ -64,7 +65,8 @@ static func penalty_text(penalty: float) -> String:
 	if rest > half or (rest == half and tenths % 2 == 1):
 		tenths += 1
 	@warning_ignore("integer_division")
-	return "%d.%d" % [tenths / 10, tenths % 10]
+	var whole := tenths / 10
+	return "%d" % whole if tenths % 10 == 0 else "%d.%d" % [whole, tenths % 10]
 
 
 ## The stability step of a turn (R4): the penalty, then the decay (R6),

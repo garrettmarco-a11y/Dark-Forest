@@ -1,6 +1,6 @@
 extends "res://tests/test_known_worlds_support.gd"
-## What the interface may know of the known worlds: K48 to K54 of
-## hub/specs/known_worlds.md.
+## What the interface may know of the known worlds: K48 to K54 and K67 to
+## K69 of hub/specs/known_worlds.md.
 
 const Sources := preload("res://tests/test_sources.gd")
 
@@ -48,8 +48,8 @@ func test_panel_entries() -> String:
 	_add(state, _threat(), &"EMERGING", 6).destroyed_turn = 7
 	var entries := KnownWorlds.panel_entries(state)
 	_same(problems, "entries", entries, [
-		_entry("KW-01", 5, &"QUIET", 5), _entry("KW-02", 5, &"RETURNED", 9, "developing"),
-		_entry("KW-03", 5, &"DESTROYED", 11), _entry("KW-04", 6, &"DESTROYED", 7),
+		_entry("KW-03", 5, &"DESTROYED", 11), _entry("KW-02", 5, &"RETURNED", 9, "developing"),
+		_entry("KW-04", 6, &"DESTROYED", 7), _entry("KW-01", 5, &"QUIET", 5),
 	])
 	for entry in entries:
 		_same(problems, "keys", entry.keys(), ENTRY_KEYS)
@@ -101,6 +101,67 @@ func test_growth_is_not_shown() -> String:
 		KnownWorlds.grow_and_broadcast(state, rng)
 		_same(problems, "stage", world.stage, stage)
 		_same(problems, "as %s" % stage, KnownWorlds.panel_entries(state), expected)
+	return _report(problems)
+
+
+func _order(state: GameState) -> Array:
+	return KnownWorlds.panel_entries(state).map(
+			func(entry: Dictionary) -> String: return entry["designation"])
+
+
+# K67
+func test_the_latest_change_comes_first() -> String:
+	var problems := []
+	var state := _state()
+	# First turn, last seen, destroyed.
+	for turns in [[5, 5, 0], [6, 14, 0], [7, 7, 14], [14, 14, 0], [9, 9, 0], [8, 10, 12]]:
+		var world := _add(state, _threat(), &"EMERGING", turns[0])
+		world.last_seen_turn = turns[1]
+		world.destroyed_turn = turns[2]
+	_same(problems, "order", _order(state), ["KW-04", "KW-03", "KW-02", "KW-06", "KW-05", "KW-01"])
+	_same(problems, "order of the list", state.known_worlds.map(
+			func(world: KnownWorld) -> int: return world.number), [1, 2, 3, 4, 5, 6])
+	return _report(problems)
+
+
+# K68
+func test_growth_moves_no_entry() -> String:
+	var problems := []
+	var state := _state()
+	_add(state, _threat())
+	_add(state, _harmless(), &"EMERGING", 6)
+	_add(state, _threat(), &"EMERGING", 6)
+	_add_seen(state, &"DEVELOPING", 7)
+	var before := _exact(state)
+	_same(problems, "order before", _order(state), ["KW-04", "KW-03", "KW-02", "KW-01"])
+	KnownWorlds.grow_and_broadcast(state, Helpers.rng_for([GROW, GROW, GROW]))
+	_same(problems, "stages", state.known_worlds.map(
+			func(world: KnownWorld) -> StringName: return world.stage),
+			[&"DEVELOPING", &"EMERGING", &"DEVELOPING", &"ADVANCED"])
+	_same(problems, "order after", _order(state), ["KW-04", "KW-03", "KW-02", "KW-01"])
+	_same(problems, "entries after", _exact(state), before)
+	return _report(problems)
+
+
+# K69
+func test_the_order_in_play() -> String:
+	var problems := []
+	var state := _state()
+	_add(state, _threat(), &"DEVELOPING")
+	_add(state, _harmless(), &"EMERGING", 6)
+	_add(state, _harmless(), &"EMERGING", 8)
+	_same(problems, "at the start", _order(state), ["KW-03", "KW-02", "KW-01"])
+	Turn.start(state, Helpers.rng_for([STAY, PLAIN, BACK]))
+	_same(problems, "after the return", _order(state), ["KW-01", "KW-03", "KW-02"])
+	Strikes.strike(state, RELATIVISTIC, Helpers.rng_for([{"randf": [0.3, 1.0]}, _hit_roll(1, 90)]))
+	_same(problems, "after the strike", _order(state), ["KW-01", "KW-03", "KW-02"])
+	_same(problems, "first entry", KnownWorlds.panel_entries(state)[0],
+			_entry("KW-01", 5, &"DESTROYED", 13))
+	Turn.start(state, _rng(1))
+	state.active_event = null
+	state.current_signal = _harmless()
+	Archive.take_no_action(state, _rng(1))
+	_same(problems, "after sparing another", _order(state), ["KW-04", "KW-01", "KW-03", "KW-02"])
 	return _report(problems)
 
 

@@ -7,7 +7,7 @@ const GameStateScript := preload("res://scripts/sim/game_state.gd")
 const SignalDataScript := preload("res://scripts/sim/signal_data.gd")
 const Helpers := preload("res://tests/helpers.gd")
 
-const LOGGED := "No action taken. Signal logged to archive."
+const LOGGED := "No action taken."
 const ESCALATED := "Inaction has allowed a latent threat to escalate!"
 const LEFT_INTACT := "An uncatalogued technosignature was left intact — strategic risk increased."
 const HUNTER_IGNORED := "You cannot ignore a Hunter! It continues its approach."
