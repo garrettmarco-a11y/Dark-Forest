@@ -9,6 +9,16 @@ extends RefCounted
 const Replay := preload("res://tests/stage_5_replay.gd")
 const RECORDING := "res://tests/fixtures/stage_5_replay.jsonl"
 const RECORDED_LINES := 163
+## The messages that Stage 6b words differently (R9, "Changed wordings"): the whole message
+## as a pattern, its new form, and how often the recording has it. They are put in only for
+## the lines read from the file, never for those just played, and nothing else is changed.
+const CHANGED_WORDINGS := [
+	["\"message\":\"No action taken\\. Signal logged to archive\\.\"",
+			"\"message\":\"No action taken.\"", 74],
+	["\"message\":\"Income: \\+7\\.0 res\\.\"", "\"message\":\"Income: +7 res.\"", 24],
+	["\"message\":\"(Low internal stability increased detection level by [0-9]+)\\.0!\"",
+			"\"message\":\"$1!\"", 9],
+]
 ## A value longer than this is cut in a message.
 const LONGEST_VALUE := 120
 
@@ -31,6 +41,16 @@ static func _parse(line: String) -> Dictionary:
 	if json.parse(line) != OK or not json.data is Dictionary:
 		return {}
 	return json.data
+
+
+## The lines of the recording with the changed wordings, as a new array.
+static func _reworded(lines: PackedStringArray) -> PackedStringArray:
+	var result := lines.duplicate()
+	for wording in CHANGED_WORDINGS:
+		var pattern := RegEx.create_from_string(wording[0])
+		for i in result.size():
+			result[i] = pattern.sub(result[i], wording[1], true)
+	return result
 
 
 # --- The comparison ---
@@ -137,7 +157,7 @@ func test_t73_a_game_without_sparing_plays_as_in_stage_5() -> String:
 	var replay := Replay.new()
 	var played := replay.play(known_worlds.after_record)
 	# The difference comes first: a game that went another way may well spare someone later.
-	return "; ".join([_compare(recorded, played), replay.problem, known_worlds.problem].filter(
+	return "; ".join([_compare(_reworded(recorded), played), replay.problem, known_worlds.problem].filter(
 			func(problem: String) -> bool: return problem != ""))
 
 
@@ -196,6 +216,77 @@ func test_t74b_the_recording_covers_enough() -> String:
 		if i == lines.size() - 1 or _parse(lines[i + 1]).get("seed") != record["seed"]:
 			missing.erase("a game that ends with %s" % record["state"]["ending"])
 	return "" if missing.is_empty() else "not in the recording: %s" % ", ".join(missing.keys())
+
+
+# --- T89 ---
+
+func test_t89a_how_often_each_wording_is_changed() -> String:
+	var recorded := _recording()
+	var reworded := _reworded(recorded)
+	for wording in CHANGED_WORDINGS:
+		var pattern := RegEx.create_from_string(wording[0])
+		var count := 0
+		for line in recorded:
+			count += pattern.search_all(line).size()
+		if count != wording[2]:
+			return "%s is there %d times, expected %d" % [wording[0], count, wording[2]]
+	var changed := 0
+	var old := RegEx.create_from_string(
+			"Signal logged to archive|Income: \\+7\\.0|detection level by [0-9]+\\.0!")
+	for i in recorded.size():
+		changed += 1 if reworded[i] != recorded[i] else 0
+		if old.search(reworded[i]) != null:
+			return "line %d still has an old wording" % (i + 1)
+	return "" if changed == 91 and reworded.size() == RECORDED_LINES \
+			else "%d of %d lines are changed" % [changed, reworded.size()]
+
+
+func test_t89b_only_a_whole_listed_message_is_changed() -> String:
+	var lines := PackedStringArray([
+		"\"message\":\"Low internal stability increased detection level by 10.0!\"",
+		"\"message\":\"Low internal stability increased detection level by 1.5!\"",
+		"\"message\":\"Income: +17.0 res.\"",
+		"\"message\":\"No action taken. Signal logged to archive. x\"",
+		"\"resources\":\"7.000000\"",
+	])
+	var expected := lines.duplicate()
+	expected[0] = "\"message\":\"Low internal stability increased detection level by 10!\""
+	var got := _reworded(lines)
+	return "" if got == expected else "they become %s" % got
+
+
+func test_t89c_every_other_difference_is_found() -> String:
+	var recorded := _reworded(_recording())
+	var penalty := "Low internal stability increased detection level by %s!"
+	# In the changed recording, in the lines played, reported at.
+	for case in [
+		["No action taken.", "No action taken", "seed 2, record 2: log.0.message"],
+		["No action taken.", "No action taken. Signal logged to archive.",
+				"seed 2, record 2: log.0.message"],
+		["Income: +7 res.", "Income: +8 res.", "seed 2, record 1: log.0.message"],
+		["Income: +7 res.", "Income: +7.0 res.", "seed 2, record 1: log.0.message"],
+		[penalty % "1", penalty % "2", "seed 3, record 14: log.2.message"],
+		[penalty % "1", penalty % "1.0", "seed 3, record 14: log.2.message"],
+		[penalty % "1.5", penalty % "1.6", "seed 5, record 15: log.1.message"],
+		["You leave the tomb world undisturbed.", "You leave the tomb world.",
+				"seed 24, record 17: log.0.message"],
+	]:
+		var message := "\"message\":\"%s\"" % case[0]
+		var played := recorded.duplicate()
+		for i in played.size():
+			if played[i].contains(message):
+				played[i] = played[i].replace(message, "\"message\":\"%s\"" % case[1])
+				break
+		var expected := "%s is \"%s\", recorded \"%s\"" % [case[2], case[1], case[0]]
+		if _compare(recorded, played) != expected:
+			return "'%s' gives '%s', expected '%s'" % [case[1], _compare(recorded, played), expected]
+	return ""
+
+
+func test_t89d_a_build_with_the_old_wordings_fails() -> String:
+	var recorded := _recording()
+	var problem := _compare(_reworded(recorded), recorded)
+	return "" if problem.begins_with("seed 2, record 1: ") else "it gives '%s'" % problem
 
 
 # --- What the replay is made with ---

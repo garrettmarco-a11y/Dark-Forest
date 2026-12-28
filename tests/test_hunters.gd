@@ -19,7 +19,7 @@ const FAILURE := "FAILURE! The Hunter tracked you down!"
 const DECOY_LOST := "A decoy was destroyed, saving you from the Hunter's attack!"
 const DETECTED := "DISASTER! A powerful civilization has detected you!"
 const VICTORY := "VICTORY! All imminent threats neutralized."
-const NO_ACTION := "No action taken. Signal logged to archive."
+const NO_ACTION := "No action taken."
 const ESCALATED := "Inaction has allowed a latent threat to escalate!"
 const IGNORED := "You cannot ignore a Hunter! It continues its approach."
 const ANOMALY_LINES := {
@@ -661,7 +661,7 @@ func test_a_decoy_does_not_stop_the_stability_penalty() -> String:
 		})
 		_same(problems, label + ": first line", _lines(state).front(), DECOY_LOST)
 		_same(problems, label + ": last lines", _lines(state).slice(-2),
-				["Low internal stability increased detection level by 4.0!", DETECTED])
+				["Low internal stability increased detection level by 4!", DETECTED])
 		_same(problems, label + ": failure lines", _lines(state).count(FAILURE), 0)
 	return "; ".join(problems)
 

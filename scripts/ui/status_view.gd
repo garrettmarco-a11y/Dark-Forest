@@ -67,8 +67,8 @@ static func show_log(screen: MainScreen, state: GameState) -> void:
 	log_text.scroll_following = true
 
 
-## Two lines for each world. Scrolls to the end only if a world was added, which is seen
-## from the text still shown, and otherwise leaves the position alone.
+## Two lines for each world, in the order the rules give. Goes to the top if the text has
+## changed, since the newest change is there, and otherwise leaves the position alone.
 static func show_known_worlds(screen: MainScreen, state: GameState) -> void:
 	var lines := PackedStringArray()
 	for entry: Dictionary in KnownWorlds.panel_entries(state):
@@ -78,13 +78,8 @@ static func show_known_worlds(screen: MainScreen, state: GameState) -> void:
 	var list := screen.known_worlds_text
 	if list.text == text:
 		return
-	var added := text.count("\n") > list.text.count("\n")
-	# With following on, a new text would jump to the end.
-	list.scroll_following = false
 	list.text = text
-	if added:
-		list.scroll_to_line(maxi(list.get_line_count() - 1, 0))
-		list.scroll_following = true
+	list.get_v_scroll_bar().value = 0
 
 
 ## Also keeps the keyboard out of Content while the message is shown. The shade keeps

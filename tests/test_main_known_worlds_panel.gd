@@ -31,16 +31,22 @@ func test_t86_every_status() -> String:
 		_add(f.state, 6)
 		_add_seen(f.state, 9, 14, &"DEVELOPING", &"ADVANCED")
 		_add_seen(f.state, 11, 17, &"EMERGING").destroyed_turn = 22
-		_add_seen(f.state, 12, 25, &"EMERGING")
+		_add_seen(f.state, 12, 25, &"DEVELOPING")
 		_add_seen(f.state, 13, 28, &"ADVANCED")
 		f.screen.redraw()
 		return _panel_problem(f, [
-			"KW-01 · logged turn 6", "  Quiet since turn 6",
-			"KW-02 · logged turn 9", "  Returned turn 14, developing",
-			"KW-03 · logged turn 11", "  Destroyed turn 22",
-			"KW-04 · logged turn 12", "  Returned turn 25, emerging",
 			"KW-05 · logged turn 13", "  Returned turn 28, advanced",
+			"KW-04 · logged turn 12", "  Returned turn 25, developing",
+			"KW-03 · logged turn 11", "  Destroyed turn 22",
+			"KW-02 · logged turn 9", "  Returned turn 14, developing",
+			"KW-01 · logged turn 6", "  Quiet since turn 6",
 		]))
+
+
+## Whether the list is at its top although it could be scrolled.
+func _at_top(area: RichTextLabel) -> bool:
+	var bar := _bar(area)
+	return bar.max_value > bar.page and bar.value == 0
 
 
 ## The rectangles of the scope and the readout with this list. With a full list everything
@@ -65,11 +71,13 @@ func _full_list_problem(f: Fixture) -> String:
 	if least.x > 1280 or least.y > 720 or f.screen.size != f.window.size:
 		return "it needs %s and is %s" % [least, f.screen.size]
 	var list := f.screen.known_worlds_text
-	if list.get_line_count() != 24 or not list.text.ends_with("  Returned turn 234, developing"):
+	if list.get_line_count() != 24 \
+			or not list.text.begins_with("KW-100 · logged turn 112\n  Returned turn 234, developing\n"):
 		return "the list has %d lines and says '%s'" % [list.get_line_count(), list.text]
-	if not _at_end(list) or list.size.y != 108:
+	if not _at_top(list) or list.size.y != 108:
 		return "the list is %s high and at %s" % [list.size.y, _bar(list).value]
-	var problem := _analyzer._block_problem(list, "KW-98", 6)
+	# The first three worlds.
+	var problem := _analyzer._block_problem(list, "KW-100", 6)
 	if problem != "":
 		return problem
 	var log_panel: Rect2 = f.find("LogPanel").get_global_rect()
@@ -103,8 +111,8 @@ func test_t88_nothing_tells_a_quiet_threat() -> String:
 		second.signal_data.is_threat = false
 		f.screen.redraw()
 		var expected := _analyzer._all_texts(f)
-		var problem := _panel_problem(f, ["KW-01 · logged turn 6", "  Quiet since turn 6",
-				"KW-02 · logged turn 9", "  Quiet since turn 9"])
+		var problem := _panel_problem(f, ["KW-02 · logged turn 9", "  Quiet since turn 9",
+				"KW-01 · logged turn 6", "  Quiet since turn 6"])
 		if problem != "":
 			return problem
 		var bare := RegEx.create_from_string("KW-\\d+|\\d+").sub(f.text("KnownWorldsText"), "", true).split("\n")
@@ -135,6 +143,21 @@ func test_t88_nothing_tells_a_quiet_threat() -> String:
 
 # --- Scrolling ---
 
+## Moves the list, redraws, and looks whether it is at its top with these lines first.
+func _top_problem(f: Fixture, change: Callable, first_lines: String) -> String:
+	var list := f.screen.known_worlds_text
+	_bar(list).value = 40
+	await _frames()
+	if _bar(list).value != 40:
+		return "the list cannot be moved"
+	change.call()
+	f.screen.redraw()
+	await _frames()
+	return "" if _at_top(list) and list.text.begins_with(first_lines + "\n") \
+			else "the list is at %s and says '%s', not first '%s'" % [
+				_bar(list).value, list.text, first_lines]
+
+
 func test_t89_scrolling() -> String:
 	return await _on_plain(func(f: Fixture) -> String:
 		var list := f.screen.known_worlds_text
@@ -144,50 +167,51 @@ func test_t89_scrolling() -> String:
 		await _frames()
 		if bar.max_value > bar.page or bar.value != 0:
 			return "a list of three can be scrolled, and is at %s" % bar.value
-		_add_many(f.state, 9)
+		for first_turn in range(9, 18):
+			_add(f.state, first_turn)
 		f.screen.redraw()
 		await _frames()
-		if not _at_end(list):
-			return "a list of 12 is at %s" % bar.value
+		if not _at_top(list) or not list.text.begins_with("KW-12 · logged turn 17\n"):
+			return "a list of 12 is at %s and says '%s'" % [bar.value, list.text]
 		bar.value = 40
 		await _frames()
 		f.screen.redraw()
 		await _frames()
 		if bar.value != 40:
 			return "a redraw moved the list to %s" % bar.value
-		f.state.known_worlds[0].last_seen_turn = 14
-		f.screen.redraw()
-		await _frames()
-		if not list.text.contains("\n  Returned turn 14, emerging\n") or bar.value != 40:
-			return "after a return the list is at %s and says '%s'" % [bar.value, list.text]
-		_add(f.state, 30)
-		f.screen.redraw()
-		await _frames()
-		if not _at_end(list) or not list.text.ends_with("\n  Quiet since turn 30"):
-			return "after a 13th world the list is at %s and says '%s'" % [bar.value, list.text]
+		var back := func() -> void:
+			f.state.known_worlds[0].last_seen_turn = 34
+			f.state.known_worlds[0].stage = &"DEVELOPING"
+			f.state.known_worlds[0].seen_stage = &"DEVELOPING"
+		var destroy := func() -> void: f.state.known_worlds[1].destroyed_turn = 36
+		var problem := await _top_problem(f, back,
+				"KW-01 · logged turn 6\n  Returned turn 34, developing")
+		if problem == "":
+			problem = await _top_problem(f, _add.bind(f.state, 35),
+					"KW-13 · logged turn 35\n  Quiet since turn 35")
+		if problem == "":
+			problem = await _top_problem(f, destroy, "KW-02 · logged turn 7\n  Destroyed turn 36")
+		if problem != "":
+			return problem
+		bar.value = 40
 		f.screen.game.new_game()
 		f.screen.redraw()
 		await _frames()
 		return _panel_problem(f, [NO_WORLDS]) if bar.value == 0 else "after New Game it is at %s" % bar.value)
 
 
-## Edge case 40, and another redraw before the layout has followed.
+## Several changes, and another redraw before the layout has followed.
 func test_r19_a_new_world_is_seen_whatever_else_changes() -> String:
 	return await _on_plain(func(f: Fixture) -> String:
-		var list := f.screen.known_worlds_text
 		_add_many(f.state, 12)
 		f.screen.redraw()
 		await _frames()
-		_bar(list).value = 0
-		_add(f.state, 30)
-		f.state.known_worlds[1].last_seen_turn = 30
-		f.screen.redraw()
-		f.state.known_worlds[1].destroyed_turn = 31
-		f.screen.redraw()
-		await _frames()
-		if not list.text.contains("  Destroyed turn 31\n"):
-			return "the list says '%s'" % list.text
-		return "" if _at_end(list) else "the list is at %s" % _bar(list).value)
+		return await _top_problem(f, func() -> void:
+			_add(f.state, 30)
+			f.state.known_worlds[1].last_seen_turn = 30
+			f.screen.redraw()
+			f.state.known_worlds[1].destroyed_turn = 31,
+			"KW-02 · logged turn 7\n  Destroyed turn 31\nKW-13 · logged turn 30\n  Quiet since turn 30"))
 
 
 func test_t90_behind_the_manual_and_the_shade() -> String:
@@ -222,10 +246,11 @@ func _check_t90(f: Fixture) -> String:
 	if problem == "":
 		problem = Helpers.press(close)
 	await _frames(2)
-	if problem != "" or not _at_end(list):
+	if problem != "" or not _at_top(list) or not list.text.begins_with("KW-13 · logged turn 30\n"):
 		return "after a new world and the manual the list is at %s. %s" % [bar.value, problem]
 
 	# The wheel does move it during the run, so it is aimed right.
+	bar.value = 40
 	var overlay := OverlayTests.new()
 	var middle := overlay._middle(f.find("KnownWorldsPanel"))
 	var before := bar.value
@@ -258,11 +283,7 @@ func test_r19_a_world_added_by_the_last_choice() -> String:
 		_add_many(f.state, 12)
 		f.screen.redraw()
 		await _frames()
-		_bar(f.screen.known_worlds_text).value = 0
-		_add(f.state, 30)
-		Endings.finish(f.state, &"DETECTED")
-		f.screen.redraw()
-		await _frames()
-		return "" if _at_end(f.screen.known_worlds_text) \
-				and f.text("KnownWorldsText").ends_with("  Quiet since turn 30") \
-				else "the new world is not seen behind the shade")
+		return await _top_problem(f, func() -> void:
+			_add(f.state, 30)
+			Endings.finish(f.state, &"DETECTED"),
+			"KW-13 · logged turn 30\n  Quiet since turn 30"))

@@ -26,6 +26,11 @@ func is_living_threat() -> bool:
 	return signal_data.is_threat and destroyed_turn == 0
 
 
+## Whether the world has something new to show: it has developed since it was last seen.
+func is_due() -> bool:
+	return is_living_threat() and stage != seen_stage
+
+
 ## Every field by name. The result does not follow later changes to the record.
 func to_dict() -> Dictionary:
 	return {

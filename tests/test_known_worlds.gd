@@ -242,7 +242,11 @@ func test_shout_detection() -> String:
 
 
 func test_return_chance() -> String:
-	return "" if Balance.KNOWN_WORLD_RETURN_CHANCE == 0.20 else "it is not 0.20"
+	return "" if Balance.KNOWN_WORLD_RETURN_CHANCE == 0.50 else "it is not 0.50"
+
+
+func test_advanced_return_chance() -> String:
+	return "" if Balance.KNOWN_WORLD_ADVANCED_RETURN_CHANCE == 0.20 else "it is not 0.20"
 
 
 func test_developing_cost_multiplier() -> String:

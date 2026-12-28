@@ -15,7 +15,7 @@ const EMERGENCY := &"EMERGENCY_COLLAPSE"
 const WAIT := &"WAIT_IT_OUT"
 const TECHNOLOGICALLY_ADVANCED := &"TECHNOLOGICALLY_ADVANCED"
 
-const NO_ACTION := "No action taken. Signal logged to archive."
+const NO_ACTION := "No action taken."
 const ESCALATED := "Inaction has allowed a latent threat to escalate!"
 const LEFT_INTACT := "An uncatalogued technosignature was left intact — strategic risk increased."
 const WARNING := "WARNING! Your activity has attracted a HUNTER! It will track you for 10 turns."
@@ -26,8 +26,12 @@ const GROW := {"randf": [0.0, 0.10]}
 const STAY := {"randf": [0.10, 0.20]}
 const EVENT := {"randf": [0.0, 0.12]}
 const PLAIN := {"randf": [0.12, 1.0]}
-const BACK := {"randf": [0.10, 0.20]}
-const AWAY := {"randf": [0.20, 1.0]}
+## A world is due: one returns, or none does.
+const BACK := {"randf": [0.20, 0.50]}
+const AWAY := {"randf": [0.50, 1.0]}
+## None is due but one is advanced: it returns, or none does.
+const AGAIN := {"randf": [0.10, 0.20]}
+const REST := {"randf": [0.20, 0.50]}
 const ANY_DAMAGE := {"randi": [5, 15], "in": [5, 15]}
 ## Makes the first roll of taking no action succeed, and the second as well.
 const ESCALATE := [{"randf": [0.0, 0.35]}, {"randf": [0.0, 0.35]}]
@@ -123,7 +127,7 @@ func _pending(target: SignalData) -> GameState:
 
 
 ## Adds the signal to the list on the turn given and then sets the stage. The turn and
-## what is on the scope stay as they were.
+## what is on the scope stay as they were. A developing or advanced threat is then due.
 func _add(state: GameState, target: SignalData, stage := &"EMERGING", turn := 5) -> KnownWorld:
 	var before := [state.turn, state.current_signal]
 	state.turn = turn
@@ -133,6 +137,15 @@ func _add(state: GameState, target: SignalData, stage := &"EMERGING", turn := 5)
 	state.current_signal = before[1]
 	var world: KnownWorld = state.known_worlds.back()
 	world.stage = stage
+	return world
+
+
+## The same for a world "seen" at its stage, so that it is not due.
+func _add_seen(state: GameState, stage: StringName, turn := 5) -> KnownWorld:
+	var world := _add(state, _threat(), stage, turn)
+	world.seen_stage = stage
+	if stage != &"EMERGING":
+		world.last_seen_turn = 9
 	return world
 
 
