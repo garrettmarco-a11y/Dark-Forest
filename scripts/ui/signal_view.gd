@@ -52,7 +52,8 @@ func redraw(state: GameState) -> void:
 		verified_block = Analyzer.verified_block(state)
 		var readout := Signals.readout(target, Archive.is_catalogued(state, target),
 				state.current_estimate, state.analyzer_verified)
-		bbcode = ReadoutFormat.signal_bbcode(readout, verified_block, probe, spy)
+		bbcode = ReadoutFormat.signal_bbcode(
+				readout, verified_block, probe, spy, KnownWorlds.readout_values(state))
 
 	var is_new := state.turn != _turn or target != _signal
 	var verified_added := not verified_block.is_empty() and not _verified_shown

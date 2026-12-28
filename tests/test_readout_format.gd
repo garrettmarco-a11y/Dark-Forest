@@ -276,6 +276,24 @@ func test_negative_range() -> String:
 	return _has_line(bbcode, "[b]Range estimate:[/b] 1–-2 ly (nominal 1 ly)")
 
 
+# The line of a returning world.
+
+func test_line_of_a_returning_world() -> String:
+	var world := {"designation": "KW-01", "first_turn": 6, "stage_name": "developing"}
+	var without := ReadoutFormatScript.signal_bbcode(_readout(), {}, {}, {})
+	var problems := [
+		_equal("raw", ReadoutFormatScript.signal_bbcode(_readout(), {}, {}, {}, world),
+				"[b]Known world:[/b] KW-01 · first logged turn 6 · stage: developing\n" + without),
+		_equal("no world", ReadoutFormatScript.signal_bbcode(_readout(), {}, {}, {}, {}), without),
+	]
+	for key: String in world:
+		var values := world.duplicate()
+		values[key] = "[b]x"
+		var bbcode := ReadoutFormatScript.signal_bbcode(_readout(), {}, {}, {}, values)
+		problems.append(_equal(key + " as markup", _parsed(bbcode).count("[b]x"), 1))
+	return _report(problems)
+
+
 # The intel blocks.
 
 func test_hostile_target() -> String:

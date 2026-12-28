@@ -410,6 +410,17 @@ func test_smallest_window_size() -> String:
 		return "" if smallest == Vector2i(1280, 720) else "it is %s" % smallest)
 
 
+## Twelve known worlds with the longest designations and turns, as in T87.
+func _put_full_list(state: GameState) -> void:
+	for i in 12:
+		var world := KnownWorld.new()
+		world.number = 89 + i
+		world.first_turn = 101 + i
+		world.last_seen_turn = 223 + i
+		world.seen_stage = &"DEVELOPING"
+		state.known_worlds.append(world)
+
+
 ## Gives each upgrade button the widest of the labels it can have.
 func _widest_upgrade_labels(fixture: Fixture) -> void:
 	for data in Balance.UPGRADE_TREE:
@@ -441,7 +452,7 @@ func _check_layout(fixture: Fixture) -> String:
 		if node.is_visible_in_tree() and not whole.encloses(node.get_global_rect()):
 			return "%s is at %s, outside the screen" % [node.name, node.get_global_rect()]
 	var regions := ["Header", "Meters", "SignalPanel", "ActionsPanel", "LogPanel",
-			"SecurityPanel", "ResearchPanel"].map(fixture.find)
+			"KnownWorldsPanel", "SecurityPanel", "ResearchPanel"].map(fixture.find)
 	for i in regions.size():
 		for j in i:
 			if regions[i].get_global_rect().grow(-0.01).intersects(regions[j].get_global_rect()):
@@ -506,6 +517,7 @@ func test_t3_everything_fits() -> String:
 			fixture.state.owned_upgrades[ADVANCED_DECOYS] = true
 			fixture.state.owned_upgrades[TELEPORT] = true
 			Research.reveal_ghost_project(fixture.state)
+			_put_full_list(fixture.state)
 			if mode == "failed-strike choice":
 				fixture.state.failure_choice_pending = true
 				fixture.state.failed_weapon = &"RELATIVISTIC_STRIKE"
@@ -521,6 +533,7 @@ func test_t3_everything_fits() -> String:
 			var security := 4 if mode == "ordinary signal" else 5
 			if _mode(fixture.state) != mode or fixture.shown_in("UpgradeTrees").size() != 16 \
 					or fixture.shown_in("SecurityActions").size() != security \
+					or fixture.text("KnownWorldsText").count("\n") != 23 \
 					or fixture.screen.analyzer_panel.visible != case.ends_with("open"):
 				problem = "not everything is shown"
 			# _check_layout takes in whatever is visible.
