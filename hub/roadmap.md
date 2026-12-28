@@ -261,7 +261,7 @@ Acceptance:
 
 Out of scope for Stage 5: scanlines, glow or any other screen effect; animation; sound effects; a new layout of the play screen; any rule of the simulation.
 
-## Stage 6: worlds that remember (current)
+## Stage 6: worlds that remember (finished 2026-12-27)
 
 **Goal:** a civilization the player leaves alone is not forgotten. It goes on a
 list of known worlds, and the ones that were threats develop, come back on the
@@ -296,6 +296,45 @@ Acceptance:
 **For the owner to judge by playing:** whether a return feels like a consequence or a chore; whether one detection a turn from an advanced world is felt; whether the panel is read at all; whether 20% is too often.
 
 Out of scope for Stage 6: a map; worlds that go quiet or die on their own; worlds that react to probes or strikes; diplomacy; any change to victory.
+
+## Stage 6b: after the playtest (current)
+
+**Goal:** fix what the owner met while playing Stage 6, and make the play screen
+quicker to read. The notes and the choices are in `hub/decisions.md`, "After the
+Stage 6 playtest". One rule of the simulation changes: when a known world returns.
+
+Order of work:
+
+1. **Specs.** Revise `known_worlds.md` and `turn_and_endings.md` (the return rule and its draws; result rows marked `PENDING`), `main_screen.md` (the fixed scope, the panel, the turn report, the scope as a button, income, the tidied labels), `console_theme.md` if the turn report needs a style, the scope's spec (variation within a family), the specs whose log messages change, and `field_manual.md`.
+2. **The return rule**, with its tests. Then a short spec order fills in the `PENDING` result rows from the printed blocks.
+3. **The screen's faults:** the scope's fixed size; the known-worlds panel.
+4. **The turn report.**
+5. **Small additions:** the scope opens the analyzer; income beside resources; variation in the waveforms.
+6. **The tidying** of labels, the log, the defence status and the research list.
+
+Acceptance:
+
+- **A known world returns only when there is something new to see.** A living threat is *due* when its stage differs from the stage it last showed on the scope. When the turn would bring an ordinary signal: if any world is due, one of them (chosen evenly) returns with chance `KNOWN_WORLD_RETURN_CHANCE` (0.50, was 0.20); if none is due but an advanced world is alive, one of those returns with chance `KNOWN_WORLD_ADVANCED_RETURN_CHANCE` (0.20), since it is broadcasting. Otherwise no draw is made. A world just added is not due until it develops. Everything else about a return is as in Stage 6.
+- A game in which nothing is spared still plays exactly as in Stage 5; the replay test of order 153 still passes.
+- **The balance check** prints both blocks. The spec's rows for this stage are marked `PENDING` and are filled in by a spec order after the rule is built, not by the code order. No number is tuned to restore old counts.
+- **The scope keeps its size.** At 1280x720 and at 1920x1080 the scope's rectangle is the same for an ordinary signal, a Hunter, each anomaly with its full text, a returning world and after each of them. The readout scrolls inside its own box when its text is long. A test measures it.
+- **The known-worlds panel** shows one line for each world, for example `KW-02 · turn 12 · returned turn 32, developing`, `KW-01 · turn 4 · quiet` and `KW-03 · turn 14 · destroyed turn 40`. The world that changed most recently is at the top. The panel shows at least eight lines without scrolling and scrolls beyond that. Only spared worlds are listed, as now: a world struck on first contact is not a known world.
+- **The turn report.** After every action that ends a turn, a small panel appears over the play area with: the outcome of the action in one or two lines, and the change in resources, in detection and in latent threats over that turn, each shown only if it changed. It fades after `TURN_REPORT_SECONDS` (4) and closes at once on any click or key; that click or key also does what it would have done without the report, so a fast player is never slowed. It is not shown at an ending, where the overlay speaks. The event log stays as the history. Tests cover its lines for a hit, a miss, a spared signal, a probe and a turn with a broadcast, and that a click through it presses the button under it.
+- **Clicking the scope opens the analyzer,** exactly as its button does, whenever that button is enabled. When it is not, a click does nothing. The pointer shows that the scope can be clicked.
+- **Income is shown beside the total,** as `Resources: 892 (+7)`, where the second number is what the next turn will add.
+- **Two signals of one family no longer look the same.** Each signal's trace has its own frequency, amplitude and phase, within limits the spec sets so that the six families stay distinct. They come from the signal's own data, not from the game's random draws, so a signal looks the same every time it is shown and the game plays the same. The reader test of the analyzer still passes at its present thresholds. The title screen's cycling scopes are unchanged.
+- **One name for each thing, said once:**
+  - The three meters show only the percentage under their heading. "Loyalty" is not used; the meter is Internal Stability everywhere, the log and the field manual included.
+  - Whole numbers are shown without `.0`. Costs use `res` everywhere on the play screen.
+  - The Defense Status block is removed. Each fact moves to the detail line of the button it belongs to (`75 res · level 0 / 3`, `150 res · inactive`, `50 res · 1 team`); decoys keep one line beside them.
+  - A research item shows a state only when it is not simply available: `Needs ...`, `Queued`, `In progress`, `Owned`.
+  - The log shows the turn once, as a heading over that turn's lines. `No action taken. Signal logged to archive.` becomes `No action taken.`
+- Every test of earlier stages still passes; where a test read a label, a message or a size that this stage changes, the spec is revised first.
+- The field manual says what is true after this stage.
+
+**For the owner to judge by playing:** whether the turn report helps or gets in the way, and whether four seconds is right; whether the waveforms now feel varied and are still readable; whether the screen is quicker to read; whether returns feel right at the new rule.
+
+Out of scope for Stage 6b: a new layout of the play screen; a map; any other rule of the simulation.
 
 ## Later stages
 

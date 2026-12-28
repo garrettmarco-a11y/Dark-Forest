@@ -155,6 +155,30 @@ Decided by the owner on 2026-12-27 for Stage 6.
 - **Worlds that go quiet or die out on their own** are wanted, and come later.
 - **The version becomes `v0.6.0`.**
 
+## After the Stage 6 playtest
+
+The owner played Stage 6 on 2026-12-27. Decided for Stage 6b:
+
+- **A returning world should bring something new.** The owner liked returns but did not want the same world back with the same reading. A world now returns once for each new stage it reaches. So that this still gives the player time to act, the chance is 0.50 a turn while a world is due.
+- **An advanced world keeps returning** at 0.20 a turn, because it is broadcasting and would otherwise raise detection for the rest of the run with no way to reach it.
+- **What the simulation showed** (400 seeded games on the Stage 6 build, a player who spares distant, receding worlds):
+
+  | Rule | Strikes returns at once | Waits for advanced | Ignores returns |
+  |---|---|---|---|
+  | Stage 6 as built | 38% | 22% | 15% |
+  | New stage only, 0.20 | 30% | 18% | 18% |
+  | New stage 0.50, advanced again 0.20 (decided) | 35% | 18% | 12% |
+
+  A player who strikes everything wins 37% under all three. At 0.20 the careful player loses the cheap early chance and sparing falls behind, which is why the chance was raised.
+- **Only spared worlds are known worlds.** A world destroyed on first contact is not listed; the owner met this and agreed it is right.
+- **The scope must not change size.** Its height followed the readout's text and jumped after an event.
+- **A turn report** pops up after each action, because the log alone was easy to miss. It fades by itself and never needs dismissing.
+- **Clicking the scope opens the analyzer.**
+- **Income is shown beside the resource total.**
+- **Waveforms vary within a family,** not only by colour. The shape was already the modulation family, the colour the Doppler phase and the noise the distance; every signal of a family was otherwise identical.
+- **The screen says each thing once.** The owner reads the panels but found repeated information slow to get through. The list is in the roadmap.
+- **The version becomes `v0.6.1`.**
+
 ## Not yet decided
 
 The planner plans nothing listed here.
