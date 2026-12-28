@@ -35,15 +35,13 @@ const REGIONS := {
 	"Centre/LogPanel": ["Heading", "LogText"],
 	"Centre/KnownWorldsPanel": ["Heading", "KnownWorldsText"],
 	"Bottom": ["SecurityPanel", "ResearchPanel"],
-	"Bottom/SecurityPanel": ["Heading", "SecurityActions", "DefenseStatus"],
+	"Bottom/SecurityPanel": ["Heading", "SecurityActions"],
 	"Bottom/SecurityPanel/SecurityActions": [
 		"Heading", "Scramblers", "ScramblersDetail", "SecretPolice", "SecretPoliceDetail",
-		"RetrievalTeam", "RetrievalTeamDetail", "BuildDecoy", "BuildDecoyDetail",
+		"RetrievalTeam", "RetrievalTeamDetail", "BuildDecoy", "DecoyRow",
 		"EmergencyTeleport", "EmergencyTeleportDetail",
 	],
-	"Bottom/SecurityPanel/DefenseStatus": [
-		"Heading", "ScramblerStatus", "PoliceStatus", "RetrievalStatus", "DecoyStatus",
-	],
+	"Bottom/SecurityPanel/SecurityActions/DecoyRow": ["BuildDecoyDetail", "DecoyStatus"],
 	"Bottom/ResearchPanel": ["Heading", "ResearchStatus", "UpgradeTrees"],
 	"Bottom/ResearchPanel/ResearchStatus": ["CurrentLabel", "QueueLabel"],
 	"Bottom/ResearchPanel/UpgradeTrees": ["Weapons", "Defensive", "SpecialProjects"],
@@ -91,7 +89,6 @@ const TEXTS := {
 	"RetrievalTeam": "Retrieval Team",
 	"BuildDecoy": "Build Decoy",
 	"EmergencyTeleport": "Emergency Teleport",
-	"DefenseStatus/Heading": "Defense Status",
 	"ResearchPanel/Heading": "Research & Development",
 	"Weapons/Heading": "Weapons",
 	"Defensive/Heading": "Defensive",
@@ -107,8 +104,8 @@ const STAND_INS := {
 	"ThreatsLabel": "Latent threats: —",
 	"ArchiveLabel": "Catalogued: — · Confirmed strikes: —",
 	"DetectionMeter/ValueLabel": "—",
-	"UniverseMeter/ValueLabel": "Stability: —",
-	"InternalMeter/ValueLabel": "Loyalty: —",
+	"UniverseMeter/ValueLabel": "—",
+	"InternalMeter/ValueLabel": "—",
 	"SignalTitle": "Signal: —",
 	"AttemptsLabel": "Attempts remaining: — · Wrong match raises detection",
 	"DoNothingDetail": "—",
@@ -116,15 +113,12 @@ const STAND_INS := {
 	"StealthProbeDetail": "Cost: —\nEffectiveness: —",
 	"RelativisticStrikeDetail": "Cost: —\nEffectiveness: —",
 	"DimensionalCollapseDetail": "Cost: —\nEffectiveness: —",
-	"ScramblersDetail": "— resources",
-	"SecretPoliceDetail": "— resources",
-	"RetrievalTeamDetail": "— resources",
-	"BuildDecoyDetail": "— resources",
-	"EmergencyTeleportDetail": "— resources",
-	"ScramblerStatus": "Signal Scrambler Level: —",
-	"PoliceStatus": "Secret Police: —",
-	"RetrievalStatus": "Retrieval Teams: —",
-	"DecoyStatus": "Decoys Available: —",
+	"ScramblersDetail": "— res · level —",
+	"SecretPoliceDetail": "— res · —",
+	"RetrievalTeamDetail": "— res · — teams",
+	"BuildDecoyDetail": "— res",
+	"EmergencyTeleportDetail": "— res",
+	"DecoyStatus": "Decoys: —",
 	"CurrentLabel": "Researching: —",
 	"QueueLabel": "Queue: …",
 }
@@ -155,7 +149,7 @@ const GROUP_TITLES := {
 }
 
 const HIDDEN := [
-	"OpenAnalyzer", "AnalyzerPanel", "ChoiceButtons", "BuildDecoy", "BuildDecoyDetail", "EmergencyTeleport",
+	"OpenAnalyzer", "AnalyzerPanel", "ChoiceButtons", "BuildDecoy", "DecoyRow", "EmergencyTeleport",
 	"EmergencyTeleportDetail", "SpecialProjects", "GameOver",
 ]
 
@@ -226,6 +220,49 @@ func test_every_named_node_is_in_its_region() -> String:
 				if _nearest(parent, wanted) == null:
 					return "no %s in %s" % [wanted, region]
 		return "")
+
+
+## Names of the prototype's status block, which may not come back (R8).
+const REMOVED := ["DefenseStatus", "ScramblerStatus", "PoliceStatus", "RetrievalStatus"]
+
+
+## T2, on the screen that is played.
+func test_t2_every_name_on_the_play_screen() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var old_min_size := tree.root.min_size
+	var screen: PlayScreen = load("res://scenes/play.tscn").instantiate()
+	screen.generator = RandomNumberGenerator.new()
+	screen.generator.seed = 1
+	tree.root.add_child(screen)
+	var problem := _check_names_in_play(screen)
+	screen.free()
+	tree.root.min_size = old_min_size
+	return problem
+
+
+func _check_names_in_play(screen: PlayScreen) -> String:
+	for region: String in REGIONS:
+		for wanted: String in REGIONS[region]:
+			var parent := _find(screen, region)
+			if parent == null or _nearest(parent, wanted) == null:
+				return "no %s in '%s'" % [wanted, region]
+	var problem := _check_texts(screen, TEXTS)
+	if problem != "":
+		return problem
+	for node in _all_nodes(screen):
+		if String(node.name) in REMOVED or str(node.get("text")).contains("Defense Status"):
+			return "%s is still there" % screen.get_path_to(node)
+	# LATER ORDER: TurnReport comes between Content and GameOver.
+	var children := screen.get_children().map(func(n): return String(n.name))
+	if children != ["Background", "Content", "GameOver", "FieldManual"]:
+		return "the children of MainScreen are %s" % [children]
+	for node in _all_nodes(screen.content):
+		if String(node.name).begins_with("GameOver") or String(node.name).begins_with("Summary") \
+				or node.name in [&"NewGameButton", &"MainMenuButton"]:
+			return "%s is inside Content" % node.name
+	if not screen.readout.bbcode_enabled or screen.log_text.bbcode_enabled:
+		return "BBCode is off in the readout or on in the log"
+	return ""
 
 
 ## T2: the parts of the signal panel stand in the order of the tree of regions.
@@ -380,8 +417,8 @@ func test_sizes_and_overlay() -> String:
 			return "TitleRow can be less than 28 high"
 		if _find(screen, "Spectrum").custom_minimum_size != Vector2(200, 60):
 			return "the smallest size of Spectrum is not 200x60"
-		if _find(screen, "LogPanel").custom_minimum_size.x < 300.0:
-			return "the log can be less than 300 wide"
+		if _find(screen, "LogPanel").custom_minimum_size.x != 390.0:
+			return "the least width of the log is not 390"
 		if _find(screen, "QueueLabel").text_overrun_behavior != TextServer.OVERRUN_TRIM_ELLIPSIS:
 			return "QueueLabel is not cut with an ellipsis"
 		var shade := _find(screen, "GameOverShade") as Panel
@@ -517,8 +554,8 @@ func _check_neutral(screen: Control) -> String:
 	var problem := _check_texts(screen, STAND_INS)
 	if problem != "":
 		return problem
-	if STAND_INS.size() != 25 or stand_ins != 25:
-		return "%d texts are stand-ins, %d are expected, not 25" % [stand_ins, STAND_INS.size()]
+	if STAND_INS.size() != 22 or stand_ins != 22:
+		return "%d texts are stand-ins, %d are expected, not 22" % [stand_ins, STAND_INS.size()]
 	for wanted in EMPTY:
 		if _find(screen, wanted).text != "":
 			return "%s is not empty: '%s'" % [wanted, _find(screen, wanted).text]

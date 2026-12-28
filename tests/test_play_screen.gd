@@ -12,12 +12,12 @@ const TELEPORT := [&"CORE_SYSTEMS", &"EMERGENCY_TELEPORT"]
 
 const TURN_1_TEXTS := {
 	"TurnLabel": "Turn: 1",
-	"ResourcesLabel": "Resources: 857.0",
+	"ResourcesLabel": "Resources: 857 (+7)",
 	"ThreatsLabel": "Latent threats: 10",
 	"ArchiveLabel": "Catalogued: 0 · Confirmed strikes: 0",
 	"DetectionMeter/ValueLabel": "0%",
-	"UniverseMeter/ValueLabel": "Stability: 100%",
-	"InternalMeter/ValueLabel": "Loyalty: 80%",
+	"UniverseMeter/ValueLabel": "100%",
+	"InternalMeter/ValueLabel": "80%",
 }
 
 ## What the labels say in the layout scene by itself (R13). No player sees these.
@@ -27,8 +27,8 @@ const STAND_INS := {
 	"ThreatsLabel": "Latent threats: —",
 	"ArchiveLabel": "Catalogued: — · Confirmed strikes: —",
 	"DetectionMeter/ValueLabel": "—",
-	"UniverseMeter/ValueLabel": "Stability: —",
-	"InternalMeter/ValueLabel": "Loyalty: —",
+	"UniverseMeter/ValueLabel": "—",
+	"InternalMeter/ValueLabel": "—",
 	"SignalTitle": "Signal: —",
 	"AttemptsLabel": "Attempts remaining: — · Wrong match raises detection",
 	"DoNothingDetail": "—",
@@ -36,15 +36,12 @@ const STAND_INS := {
 	"StealthProbeDetail": "Cost: —\nEffectiveness: —",
 	"RelativisticStrikeDetail": "Cost: —\nEffectiveness: —",
 	"DimensionalCollapseDetail": "Cost: —\nEffectiveness: —",
-	"ScramblersDetail": "— resources",
-	"SecretPoliceDetail": "— resources",
-	"RetrievalTeamDetail": "— resources",
-	"BuildDecoyDetail": "— resources",
-	"EmergencyTeleportDetail": "— resources",
-	"ScramblerStatus": "Signal Scrambler Level: —",
-	"PoliceStatus": "Secret Police: —",
-	"RetrievalStatus": "Retrieval Teams: —",
-	"DecoyStatus": "Decoys Available: —",
+	"ScramblersDetail": "— res · level —",
+	"SecretPoliceDetail": "— res · —",
+	"RetrievalTeamDetail": "— res · — teams",
+	"BuildDecoyDetail": "— res",
+	"EmergencyTeleportDetail": "— res",
+	"DecoyStatus": "Decoys: —",
 	"CurrentLabel": "Researching: —",
 	"QueueLabel": "Queue: …",
 }
@@ -316,8 +313,8 @@ func test_t4_texts_of_turn_1() -> String:
 
 
 func test_t40_first_redraw_replaces_every_stand_in() -> String:
-	if STAND_INS.size() != 25:
-		return "%d stand-ins are known, not 25" % STAND_INS.size()
+	if STAND_INS.size() != 22:
+		return "%d stand-ins are known, not 22" % STAND_INS.size()
 	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
 		var left := []
 		for wanted in STAND_INS:
@@ -415,13 +412,14 @@ func _put_full_list(state: GameState) -> void:
 	for i in 12:
 		var world := KnownWorld.new()
 		world.number = 89 + i
-		world.first_turn = 101 + i
+		world.first_turn = 112 + i
 		world.last_seen_turn = 223 + i
 		world.seen_stage = &"DEVELOPING"
 		state.known_worlds.append(world)
 
 
 ## Gives each upgrade button the widest of the labels it can have.
+## LATER ORDER: "Cannot afford" and "Available" go, and leave one line.
 func _widest_upgrade_labels(fixture: Fixture) -> void:
 	for data in Balance.UPGRADE_TREE:
 		var button: Button = fixture.find("%s_%s" % [data["group"], data["id"]])
@@ -481,25 +479,27 @@ func _check_signal_body(fixture: Fixture) -> String:
 	return ""
 
 
-## The scrambler's line breaks before its third word, and the police do not widen the panel.
-func _check_defense_status(fixture: Fixture) -> String:
-	var status := fixture.screen.scrambler_status
-	var word := status.text.find("Level")
-	if status.get_line_count() != 2 or status.text.contains("\n") \
-			or status.get_character_bounds(word).position.y <= status.get_character_bounds(word - 2).position.y \
-			or status.get_character_bounds(word).position.y \
-					!= status.get_character_bounds(status.text.length() - 1).position.y:
-		return "ScramblerStatus has %d lines, or breaks at another word" % status.get_line_count()
+## The panel is as wide with the police active as without, and at every scrambler level.
+## The special projects stand beside the defensive ones.
+func _check_bottom(fixture: Fixture) -> String:
 	var panel: Control = fixture.find("SecurityPanel")
-	var widths := []
+	var widths := {}
 	for active: bool in [false, true]:
-		fixture.state.secret_police_active = active
-		# Not a whole redraw, which would take away the widest labels of the upgrades.
-		StatusView.show_security(fixture.screen, fixture.state)
-		for frame in 3:
-			await fixture.window.get_tree().process_frame
-		widths.append(panel.size.x)
-	return "" if widths[0] == widths[1] else "SecurityPanel is %s wide, with the police %s" % widths
+		for level in Balance.MAX_SCRAMBLER_LEVEL + 1:
+			fixture.state.secret_police_active = active
+			fixture.state.scrambler_level = level
+			# Not a whole redraw, which would take away the widest labels of the upgrades.
+			StatusView.show_security(fixture.screen, fixture.state)
+			for frame in 3:
+				await fixture.window.get_tree().process_frame
+			widths[panel.size.x] = true
+	if widths.size() != 1:
+		return "SecurityPanel is %s wide, by the police and the scramblers" % [widths.keys()]
+	var defensive := fixture.screen.defensive.get_global_rect()
+	var special := fixture.screen.special_projects.get_global_rect()
+	if special.position.y != defensive.position.y or special.position.x < defensive.end.x:
+		return "SpecialProjects at %s is not to the right of Defensive at %s" % [special, defensive]
+	return ""
 
 
 func test_t3_everything_fits() -> String:
@@ -518,6 +518,8 @@ func test_t3_everything_fits() -> String:
 			fixture.state.owned_upgrades[TELEPORT] = true
 			Research.reveal_ghost_project(fixture.state)
 			_put_full_list(fixture.state)
+			fixture.state.decoys = 99
+			fixture.state.retrieval_teams = 12
 			if mode == "failed-strike choice":
 				fixture.state.failure_choice_pending = true
 				fixture.state.failed_weapon = &"RELATIVISTIC_STRIKE"
@@ -533,7 +535,7 @@ func test_t3_everything_fits() -> String:
 			var security := 4 if mode == "ordinary signal" else 5
 			if _mode(fixture.state) != mode or fixture.shown_in("UpgradeTrees").size() != 16 \
 					or fixture.shown_in("SecurityActions").size() != security \
-					or fixture.text("KnownWorldsText").count("\n") != 23 \
+					or fixture.text("KnownWorldsText").count("\n") != 11 \
 					or fixture.screen.analyzer_panel.visible != case.ends_with("open"):
 				problem = "not everything is shown"
 			# _check_layout takes in whatever is visible.
@@ -543,7 +545,7 @@ func test_t3_everything_fits() -> String:
 			elif problem == "":
 				problem = _check_layout(fixture)
 			if problem == "":
-				problem = await _check_defense_status(fixture)
+				problem = await _check_bottom(fixture)
 			fixture.close()
 			if problem != "":
 				return "%s, %s: %s" % [size, case, problem]
@@ -602,22 +604,22 @@ func test_press_actions() -> String:
 				"Turn 1: No action taken."),
 		_check_press("QuantumSpy", plain, [HIT],
 				func(game: Game): game.use_weapon(&"QUANTUM_SPY"),
-				{"TurnLabel": "Turn: 1", "ResourcesLabel": "Resources: 748.0",
+				{"TurnLabel": "Turn: 1", "ResourcesLabel": "Resources: 748 (+7)",
 					"DetectionMeter/ValueLabel": "0%"},
 				"Turn 1: Intel confirm: Threat profile: no hostile indicators"),
 		_check_press("StealthProbe", plain, [HIT],
 				func(game: Game): game.use_weapon(&"STEALTH_PROBE"),
-				{"TurnLabel": "Turn: 1", "ResourcesLabel": "Resources: 790.0",
+				{"TurnLabel": "Turn: 1", "ResourcesLabel": "Resources: 790 (+7)",
 					"DetectionMeter/ValueLabel": "0%"},
 				"Turn 1: Intel confirm: Threat profile: no hostile indicators"),
 		_check_press("RelativisticStrike", plain, [ANY_CHANCE, HIT],
 				func(game: Game): game.use_weapon(&"RELATIVISTIC_STRIKE"),
 				{"TurnLabel": "Turn: 2", "ArchiveLabel": "Catalogued: 1 · Confirmed strikes: 1",
-					"UniverseMeter/ValueLabel": "Stability: 100%"}),
+					"UniverseMeter/ValueLabel": "100%"}),
 		_check_press("DimensionalCollapse", plain, [DAMAGE_10, ANY_CHANCE, HIT],
 				func(game: Game): game.use_weapon(&"DIMENSIONAL_COLLAPSE"),
 				{"TurnLabel": "Turn: 2", "ArchiveLabel": "Catalogued: 1 · Confirmed strikes: 1",
-					"UniverseMeter/ValueLabel": "Stability: 90%"},
+					"UniverseMeter/ValueLabel": "90%"},
 				"Turn 1: Universe stability decreased by 10"),
 	])
 
@@ -654,7 +656,7 @@ func test_t15_reconnaissance_by_presses() -> String:
 			fixture.screen.generator.seed = Helpers.seed_for([{"randi": [1, 100], "in": hit}])
 			problem = fixture.press("StealthProbe")
 			if problem == "":
-				problem = fixture.compare_texts({"ResourcesLabel": "Resources: 790.0",
+				problem = fixture.compare_texts({"ResourcesLabel": "Resources: 790 (+7)",
 					"TurnLabel": "Turn: 1", "DetectionMeter/ValueLabel": "25%"})
 			# No choice button is shown either.
 			if problem == "" and fixture.shown_in("ActionsPanel") != ACTIONS:
@@ -664,7 +666,7 @@ func test_t15_reconnaissance_by_presses() -> String:
 			if problem == "":
 				problem = fixture.press("QuantumSpy")
 			if problem == "":
-				problem = fixture.compare_texts({"ResourcesLabel": "Resources: 688.0",
+				problem = fixture.compare_texts({"ResourcesLabel": "Resources: 688 (+7)",
 					"TurnLabel": "Turn: 1", "DetectionMeter/ValueLabel": "25%"})
 			if problem == "" and in_panel.call() != NEITHER:
 				problem = "%s are enabled after the spy" % [in_panel.call()]
@@ -689,7 +691,7 @@ func test_press_choices() -> String:
 	return _first_problem([
 		_check_press("EmergencyCollapse", failed, [DAMAGE_10, ANY_CHANCE, HIT],
 				func(game: Game): game.choose_after_failure(&"EMERGENCY_COLLAPSE"),
-				{"TurnLabel": "Turn: 2", "UniverseMeter/ValueLabel": "Stability: 90%"},
+				{"TurnLabel": "Turn: 2", "UniverseMeter/ValueLabel": "90%"},
 				"Turn 1: EMERGENCY AUTHORIZATION — dimensional collapse initiated."),
 		_check_press("WaitItOut", failed, [ANY_CHANCE],
 				func(game: Game): game.choose_after_failure(&"WAIT_IT_OUT"),
@@ -698,7 +700,7 @@ func test_press_choices() -> String:
 		_check_press("Investigate", func(game: Game): _put_anomaly(game.state, &"GHOST_SIGNAL"),
 				[{"randi": [100, 250], "in": [120, 120]}],
 				func(game: Game): game.choose_anomaly(&"INVESTIGATE"),
-				{"TurnLabel": "Turn: 2", "ResourcesLabel": "Resources: 977.0",
+				{"TurnLabel": "Turn: 2", "ResourcesLabel": "Resources: 977 (+7)",
 					"UNIQUE_SIGNALS_DECODE_GHOST_SIGNAL": "Decode Ghost Signal · 50 res\nAvailable"},
 				"Turn 1: Probe reveals a destroyed system. Recovered 120 resources from debris."),
 		_check_press("Attack", func(game: Game): _put_anomaly(game.state, &"SPY_PROBE"), [],
@@ -717,7 +719,7 @@ func test_press_research() -> String:
 	return _first_problem([
 		_check_press("RELATIVISTIC_STRIKE_PRECISION", func(_game: Game): pass, [],
 				func(game: Game): game.queue_research(PRECISION),
-				{"ResourcesLabel": "Resources: 777.0",
+				{"ResourcesLabel": "Resources: 777 (+7)",
 					"CurrentLabel": "Researching: Precision (0/3)",
 					"RELATIVISTIC_STRIKE_PRECISION": "Precision · 80 res\nIn progress: 3 turns left"},
 				"Turn 1: Queued research: Precision"),
@@ -743,16 +745,16 @@ func test_press_security_and_new_game() -> String:
 		game.state.owned_upgrades[TELEPORT] = true
 	return _first_problem([
 		_check_press("Scramblers", owned, [], func(game: Game): game.upgrade_scramblers(),
-				{"ResourcesLabel": "Resources: 775.0"}),
+				{"ResourcesLabel": "Resources: 775 (+7)", "ScramblersDetail": "75 res · level 1 / 3"}),
 		_check_press("SecretPolice", owned, [], func(game: Game): game.establish_secret_police(),
-				{"ResourcesLabel": "Resources: 700.0"}),
+				{"ResourcesLabel": "Resources: 700 (+7)", "SecretPoliceDetail": "150 res · active"}),
 		_check_press("RetrievalTeam", owned, [RETRIEVAL_FINDS, RETRIEVAL_33],
 				func(game: Game): game.deploy_retrieval_team(),
-				{"ResourcesLabel": "Resources: 833.0"}),
+				{"ResourcesLabel": "Resources: 833 (+7)"}),
 		_check_press("BuildDecoy", owned, [], func(game: Game): game.build_decoy(),
-				{"ResourcesLabel": "Resources: 750.0"}),
+				{"ResourcesLabel": "Resources: 750 (+7)", "DecoyStatus": "Decoys: 1"}),
 		_check_press("EmergencyTeleport", owned, [], func(game: Game): game.emergency_teleport(),
-				{"TurnLabel": "Turn: 2", "ResourcesLabel": "Resources: 607.0"}),
+				{"TurnLabel": "Turn: 2", "ResourcesLabel": "Resources: 607 (+7)"}),
 		_check_press("NewGameButton",
 				func(game: Game):
 					game.state.detection = 100.0
@@ -816,7 +818,7 @@ func test_t42_one_press_pays_once() -> String:
 		var problem := fixture.press("RELATIVISTIC_STRIKE_PRECISION")
 		if problem == "":
 			problem = fixture.compare_texts({
-				"ResourcesLabel": "Resources: 70.0", "TurnLabel": "Turn: 1",
+				"ResourcesLabel": "Resources: 70 (+7)", "TurnLabel": "Turn: 1",
 				"STEALTH_PROBE_LOGISTICS": "Logistics · 85 res\nCannot afford",
 				"RELATIVISTIC_STRIKE_LOGISTICS": "Logistics · 70 res\nAvailable",
 			})
@@ -936,14 +938,14 @@ func test_t25_security_buttons() -> String:
 		var problem := _press_security_buttons(teleport_seed, seen)
 		if problem != "":
 			return "seed %d: %s" % [teleport_seed, problem]
-	for loyalty in ["Loyalty: 80%", "Loyalty: 79%"]:
-		if not seen.has(loyalty):
-			return "never seen after the teleport: %s" % loyalty
+	for stability in ["80%", "79%"]:
+		if not seen.has(stability):
+			return "never seen after the teleport: %s" % stability
 	return "" if seen.size() == 2 else "after the teleport: %s" % [seen.keys()]
 
 
-## Presses each button once, the teleport with the given seed, and adds the loyalty
-## shown after it to seen.
+## Presses each button once, the teleport with the given seed, and adds the internal
+## stability shown after it to seen.
 func _press_security_buttons(teleport_seed: int, seen: Dictionary) -> String:
 	return _on_screen(_rng(1), func(fixture: Fixture) -> String:
 		var state := fixture.state
@@ -953,23 +955,24 @@ func _press_security_buttons(teleport_seed: int, seen: Dictionary) -> String:
 		state.owned_upgrades[TELEPORT] = true
 		fixture.screen.redraw()
 		# Button, texts, log line.
+		# LATER ORDER: the turn becomes a heading over the lines of the log.
 		var steps := [
-			["Scramblers", {"ScramblerStatus": "Signal Scrambler Level: 1 / 3",
-				"ResourcesLabel": "Resources: 1925.0", "TurnLabel": "Turn: 1"},
+			["Scramblers", {"ScramblersDetail": "75 res · level 1 / 3",
+				"ResourcesLabel": "Resources: 1925 (+7)", "TurnLabel": "Turn: 1"},
 				"Turn 1: Signal scramblers upgraded."],
-			["SecretPolice", {"PoliceStatus": "Secret Police: Active",
-				"InternalMeter/ValueLabel": "Loyalty: 100%",
-				"ResourcesLabel": "Resources: 1775.0", "TurnLabel": "Turn: 1"},
+			["SecretPolice", {"SecretPoliceDetail": "150 res · active",
+				"InternalMeter/ValueLabel": "100%",
+				"ResourcesLabel": "Resources: 1775 (+7)", "TurnLabel": "Turn: 1"},
 				"Turn 1: Secret police established. Internal stability increased."],
-			["RetrievalTeam", {"RetrievalStatus": "Retrieval Teams: 1",
-				"ResourcesLabel": "Resources: 1758.0", "TurnLabel": "Turn: 1"},
+			["RetrievalTeam", {"RetrievalTeamDetail": "50 res · 1 team",
+				"ResourcesLabel": "Resources: 1758 (+7)", "TurnLabel": "Turn: 1"},
 				"Turn 1: Retrieval team recovered materials worth 33 resources!"],
-			["BuildDecoy", {"DecoyStatus": "Decoys Available: 1",
-				"ResourcesLabel": "Resources: 1658.0", "TurnLabel": "Turn: 1"},
+			["BuildDecoy", {"DecoyStatus": "Decoys: 1",
+				"ResourcesLabel": "Resources: 1658 (+7)", "TurnLabel": "Turn: 1"},
 				"Turn 1: Constructed one high-energy decoy."],
 			# The new turn brings 7 resources.
-			["EmergencyTeleport", {"DecoyStatus": "Decoys Available: 1",
-				"ResourcesLabel": "Resources: 1415.0", "TurnLabel": "Turn: 2"},
+			["EmergencyTeleport", {"DecoyStatus": "Decoys: 1",
+				"ResourcesLabel": "Resources: 1415 (+7)", "TurnLabel": "Turn: 2"},
 				"Turn 1: Emergency Teleport Activated! The Hunter has lost your trail, but the massive energy expenditure has destabilized your society."],
 		]
 		for step in steps:
@@ -1011,7 +1014,7 @@ func test_t26_retrieval_team_while_a_choice_waits() -> String:
 				if not fixture.can_press(choice):
 					return "%s cannot be pressed" % choice
 			return fixture.compare_texts(
-					{"ResourcesLabel": "Resources: 833.0", "TurnLabel": "Turn: 1"}))
+					{"ResourcesLabel": "Resources: 833 (+7)", "TurnLabel": "Turn: 1"}))
 		if problem != "":
 			return "%s: %s" % [mode, problem]
 	return ""
@@ -1026,9 +1029,9 @@ func test_t29_research_over_turns() -> String:
 		fixture.screen.redraw()
 		# Each press and what the screen says after it.
 		var steps := [
-			["RELATIVISTIC_STRIKE_PRECISION", {"ResourcesLabel": "Resources: 290.0"}],
+			["RELATIVISTIC_STRIKE_PRECISION", {"ResourcesLabel": "Resources: 290 (+7)"}],
 			["RELATIVISTIC_STRIKE_LOGISTICS", {
-				"ResourcesLabel": "Resources: 220.0",
+				"ResourcesLabel": "Resources: 220 (+7)",
 				"CurrentLabel": "Researching: Precision (0/3)", "QueueLabel": "Queue: Logistics",
 				"RELATIVISTIC_STRIKE_PRECISION": "Precision · 80 res\nIn progress: 3 turns left",
 				"RELATIVISTIC_STRIKE_LOGISTICS": "Logistics · 70 res\nQueued",
@@ -1040,7 +1043,7 @@ func test_t29_research_over_turns() -> String:
 				"CurrentLabel": "Researching: Precision (2/3)",
 				"RELATIVISTIC_STRIKE_PRECISION": "Precision · 80 res\nIn progress: 1 turn left"}],
 			["DoNothing", {
-				"TurnLabel": "Turn: 4", "ResourcesLabel": "Resources: 241.0",
+				"TurnLabel": "Turn: 4", "ResourcesLabel": "Resources: 241 (+7)",
 				"CurrentLabel": "Researching: Logistics (0/3)", "QueueLabel": "Queue: —",
 				"RELATIVISTIC_STRIKE_PRECISION": "Precision · 80 res\nOwned"}],
 		]
@@ -1067,7 +1070,7 @@ func test_t29_research_over_turns() -> String:
 		var problem := fixture.press("RELATIVISTIC_STRIKE_SILENT")
 		if problem != "":
 			return problem
-		return fixture.compare_texts({"ResourcesLabel": "Resources: 0.0", "QueueLabel": "Queue: Silent",
+		return fixture.compare_texts({"ResourcesLabel": "Resources: 0 (+7)", "QueueLabel": "Queue: Silent",
 				"RELATIVISTIC_STRIKE_SILENT": "Silent · 200 res\nQueued"}))
 
 

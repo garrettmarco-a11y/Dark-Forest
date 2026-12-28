@@ -898,14 +898,15 @@ balance, sensible policy: 200 games, seeds 1-200
 | Stage 5 | sensible, with the decay of R4 | 77 | 123 | 0 each | 0 | 35.6 | 1 | 79 |
 | **Stage 6** | fixed | 5 | 195 | 0 each | 0 | 22.5 | 1 | 41 |
 | **Stage 6** | sensible | 79 | 121 | 0 each | 0 | 34.4 | 1 | 80 |
-| **Stage 6b** | fixed | PENDING: after order for the return rule | PENDING: after order for the return rule | PENDING: after order for the return rule | PENDING: after order for the return rule | PENDING: after order for the return rule | PENDING: after order for the return rule | PENDING: after order for the return rule |
-| **Stage 6b** | sensible | PENDING: after order for the return rule | PENDING: after order for the return rule | PENDING: after order for the return rule | PENDING: after order for the return rule | PENDING: after order for the return rule | PENDING: after order for the return rule | PENDING: after order for the return rule |
+| **Stage 6b** | fixed | 5 | 195 | 0 each | 0 | 22.6 | 1 | 41 |
+| **Stage 6b** | sensible | 79 | 121 | 0 each | 0 | 34.7 | 1 | 71 |
 
-**The Stage 6b rows are filled in later, by a spec order.** It copies them from the two
-blocks that T36 prints once the return rule of R4 is built. The code order that builds the rule does
-not fill them in, since it may not change a spec; it gives both blocks in its report. The
-rows may differ from those of Stage 6, as both policies leave some civilizations alone and
-these now return at other times.
+**The Stage 6b rows are the two blocks that T36 prints** with the return rule of R4 in,
+which order 169 built. They were filled in on 2026-12-28 by order 177, a spec order, from
+two equal runs of the tests at commit `1b5867e`, because a code order may not change a spec.
+Against the Stage 6 rows, the counts of the endings are the same for both policies. The average
+is 22.6 instead of 22.5 turns for the fixed policy and 34.7 instead of 34.4 for the sensible
+one, whose highest turn is 71 instead of 80.
 
 **The Stage 6 rows are the two blocks that T36 prints** with all the rules of the known
 worlds in: adding, growth, broadcasting, returning, and the changes to a strike and to
@@ -945,8 +946,7 @@ Whoever builds or reviews a code order compares the printed blocks with this tab
 | The build | Compared with |
 |---|---|
 | before the return rule of Stage 6b is in, also with the new wordings, the screen or anything else of Stage 6b in | the Stage 6 rows. A difference is a fault. |
-| with the return rule in, while the Stage 6b rows are `PENDING` | no row: there is nothing to compare with yet, and a difference from the Stage 6 rows is not a fault. The report gives both blocks. An order that comes after the rule and changes no rule must print the same blocks as the build it started from. |
-| once the Stage 6b rows are filled in | the Stage 6b rows. A difference is a fault. |
+| with the return rule in | the Stage 6b rows. A difference is a fault. |
 
 For orientation only, from before Stage 6: the fixed policy on the prototype itself, 20,000 games, gave
 98.5% Detected and 1.5% Mission Complete, 23.3 turns on average and 50 at most.
@@ -1345,7 +1345,7 @@ The Stage 6b acceptance lines of `hub/roadmap.md` that concern this file:
 | A world just added is not due until it develops | T87 |
 | Everything else about a return is as in Stage 6 | T75 to T77, T80 to T86, T88 |
 | A game in which nothing is spared plays as in Stage 5 | T73, T74, T89 |
-| Both blocks of the balance check are printed; the rows are `PENDING` until a spec order fills them in; no number is tuned | T36, with the rows and checks of R10 |
+| Both blocks of the balance check are printed and equal the Stage 6b rows; no number is tuned | T36, compared with the Stage 6b rows of R10 |
 | Whole numbers without `.0`, here in the log | T1, T5, T9, T89 |
 | `No action taken.`; the log's entries are unchanged for the grouping by turn | T31, T89; the grouping itself in `main_screen.md` |
 | The two constants | T37 |

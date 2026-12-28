@@ -57,7 +57,7 @@ func test_t91_no_such_line_for_anything_else() -> String:
 			var start := BANNER + "\n" if case == "a Hunter" else "Archive status: "
 			if not text.begins_with(start):
 				return "%s: it begins otherwise: '%s'" % [case, text]
-			var problem := _panel_problem(f, ["KW-01 · logged turn 6", "  Returned turn 14, developing"])
+			var problem := _panel_problem(f, ["KW-01 · turn 6 · returned turn 14, developing"])
 			if problem != "":
 				return "%s: %s" % [case, problem]
 		f.state.hunter_active = false
@@ -74,32 +74,32 @@ func test_t91_no_such_line_for_anything_else() -> String:
 
 
 func test_t92_longest_line_fits() -> String:
-	for special: bool in [true, false]:
-		var problem := await _on_plain(func(f: Fixture) -> String:
-			f.state.turn = 130
-			if special:
-				Research.reveal_ghost_project(f.state)
-			_add_many(f.state, 99)
-			_put_returning(f.state, &"DEVELOPING", 123)
-			f.screen.redraw()
-			await _frames()
-			var readout := f.screen.readout
-			var bar := _bar(readout)
-			var text := readout.get_parsed_text()
-			var line := "Known world: KW-100 · first logged turn 123 · stage: developing"
-			if text.get_slice("\n", 0) != line:
-				return "the first line is '%s'" % text.get_slice("\n", 0)
-			if readout.get_character_line(line.length() - 1) != 0:
-				return "the first line wraps"
-			if readout.get_line_count() != 10 or bar.value != 0:
-				return "the readout has %d lines and is at %s" % [readout.get_line_count(), bar.value]
-			var wanted := 7 if special else 10
-			if _whole_lines(readout) < wanted:
-				return "only %d lines are whole" % _whole_lines(readout)
-			return "" if readout.get_character_line(text.find("Range estimate")) == 6 \
-					else "the seventh line is not the range")
-		if problem != "":
-			return "Special Projects %s: %s" % [special, problem]
+	# How many lines the first one takes, by the size of the window.
+	for case: Array in [[Vector2(1280, 720), 2], [Vector2(1920, 1080), 1]]:
+		for special: bool in [true, false]:
+			var problem := await _on_plain(func(f: Fixture) -> String:
+				f.window.size = case[0]
+				f.state.turn = 130
+				if special:
+					Research.reveal_ghost_project(f.state)
+				_add_many(f.state, 99)
+				_put_returning(f.state, &"DEVELOPING", 123)
+				f.screen.redraw()
+				await _frames()
+				var readout := f.screen.readout
+				var bar := _bar(readout)
+				var line := "Known world: KW-100 · first logged turn 123 · stage: developing"
+				if readout.get_parsed_text().get_slice("\n", 0) != line:
+					return "the first line is '%s'" % readout.get_parsed_text().get_slice("\n", 0)
+				if readout.get_character_line(line.length() - 1) + 1 != case[1] \
+						or readout.get_character_line(line.length() + 1) != case[1]:
+					return "the first line takes %d lines" % (readout.get_character_line(line.length() - 1) + 1)
+				if bar.value != 0 or bar.max_value > bar.page:
+					return "the readout can be scrolled, and is at %s" % bar.value
+				return "" if _whole_lines(readout) == readout.get_line_count() \
+						else "only %d of %d lines are whole" % [_whole_lines(readout), readout.get_line_count()])
+			if problem != "":
+				return "%s, Special Projects %s: %s" % [case[0], special, problem]
 	return ""
 
 
@@ -215,7 +215,7 @@ func test_t94_spared_returned_and_destroyed_by_play() -> String:
 		if problem == "" and f.text("TurnLabel") != "Turn: 13":
 			problem = f.text("TurnLabel")
 		if problem == "":
-			problem = _panel_problem(f, ["KW-01 · logged turn 12", "  Quiet since turn 12"])
+			problem = _panel_problem(f, ["KW-01 · turn 12 · quiet"])
 		if problem != "":
 			return "(a) " + problem
 
@@ -225,10 +225,11 @@ func test_t94_spared_returned_and_destroyed_by_play() -> String:
 		if problem == "" and f.text("TurnLabel") != "Turn: 14":
 			problem = f.text("TurnLabel")
 		if problem == "":
-			problem = _panel_problem(f, ["KW-01 · logged turn 12", "  Returned turn 14, developing"])
+			problem = _panel_problem(f, ["KW-01 · turn 12 · returned turn 14, developing"])
 		var line := f.screen.readout.get_parsed_text().get_slice("\n", 0)
 		if problem == "" and line != "Known world: KW-01 · first logged turn 12 · stage: developing":
 			problem = "the readout begins with '%s'" % line
+		# LATER ORDER: the turn becomes a heading over the lines of the log.
 		if problem == "" and f.log_lines().count("Turn 14: Known world KW-01 has returned to the scope.") != 1:
 			problem = "the log is %s" % [f.log_lines()]
 		if problem != "":
@@ -238,7 +239,7 @@ func test_t94_spared_returned_and_destroyed_by_play() -> String:
 		if problem == "" and f.text("TurnLabel") != "Turn: 15":
 			problem = f.text("TurnLabel")
 		if problem == "":
-			problem = _panel_problem(f, ["KW-01 · logged turn 12", "  Destroyed turn 14"])
+			problem = _panel_problem(f, ["KW-01 · turn 12 · destroyed turn 14"])
 		if problem == "" and f.screen.readout.get_parsed_text().contains("Known world"):
 			problem = "the readout still names the world"
 		return "" if problem == "" else "(c) " + problem)
@@ -254,7 +255,7 @@ func test_t95_a_broadcast() -> String:
 		start.call(f.screen.game)
 		f.screen.redraw()
 		var list := f.text("KnownWorldsText")
-		var problem := _panel_problem(f, ["KW-01 · logged turn 6", "  Quiet since turn 6"])
+		var problem := _panel_problem(f, ["KW-01 · turn 6 · quiet"])
 		if problem == "":
 			problem = _press_with(f, "DoNothing", found)
 		if problem != "":
