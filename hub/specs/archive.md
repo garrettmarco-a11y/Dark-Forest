@@ -15,6 +15,7 @@ Owned by other specs, and only referred to here:
 - `hunters.md`: when a Hunter appears, how long it stays, how it ends.
 - `anomalies.md`: ghost signal, spy probe, tomb world and their choices.
 - `turn_and_endings.md`: everything the next turn does, and the endings.
+- `main_screen.md`: how the screen shows the log and the buttons.
 - `known_worlds.md`: the record of a civilization left alone, how it develops, broadcasts and returns, and the values the interface gets.
 
 ## What the player sees and does
@@ -33,12 +34,14 @@ available for an ordinary signal or a Hunter. Its description is:
 > Log the signature to the archive and advance without firing.
 > Uncatalogued technosignatures may escalate if left alone.
 
-Pressing it logs the signal, may add one to the latent threats, and brings the
-next signal. A run of the log might read:
+Pressing it catalogues the signature, may add one to the latent threats, and brings
+the next signal. The log shows the turn once, as a heading over that turn's lines
+(`main_screen.md` R10). A run of it might read:
 
 ```
-Turn 6: No action taken. Signal logged to archive.
-Turn 6: An uncatalogued technosignature was left intact — strategic risk increased.
+Turn 6
+No action taken.
+An uncatalogued technosignature was left intact — strategic risk increased.
 ```
 
 The player is told that a threat was added, but not which signals were safe:
@@ -51,8 +54,9 @@ to the scope on a later turn. Leaving it alone again then logs the first line an
 nothing else, because the world itself is now the consequence:
 
 ```
-Turn 14: Known world KW-01 has returned to the scope.
-Turn 14: No action taken. Signal logged to archive.
+Turn 14
+Known world KW-01 has returned to the scope.
+No action taken.
 ```
 
 ## Rules
@@ -60,7 +64,7 @@ Turn 14: No action taken. Signal logged to archive.
 ### R1. Conventions
 
 - All chance goes through one injected `RandomNumberGenerator` (`rng` below).
-- Rules return plain values, never markup. Log lines are plain text with the prototype's words. (`hub/decisions.md`)
+- Rules return plain values, never markup. Log lines are plain text with the prototype's words (`hub/decisions.md`), except for the line of step 1 in R6, which is shorter (`hub/roadmap.md`, Stage 6b).
 - "A roll of `CHANCE`" is one call, `rng.randf() < CHANCE`. Strictly less than.
 - "The signal" is the one on the scope (`current_civ` in the prototype).
 - "**A returning world**" is a known world that is on the scope again. It is recognised by its field `known_world`, which is above 0, and by nothing else. For every other signal, Hunters and anomalies included, the field is 0 (`signals.md` R2, R13).
@@ -146,7 +150,7 @@ reconnaissance on the same signal (`hub/decisions.md`).
 returning world: `hub/decisions.md`, "Worlds that remember"; they differ from
 `reference/`.)
 
-1. Log: `No action taken. Signal logged to archive.` This is logged even if the signature was already in the archive.
+1. Log: `No action taken.` This is logged whether or not the signature was already in the archive. The line does not mention the archive, but the signature is catalogued all the same, in step 5.
 2. Note whether the signature is **uncatalogued** at this moment, before this action adds it.
    **If the signal is a returning world (`known_world` above 0), go to step 5.** Neither of the next two steps is reached, whatever the archive says.
 3. If the signal is a threat, make a roll of `INACTION_THREAT_CHANCE` (0.35). If it succeeds, add 1 to the threats remaining, log `Inaction has allowed a latent threat to escalate!`, and go to step 5.
@@ -316,7 +320,7 @@ Player-facing text. Known worlds change none of it and add none here:
 |---|---|---|
 | Button | Do Nothing | `create_operations_panel` |
 | Description, two lines | Log the signature to the archive and advance without firing. / Uncatalogued technosignatures may escalate if left alone. | `Technology.WEAPON_DESCRIPTIONS` |
-| Log, step 1 | No action taken. Signal logged to archive. | `use_weapon` |
+| Log, step 1 | No action taken. | `use_weapon`, shortened (`hub/roadmap.md`, Stage 6b) |
 | Log, step 3 | Inaction has allowed a latent threat to escalate! | `use_weapon` |
 | Log, step 4 | An uncatalogued technosignature was left intact — strategic risk increased. | `use_weapon` |
 | Log, step 6 | You cannot ignore a Hunter! It continues its approach. | `use_weapon` |
@@ -393,7 +397,8 @@ at 0 so that no Hunter arrives, unless the test sets one. The next turn can chan
 the known worlds, by growth or a return, so T30 to T36 take the action without it.
 
 "Natural", "harmless" and "threat" mean a set signal with those truths, as in R7,
-and with `known_world` 0. "**Returning**" means a threat with `known_world` 1, whose
+and with `known_world` 0. "The step 1 line" is exactly `No action taken.`, with nothing
+after the full stop. "**Returning**" means a threat with `known_world` 1, whose
 record is number 1 on the list, first logged on turn 3, last seen on turn 6, with
 the stage given. The turn is 6 in T30 to T37.
 
@@ -408,7 +413,7 @@ the stage given. The turn is 6 in T30 to T37.
 | T7 | R4 | Any seed. Ample resources, a Hunter active, Advanced Decoys and Emergency Teleport owned (set directly): retrieval team, scrambler, decoy, secret police, queue a research, then the teleport | Archive empty throughout |
 | T8 | R5 | None needed: take no action when (a) the game is over, (b) a failed-strike choice is pending, (c) an anomaly is waiting, (d) there is no signal | Each time: log, threats, archive, turn number and `rng.state` unchanged |
 | T9 | R5, R6 | Resources set to 0, detection 5, internal stability 80, natural signal, any seed | Accepted; turn number up by 1; resources equal to one turn's income; detection still 5 |
-| T10 | R6, R7 | Natural, uncatalogued, then again catalogued; LOW | No threat added; only the step 1 line; catalogued |
+| T10 | R6, R7 | Natural, uncatalogued, then again catalogued; LOW | No threat added; the only line is `No action taken.`, both times; catalogued |
 | T11 | R6, R7 | Harmless, uncatalogued; MID, then in a fresh game HIGH | MID: one threat added, step 1 line then step 4 line. HIGH: none, step 1 line only. Catalogued both times. |
 | T12 | R6, R7 | Harmless, catalogued; LOW | No threat added |
 | T13 | R6, R7 | Threat, uncatalogued; LOW | One threat added, not two; step 1 line then step 3 line; no step 4 line |
@@ -426,7 +431,7 @@ the stage given. The turn is 6 in T30 to T37.
 | T25 | R9 | Harmless, resources 0: the probe is refused; then the seed to LOW and take no action | One threat added |
 | T26 | R10 | Success fixed as in `weapons.md`. Successful strikes on a threat, a harmless civilization, a natural source, and a Hunter set as a civilization, one after another | Confirmed strikes 1, 2, 2, 2 |
 | T27 | R10 | Fixed as in `weapons.md` and `reconnaissance.md`: a failed strike; a successful probe and spy on a threat; no action on a threat; a successful emergency collapse on a harmless civilization | Confirmed strikes unchanged by all but the last, which adds 1 |
-| T28 | R1 | Collect the log lines from T20 to T22 | No line contains `<` or `[`; the texts match the table in "Numbers" exactly |
+| T28 | R1 | Collect the log lines from T20 to T22 | No line contains `<` or `[`; the texts match the table in "Numbers" exactly, so the first of each action is `No action taken.` |
 | T29 | Numbers | None needed | A test reads each constant and compares it with the tables |
 | T30 | R6, R7, edge case 11 | **No escalation on a returning world.** Returning, each of the three stages, its signature not in the archive and then in it; LOW-LOW, with which both rolls would succeed if they were made. Beside each, the same signal with `known_world` 0 | Returning, all six times: no threat added; only the step 1 line; `NEXT_TURN`; catalogued; `rng.state` unchanged. With `known_world` 0: one threat added every time. |
 | T31 | R6, step 5a | **No second record.** The six games of T30 | One record, equal in every field to what it was before |
@@ -437,7 +442,7 @@ the stage given. The turn is 6 in T30 to T37.
 | T36 | R9, R10 | Harmless, then threat, with a Stealth Probe before (success or failure fixed as in `reconnaissance.md`; do both); then no action, seed MID. Then returning, the signature in the archive, confirmed strikes 2: a Stealth Probe, then no action, LOW-LOW | After the probe the list is empty, after the action it has one record; no threat added. For the returning world no threat added, Catalogued still 1, confirmed strikes still 2, one record. |
 | T37 | R6, step 5a | Threat, turn 6, the whole action with the next turn. By result: seeds 1, 2, 3 and so on until the next turn brings an ordinary signal with `known_world` 0; fail after 1,000 | The turn is 7 and the record's `first_turn` and `last_seen_turn` are 6. Every line of the action carries turn 6. |
 
-**Existing tests that change:**
+**Existing tests that changed for known worlds** (Stage 6; done, and kept for the record):
 
 | Test | Why |
 |---|---|
@@ -445,7 +450,22 @@ the stage given. The turn is 6 in T30 to T37.
 | `test_costs_nothing_and_leaves_the_rest_alone` in `tests/test_archive.gd` | It allows only the archive, the log and the threats to change. For its threat the known worlds change too; for its natural source they must not. |
 | `test_no_action_after_a_probe` in `tests/test_rules_together.gd` | The same: it compares the whole state after a civilization is left alone. |
 
-All other tests above stay as they are.
+All other tests above stayed as they were.
+
+**What changes for the shorter line** (Stage 6b). The text is in `take_no_action` in
+`scripts/sim/archive.gd`; nothing else in `scripts/sim/` holds it. These tests in
+`tests/` have the former text and get the new one. Nothing else in them changes.
+
+| File | Where |
+|---|---|
+| `test_archive.gd` | the constant `LOGGED`; the tests of T10 to T16, T20 to T22 and T28 use it |
+| `test_known_worlds_support.gd` | the constant `NO_ACTION`, also used by `test_archive_known_worlds.gd` (T30 to T37), `test_known_worlds.gd` and `test_known_worlds_acting.gd` |
+| `test_rules_together.gd`, `test_hunters.gd`, `test_turn.gd`, `test_full_run.gd` | the constant `NO_ACTION` in each |
+| `test_game.gd` | the text itself, in one test |
+
+The recording of the Stage 5 replay has the former text and is not changed.
+`turn_and_endings.md` R9 says how its test handles that. Tests of the interface are
+named in `main_screen.md`.
 
 ## Differences from the prototype
 
@@ -456,6 +476,7 @@ All other tests above stay as they are.
 5. **Random sequences need not match Python's**, only the rules and probabilities. (`hub/decisions.md`, "Randomness is injected".)
 6. **A civilization left alone is recorded as a known world** (R6, step 5a). In the prototype it is gone for good. (`hub/decisions.md`, "Worlds that remember".)
 7. **A known world can be on the scope again, and leaving it alone then makes no escalation roll** (R6, R7). The prototype has no such signal. (The same decision: "Sparing a returning world does not repeat the escalation rolls.")
+8. **The line of taking no action is shorter** (R6, step 1). After `No action taken.` the prototype has a second sentence, about the archive. What is catalogued, and when, is the same. (`hub/roadmap.md`, Stage 6b.)
 
 ## Open questions
 
