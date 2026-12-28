@@ -11,38 +11,61 @@ extends RefCounted
 var rng: RandomNumberGenerator
 ## The same object for as long as the game exists, also after New Game.
 var state := GameState.new()
+## What the last call did, if it ended the turn and the player has the next one
+## (turn_report.md R1 and R3). null after every other call.
+var turn_facts: TurnFacts = null
+
+# The figures when the player got this turn.
+var _resources_at_start := 0.0
+var _detection_at_start := 0.0
+var _threats_at_start := 0
 
 
 ## Starts no run: until new_game() the turn is 0 and every action is refused.
 func _init(generator: RandomNumberGenerator) -> void:
 	rng = generator
+	mark_turn_start()
 
 
 func new_game() -> void:
 	Turn.new_game(state, rng)
+	mark_turn_start()
+
+
+## Takes the figures the next finished turn is compared with. Every turn that starts here
+## is marked; call this only after changing the state by hand.
+func mark_turn_start() -> void:
+	turn_facts = null
+	_resources_at_start = state.resources
+	_detection_at_start = state.detection
+	_threats_at_start = state.threats_remaining
 
 
 # --- The signal on the scope ---
 
 func take_no_action() -> StringName:
-	return _finish(Archive.take_no_action(state, rng))
+	var facts := _facts_before()
+	return _finish(Archive.take_no_action(state, rng, facts), facts)
 
 
 ## Any of the four weapons.
 func use_weapon(weapon: StringName) -> StringName:
 	if Reconnaissance.WEAPONS.has(weapon):
 		return _finish(Reconnaissance.use(state, weapon, rng))
-	return _finish(Strikes.strike(state, weapon, rng))
+	var facts := _facts_before()
+	return _finish(Strikes.strike(state, weapon, rng, facts), facts)
 
 
 ## An id from Ids.FAILURE_CHOICES.
 func choose_after_failure(choice: StringName) -> StringName:
-	return _finish(Strikes.choose_after_failure(state, choice, rng))
+	var facts := _facts_before()
+	return _finish(Strikes.choose_after_failure(state, choice, rng, facts), facts)
 
 
 ## An id from Ids.ANOMALY_CHOICES.
 func choose_anomaly(choice: StringName) -> StringName:
-	return _finish(Anomalies.choose(state, choice, rng))
+	var facts := _facts_before()
+	return _finish(Anomalies.choose(state, choice, rng, facts), facts)
 
 
 ## An id from Analyzer.ANSWER_LABELS.
@@ -75,10 +98,35 @@ func build_decoy() -> StringName:
 
 
 func emergency_teleport() -> StringName:
-	return _finish(InternalSecurity.emergency_teleport(state))
+	var facts := _facts_before()
+	return _finish(InternalSecurity.emergency_teleport(state, facts), facts)
 
 
-## Starts the next turn if the outcome asks for it, and passes the outcome on.
-func _finish(outcome: StringName) -> StringName:
+# --- After every action ---
+
+## The facts for an action that may end the turn. Made before it, as it clears the weapon
+## that missed.
+func _facts_before() -> TurnFacts:
+	var facts := TurnFacts.new()
+	facts.missed_weapon = state.failed_weapon
+	facts.resources_before = _resources_at_start
+	facts.detection_before = _detection_at_start
+	facts.threats_before = _threats_at_start
+	return facts
+
+
+## Starts the next turn if the outcome asks for it, and passes the outcome on. An action
+## that never ends the turn has no facts to give.
+func _finish(outcome: StringName, facts: TurnFacts = null) -> StringName:
+	turn_facts = null
 	Turn.after_action(state, outcome, rng)
+	if outcome != Ids.NEXT_TURN:
+		return outcome
+	mark_turn_start()
+	if not state.game_over:
+		facts.resources_after = state.resources
+		facts.detection_after = state.detection
+		facts.threats_after = state.threats_remaining
+		facts.broadcasting = KnownWorlds.broadcasting_count(state)
+		turn_facts = facts
 	return outcome
