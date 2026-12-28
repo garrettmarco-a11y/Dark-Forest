@@ -23,11 +23,12 @@ extends MarginContainer
 @onready var internal_bar: ProgressBar = %InternalMeter/Bar
 @onready var internal_value: Label = %InternalMeter/ValueLabel
 
-# Signal and log
+# Signal, log and known worlds
 @onready var signal_title: Label = %SignalTitle
 @onready var scope: ScopeView = %Scope
 @onready var readout: RichTextLabel = %Readout
 @onready var log_text: RichTextLabel = %LogText
+@onready var known_worlds_text: RichTextLabel = %KnownWorldsText
 
 # Frequency analyzer
 @onready var open_analyzer: Button = %OpenAnalyzer

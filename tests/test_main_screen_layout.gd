@@ -16,7 +16,7 @@ const REGIONS := {
 	"Meters/DetectionMeter": ["Heading", "Bar", "ValueLabel"],
 	"Meters/UniverseMeter": ["Heading", "Bar", "ValueLabel"],
 	"Meters/InternalMeter": ["Heading", "Bar", "ValueLabel"],
-	"Centre": ["SignalPanel", "ActionsPanel", "LogPanel"],
+	"Centre": ["SignalPanel", "ActionsPanel", "LogPanel", "KnownWorldsPanel"],
 	"Centre/SignalPanel": ["TitleRow", "SignalBody"],
 	"Centre/SignalPanel/TitleRow": ["SignalTitle", "OpenAnalyzer"],
 	"Centre/SignalPanel/SignalBody": ["Scope", "Readout", "AnalyzerPanel"],
@@ -33,6 +33,7 @@ const REGIONS := {
 		"DimensionalCollapse", "DimensionalCollapseDetail",
 	],
 	"Centre/LogPanel": ["Heading", "LogText"],
+	"Centre/KnownWorldsPanel": ["Heading", "KnownWorldsText"],
 	"Bottom": ["SecurityPanel", "ResearchPanel"],
 	"Bottom/SecurityPanel": ["Heading", "SecurityActions", "DefenseStatus"],
 	"Bottom/SecurityPanel/SecurityActions": [
@@ -82,6 +83,7 @@ const TEXTS := {
 	"RelativisticStrike": "Relativistic Strike",
 	"DimensionalCollapse": "Dimensional Collapse",
 	"LogPanel/Heading": "Event Log",
+	"KnownWorldsPanel/Heading": "Known Worlds",
 	"SecurityPanel/Heading": "Internal Security",
 	"SecurityActions/Heading": "Actions",
 	"Scramblers": "Upgrade Scramblers",
@@ -129,7 +131,7 @@ const STAND_INS := {
 
 ## Empty in the scene by itself (R13).
 const EMPTY := [
-	"Readout", "LogText", "GameOverTitle", "GameOverText",
+	"Readout", "LogText", "KnownWorldsText", "GameOverTitle", "GameOverText",
 	"SummaryTurn", "SummaryDetection", "SummaryInternal", "SummaryResources",
 ]
 
@@ -316,13 +318,16 @@ func test_text_areas() -> String:
 	return _with_screen(func(screen: Control) -> String:
 		var readout := _find(screen, "Readout") as RichTextLabel
 		var log_text := _find(screen, "LogText") as RichTextLabel
-		if readout == null or log_text == null:
-			return "Readout and LogText must be RichTextLabels"
+		var worlds := _find(screen, "KnownWorldsText") as RichTextLabel
+		if readout == null or log_text == null or worlds == null:
+			return "Readout, LogText and KnownWorldsText must be RichTextLabels"
 		if not readout.bbcode_enabled:
 			return "Readout has BBCode off"
 		if log_text.bbcode_enabled:
 			return "LogText has BBCode on"
-		for area: RichTextLabel in [readout, log_text]:
+		if worlds.bbcode_enabled:
+			return "KnownWorldsText has BBCode on"
+		for area: RichTextLabel in [readout, log_text, worlds]:
 			if not area.scroll_active or area.fit_content:
 				return "%s does not scroll" % area.name
 			if area.autowrap_mode == TextServer.AUTOWRAP_OFF:

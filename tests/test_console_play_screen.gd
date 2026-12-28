@@ -22,8 +22,8 @@ const DIM_TEXT := "a8a8bc"
 const LOOKS := [
 	["Panel", "ScreenBackground", 0, ["Background"]],
 	["Panel", "ShadePanel", 0, ["GameOverShade"]],
-	["PanelContainer", "", 0, ["SignalPanel", "ActionsPanel", "LogPanel", "SecurityPanel",
-		"ResearchPanel", "GameOverPanel"]],
+	["PanelContainer", "", 0, ["SignalPanel", "ActionsPanel", "LogPanel", "KnownWorldsPanel",
+		"SecurityPanel", "ResearchPanel", "GameOverPanel"]],
 	["Label", "DataLabel", 14, ["TurnLabel", "ResourcesLabel", "ThreatsLabel", "ArchiveLabel",
 		"DetectionMeter/ValueLabel", "UniverseMeter/ValueLabel", "InternalMeter/ValueLabel",
 		"AttemptsLabel", "CurrentLabel", "QueueLabel",
@@ -39,11 +39,13 @@ const LOOKS := [
 		"QuantumGroup/Title", "StealthGroup/Title", "RelativisticGroup/Title",
 		"DimensionalGroup/Title", "CoreSystemsGroup/Title", "UniqueSignalsGroup/Title"]],
 	["Label", "", 14, ["DetectionMeter/Heading", "UniverseMeter/Heading", "InternalMeter/Heading",
-		"ActionsPanel/Heading", "LogPanel/Heading", "SecurityPanel/Heading", "ResearchPanel/Heading",
+		"ActionsPanel/Heading", "LogPanel/Heading", "KnownWorldsPanel/Heading",
+		"SecurityPanel/Heading", "ResearchPanel/Heading",
 		"Weapons/Heading", "Defensive/Heading", "SpecialProjects/Heading",
 		"AnalyzerTitle", "SignalTitle", "GameOverText"]],
 	["Label", "", 32, ["GameOverTitle"]],
 	["RichTextLabel", "ConsoleText", 14, ["Readout", "LogText"]],
+	["RichTextLabel", "ConsoleText", 12, ["KnownWorldsText"]],
 	["Button", "DangerButton", 14, ["DimensionalCollapse"]],
 	["Button", "PrimaryButton", 14, ["NewGameButton"]],
 	["Button", "", 14, ["FieldManualButton", "OpenAnalyzer", "DoNothing", "QuantumSpy",
@@ -179,6 +181,7 @@ func test_main_t75_fonts_and_sizes() -> String:
 		var theme := ConsoleTheme.shared()
 		var regular := theme.get_font("normal_font", "ConsoleText")
 		var fonts := [["Readout", "normal_font", regular], ["LogText", "normal_font", regular],
+			["KnownWorldsText", "normal_font", regular],
 			["Readout", "bold_font", theme.get_font("bold_font", "ConsoleText")]]
 		for wanted in ["TurnLabel", "DetectionMeter/ValueLabel", "StealthProbeDetail"]:
 			fonts.append([wanted, "font", regular])
@@ -193,7 +196,7 @@ func test_main_t75_fonts_and_sizes() -> String:
 			return "the heading '%s' has the wrong font" % heading.text
 		if heading.get_theme_font_size("font_size") != 14:
 			return "the heading has the wrong size"
-		var sizes := {"Readout": 14, "LogText": 14, "TurnLabel": 14, "DoNothing": 14,
+		var sizes := {"Readout": 14, "LogText": 14, "KnownWorldsText": 12, "TurnLabel": 14, "DoNothing": 14,
 			"StealthProbeDetail": 12, "ScramblerStatus": 12, "CloseAnalyzer": 12, "SIMPLE": 12,
 			"RELATIVISTIC_STRIKE_PRECISION": 12}
 		for wanted: String in sizes:
@@ -207,7 +210,7 @@ func test_main_t75_fonts_and_sizes() -> String:
 func test_theme_t16_console_font_for_data_only() -> String:
 	return _play._on_screen(_play._rng(1), func(f: Fixture) -> String:
 		var regular: Font = load(REGULAR)
-		for wanted in ["Readout", "LogText"]:
+		for wanted in ["Readout", "LogText", "KnownWorldsText"]:
 			if not is_same(f.find(wanted).get_theme_font("normal_font"), regular):
 				return "%s is not in the console font" % wanted
 		for wanted in ["TurnLabel", "ResourcesLabel", "DetectionMeter/ValueLabel",
@@ -396,37 +399,48 @@ func test_theme_t17_only_one_button_has_the_red_border() -> String:
 
 # --- Sizes ---
 
-## With everything shown and long values, wider than play can get. Prints the four figures.
+## Shows everything, with long values, wider than play can get. Returns "" or a problem.
+func _fill_to_the_widest(f: Fixture, special: bool, open: bool) -> String:
+	_play._put_plain_signal(f.state)
+	if special:
+		Research.reveal_ghost_project(f.state)
+	f.state.resources = 9999.9
+	f.screen.redraw()
+	var problem := f.press("OpenAnalyzer") if open else ""
+	_play._widest_upgrade_labels(f)
+	for wanted in ["BuildDecoy", "BuildDecoyDetail", "EmergencyTeleport", "EmergencyTeleportDetail"]:
+		f.find(wanted).show()
+	for wanted in ["QuantumSpy", "StealthProbe", "RelativisticStrike", "DimensionalCollapse"]:
+		f.find(wanted + "Detail").text = "Cost: 1000.0 resources\nEffectiveness: 100%"
+	await _frames()
+	if problem == "" and (f.text("ResourcesLabel") != "Resources: 9999.9"
+			or f.text("UniverseMeter/ValueLabel") != "Stability: 100%"
+			or f.screen.special_projects.visible != special
+			or f.screen.analyzer_panel.visible != open
+			or f.shown_in("SecurityActions").size() != 5):
+		problem = "not everything is shown"
+	return problem
+
+
+## With an empty list of known worlds and with one of 12. Prints the figures.
 func test_theme_t20_least_size_of_the_screen() -> String:
 	var problems := PackedStringArray()
 	for special: bool in [true, false]:
 		for open: bool in [false, true]:
-			var f := Fixture.new(_play._rng(1))
-			_play._put_plain_signal(f.state)
-			if special:
-				Research.reveal_ghost_project(f.state)
-			f.state.resources = 9999.9
-			f.screen.redraw()
-			var problem := f.press("OpenAnalyzer") if open else ""
-			_play._widest_upgrade_labels(f)
-			for wanted in ["BuildDecoy", "BuildDecoyDetail", "EmergencyTeleport", "EmergencyTeleportDetail"]:
-				f.find(wanted).show()
-			for wanted in ["QuantumSpy", "StealthProbe", "RelativisticStrike", "DimensionalCollapse"]:
-				f.find(wanted + "Detail").text = "Cost: 1000.0 resources\nEffectiveness: 100%"
-			await _frames()
-			var least := f.screen.get_combined_minimum_size()
-			var case := "Special Projects %s, analyzer panel %s" % [
-					"shown" if special else "hidden", "open" if open else "closed"]
-			print("  play screen, %s: least size %s" % [case, least])
-			if problem == "" and (f.text("ResourcesLabel") != "Resources: 9999.9"
-					or f.text("UniverseMeter/ValueLabel") != "Stability: 100%"
-					or f.screen.special_projects.visible != special
-					or f.screen.analyzer_panel.visible != open
-					or f.shown_in("SecurityActions").size() != 5):
-				problem = "not everything is shown"
-			elif problem == "" and (least.x > 1280 or least.y > 720 or f.screen.size != f.window.size):
-				problem = "it needs %s and is %s" % [least, f.screen.size]
-			f.close()
-			if problem != "":
-				problems.append("%s: %s" % [case, problem])
+			for worlds: int in [0, 12]:
+				var f := Fixture.new(_play._rng(1))
+				if worlds > 0:
+					_play._put_full_list(f.state)
+				var problem := await _fill_to_the_widest(f, special, open)
+				var least := f.screen.get_combined_minimum_size()
+				var case := "Special Projects %s, analyzer panel %s, %d known worlds" % [
+						"shown" if special else "hidden", "open" if open else "closed", worlds]
+				print("  play screen, %s: least size %s" % [case, least])
+				if problem == "" and f.text("KnownWorldsText").count("KW-") != worlds:
+					problem = "the list is '%s'" % f.text("KnownWorldsText")
+				elif problem == "" and (least.x > 1280 or least.y > 720 or f.screen.size != f.window.size):
+					problem = "it needs %s and is %s" % [least, f.screen.size]
+				f.close()
+				if problem != "":
+					problems.append("%s: %s" % [case, problem])
 	return "; ".join(problems)

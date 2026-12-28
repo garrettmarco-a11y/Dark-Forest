@@ -20,10 +20,15 @@ const HUNTER_TITLE_COLOR := Color.RED
 
 ## The readout of an ordinary signal or a Hunter. `readout` has the keys of
 ## signals.md R12, the verified block those of analyzer.md R11, and the probe's and the
-## spy's those of reconnaissance.md R10. A block that is not shown is empty.
+## spy's those of reconnaissance.md R10. A block that is not shown is empty. So is
+## `known_world`, the values of known_worlds.md R13, unless a known world has returned.
 static func signal_bbcode(readout: Dictionary, verified_block: Dictionary,
-		probe_block: Dictionary, spy_block: Dictionary) -> String:
+		probe_block: Dictionary, spy_block: Dictionary, known_world := {}) -> String:
 	var lines := PackedStringArray()
+	if not known_world.is_empty():
+		lines.append(_line("Known world", "%s · first logged turn %s · stage: %s" % [
+				_escape(known_world["designation"]), _escape(known_world["first_turn"]),
+				_escape(known_world["stage_name"])]))
 	if readout["hunter_banner"] != "":
 		lines.append(_bold_colored(readout["hunter_banner"], BANNER_COLOR))
 	lines.append(_line("Archive status", _colored(readout["archive_status"],
