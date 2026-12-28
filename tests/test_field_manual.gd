@@ -66,7 +66,7 @@ const TEXTS := [
 	["WorldsHeading", "Known worlds"],
 	["WorldsListed", "A civilization you leave alone goes on the list of known worlds. That happens when you take no action, when you wait it out after a failed strike, and when an emergency collapse misses. Natural sources, Hunters and anomalies never go on the list."],
 	["WorldsThreats", "Only a threat develops and returns to the scope. A harmless world stays quiet for the rest of the run. While a world is quiet, the list does not say which kind it is."],
-	["WorldsChances", "A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 10%, until it is advanced. On a turn that would bring an ordinary signal, the chance that a threat from the list returns instead is 20%."],
+	["WorldsChances", "A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 10%, until it is advanced. On a turn that would bring an ordinary signal, the chance that a threat from the list returns instead is 50%."],
 	["WorldsStages", "An emerging world costs no more to strike than a new signal. From developing on, every strike costs 25% more. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 1 to detection every turn, whether it is on the scope or not."],
 	["WorldsReturn", "A return is another chance to deal with a threat, at a price that rises as the world develops. A world that comes back is always a threat. If you take no action again, no new threat is added, but the world stays on the list. A world you destroy never returns."],
 ]

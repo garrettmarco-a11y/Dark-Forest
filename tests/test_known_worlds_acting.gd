@@ -285,13 +285,14 @@ func test_a_new_visit_starts_without_intel() -> String:
 	_same(problems, "verified before", state.analyzer_verified, true)
 	_same(problems, "suppressed before", Reconnaissance.is_suppressed(state, state.current_signal), true)
 	var outcome := Archive.take_no_action(state, _rng(1))
-	Turn.after_action(state, outcome, Helpers.rng_for([STAY, PLAIN, BACK]))
+	Turn.after_action(state, outcome, Helpers.rng_for([GROW, PLAIN, BACK]))
 	_fields(problems, "turn 13", state, {
 		"turn": 13, "analyzer_attempts_left": 2, "analyzer_verified": false,
 		"recon_states": {&"STEALTH_PROBE": &"UNUSED", &"QUANTUM_SPY": &"UNUSED"},
 	})
 	var target: SignalData = state.current_signal
 	_same(problems, "known_world", target.known_world, 1)
+	_same(problems, "stage", state.known_worlds[0].stage, &"DEVELOPING")
 	_same(problems, "suppressed", Reconnaissance.is_suppressed(state, target), false)
 	_same(problems, "modulation", Signals.readout(target, true, state.current_estimate,
 			state.analyzer_verified)["modulation_family"], "unresolved")
@@ -337,7 +338,7 @@ func test_a_returning_world_that_is_not_catalogued() -> String:
 	var problems := []
 	var state := _carried_over(_threat())
 	Strikes.choose_after_failure(state, WAIT, _rng(1))
-	Turn.start(state, Helpers.rng_for([STAY, PLAIN, BACK]))
+	Turn.start(state, Helpers.rng_for([GROW, PLAIN, BACK]))
 	var target: SignalData = state.current_signal
 	var readout := Signals.readout(target, Archive.is_catalogued(state, target),
 			state.current_estimate, state.analyzer_verified)

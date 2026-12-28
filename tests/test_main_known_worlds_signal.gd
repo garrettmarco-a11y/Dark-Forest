@@ -179,6 +179,12 @@ func _press_with(f: Fixture, button: String, candidate: int) -> String:
 	return f.press(button)
 
 
+## The spared world has developed, so it is due, and something natural is on the scope.
+func _make_due(state: GameState) -> void:
+	state.known_worlds[0].stage = &"DEVELOPING"
+	state.current_signal = _natural()
+
+
 func test_t94_spared_returned_and_destroyed_by_play() -> String:
 	var start := func(game: Game) -> void: _put_run(game.state, 0.0, _threat())
 	var wait := func(game: Game) -> void: game.take_no_action()
@@ -189,9 +195,9 @@ func test_t94_spared_returned_and_destroyed_by_play() -> String:
 		start.call(game)
 		game.rng.seed = first
 		game.take_no_action()
-		game.state.current_signal = _natural()
+		_make_due(game.state)
 	var second := _seed_for(spared, wait, func(state: GameState) -> bool:
-		return state.current_signal.known_world == 1 and state.known_worlds[0].stage == &"EMERGING")
+		return state.current_signal.known_world == 1 and state.known_worlds[0].stage == &"DEVELOPING")
 	var returned := func(game: Game) -> void:
 		spared.call(game)
 		game.rng.seed = second
@@ -213,15 +219,15 @@ func test_t94_spared_returned_and_destroyed_by_play() -> String:
 		if problem != "":
 			return "(a) " + problem
 
-		f.state.current_signal = _natural()
+		_make_due(f.state)
 		f.screen.redraw()
 		problem = _press_with(f, "DoNothing", second)
 		if problem == "" and f.text("TurnLabel") != "Turn: 14":
 			problem = f.text("TurnLabel")
 		if problem == "":
-			problem = _panel_problem(f, ["KW-01 · logged turn 12", "  Returned turn 14, emerging"])
+			problem = _panel_problem(f, ["KW-01 · logged turn 12", "  Returned turn 14, developing"])
 		var line := f.screen.readout.get_parsed_text().get_slice("\n", 0)
-		if problem == "" and line != "Known world: KW-01 · first logged turn 12 · stage: emerging":
+		if problem == "" and line != "Known world: KW-01 · first logged turn 12 · stage: developing":
 			problem = "the readout begins with '%s'" % line
 		if problem == "" and f.log_lines().count("Turn 14: Known world KW-01 has returned to the scope.") != 1:
 			problem = "the log is %s" % [f.log_lines()]

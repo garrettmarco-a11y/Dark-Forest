@@ -960,8 +960,10 @@ func test_t56_movement_and_redraws_leave_each_other_alone() -> String:
 			return "the scope says %s" % [scope.texts()]
 		var new_seed := ScopeTrace.seed_for(target)
 		var places := ScopeView.layout(scope.size, target.distance)
+		var factors := ScopeTrace.variation_for(target)
 		var expected: float = places["trace_middle"] - places["trace_reach"] * ScopeTrace.height(
-				target.signal_type, target.phase, new_seed, 0.0, value)
+				target.signal_type, target.phase, new_seed, 0.0, value,
+				factors["frequency"], factors["amplitude"], factors["shift"])
 		if new_seed == old_seed or not is_equal_approx(scope.trace_points()[0].y, expected):
 			return "the trace is not the new signal's"
 		if scope.scroll_value() != value:

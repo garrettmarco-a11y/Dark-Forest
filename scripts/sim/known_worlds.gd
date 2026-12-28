@@ -57,13 +57,19 @@ static func grow_and_broadcast(state: GameState, rng: RandomNumberGenerator) -> 
 	state.add_log("Known worlds broadcasting: %d. Detection increased by %d." % [broadcasting, amount])
 
 
-## A living threat may come back to the scope in place of a new signal (R7). Returns
-## whether one did. Without a living threat no roll is made.
+## A known world may come back to the scope in place of a new signal (R7). Returns
+## whether one did. The worlds that are due go first; only if there is none may an
+## advanced one return. One roll at most, and none if no world can return.
 static func maybe_return(state: GameState, rng: RandomNumberGenerator) -> bool:
-	var worlds := living_threats(state)
-	if worlds.is_empty() or rng.randf() >= Balance.KNOWN_WORLD_RETURN_CHANCE:
+	var living := living_threats(state)
+	var worlds := living.filter(func(world: KnownWorld) -> bool: return world.is_due())
+	var chance := Balance.KNOWN_WORLD_RETURN_CHANCE
+	if worlds.is_empty():
+		worlds = living.filter(func(world: KnownWorld) -> bool: return world.stage == Ids.ADVANCED)
+		chance = Balance.KNOWN_WORLD_ADVANCED_RETURN_CHANCE
+	if worlds.is_empty() or rng.randf() >= chance:
 		return false
-	var world := worlds[rng.randi_range(0, worlds.size() - 1)]
+	var world: KnownWorld = worlds[rng.randi_range(0, worlds.size() - 1)]
 	world.last_seen_turn = state.turn
 	world.seen_stage = world.stage
 	state.current_signal = Signals.generate_returning(world, rng)
@@ -104,18 +110,22 @@ static func readout_values(state: GameState) -> Dictionary:
 	}
 
 
-## One entry for each world, in the order of the list. "status" is an id from
-## Ids.WORLD_STATUSES. "stage_name" is the stage when last seen, and only for RETURNED:
-## a stage for a quiet world would tell the threats from the others.
+## One entry for each world, the most recent change first: by "status_turn" from high to
+## low, and for equal turns the higher number first. Growth is no change here, and nothing
+## may show it. "status" is an id from Ids.WORLD_STATUSES. "stage_name" is the stage when
+## last seen, and only for RETURNED: a stage for a quiet world would tell the threats from
+## the others.
 static func panel_entries(state: GameState) -> Array[Dictionary]:
+	var worlds := state.known_worlds.duplicate()
+	worlds.sort_custom(func(a: KnownWorld, b: KnownWorld) -> bool:
+		var turns := [_status_turn(a), _status_turn(b)]
+		return turns[0] > turns[1] or (turns[0] == turns[1] and a.number > b.number))
 	var result: Array[Dictionary] = []
-	for world: KnownWorld in state.known_worlds:
+	for world: KnownWorld in worlds:
 		var status := Ids.QUIET
-		var status_turn := world.last_seen_turn
 		var stage_name := ""
 		if world.destroyed_turn > 0:
 			status = Ids.DESTROYED
-			status_turn = world.destroyed_turn
 		elif world.last_seen_turn > world.first_turn:
 			status = Ids.RETURNED
 			stage_name = Ids.WORLD_STAGE_NAMES[world.seen_stage]
@@ -123,7 +133,12 @@ static func panel_entries(state: GameState) -> Array[Dictionary]:
 			"designation": world.designation(),
 			"first_turn": world.first_turn,
 			"status": status,
-			"status_turn": status_turn,
+			"status_turn": _status_turn(world),
 			"stage_name": stage_name,
 		})
 	return result
+
+
+## The turn of the last change the player knows of.
+static func _status_turn(world: KnownWorld) -> int:
+	return world.destroyed_turn if world.destroyed_turn > 0 else world.last_seen_turn

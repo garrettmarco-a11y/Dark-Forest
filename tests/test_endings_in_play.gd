@@ -42,7 +42,7 @@ const ENDINGS := {
 		"The tomb world's data core is yours. A fallen empire's knowledge redirects your civilization — the old mission ends here.",
 		"A NEW PATH... Your teams retrieve the data core."],
 }
-const PENALTY_2 := "Low internal stability increased detection level by 2.0!"
+const PENALTY_2 := "Low internal stability increased detection level by 2!"
 
 
 # --- Set-up ---

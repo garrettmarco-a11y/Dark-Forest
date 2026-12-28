@@ -599,7 +599,7 @@ func test_press_actions() -> String:
 		_check_press("DoNothing", plain, [ANY_CHANCE],
 				func(game: Game): game.take_no_action(),
 				{"TurnLabel": "Turn: 2", "ArchiveLabel": "Catalogued: 1 · Confirmed strikes: 0"},
-				"Turn 1: No action taken. Signal logged to archive."),
+				"Turn 1: No action taken."),
 		_check_press("QuantumSpy", plain, [HIT],
 				func(game: Game): game.use_weapon(&"QUANTUM_SPY"),
 				{"TurnLabel": "Turn: 1", "ResourcesLabel": "Resources: 748.0",
@@ -1139,7 +1139,7 @@ func test_t33_new_game_after_an_ending() -> String:
 			return "the message or Main Menu is still shown"
 		if not fixture.can_press("FieldManualButton"):
 			return "Field Manual cannot be pressed again"
-		if fixture.log_lines() != PackedStringArray(["Turn 1: Income: +7.0 res."]):
+		if fixture.log_lines() != PackedStringArray(["Turn 1: Income: +7 res."]):
 			return "the log shows %s" % [fixture.log_lines()]
 		if fixture.shown_in("UpgradeTrees").size() != 15:
 			return "%d upgrades are shown" % fixture.shown_in("UpgradeTrees").size()

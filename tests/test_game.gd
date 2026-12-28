@@ -17,7 +17,7 @@ const ENDINGS := [
 	&"FIRST_CONTACT", &"NEW_PATH",
 ]
 
-const INCOME := "Income: +7.0 res."
+const INCOME := "Income: +7 res."
 const NATURAL_HIT := "Action completed. No technosignature confirmed — likely natural source."
 const NO_INTEL := "Failure! %s returned no usable intelligence."
 const NATURAL_INTEL := "Intel confirm: Threat profile: no hostile indicators"
@@ -138,7 +138,7 @@ func _rows() -> Array:
 	var tomb := _anomaly.bind(&"TOMB_WORLD")
 	return [
 		_row("no action", _plain, "take_no_action", [], [], &"NEXT_TURN",
-				"No action taken. Signal logged to archive."),
+				"No action taken."),
 		_row("no action, Hunter", _hunter, "take_no_action", [], [], &"NEXT_TURN",
 				"You cannot ignore a Hunter! It continues its approach."),
 		_row("strike hits", _plain, "use_weapon", [&"RELATIVISTIC_STRIKE"],
