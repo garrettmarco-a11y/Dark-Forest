@@ -408,6 +408,7 @@ func test_t24_example_signal_fields() -> String:
 				"source": &"NEUTRON_STAR", "is_hunter": false, "is_event": false,
 				"is_civilization": false, "is_threat": false, "is_powerful": false,
 				"threat_level": 0, "stage": 0, "traits": [], "confidence": &"", "anomaly_type": &"",
+				"known_world": 0,
 			}
 			if fields != expected:
 				return "%s, %s: %s" % [type, phase, fields]

@@ -117,6 +117,7 @@ static func _emergency_collapse(state: GameState, rng: RandomNumberGenerator) ->
 	state.raise_detection(Balance.DESPERATION_FAILURE_DETECTION)
 	if target.is_threat:
 		state.threats_remaining += 1
+	KnownWorlds.add_from_scope(state)
 	return _next_turn_unless_over(state)
 
 
@@ -131,6 +132,7 @@ static func _wait_it_out(state: GameState, rng: RandomNumberGenerator) -> String
 	elif target.is_civilization and rng.randf() < Balance.FAILURE_WAIT_CIV_CHANCE:
 		state.threats_remaining += 1
 		state.add_log("An uncatalogued technosignature gains strategic momentum.")
+	KnownWorlds.add_from_scope(state)
 	return _next_turn_unless_over(state)
 
 
@@ -184,6 +186,7 @@ static func _hit_civilization(state: GameState, weapon: StringName, target: Sign
 		state.internal_stability = maxi(
 				state.internal_stability - Balance.STRIKE_HARMLESS_STABILITY_LOSS, 0)
 		state.add_log("Internal stability fell — possible false positive.")
+	KnownWorlds.mark_destroyed(state, target)
 
 
 static func _next_turn_unless_over(state: GameState) -> StringName:

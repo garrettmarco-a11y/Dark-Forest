@@ -30,6 +30,7 @@ static func start(state: GameState, rng: RandomNumberGenerator) -> void:
 	state.recon_states = {Ids.STEALTH_PROBE: Ids.UNUSED, Ids.QUANTUM_SPY: Ids.UNUSED}
 	state.analyzer_attempts_left = Balance.DECIPHER_ATTEMPTS_PER_SIGNAL
 	state.analyzer_verified = false
+	KnownWorlds.grow_and_broadcast(state, rng)
 	_choose_signal(state, rng)
 	state.current_estimate = Signals.estimate(state.current_signal, rng)
 	_add_income(state)
@@ -41,14 +42,14 @@ static func start(state: GameState, rng: RandomNumberGenerator) -> void:
 
 
 ## Step 3: the active Hunter unless a decoy sends it away now, or else an anomaly by
-## chance, or else an ordinary signal.
+## chance, or else a known world by chance, or else a new signal.
 static func _choose_signal(state: GameState, rng: RandomNumberGenerator) -> void:
 	Hunters.continue_tracking(state)
 	if state.hunter_active:
 		return
 	if rng.randf() < Balance.SPECIAL_EVENT_CHANCE:
 		Anomalies.arrive(state, Anomalies.create(Anomalies.roll_type(rng), rng))
-	else:
+	elif not KnownWorlds.maybe_return(state, rng):
 		state.current_signal = Signals.generate(rng)
 
 

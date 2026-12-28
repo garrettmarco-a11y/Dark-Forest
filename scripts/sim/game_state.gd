@@ -17,6 +17,8 @@ var active_event: RefCounted
 
 ## A set: the keys are arrays of ids, which compare by value.
 var archive: Dictionary
+## The civilizations left alone, each a KnownWorld, in the order they were added.
+var known_worlds: Array
 var confirmed_strikes: int
 var failure_choice_pending: bool
 var failed_weapon: StringName  ## A weapon id, not a label.
@@ -71,6 +73,7 @@ func reset() -> void:
 	active_event = null
 
 	archive = {}
+	known_worlds = []
 	confirmed_strikes = 0
 	failure_choice_pending = false
 	failed_weapon = &""

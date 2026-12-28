@@ -43,17 +43,24 @@ static func take_no_action(state: GameState, rng: RandomNumberGenerator) -> Stri
 		return Ids.PLAYER_ACTS
 	var target: SignalData = state.current_signal
 	state.add_log("No action taken. Signal logged to archive.")
-	# Noted before this action adds the signature itself.
-	var was_catalogued := is_catalogued(state, target)
+	# A returning world is itself the consequence of having been left alone.
+	if target.known_world == 0:
+		_roll_for_a_threat(state, target, rng)
+	catalogue(state, target)
+	KnownWorlds.add_from_scope(state)
+	if state.hunter_active:
+		state.add_log("You cannot ignore a Hunter! It continues its approach.")
+	return Ids.NEXT_TURN
+
+
+## Steps 3 and 4 of R6. Called before the action adds the signature to the archive.
+static func _roll_for_a_threat(state: GameState, target: SignalData,
+		rng: RandomNumberGenerator) -> void:
 	if target.is_threat and rng.randf() < Balance.INACTION_THREAT_CHANCE:
 		state.threats_remaining += Balance.INACTION_THREATS_ADDED
 		state.add_log("Inaction has allowed a latent threat to escalate!")
 	# Also reached by a threat whose roll failed.
-	elif target.is_civilization and not was_catalogued \
+	elif target.is_civilization and not is_catalogued(state, target) \
 			and rng.randf() < Balance.SPARE_CIV_THREAT_CHANCE:
 		state.threats_remaining += Balance.INACTION_THREATS_ADDED
 		state.add_log("An uncatalogued technosignature was left intact — strategic risk increased.")
-	catalogue(state, target)
-	if state.hunter_active:
-		state.add_log("You cannot ignore a Hunter! It continues its approach.")
-	return Ids.NEXT_TURN
