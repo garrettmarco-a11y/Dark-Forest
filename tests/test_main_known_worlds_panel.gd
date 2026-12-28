@@ -34,12 +34,15 @@ func test_t86_every_status() -> String:
 		_add_seen(f.state, 12, 25, &"DEVELOPING")
 		_add_seen(f.state, 13, 28, &"ADVANCED")
 		f.screen.redraw()
+		var order := KnownWorlds.panel_entries(f.state).map(func(entry): return entry["designation"])
+		if order != ["KW-05", "KW-04", "KW-03", "KW-02", "KW-01"]:
+			return "the rules give the order %s" % [order]
 		return _panel_problem(f, [
-			"KW-05 · logged turn 13", "  Returned turn 28, advanced",
-			"KW-04 · logged turn 12", "  Returned turn 25, developing",
-			"KW-03 · logged turn 11", "  Destroyed turn 22",
-			"KW-02 · logged turn 9", "  Returned turn 14, developing",
-			"KW-01 · logged turn 6", "  Quiet since turn 6",
+			"KW-05 · turn 13 · returned turn 28, advanced",
+			"KW-04 · turn 12 · returned turn 25, developing",
+			"KW-03 · turn 11 · destroyed turn 22",
+			"KW-02 · turn 9 · returned turn 14, developing",
+			"KW-01 · turn 6 · quiet",
 		]))
 
 
@@ -49,8 +52,8 @@ func _at_top(area: RichTextLabel) -> bool:
 	return bar.max_value > bar.page and bar.value == 0
 
 
-## The rectangles of the scope and the readout with this list. With a full list everything
-## else that T87 asks is checked too. Returns [problem, rectangles].
+## The rectangles of the scope, the readout and the panel with this list. With a full list
+## everything else that T87 asks is checked too. Returns [problem, rectangles].
 func _measure(size: Vector2, special: bool, open: bool, full: bool) -> Array:
 	var f := Fixture.new(_play._rng(1))
 	f.window.size = size
@@ -59,7 +62,8 @@ func _measure(size: Vector2, special: bool, open: bool, full: bool) -> Array:
 	if full:
 		_play._put_full_list(f.state)
 	var problem := await LookTests.new()._fill_to_the_widest(f, special, open)
-	var places := [f.screen.scope.get_global_rect(), f.screen.readout.get_global_rect()]
+	var places := [f.screen.scope.get_global_rect(), f.screen.readout.get_global_rect(),
+			f.find("KnownWorldsPanel").get_global_rect()]
 	if problem == "" and full:
 		problem = _full_list_problem(f)
 	f.close()
@@ -71,22 +75,22 @@ func _full_list_problem(f: Fixture) -> String:
 	if least.x > 1280 or least.y > 720 or f.screen.size != f.window.size:
 		return "it needs %s and is %s" % [least, f.screen.size]
 	var list := f.screen.known_worlds_text
-	if list.get_line_count() != 24 \
-			or not list.text.begins_with("KW-100 · logged turn 112\n  Returned turn 234, developing\n"):
+	if list.get_line_count() != 12 \
+			or not list.text.begins_with("KW-100 · turn 123 · returned turn 234, developing\n"):
 		return "the list has %d lines and says '%s'" % [list.get_line_count(), list.text]
-	if not _at_top(list) or list.size.y != 108:
+	if not _at_top(list) or list.size.y != 142:
 		return "the list is %s high and at %s" % [list.size.y, _bar(list).value]
-	# The first three worlds.
-	var problem := _analyzer._block_problem(list, "KW-100", 6)
+	# The first eight worlds.
+	var problem := _analyzer._block_problem(list, "KW-100", 8)
 	if problem != "":
 		return problem
 	var log_panel: Rect2 = f.find("LogPanel").get_global_rect()
 	var panel: Rect2 = f.find("KnownWorldsPanel").get_global_rect()
-	if panel.size.y != 142 or panel.position.x != log_panel.position.x \
+	if panel.size.y != 176 or panel.position.x != log_panel.position.x \
 			or panel.end.x != log_panel.end.x or panel.position.y != log_panel.end.y + 6:
 		return "the panel is at %s, the log at %s" % [panel, log_panel]
 	var lines := _whole_lines(f.screen.log_text)
-	return "" if lines >= 4 else "only %d lines of the log are whole" % lines
+	return "" if lines >= 7 else "only %d lines of the log are whole" % lines
 
 
 func test_t87_a_full_list_fits() -> String:
@@ -97,7 +101,7 @@ func test_t87_a_full_list_fits() -> String:
 				var full := await _measure(size, special, open, true)
 				var problem: String = empty[0] if empty[0] != "" else full[0]
 				if problem == "" and empty[1] != full[1]:
-					problem = "scope and readout are at %s, with an empty list at %s" % [full[1], empty[1]]
+					problem = "scope, readout and panel are at %s, with an empty list at %s" % [full[1], empty[1]]
 				if problem != "":
 					return "%s, Special Projects %s, analyzer panel %s: %s" % [size, special, open, problem]
 	return ""
@@ -111,12 +115,11 @@ func test_t88_nothing_tells_a_quiet_threat() -> String:
 		second.signal_data.is_threat = false
 		f.screen.redraw()
 		var expected := _analyzer._all_texts(f)
-		var problem := _panel_problem(f, ["KW-02 · logged turn 9", "  Quiet since turn 9",
-				"KW-01 · logged turn 6", "  Quiet since turn 6"])
+		var problem := _panel_problem(f, ["KW-02 · turn 9 · quiet", "KW-01 · turn 6 · quiet"])
 		if problem != "":
 			return problem
 		var bare := RegEx.create_from_string("KW-\\d+|\\d+").sub(f.text("KnownWorldsText"), "", true).split("\n")
-		if bare.slice(0, 2) != bare.slice(2):
+		if bare.size() != 2 or bare[0] != bare[1]:
 			return "the two entries differ in more than designation and turn: %s" % [bare]
 		var panel: Control = f.find("KnownWorldsPanel")
 		for node: Control in [panel] + panel.find_children("*", "Control", true, false):
@@ -162,16 +165,16 @@ func test_t89_scrolling() -> String:
 	return await _on_plain(func(f: Fixture) -> String:
 		var list := f.screen.known_worlds_text
 		var bar := _bar(list)
-		_add_many(f.state, 3)
+		_add_many(f.state, 8)
 		f.screen.redraw()
 		await _frames()
 		if bar.max_value > bar.page or bar.value != 0:
-			return "a list of three can be scrolled, and is at %s" % bar.value
-		for first_turn in range(9, 18):
+			return "a list of eight can be scrolled, and is at %s" % bar.value
+		for first_turn in range(14, 18):
 			_add(f.state, first_turn)
 		f.screen.redraw()
 		await _frames()
-		if not _at_top(list) or not list.text.begins_with("KW-12 · logged turn 17\n"):
+		if not _at_top(list) or not list.text.begins_with("KW-12 · turn 17 · quiet\n"):
 			return "a list of 12 is at %s and says '%s'" % [bar.value, list.text]
 		bar.value = 40
 		await _frames()
@@ -185,12 +188,12 @@ func test_t89_scrolling() -> String:
 			f.state.known_worlds[0].seen_stage = &"DEVELOPING"
 		var destroy := func() -> void: f.state.known_worlds[1].destroyed_turn = 36
 		var problem := await _top_problem(f, back,
-				"KW-01 · logged turn 6\n  Returned turn 34, developing")
+				"KW-01 · turn 6 · returned turn 34, developing")
 		if problem == "":
 			problem = await _top_problem(f, _add.bind(f.state, 35),
-					"KW-13 · logged turn 35\n  Quiet since turn 35")
+					"KW-13 · turn 35 · quiet")
 		if problem == "":
-			problem = await _top_problem(f, destroy, "KW-02 · logged turn 7\n  Destroyed turn 36")
+			problem = await _top_problem(f, destroy, "KW-02 · turn 7 · destroyed turn 36")
 		if problem != "":
 			return problem
 		bar.value = 40
@@ -211,7 +214,7 @@ func test_r19_a_new_world_is_seen_whatever_else_changes() -> String:
 			f.state.known_worlds[1].last_seen_turn = 30
 			f.screen.redraw()
 			f.state.known_worlds[1].destroyed_turn = 31,
-			"KW-02 · logged turn 7\n  Destroyed turn 31\nKW-13 · logged turn 30\n  Quiet since turn 30"))
+			"KW-02 · turn 7 · destroyed turn 31\nKW-13 · turn 30 · quiet"))
 
 
 func test_t90_behind_the_manual_and_the_shade() -> String:
@@ -246,7 +249,7 @@ func _check_t90(f: Fixture) -> String:
 	if problem == "":
 		problem = Helpers.press(close)
 	await _frames(2)
-	if problem != "" or not _at_top(list) or not list.text.begins_with("KW-13 · logged turn 30\n"):
+	if problem != "" or not _at_top(list) or not list.text.begins_with("KW-13 · turn 30 · quiet\n"):
 		return "after a new world and the manual the list is at %s. %s" % [bar.value, problem]
 
 	# The wheel does move it during the run, so it is aimed right.
@@ -286,4 +289,4 @@ func test_r19_a_world_added_by_the_last_choice() -> String:
 		return await _top_problem(f, func() -> void:
 			_add(f.state, 30)
 			Endings.finish(f.state, &"DETECTED"),
-			"KW-13 · logged turn 30\n  Quiet since turn 30"))
+			"KW-13 · turn 30 · quiet"))

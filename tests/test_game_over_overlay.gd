@@ -278,7 +278,7 @@ func test_t83_summary() -> String:
 			[37, 123.44, 64.95, 41, &"MISSION_COMPLETE",
 				["Turn: 37", "Detection Level: 64%", "Internal Stability: 41%", "Resources: 123.4"]],
 			[12, 0.0, 99.95, -3, &"UNIVERSE_COLLAPSE",
-				["Turn: 12", "Detection Level: 99%", "Internal Stability: 0%", "Resources: 0.0"]],
+				["Turn: 12", "Detection Level: 99%", "Internal Stability: 0%", "Resources: 0"]],
 		]:
 			f.screen.game.new_game()
 			f.state.turn = case[0]
@@ -301,7 +301,7 @@ func test_t83_summary() -> String:
 		if problem == "":
 			problem = _check_summary(f, ["Turn: 13", "Detection Level: 100%",
 					"Internal Stability: %d%%" % f.state.internal_stability,
-					"Resources: %.1f" % f.state.resources])
+					"Resources: 857"])
 		return "" if problem == "" else "Detected by play: " + problem)
 
 
@@ -316,8 +316,8 @@ func _check_summary(f: Fixture, expected: Array) -> String:
 	return f.compare_texts({
 		"TurnLabel": lines[0],
 		"DetectionMeter/ValueLabel": lines[1].trim_prefix("Detection Level: "),
-		"InternalMeter/ValueLabel": lines[2].replace("Internal Stability: ", "Loyalty: "),
-		"ResourcesLabel": lines[3],
+		"InternalMeter/ValueLabel": lines[2].trim_prefix("Internal Stability: "),
+		"ResourcesLabel": lines[3] + " (+7)",
 	})
 
 

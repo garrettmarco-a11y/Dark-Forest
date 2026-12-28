@@ -52,9 +52,7 @@ extends MarginContainer
 @onready var retrieval_team: Button = %RetrievalTeam
 @onready var build_decoy: Button = %BuildDecoy
 @onready var emergency_teleport: Button = %EmergencyTeleport
-@onready var scrambler_status: Label = %ScramblerStatus
-@onready var police_status: Label = %PoliceStatus
-@onready var retrieval_status: Label = %RetrievalStatus
+@onready var decoy_row: Container = %DecoyRow
 @onready var decoy_status: Label = %DecoyStatus
 
 # Research
