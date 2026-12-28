@@ -170,6 +170,9 @@ const EXPECTED_NUMBERS := {
 	"MUSIC_VOLUME_MAX": 100,
 	# title_screen.md
 	"TITLE_SCOPE_SECONDS": 8,
+	# turn_report.md
+	"TURN_REPORT_SECONDS": 4,
+	"TURN_REPORT_FADE_SECONDS": 0.5,
 }
 
 const EXPECTED_TREE := [

@@ -39,6 +39,8 @@ const DEFAULT_MUSIC_VOLUME := 55  # In percent, like the next two.
 const MUSIC_VOLUME_MIN := 0
 const MUSIC_VOLUME_MAX := 100
 const TITLE_SCOPE_SECONDS := 8  # How long the title screen shows each modulation.
+const TURN_REPORT_SECONDS := 4  # Fully visible, before it fades.
+const TURN_REPORT_FADE_SECONDS := 0.5
 
 # --- Turn and endings (turn_and_endings.md) ---
 
