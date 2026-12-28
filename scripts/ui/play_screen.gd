@@ -79,6 +79,7 @@ func redraw() -> void:
 	StatusView.show_meters(self, game.state)
 	StatusView.show_security(self, game.state)
 	StatusView.show_log(self, game.state)
+	StatusView.show_known_worlds(self, game.state)
 	StatusView.show_game_over(self, game.state)
 	scope.show_signal(game.state.current_signal, game.state.game_over)
 	_signal_view.redraw(game.state)

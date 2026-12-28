@@ -67,6 +67,7 @@ func _show_all(screen: MainScreen, state: GameState) -> void:
 	StatusView.show_meters(screen, state)
 	StatusView.show_security(screen, state)
 	StatusView.show_log(screen, state)
+	StatusView.show_known_worlds(screen, state)
 	StatusView.show_game_over(screen, state)
 
 
@@ -75,6 +76,15 @@ func _hunter(state: GameState) -> void:
 	state.hunter_signal = SignalData.new()
 	state.hunter_signal.is_hunter = true
 	state.hunter_turns_remaining = 10
+
+
+## One known world, which has returned.
+func _add_world(state: GameState) -> void:
+	var world := KnownWorld.new()
+	world.number = 1
+	world.first_turn = 6
+	world.last_seen_turn = 8
+	state.known_worlds.append(world)
 
 
 ## Compares the texts of nodes, by unique name or a path below one.
@@ -542,6 +552,7 @@ func test_further_calls_change_nothing() -> String:
 		_hunter(state)
 		state.detection = 61.7
 		state.add_log("An entry")
+		_add_world(state)
 		for ended in [false, true]:
 			if ended:
 				Endings.finish(state, &"NEW_PATH")
@@ -564,12 +575,14 @@ func test_each_function_works_alone() -> String:
 		state.detection = 50.0
 		state.decoys = 4
 		state.add_log("An entry")
+		_add_world(state)
 		Endings.finish(state, &"DETECTED")
 		var regions := {
 			"Header": StatusView.show_header,
 			"Meters": StatusView.show_meters,
 			"SecurityPanel": StatusView.show_security,
 			"LogPanel": StatusView.show_log,
+			"KnownWorldsPanel": StatusView.show_known_worlds,
 			"GameOver": StatusView.show_game_over,
 		}
 		for region in regions:

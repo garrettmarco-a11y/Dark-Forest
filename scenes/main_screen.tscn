@@ -335,27 +335,51 @@ unique_name_in_owner = true
 visible = false
 theme_override_constants/separation = 8
 
-[node name="LogPanel" type="PanelContainer" parent="Content/Layout/Centre"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 0)
+[node name="RightColumn" type="VBoxContainer" parent="Content/Layout/Centre"]
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 5.0
+theme_override_constants/separation = 6
 
-[node name="Margin" type="MarginContainer" parent="Content/Layout/Centre/LogPanel"]
+[node name="LogPanel" type="PanelContainer" parent="Content/Layout/Centre/RightColumn"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 0)
+size_flags_vertical = 3
+
+[node name="Margin" type="MarginContainer" parent="Content/Layout/Centre/RightColumn/LogPanel"]
 theme_override_constants/margin_left = 6
 theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 6
 theme_override_constants/margin_bottom = 6
 
-[node name="Column" type="VBoxContainer" parent="Content/Layout/Centre/LogPanel/Margin"]
+[node name="Column" type="VBoxContainer" parent="Content/Layout/Centre/RightColumn/LogPanel/Margin"]
 
-[node name="Heading" type="Label" parent="Content/Layout/Centre/LogPanel/Margin/Column"]
+[node name="Heading" type="Label" parent="Content/Layout/Centre/RightColumn/LogPanel/Margin/Column"]
 text = "Event Log"
 
-[node name="LogText" type="RichTextLabel" parent="Content/Layout/Centre/LogPanel/Margin/Column"]
+[node name="LogText" type="RichTextLabel" parent="Content/Layout/Centre/RightColumn/LogPanel/Margin/Column"]
 unique_name_in_owner = true
 size_flags_vertical = 3
 theme_type_variation = &"ConsoleText"
+
+[node name="KnownWorldsPanel" type="PanelContainer" parent="Content/Layout/Centre/RightColumn"]
+unique_name_in_owner = true
+
+[node name="Margin" type="MarginContainer" parent="Content/Layout/Centre/RightColumn/KnownWorldsPanel"]
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 6
+
+[node name="Column" type="VBoxContainer" parent="Content/Layout/Centre/RightColumn/KnownWorldsPanel/Margin"]
+
+[node name="Heading" type="Label" parent="Content/Layout/Centre/RightColumn/KnownWorldsPanel/Margin/Column"]
+text = "Known Worlds"
+
+[node name="KnownWorldsText" type="RichTextLabel" parent="Content/Layout/Centre/RightColumn/KnownWorldsPanel/Margin/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 108)
+theme_type_variation = &"ConsoleText"
+theme_override_font_sizes/normal_font_size = 12
 
 [node name="Bottom" type="HBoxContainer" parent="Content/Layout"]
 unique_name_in_owner = true

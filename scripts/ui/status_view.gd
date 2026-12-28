@@ -1,7 +1,8 @@
 class_name StatusView
 extends RefCounted
 ## Shows the state of a run in the header, the meters, the internal security panel,
-## the event log and the game-over message (hub/specs/main_screen.md R3, R8, R10, R11).
+## the event log, the list of known worlds and the game-over message
+## (hub/specs/main_screen.md R3, R8, R10, R11, R19).
 ## Each function can be called alone and any number of times. None changes the state,
 ## and none keeps anything between calls.
 
@@ -66,6 +67,26 @@ static func show_log(screen: MainScreen, state: GameState) -> void:
 	log_text.scroll_following = true
 
 
+## Two lines for each world. Scrolls to the end only if a world was added, which is seen
+## from the text still shown, and otherwise leaves the position alone.
+static func show_known_worlds(screen: MainScreen, state: GameState) -> void:
+	var lines := PackedStringArray()
+	for entry: Dictionary in KnownWorlds.panel_entries(state):
+		lines.append("%s · logged turn %d" % [entry["designation"], entry["first_turn"]])
+		lines.append("  " + _world_status_text(entry))
+	var text := "No known worlds." if lines.is_empty() else "\n".join(lines)
+	var list := screen.known_worlds_text
+	if list.text == text:
+		return
+	var added := text.count("\n") > list.text.count("\n")
+	# With following on, a new text would jump to the end.
+	list.scroll_following = false
+	list.text = text
+	if added:
+		list.scroll_to_line(maxi(list.get_line_count() - 1, 0))
+		list.scroll_following = true
+
+
 ## Also keeps the keyboard out of Content while the message is shown. The shade keeps
 ## out only the mouse.
 static func show_game_over(screen: MainScreen, state: GameState) -> void:
@@ -81,6 +102,16 @@ static func show_game_over(screen: MainScreen, state: GameState) -> void:
 	screen.summary_detection.text = "Detection Level: %d%%" % _shown_percent(state.detection)
 	screen.summary_internal.text = "Internal Stability: %d%%" % _shown_percent(state.internal_stability)
 	screen.summary_resources.text = _resources_text(state)
+
+
+static func _world_status_text(entry: Dictionary) -> String:
+	match entry["status"]:
+		Ids.RETURNED:
+			return "Returned turn %d, %s" % [entry["status_turn"], entry["stage_name"]]
+		Ids.DESTROYED:
+			return "Destroyed turn %d" % entry["status_turn"]
+		_:
+			return "Quiet since turn %d" % entry["status_turn"]
 
 
 static func _turn_text(state: GameState) -> String:
