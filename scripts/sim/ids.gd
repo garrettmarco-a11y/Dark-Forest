@@ -271,6 +271,13 @@ const DESTROYED := &"DESTROYED"
 
 const WORLD_STATUSES: Array[StringName] = [QUIET, RETURNED, DESTROYED]
 
+# --- Marks on the galactic map (galactic_map.md R1) ---
+
+# The other kinds are the three statuses above and HUNTER.
+
+const STRUCK := &"STRUCK"
+const SIGNAL := &"SIGNAL"
+
 # --- What an action that ended the turn did (turn_report.md R2) ---
 
 const HIT_THREAT := &"HIT_THREAT"
