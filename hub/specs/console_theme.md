@@ -4,7 +4,7 @@ What the console look is and how it is built in one place, so that every screen
 takes it from there and a later stage inherits it.
 
 Written from `hub/decisions.md` ("The console look"), Stage 5 of
-`hub/roadmap.md`, `fonts/CREDITS.md`, and in `reference/darkforest.py`
+`hub/roadmap.md`, `fonts/CREDITS.md`, for the map (R1a) from Stage 7, and in `reference/darkforest.py`
 `_apply_global_stylesheet`, `create_status_bars` and `TitleScreen.__init__`.
 
 Owned by other specs, and only referred to here:
@@ -12,9 +12,10 @@ Owned by other specs, and only referred to here:
 - `main_screen.md`: the play screen's nodes and sizes, the known-worlds panel, the game-over overlay and its run summary, and when the detection meter is redrawn.
 - `turn_report.md`: the nodes, texts, size, time and fade of the turn report.
 - `title_screen.md` and `field_manual.md`: the nodes, sizes and texts of those screens.
+- `galactic_map.md`: the nodes, sizes, texts, shapes and drawing of the galactic map.
 - `scope.md`, and R16 of `main_screen.md`: the colors of the scope and of the spectrum.
 
-Which node takes which type variation is listed in R4 for all three screens. If
+Which node takes which type variation is listed in R4 for the three screens and the map. If
 the spec of a screen says otherwise about one of its own nodes, that spec wins.
 What a variation looks like is decided only here.
 
@@ -31,7 +32,7 @@ and only the turn report fades (`turn_report.md` R6).
 
 | File | Class | What it is |
 |---|---|---|
-| `scripts/ui/console_palette.gd` (new) | `ConsolePalette` | the thirteen colors and the two band numbers, as constants (R1, R5) |
+| `scripts/ui/console_palette.gd` (new) | `ConsolePalette` | the thirteen colors, the twelve of the map and the two band numbers, as constants (R1, R1a, R5) |
 | `scripts/ui/console_theme.gd` (new) | `ConsoleTheme` | builds the theme once and hands it out (R2, R3, R6) |
 | `tests/test_console_theme.gd` (new) | – | the tests below |
 
@@ -63,6 +64,7 @@ the prototype's; Calm, Amber and Danger are new.)
 | `SHADE` | `#080812` at 92% | 8, 8, 18, alpha 0.92 | behind the game-over panel |
 
 - Each is a `Color`. All but `SHADE` have alpha 1.
+- The map has twelve more constants, in a group of their own (R1a).
 - **These values stand in no other script under `scripts/` and in no scene.** Everything else names the constant or, better, takes the color from the theme.
 
 **Not part of the palette, and unchanged:**
@@ -71,6 +73,39 @@ the prototype's; Calm, Amber and Danger are new.)
 - the colors inside the readout's text and those of the signal title (`main_screen.md` R4);
 - `#88ff88` and `#ff8888` for the ending's title;
 - the black shade at 0.6 over the title screen's scope (`title_screen.md` R4).
+
+### R1a. The colors of the galactic map
+
+(**New.** Source: `hub/decisions.md`, "The galactic map"; `hub/roadmap.md`, Stage 7: "named
+constants beside the palette". What each mark is and when it is drawn is in
+`galactic_map.md`.)
+
+They stand in `ConsolePalette`, after the palette, in a group of their own. **Ten are
+another name for a color of the palette** and are written so, for example
+`const MAP_QUIET := TEXT`, so that no value stands twice and the map follows a change of the
+palette. **Two are new and are proposed for the owner.**
+
+| Constant | Is | Value | Used for | On `BACKGROUND` | On `PANEL` |
+|---|---|---|---|---|---|
+| `MAP_LINE` | `BORDER` | `#4a4a62` | the rings and the sector lines | 2.2 | – |
+| `MAP_RING_TEXT` | `DIM_TEXT` | `#a8a8bc` | the distances on the rings | 8.2 | – |
+| `MAP_SECTOR_TEXT` | `TEXT` | `#ececf2` | the sector names | 16.3 | – |
+| `MAP_POST` | `TEXT` | `#ececf2` | the listening post | 16.3 | 14.3 |
+| `MAP_QUIET` | `TEXT` | `#ececf2` | a quiet known world | 16.3 | 14.3 |
+| `MAP_EMERGING` | `CALM` | `#4caf7a` | a returned world, emerging when last seen | 7.0 | 6.2 |
+| `MAP_DEVELOPING` | `AMBER` | `#e0a030` | a returned world, developing when last seen | 8.4 | 7.4 |
+| `MAP_ADVANCED` | `DANGER` | `#d04848` | a returned world, advanced when last seen | 4.3 | 3.8 |
+| `MAP_DESTROYED` | `DIM_TEXT` | `#a8a8bc` | a destroyed known world | 8.2 | 7.2 |
+| `MAP_STRUCK` | `DISABLED_TEXT` | `#666680` | a world struck on first contact | 3.4 | 3.0 |
+| `MAP_SIGNAL` | new, **proposed** | `#5cc8e8` (92, 200, 232) | the signal on the scope, verified or not | 9.9 | 8.7 |
+| `MAP_HUNTER` | new, **proposed** | `#ff5c8a` (255, 92, 138) | the Hunter and its number | 6.5 | 5.7 |
+
+- The last two columns are the contrast, as in R4. The chart lies on `BACKGROUND`, the legend on `PANEL`; what is not in the legend has no second figure.
+- **`MAP_STRUCK` has the lowest contrast of all marks,** as the owner asked for a dim one. The lines are lower still: they are the ground and carry no news of their own.
+- **Why the stages use the detection meter's colors:** the reading is the same, calm, then a warning, then danger, and an advanced world does raise detection. In play a returned world is never emerging, so `MAP_EMERGING` is seen only in the legend.
+- **Why two new ones:** no color of the palette is left for them that has no other meaning. The signal is a light cyan, apart from the blue of the primary buttons. The Hunter is a pinker and brighter red than `DANGER`, so that it is not taken for an advanced world; its shape and its number set it apart too.
+- The rule of R1 holds for the two new values too: they stand in no other script and in no scene.
+- No theme type takes any of the twelve. The map's drawing code names them.
 
 ### R2. One theme
 
@@ -83,6 +118,7 @@ the prototype's; Calm, Amber and Danger are new.)
 | `scripts/ui/title_screen.gd` | `scenes/title_screen.tscn` |
 | `scripts/ui/main_screen.gd` | `scenes/main_screen.tscn`, and `scenes/play.tscn` through `PlayScreen`, which extends it and needs no line of its own |
 | `scripts/ui/field_manual.gd` | `scenes/field_manual.tscn`, alone and inside the two other screens |
+| `scripts/ui/galactic_map.gd` (Stage 7) | `scenes/galactic_map.tscn`, alone and inside the play screen |
 
 - **Why `_init()`:** the theme is then there as soon as the scene is instantiated, before it enters the tree. `tests/test_main_screen_layout.gd` reads it there. With `_ready()`, `PlayScreen._ready()` would also have to call its parent's.
 - The scenes' own themes `ScreenTheme` and `ManualTheme`, which hold only the font size 14, are removed.
@@ -225,7 +261,7 @@ on the node or by a small theme on a container.
 | `DimensionalCollapse` | `DangerButton` | 14 |
 | `NewGameButton` | `PrimaryButton` | 14 |
 | the upgrades, `CloseAnalyzer`, the six answers | `Button` | 12 |
-| every other button, `EmergencyCollapse` and `MainMenuButton` included | `Button` | 14 |
+| every other button, `MapButton`, `EmergencyCollapse` and `MainMenuButton` included | `Button` | 14 |
 | the detection meter's `Bar` | `CalmBar`, `AmberBar` or `DangerBar` (R5) | – |
 | the two other `Bar`s | `ProgressBar` | – |
 | `GameOverShade`, behind `GameOverPanel` | `ShadePanel` | – |
@@ -277,7 +313,28 @@ behind them, and dim text is too weak there (see "Contrast").
 | `Close` | `Button` | 14 |
 | the bar of `Scroll` | `VScrollBar` | – |
 
-**Where each color appears**
+**The galactic map** (`galactic_map.md` R12)
+
+| Nodes | Type or variation | Font size |
+|---|---|---|
+| `Background` | `ScreenBackground`. It catches the mouse | – |
+| `MapTitle` | `Label` | 20 |
+| `Close` | `Button` | 14 |
+| `LegendPanel` | `PanelContainer` | – |
+| the ten `LegendText`s | `Label`, running text | 14 |
+| `HoverLine` | `DataLabel` | 14 |
+| `Chart`, the ten `LegendSample`s | no variation. They draw with the colors of R1a | drawn text, below |
+
+Text that is drawn and not in a label is in the console font, the `font` of `DataLabel`,
+taken from the theme: the sector names and the Hunter's number at size 14, on the chart and
+in the legend, and the distances on the rings at size 12. The sizes are constants of the
+drawing code. The map has no primary button, no `CaptionLabel` and no tooltip.
+
+**Where each color appears**. The marks and lines of the map are in R1a; for the rest the
+map has `BACKGROUND` behind everything, behind the drawn numbers and in `Close` pressed;
+`PANEL` in the legend and `Close`; `BORDER` round both, and in `Close` under the pointer;
+and `TEXT` for the title, the legend, the hover line, the label of `Close` and the focus
+ring.
 
 | Constant | Play screen | Title screen | Field manual |
 |---|---|---|---|
@@ -305,6 +362,8 @@ behind them, and dim text is too weak there (see "Contrast").
 | `DISABLED_TEXT` on `DISABLED_FILL` | 2.5 |
 | `CALM`, `AMBER`, `DANGER` on `PANEL` | 6.2, 7.4, 3.8 |
 | `DANGER` on `DISABLED_FILL` (Dimensional Collapse disabled) | 3.2 |
+
+The figures for the map's marks are in R1a.
 
 ### R5. The detection bands
 
@@ -355,6 +414,8 @@ in `main_screen.md`, "Sizes". The size is set on `KnownWorldsText`, as
 611×409, `ManualLayout` 980×72. In the manual all six shapes are still in view at
 1280×720; they end at y 601.
 
+**The galactic map** needs 748×554 (`galactic_map.md` R12, measured).
+
 ## What each screen has to change
 
 For the orders that put the screens in the theme. **Which existing tests must follow
@@ -383,6 +444,23 @@ the order that makes the change:
 
 Tests that read only a changed text, such as a cost in `test_action_view.gd`, are in
 `main_screen.md`; those that meet the new nodes of the turn report in `turn_report.md`.
+
+**For Stage 7** the galactic map is added, and `MapButton` on the play screen. The theme
+itself does not change: no new type or variation. These tests of the look must follow, each
+in the order that makes the change:
+
+| Test in `tests/` | What changes | With |
+|---|---|---|
+| `test_console_theme.gd`: the table `COLORS` | `MAP_SIGNAL` and `MAP_HUNTER` are added. T1, T8 and T9 read this table | the map's colors |
+| `test_console_theme.gd`: `test_t1_palette` | a second table with the ten other names of R1a and the color each stands for. The names are known to the check for other constants; they are not in `COLORS`, or T9 would look for their values a second time | the map's colors |
+| `test_console_theme.gd`: `MIN_SCENES` | 6 instead of 5 | the map's scene |
+| `test_console_title_and_manual.gd`: `test_t10_no_look_is_typed_in_the_scenes` | the map's scene is searched too | the map's scene |
+| `test_console_title_and_manual.gd`: `test_t14_the_shared_theme_from_the_start` | the map's scene by itself; then `GalacticMap` in `play.tscn` beside `FieldManual` | the map's scene; the play screen |
+| `test_console_play_screen.gd`: the table `LOOKS`, for `test_main_t76_theme_t18_look_of_every_node` | `MapButton`, a plain `Button` at 14 | the play screen |
+| `test_console_play_screen.gd`: `_outside_manual` | leaves out `GalacticMap` and what is in it, as it does the manual | the play screen |
+
+T18 for the map is T38 of `galactic_map.md`, in the map's own test file. The tests of the
+play screen that list its children, its buttons or its texts are in `main_screen.md`.
 
 **The overlay is built before the play screen takes the theme** (`main_screen.md` R11).
 `GameOverShade` already has the variation name `ShadePanel` then, but no theme that
@@ -429,13 +507,13 @@ it. T8 proves it, T9 uses it. It finds:
 ### Tests
 
 The last column says when a test can pass: **A** as soon as the palette and the
-theme exist; **P**, **T** or **M** when the play screen, the title screen or the
-manual uses them.
+theme exist; **P**, **T**, **M** or **G** when the play screen, the title screen, the
+manual or the galactic map uses them.
 
 | # | Rule | Do | Expect | When |
 |---|---|---|---|---|
 | **Palette and theme** | | | | |
-| T1 | R1, R5 | Read the constants of `ConsolePalette` | The thirteen colors of R1, each component within 0.001; `SHADE` has alpha 0.92 and the others 1. `DETECTION_BAND_AMBER` is 50, `DETECTION_BAND_RED` is 75. There are no other constants | A |
+| T1 | R1, R1a, R5 | Read the constants of `ConsolePalette` | The thirteen colors of R1 and the twelve of R1a, each component within 0.001; `SHADE` has alpha 0.92 and the others 1. The ten of R1a that are another name equal the color they stand for. `DETECTION_BAND_AMBER` is 50, `DETECTION_BAND_RED` is 75. There are no other constants | A |
 | T2 | R2 | Call `ConsoleTheme.shared()` twice | The same object, a `Theme`. Its default font size is 14, it has no default font, and `get_font_size_type_list()` is empty | A |
 | T3 | R3 | Panels: read the `panel` box of `PanelContainer`, `ScreenBackground` and `ShadePanel` | Fill, border width, border color, radius and margins as in R3. The two variations have the base `Panel` | A |
 | T4 | R3 | Labels: read font and color of `Label` and its three variations | As in R3. "Default" is the font of a `Label` without any theme; "console, Regular" is the object `load("res://fonts/JetBrainsMonoNL-Regular.woff2")` | A |
@@ -443,18 +521,18 @@ manual uses them.
 | T6 | R3 | Buttons: for `Button`, `PrimaryButton` and `DangerButton` read the boxes `normal`, `hover`, `pressed`, `disabled` and `focus`, the six label colors and the font | The table of R3, 3 types × 5 boxes. `DangerButton` has a border of 2 in `#d04848` in all four states, `disabled` included. The margins are 3, 4, 3, 4 in the four states. The ring has no fill, border 2 in `#ececf2` and expands by 2. The font is the default one. A `DangerButton` and a `Button` with the same text have the same minimum size | A |
 | T7 | R3 | Meters, scroll bars and slider: read their boxes | As in R3. The fills of `ProgressBar`, `CalmBar`, `AmberBar` and `DangerBar` are `#a8a8bc`, `#4caf7a`, `#e0a030` and `#d04848`. The minimum width of a `VScrollBar` is 8 | A |
 | **One place** | | | | |
-| T8 | R1 | Give the search these samples, one at a time: `Color("#0e0e1a")`, `"#0E0E1A"`, `Color('0e0e1a')`, `[color=#0e0e1aff]`, `Color.hex(0x0e0e1aff)`, `Color(0.05490196, 0.05490196, 0.101960786, 1)`, `Color(0.055, 0.055, 0.102)`, `Color(14 / 255.0, 14/255.0, 26 / 255.0)`, `Color8(14, 14, 26)`, `Color8( 14,14,26 , 128)`. Then `#080812` and `Color(0.03137255, 0.03137255, 0.07058824, 0.92)`. Then these: `Color(0, 0, 0, 0.6)`, `#0e0e1b`, `Color8(8, 8, 14)`, `uid://b0e0e1a`, `Color(name, 0.5, 1)`, `BACKGROUND` | `BACKGROUND` once for each of the first ten; `SHADE` for the next two; nothing for the last six | A |
-| T9 | R1 | Search every `.gd` file under `scripts/` and every `.tscn` file under `scenes/`, subfolders too | In `console_palette.gd` each of the thirteen once. In every other file nothing. The test fails if it finds fewer than 5 scenes or 20 scripts, so that a wrong path does not pass | A, and always after |
-| T10 | R1 | Look in every `.tscn` file for `Color(` and for sub-resources of the types `StyleBoxFlat` and `Theme` | The only `Color(` is the title screen's `Shade`, `Color(0, 0, 0, 0.6)`. There is no `StyleBoxFlat`. The only `Theme`s hold `default_font_size = 12` and nothing else | P, T, M |
+| T8 | R1 | Give the search these samples, one at a time: `Color("#0e0e1a")`, `"#0E0E1A"`, `Color('0e0e1a')`, `[color=#0e0e1aff]`, `Color.hex(0x0e0e1aff)`, `Color(0.05490196, 0.05490196, 0.101960786, 1)`, `Color(0.055, 0.055, 0.102)`, `Color(14 / 255.0, 14/255.0, 26 / 255.0)`, `Color8(14, 14, 26)`, `Color8( 14,14,26 , 128)`. Then `#080812` and `Color(0.03137255, 0.03137255, 0.07058824, 0.92)`. Then these: `Color(0, 0, 0, 0.6)`, `#0e0e1b`, `Color8(8, 8, 14)`, `uid://b0e0e1a`, `Color(name, 0.5, 1)`, `BACKGROUND` | `BACKGROUND` once for each of the first ten; `SHADE` for the next two; nothing for the last six. From Stage 7 also `Color("#5cc8e8")` and `Color8(255, 92, 138)`: `MAP_SIGNAL` and `MAP_HUNTER` | A |
+| T9 | R1, R1a | Search every `.gd` file under `scripts/` and every `.tscn` file under `scenes/`, subfolders too | In `console_palette.gd` each of the thirteen and the two new values of R1a once. In every other file nothing. The test fails if it finds fewer than 6 scenes (5 before the map's) or 20 scripts, so that a wrong path does not pass | A, and always after |
+| T10 | R1 | Look in every `.tscn` file for `Color(` and for sub-resources of the types `StyleBoxFlat` and `Theme` | The only `Color(` is the title screen's `Shade`, `Color(0, 0, 0, 0.6)`. There is no `StyleBoxFlat`. The only `Theme`s hold `default_font_size = 12` and nothing else | P, T, M, G |
 | T11 | R5 | Look in every `.gd` file under `scripts/sim/` and `scripts/audio/` for `ConsolePalette`, `ConsoleTheme` and `DETECTION_BAND` | None | A, and always after |
 | T12 | R3 | Work out the WCAG contrast of the label on the fill for a `Button`, enabled and disabled, from the colors read from the theme | Enabled at least 7 (it is 14.3). Disabled at most 3 (2.5), and at least 2, so that it can still be read. Enabled is at least 4 times disabled. For a `PrimaryButton`, enabled is at least 7 (9.4) and disabled as before | A |
 | T13 | R2 | On a `Control` with the shared theme, put a `VBoxContainer` with a `Theme` that holds only `default_font_size` 12, and in it a `Button`, a `DangerButton` and a `DataLabel` | Font size 12 for all three. Boxes, colors and fonts are those of T4 and T6 | A |
 | **On the screens** | | | | |
-| T14 | R2 | Instantiate `title_screen.tscn`, `main_screen.tscn`, `play.tscn` and `field_manual.tscn`, each by itself. Read `theme` of the root before it enters the tree and after. Read it also for the manual inside the first and the third | Always the object `ConsoleTheme.shared()` | T, P, P, M |
+| T14 | R2 | Instantiate `title_screen.tscn`, `main_screen.tscn`, `play.tscn`, `field_manual.tscn` and `galactic_map.tscn`, each by itself. Read `theme` of the root before it enters the tree and after. Read it also for the manual inside the first and the third, and for the map inside the third | Always the object `ConsoleTheme.shared()` | T, P, P, M, G |
 | T15 | R5 | In `play.tscn` set detection to 0, 49, 49.9, 50, 74, 74.9, 75, 100, then 74, then 49, with a redraw each time; read the color of the `fill` box of the detection meter's `Bar`, and its `ValueLabel` | `#4caf7a` for 0, 49 and 49.9 (`49%`); `#e0a030` for 50, 74 and 74.9 (`74%`); `#d04848` for 75 and 100; then `#e0a030`, then `#4caf7a`. The fills of the two other bars are `#a8a8bc` throughout | P |
 | T16 | R4 | In `play.tscn` read the font of `Readout`, `LogText` and `KnownWorldsText` (`normal_font`), `TurnLabel`, `ResourcesLabel`, the three `ValueLabel`s, `AttemptsLabel`, `StealthProbeDetail` and `ScramblersDetail`; then of `SignalTitle`, a panel's `Heading`, the group title `Quantum`, `StealthProbe` and an upgrade button | The Regular file for the first group, the default font for the second | P |
 | T17 | R4 | In `play.tscn` collect every button that has a border in `#d04848`: on a plain signal with enough resources, with 0 resources, during a failed-strike choice, and after an ending | Only `DimensionalCollapse`, each time. In the second and the fourth it is disabled. `EmergencyCollapse` is not among them | P |
-| T18 | R4 | Read the variation and the font size of every node named in R4 | As in R4, where a node listed with its plain type has no variation. So `AttemptsLabel` and `VersionLabel` are `DataLabel`, the sub-heading `Actions` and the six group titles of the play screen are the only `CaptionLabel`s, and no label of the title screen or the manual is one. `NewGameButton` and `BeginMonitoring` are the only primary buttons | P, T, M |
+| T18 | R4 | Read the variation and the font size of every node named in R4 | As in R4, where a node listed with its plain type has no variation. So `AttemptsLabel` and `VersionLabel` are `DataLabel`, the sub-heading `Actions` and the six group titles of the play screen are the only `CaptionLabel`s, and no label of the title screen or the manual is one. `NewGameButton` and `BeginMonitoring` are the only primary buttons. On the map `HoverLine` is the only `DataLabel`, and beside it only `Background` has a variation | P, T, M, G |
 | T19 | R2 | On the play screen and on the title screen compare `get_theme_default_font()` of `Scope` and `Spectrum` with that of a `Control` without any theme | The same | P, T |
 | T20 | R6 | Measure the minimum size of `main_screen.tscn` as R6 describes, in all four cases, with an empty list of known worlds and with one of 12 | At most 1280×720 each time | P |
 
@@ -468,6 +546,7 @@ specs.
    reads the shade's color. It needs no theme.
 3. **The play screen,** with what the overlay leaves open ("What each screen has to change"), and with T14 (`main_screen`, `play`), T15 to T17, T20, and its part of T10, T18 and T19.
 4. **The title screen and the manual,** with the rest of T10, T14, T18 and T19.
+5. **The map's colors** (R1a), with T1, T8 and T9, in the order that draws the marks (`galactic_map.md`, "Splitting the work"). The map's part of T10, T14 and T18 comes with its scene, and `MapButton` with the play screen's order.
 
 3 depends on 1 and 2. 4 depends on 1 only. Until all are done, T10, T14, T18 and
 T19 name only the screens that are ready.
@@ -490,6 +569,14 @@ T19 name only the screens that are ready.
 | Every earlier test still passes, after its spec is revised | "What each screen has to change", R6 | the whole suite |
 | The balance check is unchanged | R5 | T11, and both blocks of the balance check |
 | Nothing under `fonts/` or `audio/` changes, nor `config/version` | Files and classes | the changed files of each order |
+
+### Stage 7 acceptance
+
+| Line in `hub/roadmap.md`, Stage 7 | Rules | Tests |
+|---|---|---|
+| The map's colors are named constants beside the palette, with new ones proposed for the owner | R1a | T1, T9 |
+| The view is in the console theme | R2, R4 | T14, T18; `galactic_map.md` T38 |
+| A struck world is dimmer than the other marks | R1a | `galactic_map.md` T24 |
 
 ### For a person to look at
 
@@ -515,7 +602,7 @@ T19 name only the screens that are ready.
 
 Each has a default, which is what this spec says and what gets built.
 
-1. **What color fills the universe and the internal stability meter?** The owner gave bands to detection only. Default: `DIM_TEXT`, neutral, so that green, amber and red speak of detection alone.
+1. **What color fills the universe and the internal stability meter?** The owner gave bands to detection only. Default: `DIM_TEXT`, neutral, so that on the play screen green, amber and red speak of detection alone. On the map they also show the stage of a world (question 9).
 2. **What fills an ordinary button under the pointer and while pressed?** The palette names no color for it. Default: `BORDER` and `BACKGROUND`. At rest it is `PANEL`, so on a panel only its border sets it apart.
 3. **Should the price on an upgrade button be in the console font?** Default: no. A button has one font, and in the console font the research panel would be wider still.
 4. **Should the emergency collapse carry the danger accent too?** It harms the universe as well. Default: no, as `hub/decisions.md` marks only Dimensional Collapse.
@@ -523,3 +610,6 @@ Each has a default, which is what this spec says and what gets built.
 6. **Should the operator note stay slanted?** The console font has no italic file. Default: yes, the Regular letters leaned by Godot, so that the note is still set apart from the lines above it.
 7. **Is `TEXT` on `PRIMARY_HOVER`, at 4.4, enough?** It is just under the 4.5 usually asked of small text, and only while the pointer is on the button. Default: yes; both values are the owner's.
 8. **Should the turn report have a stronger border, or color a rise and a fall?** Default: no, it looks like every other panel. If it is easy to miss, a brighter border is the first thing to try.
+9. **Should the three stages on the map use the detection meter's green, amber and red?** Default: yes. They mean the same there, calm, warning and danger, and the stages need no new color. Three colors of their own are the alternative.
+10. **Are the two new colors right,** `MAP_SIGNAL` `#5cc8e8` and `MAP_HUNTER` `#ff5c8a`? Default: yes, until the owner has seen them. They are the only two values the map adds.
+11. **Is `MAP_STRUCK` too dim?** Its contrast is 3.4. Default: no. It is meant to stay in the background, and `DISABLED_TEXT` is the dimmest text color of the palette.
