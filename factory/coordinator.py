@@ -142,6 +142,31 @@ class Coordinator:
         with open(f, encoding="utf-8") as fh:
             return fh.read().strip() or "all"
 
+    def _halt_file(self):
+        return None if self.path == ":memory:" else os.path.join(os.path.dirname(os.path.abspath(self.path)), "HALT")
+
+    def halt_reason(self):
+        """Why the whole run must stop until the owner has done something, or "". Set by a
+        worker that found a fault no order can be blamed for, such as Claude being signed out."""
+        f = self._halt_file()
+        if f is None:
+            return getattr(self, "_halt", "")
+        if not os.path.exists(f):
+            return ""
+        with open(f, encoding="utf-8") as fh:
+            return fh.read().strip()
+
+    def set_halt(self, reason):
+        """A reason to stop the run, or "" to clear it."""
+        f = self._halt_file()
+        if f is None:
+            self._halt = reason
+        elif reason:
+            with open(f, "w", encoding="utf-8") as fh:
+                fh.write(reason)
+        elif os.path.exists(f):
+            os.remove(f)
+
     def paused(self):
         """While paused, workers finish what they hold and claim nothing new."""
         return self.pause_mode() != ""
@@ -241,9 +266,10 @@ class Coordinator:
 
     def report(self, order_id, worker, result, note="", cost_usd=0.0, stage=None):
         """result: pass, fail (costs an attempt), crash (costs no attempt, but five in a
-        row block the order) or retry (not ready yet; try again later)."""
-        if result not in ("pass", "fail", "crash", "retry"):
-            raise ValueError("result must be pass, fail, crash or retry")
+        row block the order), retry (not ready yet; try again later) or cannot (the order
+        cannot be done as it is written: it is cancelled and the planner is told why)."""
+        if result not in ("pass", "fail", "crash", "retry", "cannot"):
+            raise ValueError("result must be pass, fail, crash, retry or cannot")
         row = self._get(order_id)
         if not self._still_theirs(row, worker, stage):
             raise RuntimeError("order %s is not held by %s" % (order_id, worker))
@@ -253,7 +279,13 @@ class Coordinator:
         if crashes >= MAX_CRASHES:
             state = "blocked"
             note = "crashed %d times in a row. Last: %s" % (crashes, note)
-        if result == "pass":
+        if result == "cannot":
+            # No attempt can finish it, so none is spent. The planner reads why, once, and
+            # plans work that can be done in its place.
+            state = "cancelled"
+            self.add_planner_note(order_id, "Order #%d could not be done as it was written, and was "
+                                  "cancelled. Plan work that can be done in its place.\n\n%s" % (order_id, note))
+        elif result == "pass":
             if stage + 1 >= len(stages):
                 state = "done"
             else:
@@ -328,7 +360,7 @@ def main(argv=None):
     s = sub.add_parser("report")
     s.add_argument("--order", type=int, required=True)
     s.add_argument("--worker", required=True)
-    s.add_argument("--result", required=True, choices=["pass", "fail", "crash", "retry"])
+    s.add_argument("--result", required=True, choices=["pass", "fail", "crash", "retry", "cannot"])
     s.add_argument("--note", default="")
     s.add_argument("--cost", type=float, default=0.0)
     s = sub.add_parser("unblock")
