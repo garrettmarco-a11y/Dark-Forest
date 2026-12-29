@@ -2,16 +2,18 @@
 
 A full-screen chart of the run: the listening post at the centre, the worlds the
 player has spared and struck around it, the signal now on the scope, and a Hunter
-closing in. It only shows. No rule of the game reads anything from it.
+closing in. Sectors where the player's strikes have left live traces are shaded. The
+map only shows. No rule of the game reads anything from it.
 
-Written from `hub/decisions.md` ("The galactic map") and Stage 7 of
-`hub/roadmap.md`. The Python prototype has no map, so nothing here comes from
+Written from `hub/decisions.md` ("The galactic map", and "Rules for sectors" for R14) and
+Stages 7 and 7b of `hub/roadmap.md`. The Python prototype has no map, so nothing here comes from
 `reference/`.
 
 Owned by other specs, and only referred to here:
 
 - `signals.md`: `SignalData.bearing()`, `SignalData.sector()` and `Ids.SECTORS`; the printed range (R12); when the range of a signal is verified.
 - `known_worlds.md`: the record of a known world and its `read_distance`; `KnownWorlds.read_distance(state)`; `KnownWorlds.panel_entries(state)` (R13); `GameState.struck_worlds`.
+- `weapons.md` R17: what a trace is, when it is live, and `SectorTraces.warm_sectors(state)`, from which the map takes the warm sectors.
 - `hunters.md`: when a Hunter is active, and its countdown.
 - `main_screen.md`: `MapButton`, the key M on the play screen, when the map may be opened, what is hidden behind it, where the focus goes afterwards, and the Known Worlds panel (R19).
 - `console_theme.md`: the values of the colors named here (R1a) and the type of each node (R4).
@@ -23,6 +25,10 @@ The player presses `Map`, or M. The window fills with a dark chart: a circle wit
 four rings, eight sectors named like a compass, and a white square in the middle,
 the listening post. Around it are the marks. A legend at the right names each kind.
 Under the chart is one line of text that tells of the mark under the pointer.
+
+A sector in which strikes have left live traces is **warm**: its whole wedge is shaded in
+amber, stronger for more traces. With the pointer on a free place in it, the line under the
+chart says how many traces there are and in how many turns the next one fades.
 
 The signal on the scope is a hollow bar as long as its estimated range. After a
 successful probe, or a right answer on the analyzer, the bar has become a sharp
@@ -36,20 +42,24 @@ is exactly as it was.
 | File | Class | What it is |
 |---|---|---|
 | `scripts/sim/map_marks.gd` (new) | `MapMarks` | what is on the map, as plain values (R1 to R4) |
-| `scripts/ui/map_chart.gd` (new) | `MapChart` | the chart's maths, static, without drawing (R5, R6, R9) |
-| `scripts/ui/map_shapes.gd` (new; name proposed) | `MapShapes` | the shape and the color of each mark, and one function that draws a mark (R7) |
-| `scripts/ui/map_canvas.gd` (new; name proposed) | `MapCanvas` | a `Control` that draws the chart and the marks, and finds the mark under the pointer |
-| `scripts/ui/map_sample.gd` (new; name proposed) | `MapSample` | a `Control` that draws one mark, for the legend |
+| `scripts/ui/map_chart.gd` (new) | `MapChart` | the chart's maths, static, without drawing (R5, R6, R9, R14) |
+| `scripts/ui/map_shapes.gd` (new; name proposed) | `MapShapes` | the shape and the color of each mark and of the shading, and one function that draws them (R7, R14) |
+| `scripts/ui/map_canvas.gd` (new; name proposed) | `MapCanvas` | a `Control` that draws the shading, the chart and the marks, and finds the mark or the warm sector under the pointer |
+| `scripts/ui/map_sample.gd` (new; name proposed) | `MapSample` | a `Control` that draws one mark, or the shading, for the legend |
 | `scripts/ui/galactic_map.gd` (new) | `GalacticMap` | the view: opening, closing, hover line, legend (R8, R10 to R12) |
 | `scenes/galactic_map.tscn` (new) | – | its scene |
 
 `MapMarks`, `MapChart` and `MapShapes` extend `RefCounted` and are never
-instantiated.
+instantiated. All these files exist since Stage 7. Stage 7b changes `MapChart`,
+`MapShapes`, `MapCanvas` and `GalacticMap` (R14). `MapSample` draws the shading as it is,
+and neither `MapMarks` nor the scene changes.
 
-**Two traps for the builder.** `tests/test_sources.gd` finds the two capital letters
+**Three traps for the builder.** `tests/test_sources.gd` finds the two capital letters
 U and P as a word of their own anywhere in a script, so Godot's constant for the
 upward direction cannot be used: write `Vector2(0, -1)`. And no script of the map may
-name the field with the modulation; none needs it.
+name the field with the modulation; none needs it. And the tests find `Color(` in any
+script of the map, so a translucent color is made by copying the constant into a variable
+and setting its `a`.
 
 ## Rules
 
@@ -58,7 +68,8 @@ name the field with the modulation; none needs it.
 `MapMarks.entries(state: GameState) -> Array[Dictionary]` returns one entry for each
 mark. It makes no random draw, changes nothing and logs nothing. **The interface
 reads nothing else about marks:** not the lists in the state, not a record, not the
-signal.
+signal. The warm sectors are no marks and not among the entries; they come from
+`SectorTraces` (R14).
 
 **Every entry has the same twelve keys.** A key that does not concern its kind has the
 value in the last column.
@@ -172,6 +183,7 @@ size could make wrong.
 
 | Part | How |
 |---|---|
+| The warm sectors | the shading of R14, under everything else |
 | Four rings | circles around the centre at 25, 50, 75 and 100 light-years, 1 wide, `MAP_LINE` |
 | Eight sector lines | from the centre to the rim at 22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5 and 337.5 degrees, 1 wide, `MAP_LINE` |
 | Eight sector names | N, NE, E, SE, S, SW, W, NW at 0, 45, 90 … 315 degrees, each centred on the point 14 pixels outside the rim; size 14, `MAP_SECTOR_TEXT` |
@@ -230,7 +242,8 @@ are filled, and a single function draws them. The chart and the legend both use 
 ### R8. The hover line
 
 `HoverLine` is a label in a fixed place under the chart. It shows one line for the mark
-under the pointer, and is empty without one. Its height stays.
+under the pointer; without one, the line of the warm sector under the pointer (R14); and is
+empty without either. Its height stays.
 
 | Kind | Text |
 |---|---|
@@ -258,7 +271,7 @@ Hunter · W · 7 turns left
 - `GalacticMap.hover_text(entry: Dictionary) -> String` is static and gives the line for any entry.
 - Between the two numbers of a range is an en dash (U+2013), and `·` is U+00B7, as in the readout and the panel. The numbers are those of the readout, also where the high end is below the low end: `1–-2 ly`.
 - A distance is the one of the entry, also above 100: `Struck turn 6 · NW · 104 ly`.
-- Where the pointer has moved off every mark or off the chart, the line is empty at once. It is empty when the map opens, until the pointer moves.
+- Where the pointer has moved off every mark, the line is at once that of the warm sector it is in, or empty in a cold sector. Outside the circle and off the chart it is empty. It is empty when the map opens, until the pointer moves.
 - **A click on a mark does nothing,** with any button. There is no tooltip.
 
 ### R9. Which mark the pointer finds
@@ -270,13 +283,14 @@ or −1.
 2. Of the sharp marks within reach the nearest is found. Only if there is none is the stretched mark found. So a world that lies on the bar can still be read.
 3. If two are equally near, the one drawn later is found, which is the one on top.
 
-The Hunter's number and the listening post are not marks and find nothing.
+The Hunter's number and the listening post are not marks. The pointer on them finds what it
+would find without them: a mark within reach, otherwise the sector (R14).
 
 ### R10. The legend
 
 One row for each line of the table, in this order: a `MapSample`, 48 × 24, and beside it
 the text. The sample is drawn by the same function as the marks, with the same shape,
-size and color.
+size and color. Only the shading is smaller than on the chart.
 
 | Row (node) | Sample | Text |
 |---|---|---|
@@ -290,8 +304,13 @@ size and color.
 | `LegendStretched` | `SIGNAL`, not verified, lying across, 28 between its ends | `Current signal, range not verified: the mark covers the estimated range` |
 | `LegendSharp` | `SIGNAL`, verified | `Current signal, range verified` |
 | `LegendHunter` | `HUNTER`, pointing down, with the number `HUNTER_DURATION_TURNS` at its right | `Hunter closing in, with the turns left` |
+| `LegendWarm` | the shading of a sector: the wedge of `E`, 28 from its point to its rim, at the strength for 4 traces | `Warm sector, stronger for more live traces` |
 
-The legend is the same in every run and does not depend on which marks are there. It is
+The sample of the shading has the strongest shade, because it is small and the weakest would
+hardly show on the panel.
+
+The legend is the same in every run and does not depend on which marks are there, nor on
+whether a sector is warm. It is
 **filled at the first `open()`** and kept. Until then the only texts in the scene are
 `Galactic Map` and `Close`, as with the field manual (`field_manual.md` R2): tests of the
 play screen collect every text on it, hidden ones too.
@@ -304,7 +323,7 @@ exactly while its own `visible` is true.
 **`open(state: GameState)`,** when closed, in this order:
 
 1. The first time only: fill the legend.
-2. Call `MapMarks.entries(state)` once and keep the result. The state itself is not kept. Nothing in the run can change while the map is open, so the marks cannot go out of date.
+2. Call `MapMarks.entries(state)` once and `SectorTraces.warm_sectors(state)` once, and keep both results. The state itself is not kept. Nothing in the run can change while the map is open, so neither can go out of date.
 3. Empty the hover line and ask for a drawing.
 4. Show the map.
 5. Give `Close` the focus.
@@ -334,7 +353,7 @@ GalacticMap                fills the window; hidden until opened; has the shared
       │  └─ LegendPanel    300 wide, at the top, as high as its rows
       │     └─ (margin)    12 on each side
       │        └─ Legend   a column, 8 between its rows; empty until the first open()
-      │           └─ LegendPost … LegendHunter    each a row: LegendSample, LegendText; 8 between
+      │           └─ LegendPost … LegendWarm      each a row: LegendSample, LegendText; 8 between
       └─ HoverLine         one line, at least 20 high, the whole width
 ```
 
@@ -343,12 +362,13 @@ Containers used only for spacing may be added. Types and variations are in
 `console_theme.md` R4.
 
 **Measured** in Godot 4.8 with the shared theme, in a trial that is not part of the
-repository. `MapLayout` needs 748×554.
+repository. `MapLayout` needs 748×605. The legend with its eleven rows is 505 high at both
+sizes; it was 454 before `LegendWarm`, whose text takes two lines.
 
 | Window | `Chart` | Centre of the chart, in the window | Radius | `LegendPanel` | `HoverLine` |
 |---|---|---|---|---|---|
-| 1280×720 | 932×620, from (16, 56) | (482, 366) | 282 | 300×454, from (964, 56) | 1248×20, from (16, 684) |
-| 1920×1080 | 1572×980, from (16, 56) | (802, 546) | 462 | 300×454, from (1604, 56) | 1888×20, from (16, 1044) |
+| 1280×720 | 932×620, from (16, 56) | (482, 366) | 282 | 300×505, from (964, 56) | 1248×20, from (16, 684) |
+| 1920×1080 | 1572×980, from (16, 56) | (802, 546) | 462 | 300×505, from (1604, 56) | 1888×20, from (16, 1044) |
 
 A light-year is 2.8 pixels in the first and 4.6 in the second. `Close` is at (1168, 16)
 and (1808, 16). The longest line of a known world, with a designation and turns of three
@@ -356,8 +376,9 @@ digits, is 454 wide. The figures are orientation; a test checks the rules above.
 
 **When the window changes its size** while the map is open, the containers place the parts
 anew and `Chart` draws itself again, once for each new size, with the new centre and
-radius. The marks, their sizes and the entries stay as they are. The hover line is brought
-up to date by the next move of the pointer.
+radius. The marks, their sizes, the entries and the warm sectors stay as they are; the
+wedges grow with the radius. The hover line is brought up to date by the next move of the
+pointer.
 
 ### R13. What a mark never shows
 
@@ -374,6 +395,86 @@ in the hover line:
 What the player can work out from it, and may: a mark for a world that was left alone or
 struck says that it was a civilization, which the panel and the turn report tell too.
 
+**The shading tells only what the player's own strikes have done:** where they left a trace,
+how many are live and for how long. That a sector is warm says nothing of the signal or the
+worlds in it, and the shading, the hover line and the legend never say more than
+`warm_sectors` returns. A sector may be warm without a mark in it, because a natural source
+that was struck leaves a trace and has no mark.
+
+### R14. The warm sectors
+
+(**New in Stage 7b.** Source: `hub/roadmap.md`, Stage 7b; `hub/decisions.md`, "Rules for
+sectors". Which strikes leave a trace and when one is live is in `weapons.md` R17.)
+
+**Where the map gets them.** Only from `SectorTraces.warm_sectors(state)`, called once by
+`open(state)` and kept (R11). It gives one `{"sector", "count", "turns_left"}` for each
+sector with a live trace, in the order of `Ids.SECTORS`; `turns_left` is that of the trace
+that fades next. No script under `scripts/ui/` for the map reads `sector_traces`, counts a
+trace or works out a turn. `MapMarks.entries(state)` and its twelve keys stay as they are.
+
+**What changes in the functions.** Every new argument has a default, so the calls of today
+still work and show no warm sector.
+
+| Function | From Stage 7b |
+|---|---|
+| `GalacticMap.open(state: GameState)` | as before. Calls `open_with` with both results |
+| `GalacticMap.open_with(entries: Array[Dictionary], warm_sectors: Array[Dictionary] = [])` | hands both to the chart |
+| `MapCanvas.show_entries(entries: Array[Dictionary], warm_sectors: Array[Dictionary] = [])` | keeps both and asks for a drawing |
+| signal `MapCanvas.pointed(entry: Dictionary, warm: Dictionary)` | `entry` as before. `warm` is the element of `warm_sectors` for the sector under the pointer; empty if there is a mark, if the sector is cold, or outside the circle. Never are both filled |
+| `MapChart.wedge(sector: StringName, centre: Vector2, radius: float) -> PackedVector2Array` | new: the points of a wedge, below |
+| `MapChart.sector_at(pointer: Vector2, centre: Vector2, radius: float) -> StringName` | new: the sector under the pointer, or `&""`, below |
+| `GalacticMap.warm_text(warm: Dictionary) -> String` | new, static: the hover line of a warm sector |
+| `MapCanvas._draw_warm_sector(warm: Dictionary, centre: Vector2, radius: float)` | new (name proposed): draws one wedge. Called once for each warm sector, so not at all when none is warm |
+
+**The shading.** The whole wedge of the sector is filled: from the post to the rim, between
+its two sector lines. It is drawn before the rings, so it lies under the rings, the lines,
+the texts with their boxes, the post and all marks. It has no outline of its own, does not
+reach beyond the rim, and does not move or blink.
+
+- **The points of `wedge`,** in this order: the centre, then 33 points on the rim (32 equal steps, `WEDGE_STEPS`), clockwise, from the sector line before the middle of the sector to the one after it. For `N` that is from 337.5 over 0 to 22.5 degrees. Two neighbours have the very same two points on the line between them, so there is no gap and nothing is shaded twice.
+- **The color** is `MAP_WARM` with the opacity that `MAP_WARM_OPACITIES` has for the number of traces (`console_theme.md` R1a):
+
+| Live traces | 1 | 2 | 3 | 4 or more |
+|---|---|---|---|---|
+| Opacity, proposed for the owner | 0.10 | 0.16 | 0.22 | 0.28 |
+
+- **At most one strike ends a turn, so on a turn the player acts in 1 to 4 traces can be live,** over all sectors together. A larger number can only be set by a test. It has the strength of 4, and the hover line gives the number as it is.
+- **The shape and the color are in `MapShapes`,** beside those of the marks: the kind `MapShapes.WARM` (`&"WARM"`) is, like `POST`, no kind of an entry. `look()` and `draw_mark()` read from it `kind`, `sector` and `count`, and take the radius as `length`. The part is `MapChart.wedge(sector, Vector2.ZERO, length)`, filled. So the chart and the legend draw it with the same function, and `MapCanvas` fills no polygon itself.
+
+**The line for a warm sector:**
+
+`Sector {sector} · {count} live traces · next fades in {turns_left} turns`
+
+For a count of 1 it is `1 live trace`, for 1 turn left `in 1 turn`. Nothing else changes,
+and "next" stays when there is only one:
+
+```
+Sector NE · 2 live traces · next fades in 3 turns
+Sector NE · 2 live traces · next fades in 1 turn
+Sector S · 1 live trace · next fades in 4 turns
+Sector S · 1 live trace · next fades in 1 turn
+```
+
+`in 1 turn` means that the trace still counts for a strike on this turn, and no longer on
+the next.
+
+**When it is shown.** After each move of the pointer over `Chart`:
+
+1. `mark_at` (R9). If it finds a mark, the line is that of the mark (R8), whether or not the sector is warm. **A mark within reach always comes first.**
+2. Otherwise `sector_at`. If that sector is warm, the line is that of the sector.
+3. Otherwise the line is empty: in a cold sector, and outside the circle.
+
+**The sector under the pointer.** With d = `pointer − centre`:
+
+1. If d is exactly (0, 0), where all eight sectors meet, or if d is longer than the radius, `sector_at` returns `&""`. Exactly on the rim is inside. As in R9, lengths that differ by at most 0.001 (`ROUNDING`) count as equal.
+2. The bearing is the angle of `atan2(d.x, −d.y)` in degrees, brought to 0 up to 360. It is a fraction and is not rounded.
+3. The sector is the one whose middle is at most 22.5 degrees away. **On a line it is the next sector clockwise:** 22.5 is `NE`, 337.5 is `N`. A bearing less than 0.001 degrees before a line counts as on it, so that rounding does not decide.
+
+For a whole bearing that is the sector of `signals.md` R14, so a mark's own place always
+gives the sector its line names. The pointer rests on whole pixels, none of which is exactly
+on a line; the rule for lines is for tests. The sector names stand outside the rim, so the
+pointer on a name finds no sector.
+
 ## Edge cases
 
 1. **Turn 1, or a run without known worlds:** only `SIGNAL`, or no mark at all with an anomaly. The chart and the legend are as always.
@@ -381,8 +482,14 @@ struck says that it was a civilization, which the panel and the turn report tell
 3. **Two marks on the same point:** both are drawn, and the pointer finds the later one. The other cannot be read there (Open question 5).
 4. **A Hunter with a reading of 1 and one turn left** stands at 0.1 light-years, on the post, and is drawn over it.
 5. **Many marks:** there is no limit, and none is left out or moved aside.
-6. **New Game** empties the list of known worlds and of struck worlds. The next opening shows the new run.
+6. **New Game** empties the list of known worlds, of struck worlds and of traces. The next opening shows the new run, with no sector shaded.
 7. **The game is over.** The map cannot be opened (`main_screen.md`). `entries` follows the same rules and needs no case of its own.
+8. **All eight sectors warm:** the whole circle is shaded, each wedge at its own strength. Rings, lines and marks stay above it. In play at most four sectors can be warm; a test sets eight.
+9. **A warm sector under the current signal's bar:** the bar is drawn over the shading and is hollow, so the shading shows through it. Within 12 pixels of the line between its ends the hover line is the signal's, beyond that the sector's.
+10. **A warm sector under a Hunter:** the same with the dart. The number keeps its box in `BACKGROUND`, so it is as readable as in a cold sector. The pointer on the number but more than 12 pixels from the dart's middle gives the sector's line.
+11. **The pointer on the listening post** gives the line of the warm sector on that side of the centre. Exactly on the centre the line is empty, unless a mark is within reach.
+12. **The world just struck.** Its dot, or its cross, lies in the warm sector. The dot is the dimmest mark, so the strongest shade is limited by it (`console_theme.md` R1a).
+13. **A trace fades** when the turn number grows, never while the map is open. The next opening shows the sector weaker or cold.
 
 ## How to test
 
@@ -400,6 +507,8 @@ helpers of `tests/test_known_worlds_support.gd`:
 | a Hunter | `hunter_active`, `hunter_signal` and `hunter_turns_remaining` set, and the Hunter in `current_signal` |
 | a successful or failed probe or spy | the weapon's id in `state.recon_states` set to `SUCCEEDED` or `FAILED`. For one test with the real action, `Reconnaissance.use` with a generator from `Helpers.rng_for`, for a hit or a miss |
 | the analyzer has verified it | `state.analyzer_verified = true` |
+| a trace | an entry `{"sector", "turn"}` written into `state.sector_traces`, and `state.turn` set |
+| a warm sector without a state | `{"sector", "count", "turns_left"}` by hand, given to `open_with` or to a function of R14 |
 
 **Bearings** are those of `signals.md`. A test here compares with `bearing()` and
 `sector()` of the same signal and writes no number for them. Where a test needs a certain
@@ -445,10 +554,10 @@ against `bearing()` and `sector()`, and all other keys against each other.
 | T26 | R9 | Entries by hand, centre (466, 310), radius 282. `QUIET` alone, with the pointer on it, 11.9 and 12.1 pixels beside it. `QUIET` and `RETURNED` 10 pixels apart, the pointer 3 from the first. The same two on one point. `QUIET` on the middle of a stretched `SIGNAL`, the pointer on it, then on the end of the bar | Found, found, −1. The first. The later. `QUIET`, then `SIGNAL` |
 | T27 | R8 | `hover_text` for the eight examples of R8, and for a Hunter with 1 turn left, a range of 1 and −2, and a struck world at 104 | The texts of R8, letter for letter |
 | T28 | R8 | `StatusView.known_world_line` for the entries of a quiet, a returned and a destroyed world; the text of the Known Worlds panel with the same three | The lines of `main_screen.md` R19. The panel's text is the three lines joined |
-| T29 | R10 | Open the map and read the legend | The ten rows with the names, order and texts of R10. Every shape of T23 and every stage's color is in a sample |
+| T29 | R10 | Open the map and read the legend | The eleven rows with the names, order and texts of R10. Every shape of T23, every stage's color and the shading for 4 traces are in a sample. The same with and without warm sectors |
 | **The view** | | | |
 | T30 | R11 | Load the scene, before opening | Hidden. The only texts are `Galactic Map` and `Close`; `Legend` is empty |
-| T31 | R11 | Open; close with the button, with M, with Escape, with Enter. `open()` twice, `close()` twice | Open and closed as asked. `closed` is sent once for each closing, when the map is already hidden. The legend has ten rows also after the second opening |
+| T31 | R11 | Open; close with the button, with M, with Escape, with Enter. `open()` twice, `close()` twice | Open and closed as asked. `closed` is sent once for each closing, when the map is already hidden. The legend has eleven rows also after the second opening |
 | T32 | R11 | Open, then send M and Escape with `echo` set, then with Ctrl held | It stays open, and the events with `echo` are handled |
 | T33 | R11 | Open; send Tab, the four arrows | `Close` has the focus after each |
 | T34 | R11, R13 | The state of T2 and a generator: note `snapshot()`, the log and `rng.state`; open, move the pointer over every mark, click on each with every button, close | All three are equal afterwards. A button behind the map was not pressed. The map stayed open during the clicks |
@@ -456,6 +565,20 @@ against `bearing()` and `sector()`, and all other keys against each other.
 | T36 | R12 | Open at 1280×720 and 1920×1080 | Every node of R12 is there. Nothing visible lies outside the window or over another part. The chart's circle and names are inside `Chart`; the radius is that of T21. `MapLayout` needs at most 1280×720 |
 | T37 | R12 | Open at 1280×720, make the window 1920×1080, wait two frames; count the drawings of `Chart` | At least one more drawing. The pointer finds a mark at its new place. The entries are the same |
 | T38 | R12, `console_theme.md` | Read the theme, and type, variation, font and size of every node | The shared theme, and the table of `console_theme.md` R4 |
+| **The warm sectors** | | | |
+| T39 | R14 | `wedge` of `NE` with centre (400, 300) and radius 200; then of all eight with radius 282 | 34 points. The first is the centre, the second (476.537, 115.224), the last (584.776, 223.463), within 0.001; all but the first are 200 from the centre and go clockwise. For each sector the last point equals the second of the next one, and `NW` closes on `N` |
+| T40 | R14 | `sector_at` with centre (466, 310) and radius 282. The place of every whole bearing at 5, 50 and 100 light-years. Then at 10, 141 and 282 pixels from the centre, for each of the eight lines: on it, and 0.1 degrees before and after. Then the centre; half a pixel above it; 282.1 pixels above it | The sector of `SignalData.sector_of_bearing`. Before the line the sector before it; on it and after it the next one clockwise. `&""`; `N`; `&""` |
+| T41 | R14 | `MapShapes.look` of `WARM` in `NE` for a count of 1, 2, 3, 4, 5 and 12, with length 200 | One filled part, equal to the wedge of T39 moved to (0, 0). The color is `MAP_WARM` with the opacities 0.10, 0.16, 0.22, 0.28, 0.28, 0.28 |
+| T42 | R14 | `warm_text` for the four examples of R14, and for `N` with 12 traces and 5 turns | The texts of R14, letter for letter; `Sector N · 12 live traces · next fades in 5 turns` |
+| T43 | R14, R5 | Open with the entries of T35 and `NE` with 2, `E` with 1 and `W` with 3 traces; note the steps of the drawing | Three wedges first, each with its element, the chart's centre and its radius; then rings, lines, names, distances, post and the marks in their order. Godot reports no error |
+| T44 | R14 | Open at 1280×720 as in T43. Pointer from the chart's centre: (100, −30) in `E`; (30, −200) in `N`, cold; (0, 0); (3, 0), on the post; (282, 0) and (283, 0); (0, −296), on the name `N`, and (209, −209), on the name `NE`; the legend | The line of `E`; empty; empty; `E`; `E`, then empty; empty; empty; empty |
+| T45 | R14, R9 | The same: onto each mark in a warm sector. For the bar of `SIGNAL` at 90 degrees, 11 and 13 pixels below its middle. Onto the Hunter, then 20 pixels to the right of its middle, on the number | The line of `hover_text` for each mark. The signal's, then that of `E`. The Hunter's, then that of `W` |
+| T46 | R11, R14 | A state by hand on turn 12 with the traces (`NE`, 9), (`S`, 7), (`S`, 8), (`NE`, 11). `open(state)`; pointer into `NE`, `S` and `W`. Empty `sector_traces` while the map is open and move the pointer again. Close, open again | `Sector NE · 2 live traces · next fades in 2 turns`; `Sector S · 1 live trace · next fades in 1 turn`; empty. The lines stay. After the second opening there is no wedge and no line |
+| T47 | R14, edge case 8 | Open with all eight sectors warm, with 1 to 8 traces | Eight wedges, in the order of `Ids.SECTORS`, the last five with the same opacity. A free place in each sector gives its line, with its own number |
+| T48 | R14, edge case 6 | Give a run traces, open and close; `new_game()`; open. Also `open_with(entries)` with one argument | No wedge, and empty lines on free places, both times |
+| T49 | R11, R14 | T34 with the traces of T46 in the state, and clicks with every button on a free place in a warm sector | As T34. The clicks change neither the line nor the focus, and the map stays open |
+| T50 | R12, R14 | T37 with a warm sector | The wedge is drawn again with the new centre and radius. Its line is found at a place that was outside the circle before |
+| T51 | R14 | Search the code of the map's scripts, comments left out, for `sector_traces`, `SECTOR_TRACE` and `SectorTraces` | Only `galactic_map.gd` names `SectorTraces`, once, for `warm_sectors`. The other two are nowhere |
 
 The checks of `tests/test_sources.gd` read every script and scene, so they cover those of
 the map without a change.
@@ -466,9 +589,30 @@ the map without a change.
 2. **The chart:** `MapChart` with T18 to T22 and T26. Needs only `Ids.SECTORS`.
 3. **The marks, the hover line and the legend:** the map's colors in `ConsolePalette`, `MapShapes`, `MapSample`, `StatusView.known_world_line`, and `galactic_map.gd` with nothing but `hover_text`; T23 to T25, T27 and T28. Needs 1 and 2.
 4. **The view:** the scene, `MapCanvas` and the rest of `GalacticMap`; T29 to T38. Needs 3.
+5. **The shading, Stage 7b:** `MAP_WARM` and `MAP_WARM_OPACITIES` in `ConsolePalette`, `MapChart.wedge` and `sector_at`, `MapShapes.WARM`; T39 to T41, and T1 and T21 of `console_theme.md`. Needs nothing of the trace rule. Nothing changes on the screen.
+6. **The warm sectors on the map, Stage 7b:** `MapCanvas`, `GalacticMap` and the row of the legend; T42 to T51, with T29, T31 and T36. Needs 5, and the trace rule of `weapons.md`, which is merged before either.
 
-The button and the key on the play screen come after 4 (`main_screen.md`), and then the
+5 and 6 may also be one order. The button and the key on the play screen come after 4 (`main_screen.md`), and then the
 manual's entry (`field_manual.md`).
+
+### Existing tests that change in Stage 7b
+
+Found by running the whole suite against a trial build. Those marked * would fail as they
+are; the others need the new row or the new step to go on checking what they say. Tests of
+the state that change because `sector_traces` is a new field belong to the trace rule.
+
+| Test in `tests/` | What changes | Order |
+|---|---|---|
+| `test_console_theme.gd`: `test_t1_palette` * | `console_theme.md`, "What each screen has to change" | 5 |
+| `test_map_shapes.gd`: `test_t23_no_two_marks_have_the_same_shape` | the shading is compared too | 5 |
+| `test_map_shapes.gd`: `_samples`, for the three tests of R10; the table in `test_t24_colors_are_the_constants_of_r7` | the eleventh sample. Its color is `MAP_WARM` at 0.28. The table of contrasts in `test_t24_struck_has_the_lowest_contrast` stays: the shading is no mark | 5 |
+| `test_galactic_map_support.gd`: `SpyCanvas`, `drawn_rings` | notes a step `warm` for each wedge. `drawn_rings` looks for the step `rings`, which is no longer always the first | 6 |
+| `test_galactic_map_view.gd`: `LEGEND`, for `test_t29_the_ten_rows_of_the_legend` *, which gets a name with eleven; `test_t29_the_samples_show_every_mark` | the eleventh row and its sample | 6 |
+| `test_galactic_map_view.gd`: `test_t29_the_legend_does_not_depend_on_the_marks` *, `test_t31_opens_and_closes` * | 11 instead of 10 | 6 |
+| `test_galactic_map_layout.gd`: `ROWS`, for `test_t36_layout_at_two_sizes` * and `test_t38_the_look_of_every_node`; `_overlap_problem` * | the eleventh row; 27 visible parts instead of 25 | 6 |
+| `test_galactic_map_pointer.gd`: `test_r7_the_chart_draws_through_map_shapes` * | 4 calls of `MapShapes.draw_mark(self,` in `map_canvas.gd` instead of 3 | 6 |
+
+Every other test of the map, and all those of the play screen, pass unchanged.
 
 ### Stage 7 acceptance
 
@@ -492,6 +636,18 @@ manual's entry (`field_manual.md`).
 | The field manual explains the map | `field_manual.md` |
 | Every earlier test still passes | the whole suite; tests that must follow are listed in `console_theme.md` and `main_screen.md` |
 
+### Stage 7b acceptance, the line on the map
+
+| Part of the line in `hub/roadmap.md`, Stage 7b | Rules | Tests |
+|---|---|---|
+| The map shades each sector that has a live trace | R14, R11 | T39, T43, T46, T47 |
+| Stronger for more traces | R14 | T41, T47 |
+| The player can read how many traces a sector has | R14 | T42, T44 to T47 |
+| And in how many turns the next one fades | R14 | T42, T46 |
+| The legend names the shading | R10 | T29, T36 |
+| The palette's amber, translucent | R14; `console_theme.md` R1a | T41; `console_theme.md` T1 |
+| The spec proposes the strengths for the owner | R14; `console_theme.md` R1a | T41; `console_theme.md` T1, T21 |
+
 ### For a person to look at
 
 1. Can the marks be told apart at a glance, above all the triangle, the dart and the diamond?
@@ -500,6 +656,10 @@ manual's entry (`field_manual.md`).
 4. Does the change from bar to diamond make a probe feel worth its price?
 5. Do four rings and eight lines help, or are they in the way of the marks?
 6. Is the hover line easy to find under the chart, or should it be beside the pointer?
+7. Does the shading read at a glance: is a sector with one trace plainly warm, and does it stay in the background?
+8. Can one trace be told from two, and two from three, or does only the hover line tell?
+9. Is a struck world's dot still easy to find on the strongest shade?
+10. Is it found without being told that the pointer on a free place in a shaded sector gives a line?
 
 ## Open questions
 
@@ -516,3 +676,9 @@ Each has a default, which is what this spec says and what gets built.
 9. **Should the Hunter's line give its distance?** Default: no, only sector and turns left. The distance on the map is a picture of the countdown, not a reading.
 10. **Is a world further than 100 light-years drawn on the rim?** A reading can be up to 108. Default: yes, with its number in the hover line.
 11. **Does a repeated M, from the key held down, close the map?** Default: no.
+12. **Are the strengths right,** 0.10, 0.16, 0.22 and 0.28? Default: yes, until the owner has seen them. The reasons and the contrasts are in `console_theme.md` R1a.
+13. **Should the number of traces be written on the chart,** beside the sector's name? Default: no. The strength shows it roughly and the hover line exactly, and the chart stays quiet.
+14. **Should a sector's line name every trace with its turns?** Default: no, the number and the next one to fade, as the roadmap asks.
+15. **Should the hover line of a mark also tell that its sector is warm?** Default: no. The play screen tells it for the signal on the scope (`main_screen.md`), and a free place beside the mark is always near.
+16. **Should the legend show all four strengths?** Default: no, one sample in the strongest shade. The text says that it is stronger for more.
+17. **Is `next fades` right when there is only one trace?** Default: yes, so that the line always has the same form.

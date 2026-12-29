@@ -1,14 +1,14 @@
 # The field manual
 
 A page of text and small live scopes that teaches the player to read the scope,
-to use the frequency analyzer and the galactic map, and what becomes of a
-civilization left alone. It opens from the title screen and during a run, and never
-affects a run.
+to use the frequency analyzer and the galactic map, what becomes of a
+civilization left alone, and what a strike leaves behind. It opens from the title
+screen and during a run, and never affects a run.
 
 Written from `hub/decisions.md` ("The title screen, the field manual and
 music", "The scope and the frequency analyzer", "Reconnaissance and the intel
 readout", "The console look", "Worlds that remember", "After the Stage 6 playtest",
-"The galactic map") and Stages 4, 5, 6, 6b and 7 of `hub/roadmap.md`. What it says of the Quantum Spy
+"The galactic map", "Rules for sectors") and Stages 4, 5, 6, 6b, 7 and 7b of `hub/roadmap.md`. What it says of the Quantum Spy
 follows the owner's change of 2026-12-26 for Stage 4b. The prototype has no
 manual.
 
@@ -18,6 +18,7 @@ Owned by other specs, and only referred to here:
 - `analyzer.md`, `reconnaissance.md`, `weapons.md`, `signals.md`, `hunters.md`, `anomalies.md`: the rules the manual describes. "What each statement rests on" names the rule for every sentence. If one of those rules changes, the sentence here changes with it.
 - `known_worlds.md`: the rules of known worlds, which the manual describes in R7a. That spec is named here without rule numbers.
 - `galactic_map.md`: the map itself, its marks, its legend and the line about a mark, which the manual describes in R7b. The bearing and the sector are in `signals.md`.
+- `weapons.md` R17: the rule of the traces that strikes leave, which the manual describes in R7c, and the class `SectorTraces`. How the map shows them is in `galactic_map.md` R14, and the sector line of the readout in `main_screen.md`.
 - `title_screen.md`, `main_screen.md`: the two Field Manual buttons, and hiding and showing the screen behind the manual. `main_screen.md` also has the click on the scope that opens the analyzer, the button `Map` and the key M.
 - `music.md`: the music, which the manual does not touch.
 - `console_theme.md`: the palette, the fonts, the shared theme, and what each type and type variation looks like.
@@ -32,7 +33,8 @@ a **Close** button at the top. Below, on one page that scrolls:
 3. how the frequency analyzer works;
 4. what the analyzer, the Stealth Probe and the Quantum Spy each reveal, and what a Quantum Spy does to its target;
 5. known worlds: what becomes of a civilization that is left alone;
-6. the galactic map: how to open it, what the chart is, what the marks mean, and what it does not tell.
+6. the galactic map: how to open it, what the chart is, what the marks mean, and what it does not tell;
+7. traces of strikes: what leaves one, what it costs, how long it lasts, how to avoid it and where to see it.
 
 At 1280×720 all six shapes are in view together when the manual opens. The rest
 is reached with the mouse wheel, the scroll bar or the keyboard. Close brings
@@ -41,7 +43,14 @@ back the screen the manual was opened from, as it was.
 The section on known worlds explains the rule. It is the same in every run and on
 the title screen: it does not show which worlds the player has left alone. The
 `Known Worlds` panel of the play screen and the map do that. In the same way the
-section on the map holds no map and no mark.
+section on the map holds no map and no mark, and the one on traces does not say which
+sectors have any.
+
+**Two things are called a trace:** the curve on the scope, and what a strike leaves in a
+sector. In the player's texts the first is always "the trace" of the sections on shapes and
+colors, and the second is introduced by its heading, `Traces of your strikes` (Open
+question 20). In this spec the second is meant only in R7c and where a sector or a strike is
+named.
 
 ## Rules
 
@@ -57,12 +66,12 @@ section on the map holds no map and no mark.
 | `open()` | R2 |
 | `close()` | R2 |
 | signal `closed`, without arguments | sent once for each closing |
-| `static func templates() -> Dictionary` | every text of R4 to R7b that is typed in the manual, with its placeholders unfilled, under the keys of those tables |
-| `static func numbers() -> Dictionary` | the nine numbers of R3 as they are shown, by the name of their constant |
+| `static func templates() -> Dictionary` | every text of R4 to R7c that is typed in the manual, with its placeholders unfilled, under the keys of those tables |
+| `static func numbers() -> Dictionary` | the eleven numbers of R3 as they are shown, by the name of their constant |
 | `static func percent(share: float) -> int` | a share as a whole percentage, rounded (R3) |
 | `static func fill(template: String, values: Dictionary) -> String` | the text with each `{NAME}` replaced by `values["NAME"]` |
 
-- **It knows nothing of the run.** It is given no game, no state and no generator, and asks for none. It does not read the list of known worlds and does not use the class `KnownWorlds`, nor any class or scene of the map. Of `scripts/sim/` it reads only constants: `Balance`, `Ids` and `Analyzer.ANSWER_LABELS`.
+- **It knows nothing of the run.** It is given no game, no state and no generator, and asks for none. It does not read the list of known worlds and does not use the class `KnownWorlds`, nor any class or scene of the map, nor `SectorTraces` or the list of traces. Of `scripts/sim/` it reads only constants: `Balance`, `Ids` and `Analyzer.ANSWER_LABELS`.
 - It calls no action, starts no turn, writes no log line, makes no random draw of any kind, and does not touch the music.
 - `field_manual.gd` does not contain the word `signal_type`. The existing check in `tests/test_sources.gd` (`main_screen.md` T57) allows it in the two scope files only. Passing an id to `example_signal` does not need it.
 
@@ -73,7 +82,7 @@ the scene file. The manual is open exactly while its own `visible` is true.
 
 **`open()`,** when closed, in this order:
 
-1. The first time only: fill `Page` with everything in R4 to R7b, and give each scope its signal.
+1. The first time only: fill `Page` with everything in R4 to R7c, and give each scope its signal.
 2. Show the manual.
 3. Scroll to the top.
 4. Give `Close` the focus.
@@ -105,8 +114,10 @@ instance each, and neither instance knows of the other.
 | `{KNOWN_WORLD_ADVANCED_RETURN_CHANCE}` | `KNOWN_WORLD_ADVANCED_RETURN_CHANCE` | 0.20 | `percent(value)` | 20 |
 | `{KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER}` | `KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER` | 1.25 | `percent(value - 1.0)`, what it adds to the cost | 25 |
 | `{KNOWN_WORLD_SHOUT_DETECTION}` | `KNOWN_WORLD_SHOUT_DETECTION` | 1 | it is | 1 |
+| `{SECTOR_TRACE_TURNS}` | `SECTOR_TRACE_TURNS` | 5 | it is | 5 |
+| `{SECTOR_TRACE_DETECTION}` | `SECTOR_TRACE_DETECTION` | 10 | it is | 10 |
 
-- These nine are the only numbers the player sees in the manual. All are whole and shown without decimals. Five are the constant as it is; three chances and a multiplier are shown as a percentage.
+- These eleven are the only numbers the player sees in the manual. All are whole and shown without decimals. Seven are the constant as it is; three chances and a multiplier are shown as a percentage.
 - **`percent(share)` is `roundi(share * 100.0)`.** It rounds to the nearest whole number, and a half away from zero. Cutting off instead is wrong: 0.29 × 100 and (1.15 − 1.0) × 100 come out just below 29 and 15 as floats, and would show as 28 and 14.
 - **`numbers()` returns the shown values,** all of type `int`: 10 for `KNOWN_WORLD_GROWTH_CHANCE`, not 0.1. It works them out from `Balance`. The `%` sign stands in the text, after the placeholder.
 - No text in the script or the scene contains a digit or a number written as a word. The sizes of R8 are layout, not text, and are typed in the usual way, as are the 100.0 and the 1.0 of the conversion.
@@ -115,6 +126,7 @@ instance each, and neither instance knows of the other.
 - **The order of building.** `KNOWN_WORLD_ADVANCED_RETURN_CHANCE` comes into `balance.gd` with the return rule of Stage 6b (`known_worlds.md` R7). Until then a script that reads it does not load. The click on the scope comes with the screen (`main_screen.md` R17). So the manual's texts are built after both, or they would say what is not yet true.
 - Between the order for the return rule and the one for the manual, `KNOWN_WORLD_RETURN_CHANCE` is already 0.50, and the old `WorldsChances` shows it by itself. The order for the return rule changes only `20%` to `50%` in that text in `TEXTS` of `tests/test_field_manual.gd`. All else here is for the manual's own order.
 - **For Stage 7** the texts of R7b are built last, after the map, its button and its key (`galactic_map.md`, "Splitting the work"), or the manual would tell of what is not there.
+- **For Stage 7b** the texts of R7c and the change to `SourceSpy` (R7) are built last: after the trace rule with its two constants and `SectorTraces` (`weapons.md` R17), after the map's shading and its line (`galactic_map.md` R14), and after the readout's sector line (`main_screen.md`). Without the constants the script does not load; without the others the manual would tell of what is not there.
 
 ### R4. The shapes
 
@@ -191,7 +203,7 @@ One row each, in this order:
 |---|---|---|
 | `SourceAnalyzer` | `Frequency Analyzer` | `The modulation, and whether a technosignature is present.` |
 | `SourceProbe` | `Stealth Probe` | `The threat profile: whether there are hostile indicators.` |
-| `SourceSpy` | `Quantum Spy` | `The threat profile and the traits. It also suppresses the target until the next signal: a strike that succeeds adds no detection. It cannot suppress a hive mind.` |
+| `SourceSpy` | `Quantum Spy` | `The threat profile and the traits. It also suppresses the target until the next signal: a strike that succeeds adds no detection and leaves no trace in the sector. It cannot suppress a hive mind.` |
 
 Under them:
 
@@ -201,6 +213,7 @@ Under them:
 
 - The names of the probe and the spy are read from `Ids.WEAPON_LABELS`. `Frequency Analyzer` is typed, and `templates()` has it under `SourceAnalyzerName`.
 - The base cost is what `balance.gd` holds, before distance and before the Logistics upgrade. It is not what a spy costs on a given signal: the button on the play screen tells that.
+- **"Leaves no trace in the sector"** is new in Stage 7b (R7c lists the change). That such a strike pays nothing for the traces already there needs no word here: it "adds no detection" at all.
 - **What the probe and the analyzer do for the map is said in R7b only.** `SourcesIntro`, `SourceAnalyzer`, `SourceProbe` and `AnalyzerRight` speak of the readout, and stay as they are: neither adds a line about the range to it.
 
 ### R7a. Known worlds
@@ -230,7 +243,7 @@ Under them:
 
 ### R7b. The galactic map
 
-The last section of the page, after `WorldsReturn`. A heading and five texts, in this
+After `WorldsReturn`. A heading and five texts, in this
 order:
 
 | Key and node | Text |
@@ -252,16 +265,55 @@ order:
 - "A little off" speaks of known worlds and of those struck. It is the error of the reading, which stays if the range was not verified.
 - `MapLimits` does not say that the map tells no more than the rest of the screen. That is the owner's rule for the map; what the player needs of it is the sentence on quiet worlds.
 - `MapSpace` names only N. The words "listening post" are those of the legend.
+- **The six texts stay as they are in Stage 7b.** The shading of a sector is not a mark, and R7c tells of it.
 
-**All texts.** With the title `Field Manual` and the button `Close`, R4 to R7b are
+### R7c. Traces of strikes
+
+The last section of the page, after `MapLimits`: it needs the words sector, readout and map,
+and `MapSpace` explains the sectors. A heading and four texts, in this order:
+
+| Key and node | Text | Today, if it has a number |
+|---|---|---|
+| `TracesHeading` | `Traces of your strikes` |  |
+| `TracesLeft` | `A strike that hits leaves a trace in the sector of its target, whatever the target was, except a Hunter. A miss leaves none. How many turns a trace is live, counting the turn of the strike itself: {SECTOR_TRACE_TURNS}.` | `A strike that hits leaves a trace in the sector of its target, whatever the target was, except a Hunter. A miss leaves none. How many turns a trace is live, counting the turn of the strike itself: 5.` |
+| `TracesCost` | `Each live trace adds {SECTOR_TRACE_DETECTION} detection to the next strike that hits in that sector, and to any later strike that hits there while the trace is live. This comes on top of what the strike adds by itself. Every strike weapon counts alike, the emergency collapse included.` | `Each live trace adds 10 detection to the next strike that hits in that sector, and to any later strike that hits there while the trace is live. This comes on top of what the strike adds by itself. Every strike weapon counts alike, the emergency collapse included.` |
+| `TracesNone` | `A strike on a Hunter, or on a target that a Quantum Spy has suppressed, pays nothing for live traces and leaves none of its own.` |  |
+| `TracesSeen` | `When the sector of the signal has live traces, the sector line of the readout tells how many, and what a hit would add for them. The map shades each sector with a live trace. Pointing at a free place in a shaded sector tells how many traces it has and when the next fades.` |  |
+
+The rule is `weapons.md` R17. What the words mean:
+
+- **"Whatever the target was"**: a threat, a harmless civilization, a natural source or a world that has returned.
+- **"Counting the turn of the strike itself":** a trace made on turn T is live on the turns T to T+4, which are five. A strike that hits ends the turn, so the player has four turns to act in while it is live. The number stands at the end, after a colon, so that the sentence is right for 1 as well.
+- **"The next strike that hits, and any later one":** paying does not use a trace up. "Next" alone could be read that way.
+- **"Each live trace"** means those already there when the strike hits. A strike does not pay for the trace it leaves itself, so a hit in a sector without live traces costs nothing extra.
+- **"Every strike weapon"** is the Relativistic Strike, the Dimensional Collapse and the emergency collapse.
+- "On top of" is the amount of the rule. That detection is held at `MAX_DETECTION_LEVEL` is not said.
+- `TracesNone` names both exceptions. For the rest "suppressed" is explained by `SourceSpy`; a hive mind cannot be suppressed, so a strike on it pays and leaves a trace as any other. The traces already in the sector stay.
+- **`TracesSeen` tells what is shown, not how.** The look of the shading, the words of the map's line and those of the readout belong to `console_theme.md`, `galactic_map.md` R14 and `main_screen.md`, and can change without a change here. "A free place" is one with no mark within reach of the pointer, as a mark comes first.
+- "What a hit would add for them" is the part for traces only, `SectorTraces.detection_on_hit`. For a Hunter or a suppressed target that is nothing; how the readout shows this is for `main_screen.md`.
+- The texts use neither "warm" nor "cold": the player meets "warm sector" in the legend of the map, which explains it.
+
+**Texts that were there before.** One changes:
+
+| Key | Old words | New words | Why |
+|---|---|---|---|
+| `SourceSpy` | `a strike that succeeds adds no detection. It cannot` | `a strike that succeeds adds no detection and leaves no trace in the sector. It cannot` | it tells what suppression does, and would leave out half of it |
+
+These were looked at and stay, because they are still true and R7c tells the rest:
+`WorldsStages` ("a hit raises detection more" for a powerful world is the strike's own
+increase), `MapOpening` (looking at the map still changes nothing), `MapSpace` (the readout
+still names the sector), `MapWorlds`, `MapSignal`, and `MapLimits`: its legend and its line are
+about marks, and a natural source that was struck still has none, although its sector is shaded.
+
+**All texts.** With the title `Field Manual` and the button `Close`, R4 to R7c are
 every word of the manual. There are no tooltips. No text uses the word "loyalty":
 the meter is called Internal Stability everywhere (`hub/roadmap.md`, Stage 6b), and
 the manual does not speak of it. It does not explain the turn report, the income or
-the log either. `templates()` has 40 entries:
+the log either. `templates()` has 45 entries:
 
 | Entries | Number | Go to |
 |---|---|---|
-| the "key and node" texts of R4 (2), R5 (2), R6 (7), R7 (3), R7a (6) and R7b (6) | 26 | the node with the name of the key |
+| the "key and node" texts of R4 (2), R5 (2), R6 (7), R7 (3), R7a (6), R7b (6) and R7c (5) | 31 | the node with the name of the key |
 | the lines of the shapes | 6 | `ShapeLine` inside the node of the key (R8) |
 | the meanings of the phases | 4 | `PhaseMeaning` inside it |
 | what each source reveals | 3 | `SourceReveals` inside it |
@@ -290,7 +342,8 @@ FieldManual                   fills the window; hidden until opened; has the sha
                ├─ SourceAnalyzer, SourceProbe, SourceSpy     each a row: SourceName, SourceReveals; 16 between
                ├─ SourcesNote
                ├─ WorldsHeading, WorldsListed, WorldsThreats, WorldsChances, WorldsStages, WorldsReturn
-               └─ MapHeading, MapOpening, MapSpace, MapWorlds, MapSignal, MapLimits
+               ├─ MapHeading, MapOpening, MapSpace, MapWorlds, MapSignal, MapLimits
+               └─ TracesHeading, TracesLeft, TracesCost, TracesNone, TracesSeen
 ```
 
 `PhaseSample` is a `ColorRect` in the wash color and holds the label
@@ -304,7 +357,7 @@ spacing may be added.
 | Part | Size |
 |---|---|
 | `ManualTitle` | font size 20 |
-| The six headings | font size 18 |
+| The seven headings | font size 18 |
 | `ShapeName`, `SourceName` | font size 16 |
 | All other text | font size 14 |
 | `Close` | at least 96×32 |
@@ -327,8 +380,8 @@ shared theme's default. Each node takes this from it:
 | Node | Type | Variation |
 |---|---|---|
 | `Background` | `Panel` | `ScreenBackground` |
-| `ManualTitle`, the six headings, `ShapeName`, `SourceName` | `Label` | none: the default font, in Text |
-| `ShapesIntro`, `ShapeLine`, `PhasesIntro`, `PhaseMeaning`, `SourcesIntro`, `SourceReveals`, `SourcesNote`, the six `Analyzer…` texts, the five `Worlds…` texts and the five `Map…` texts under their headings | `Label` | none: the same |
+| `ManualTitle`, the seven headings, `ShapeName`, `SourceName` | `Label` | none: the default font, in Text |
+| `ShapesIntro`, `ShapeLine`, `PhasesIntro`, `PhaseMeaning`, `SourcesIntro`, `SourceReveals`, `SourcesNote`, the six `Analyzer…` texts, the five `Worlds…`, the five `Map…` and the four `Traces…` texts under their headings | `Label` | none: the same |
 | `PhaseLabel` | `Label` | none: the default font. Its color is the scope's (R5), set on the node |
 | `Close` | `Button` | none: an ordinary button |
 | The bar of `Scroll` | `VScrollBar` | none |
@@ -338,17 +391,24 @@ shared theme's default. Each node takes this from it:
 - The font sizes above are set on the nodes. The scene holds no color. The only colors the script sets are the two it reads from `ScopeTrace.theme`.
 
 **Measured** in Godot 4.8 with the shared theme, the looks above and the texts of R4
-to R7b, in a trial that is not part of the repository. `ManualLayout` needs 980×72.
+to R7c, in a trial that is not part of the repository. `ManualLayout` needs 980×72.
 
 | Window | `Scroll` | `ShapeScope` | Both rows of shapes end at y | Height of `Page` | It scrolls by |
 |---|---|---|---|---|---|
-| 1280×720 | 1248×648, from y 56 | 400×150 | 365 and 624 | 1853 | 1205 |
-| 1920×1080 | 1888×1008 | 614×150 | 319 and 555 | 1569 | 561 |
-| 2560×1440 | 2528×1368 | 827×150 | 319 and 555 | 1477 | 109 |
+| 1280×720 | 1248×648, from y 56 | 400×150 | 365 and 624 | 2068 | 1420 |
+| 1920×1080 | 1888×1008 | 614×150 | 319 and 555 | 1715 | 707 |
+| 2560×1440 | 2528×1368 | 827×150 | 319 and 555 | 1623 | 255 |
 
 At 1280×720 `Scroll` ends at y 704, so all six shapes are in view when the manual
-opens. The sections on known worlds and on the map are below them and move nothing
-above them.
+opens. The sections on known worlds, on the map and on traces are below them and move
+nothing above them.
+
+**The section on traces,** from the top of its heading to the end of `TracesSeen`, is 207,
+138 and 138 high at the three sizes; with the 8 above it, it adds 215, 146 and 146 to the
+page. Its heading is 26 high. The lines of its four texts, in order: 2, 2, 1 and 2 at
+1280×720; one each at the two larger sizes. The longer `SourceSpy` needs no line more at any
+of them. At 1280×720 this section and the one on the map are both whole in view after End;
+on the way down with Page Down the map's is at the second press and both at the third.
 
 **The section on the map,** from the top of its heading to the end of `MapLimits`, is
 281, 212 and 166 high at the three sizes; with the 8 above it, it adds 289, 220 and
@@ -356,8 +416,9 @@ above them.
 3 and 2 at 1280×720; 1, 1, 2, 2 and 1 at 1920×1080; one each at 2560×1440. At 1280×720
 the whole section is in view after End, and also after Page Down pressed twice.
 
-Before Stage 7 the page was 1564, 1349 and 1303 high and scrolled by 916, 341 and
-nothing. So at 2560×1440 the page scrolls now, which it did not before. Without the
+Before Stage 7b the page was 1853, 1569 and 1477 high and scrolled by 1205, 561 and 109.
+Before Stage 7 it was 1564, 1349 and 1303 high and scrolled by 916, 341 and
+nothing. So at 2560×1440 the page scrolls since Stage 7, which it did not before. Without the
 section on known worlds as well it was 1275, 1129 and 1106 high.
 
 Before Stage 6b the page was 1518, 1326 and 1280 high, and at 1280×720 the rows of
@@ -398,8 +459,8 @@ pixels.
 
 ## Numbers
 
-This spec adds no number to the rules. The nine that are shown are in R3; the five
-of known worlds belong to `known_worlds.md`. The sizes of
+This spec adds no number to the rules. The eleven that are shown are in R3; the five
+of known worlds belong to `known_worlds.md`, and the two of traces to `weapons.md`. The sizes of
 R8 and the 40 pixels of R10 belong to the layout and stand beside the code that
 uses them, not in `balance.gd`.
 
@@ -427,6 +488,7 @@ uses them, not in `balance.gd`.
 | What the probe and the spy reveal; a failure adds nothing | `reconnaissance.md` R5, R10 |
 | The spy suppresses the target until the next signal | `reconnaissance.md` R13 (suppression), R11 (when it is cleared) |
 | A strike that succeeds on a suppressed target adds no detection | `weapons.md` R6 (the detection increase of a strike), R8 |
+| Such a strike leaves no trace in the sector | `weapons.md` R17; `reconnaissance.md` R13; `hub/decisions.md`, "Rules for sectors" |
 | The spy cannot suppress a hive mind | `reconnaissance.md` R12, R13 (the Quantum Spy and a hive mind) |
 | The probe and the spy cost resources, can fail, and learn nothing from a Hunter | `reconnaissance.md` R5, R8 |
 | Neither ever raises detection | `reconnaissance.md` R2, R5; `weapons.md` R6 |
@@ -483,6 +545,21 @@ uses them, not in `balance.gd`.
 | A quiet world looks the same whether or not it is a threat | `hub/decisions.md`, "The galactic map", "The map never tells the player more"; `galactic_map.md` R13 |
 | A natural source is on the map only while it is on the scope | `hub/decisions.md`, "The galactic map", "Natural signals"; `galactic_map.md` R2 |
 | An anomaly is never on it | `galactic_map.md` R2 |
+| **`TracesLeft`** | |
+| A strike that hits leaves a trace in the sector of its target, whatever the target was, except a Hunter | `hub/roadmap.md`, Stage 7b, "A trace"; `weapons.md` R17, the table of what leaves a trace |
+| A miss leaves none | the same |
+| How many turns a trace is live, the turn of the strike included | `hub/roadmap.md`, Stage 7b, "A trace"; `weapons.md` R17, "When a trace is live" |
+| **`TracesCost`** | |
+| Each live trace adds to the next strike that hits in that sector, and to later ones while it is live | `hub/roadmap.md`, Stage 7b, "The cost"; `weapons.md` R17: no entry is removed |
+| It comes on top of what the strike adds by itself | the same; `weapons.md` R6, R17, steps 3 and 4 |
+| Every strike weapon counts alike, the emergency collapse included | `hub/roadmap.md`, Stage 7b, "Every strike weapon counts alike"; `weapons.md` R17 |
+| **`TracesNone`** | |
+| A strike on a suppressed target pays nothing for traces and leaves none | `hub/roadmap.md`, Stage 7b, "A suppressed strike is silent here too"; `weapons.md` R17; `reconnaissance.md` R13 |
+| A strike on a Hunter neither pays nor leaves one | `hub/roadmap.md`, Stage 7b, "A trace" and "The cost"; `weapons.md` R17 |
+| **`TracesSeen`** | |
+| The sector line of the readout tells how many live traces the signal's sector has and what a hit would add | `hub/roadmap.md`, Stage 7b, "The readout"; `main_screen.md`, the sector line; `weapons.md` R17, `live_count` and `detection_on_hit` |
+| The map shades each sector with a live trace | `hub/roadmap.md`, Stage 7b, "The map shades each sector"; `galactic_map.md` R14 |
+| Pointing at a free place in such a sector tells how many traces it has and when the next fades | the same; `galactic_map.md` R14, the line for a warm sector |
 
 ## Edge cases
 
@@ -500,10 +577,12 @@ uses them, not in `balance.gd`.
 12. **The font has no `◀`, `▶` or `▲`.** As in `scope.md`, edge case 6.
 13. **The scene is run by itself.** It shows nothing, because the manual starts hidden. A test calls `open()`.
 14. **During a run with known worlds,** with a returning world on the scope or without. The manual says what it always says, and names no world and no stage of one. After closing, the list, the scope and the choices are the same.
-15. **On the title screen, or with an empty list.** The sections on known worlds and on the map are there all the same.
+15. **On the title screen, or with an empty list.** The sections on known worlds, on the map and on traces are there all the same.
 16. **The owner sets a chance or the multiplier finer than a whole percent.** The manual shows it rounded: 0.125 as 13%, 0.004 as 0%. The rule still uses the exact value.
 17. **The map and the manual.** They are never open together: each hides the content of the play screen with the other's button (`main_screen.md`). The manual shows nothing of the map's present marks, and reading it changes none.
 18. **The rings or the sectors change,** in their number or their distances. The manual stays true as long as the steps are equal and the names are those of a compass.
+19. **During a run with live traces.** The manual names no sector that has one and no count. Reading it takes no turn, so no trace fades meanwhile.
+20. **The owner changes the 5 or the 10 of the traces.** Both show the new value by themselves, and the sentences stay right for any whole number from 1 up.
 
 ## How to test
 
@@ -528,19 +607,25 @@ Tests are headless. No test plays sound or waits for a length of real time;
 | T1 | R4 | Open a manual. List the children of `Shapes`, and count each answer label of `Analyzer.ANSWER_LABELS` among every text | Six children: `Shape_` with `NATURAL`, `SIMPLE`, `COMPLEX`, `MATHEMATICAL`, `BROADCAST`, `REPEATING_ECHO`, in that order. Each `ShapeName` equals the answer label of its id. Each of the six labels is the whole text of exactly one node |
 | T2 | R4 | A still manual, after two frames. For each shape compare `ShapeScope` with the reference scopes of all six ids | It is a `ScopeView` with `trace_only` true, and `texts()` is empty. Its points equal those of its own id's reference and of none of the other five |
 | T3 | R5 | Open a manual. List the nodes whose name begins with `Phase_`; read each `PhaseLabel`, its font color and the color of `PhaseSample` | Four: `BLUE_SHIFT`, `RED_SHIFT`, `NEUTRAL`, `ANOMALOUS`, in that order. Label, font color and box equal `label`, `trace_color` and `wash` of `ScopeTrace.theme(phase, false)`. Each of the four labels is the whole text of exactly one node |
-| T4 | R3 to R7b | Open a manual; compare every text with the tables, written out in the test with today's numbers. The one exception is the spy's cost in `SourcesNote`, which the test takes from `Balance.QUANTUM_SPY_BASE_COST` | All equal, character for character, and in the order of R8: the 26 texts, the six lines, the four meanings, the three names and what each reveals, `Field Manual` and `Close`. There is no other text, no tooltip, and exactly one `Button` |
+| T4 | R3 to R7c | Open a manual; compare every text with the tables, written out in the test with today's numbers. The one exception is the spy's cost in `SourcesNote`, which the test takes from `Balance.QUANTUM_SPY_BASE_COST` | All equal, character for character, and in the order of R8: the 31 texts, the six lines, the four meanings, the three names and what each reveals, `Field Manual` and `Close`. There is no other text, no tooltip, and exactly one `Button` |
 | **Numbers** | | | |
-| T5 | R3 | `numbers()`; then `fill` each of `templates()` with `numbers()` and compare with the open manual | Exactly the nine keys of R3, each value an `int`. Five equal their constant in `Balance`. `KNOWN_WORLD_GROWTH_CHANCE`, `KNOWN_WORLD_RETURN_CHANCE` and `KNOWN_WORLD_ADVANCED_RETURN_CHANCE` equal `roundi(100 * …)` of theirs, and `KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER` equals `roundi(100 * (… - 1))` of its own; the test works these out itself, without `percent`. `templates()` has 40 entries, and each filled one is the text of its node |
-| T6 | R3 | `fill` the templates `AnalyzerAttempts`, `AnalyzerWrong`, `SourcesNote`, `WorldsChances` and `WorldsStages` with 7, 33, 444, 68, 3, 44, 12, 66 and 5 for the nine names in the order of R3 | `Attempts on each signal: 7. Each attempt …`, the rest as in R6; `A wrong answer uses up an attempt and raises detection by 33. If that takes detection to 444, the run is over.`; `The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is 68 resources, and it rises with distance.`; `A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 3%, until it is advanced. It comes back to show each new stage, and then stays away until the next. Only an advanced world keeps coming back. On a turn that would bring an ordinary signal, the chance that a threat with a new stage to show returns instead is 44%. If there is none, the chance that an advanced world returns is 12%.`; `A world that comes back is developing or advanced, and every strike on it costs 66% more than usual. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 5 to detection every turn, whether it is on the scope or not.` |
-| T7 | R3 | **The numbers are not typed again.** Look through every value of `templates()`, every string in `field_manual.gd`, and every `text = ` in `field_manual.tscn`. Then look in the code of `field_manual.gd`, without comments and strings, for the nine constants | No string or text contains a digit, or one of these as a whole word in any case: zero, one, two, three, four, five, six, seven, eight, nine, ten, hundred, once, twice, first, second, both, double, half, third, quarter, twenty. The code contains `Balance.` followed by each of the nine names |
+| T5 | R3 | `numbers()`; then `fill` each of `templates()` with `numbers()` and compare with the open manual | Exactly the eleven keys of R3, each value an `int`. Seven equal their constant in `Balance`. `KNOWN_WORLD_GROWTH_CHANCE`, `KNOWN_WORLD_RETURN_CHANCE` and `KNOWN_WORLD_ADVANCED_RETURN_CHANCE` equal `roundi(100 * …)` of theirs, and `KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER` equals `roundi(100 * (… - 1))` of its own; the test works these out itself, without `percent`. `templates()` has 45 entries, and each filled one is the text of its node |
+| T6 | R3 | `fill` the templates `AnalyzerAttempts`, `AnalyzerWrong`, `SourcesNote`, `WorldsChances`, `WorldsStages`, `TracesLeft` and `TracesCost` with 7, 33, 444, 68, 3, 44, 12, 66, 5, 9 and 21 for the eleven names in the order of R3 | `Attempts on each signal: 7. Each attempt …`, the rest as in R6; `A wrong answer uses up an attempt and raises detection by 33. If that takes detection to 444, the run is over.`; `The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is 68 resources, and it rises with distance.`; `A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 3%, until it is advanced. It comes back to show each new stage, and then stays away until the next. Only an advanced world keeps coming back. On a turn that would bring an ordinary signal, the chance that a threat with a new stage to show returns instead is 44%. If there is none, the chance that an advanced world returns is 12%.`; `A world that comes back is developing or advanced, and every strike on it costs 66% more than usual. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 5 to detection every turn, whether it is on the scope or not.`; `A strike that hits leaves a trace in the sector of its target, whatever the target was, except a Hunter. A miss leaves none. How many turns a trace is live, counting the turn of the strike itself: 9.`; `Each live trace adds 21 detection to the next strike that hits in that sector, and to any later strike that hits there while the trace is live. This comes on top of what the strike adds by itself. Every strike weapon counts alike, the emergency collapse included.` |
+| T7 | R3 | **The numbers are not typed again.** Look through every value of `templates()`, every string in `field_manual.gd`, and every `text = ` in `field_manual.tscn`. Then look in the code of `field_manual.gd`, without comments and strings, for the eleven constants | No string or text contains a digit, or one of these as a whole word in any case: zero, one, two, three, four, five, six, seven, eight, nine, ten, hundred, once, twice, first, second, both, double, half, third, quarter, twenty. The code contains `Balance.` followed by each of the eleven names |
 | T23 | R3 | `percent` of 0.0, 0.07, 0.10, 0.125, 0.20, 0.29, 0.50, 1.0, 1.15 − 1.0 and 1.25 − 1.0 | 0, 7, 10, 13, 20, 29, 50, 100, 15, 25 |
 | T24 | R7a | Read the three stage names where the rules keep them (`known_worlds.md`), and look for each as a whole word in the template `WorldsChances`; look for the second and third in `WorldsStages` too | Each is there, and in `WorldsChances` they stand in the order of the stages |
 | T25 | R7a | Open a manual; look through every text for `loyal`, in any case | None has it |
 | **The section on the map** | | | |
-| T26 | R7b | The last six keys of `templates()`. Open a manual; read the names of the children of `Page`, and look for each of the six keys among the names of all nodes and for each of the six texts of R7b, written out in the test, among every text | The keys are `MapHeading`, `MapOpening`, `MapSpace`, `MapWorlds`, `MapSignal`, `MapLimits`, in this order. The last children of `Page` are `WorldsReturn` and then these six. Each name is there once. Each text is, letter for letter, the whole text of exactly one node, the one with the name of its key |
+| T26 | R7b | The six keys of `templates()` before the last five. Open a manual; read the names of the children of `Page`, and look for each of the six keys among the names of all nodes and for each of the six texts of R7b, written out in the test, among every text | The keys are `MapHeading`, `MapOpening`, `MapSpace`, `MapWorlds`, `MapSignal`, `MapLimits`, in this order. Among the children of `Page` these six follow straight after `WorldsReturn`, in this order. Each name is there once. Each text is, letter for letter, the whole text of exactly one node, the one with the name of its key |
 | T27 | R3, R7b | Look through the six templates of R7b for a digit, for the words of T7 and for `{` | None has any of them |
 | T28 | R7b, R8, R10 | **Real input,** at 1280×720. Open a manual, two frames; send End. Then send Home, and Page Down until the position no longer changes, two frames after each | After End all six nodes lie whole inside `Scroll`. On the way down with Page Down each of the six lies whole inside `Scroll` at one stop at least |
 | T29 | R7b | Read the texts of `MapButton` and `FieldManualButton` on the play screen, and the labels of the probe and the spy in `Ids.WEAPON_LABELS` | `MapOpening` contains `the {text of MapButton} button beside {text of FieldManualButton}`. `MapSignal` contains both labels |
+| **The section on traces** | | | |
+| T30 | R7c | The last five keys of `templates()`. Open a manual; read the names of the children of `Page`, and look for each of the five keys among the names of all nodes and for each of the five texts of R7c, written out in the test with today's numbers, among every text | The keys are `TracesHeading`, `TracesLeft`, `TracesCost`, `TracesNone`, `TracesSeen`, in this order. The last children of `Page` are `MapLimits` and then these five. Each name is there once. Each text is, letter for letter, the whole text of exactly one node, the one with the name of its key |
+| T31 | R3, R7c | List every `{…}` in the five templates of R7c | `{SECTOR_TRACE_TURNS}` once, in `TracesLeft`, and `{SECTOR_TRACE_DETECTION}` once, in `TracesCost`. No other |
+| T32 | R7c, R8, R10 | **Real input,** as T28 | After End all five nodes lie whole inside `Scroll`. On the way down with Page Down each of the five lies whole inside `Scroll` at one stop at least |
+| T33 | R7c | **The numbers mean what the rule does.** By hand: an ordinary signal on the scope that is neither a Hunter nor suppressed, and in `sector_traces` one entry with its sector and turn 3. Let n be `numbers()["SECTOR_TRACE_TURNS"]`. For each turn from 3 to 3 + n, set the turn and read `SectorTraces.live_count` for the sector and `SectorTraces.detection_on_hit` | On the n turns from 3 to 2 + n the count is 1 and the detection equals `numbers()["SECTOR_TRACE_DETECTION"]`. On turn 3 + n both are 0 |
+| T34 | R7, R7c | Look for the label of the spy in `Ids.WEAPON_LABELS` in `TracesNone`, and for `leaves no trace in the sector` in `SourceSpy` | Both are there |
 | **Opening and closing** | | | |
 | T8 | R2 | Add an instance and do not open it; wait two frames | `visible` is false. `Page` has no children. Every text is `Field Manual` or `Close` |
 | T9 | R2, edge cases 1, 2 | Count `closed`. `close()`; `open()`; two frames; scroll to 200; `open()`; press `Close`; `close()`; send `pressed` from `Close` by code | After the first `close()` the count is 0. The second `open()` leaves the scroll position at 200. After the press the manual is hidden and the count is 1, and it stays 1. When `closed` arrives, `visible` is already false |
@@ -552,15 +637,15 @@ Tests are headless. No test plays sound or waits for a length of real time;
 | T14 | R8, R10 | Behind the manual, in the same window and before it in the tree, put a `Button` as large as the window. Open the manual and send a click at (600, 200), one at (4, 4), and a turn of the wheel at (600, 200) | The button is never pressed. The wheel moves the page down |
 | **Layout** | | | |
 | T15 | R8 | Open a manual at 1280×720, 1920×1080 and 2560×1440 | Every name in the tree of R8 is found. The manual and `Background` are as large as the window, and the `panel` box of `Background` has alpha 1. The least size of `ManualLayout` is at most 1280×720. Everything in `Page` lies within the left and right edges of `Scroll`, left of its bar. No two of the texts, scopes and samples overlap, other than a `PhaseLabel` in its `PhaseSample`. Each `ShapeScope` is 150 high and at least 300 wide |
-| T16 | R8 | At 1280×720, straight after opening; then scrolled to the end | At first each of the six shapes' nodes lies whole inside `Scroll`. At the end `MapLimits` does. `Close` is whole inside the window and at the same place both times |
+| T16 | R8 | At 1280×720, straight after opening; then scrolled to the end | At first each of the six shapes' nodes lies whole inside `Scroll`. At the end `TracesSeen` does. `Close` is whole inside the window and at the same place both times |
 | **It never affects a run** | | | |
 | T17 | R1, edge cases 4 to 8, 14 | **In each situation of the table below,** with the play screen and a manual in one window: note `state.snapshot()`, the number of log entries and the generator's `state`; `open()`; 100 frames; scroll to the end; `close()`; note them again. Then redraw the play screen | The snapshots, the number of log entries and `rng.state` are equal before and after. Every text of the play screen is as before, and so is whether its analyzer panel is open |
-| T18 | R1 | Read the code of `field_manual.gd`, without comments and strings | No random function, no `randomize`, `RandomNumberGenerator`, `Game`, `GameState`, `KnownWorlds`, `KnownWorld`, `known_worlds`, `GalacticMap`, `MapMarks`, `struck_worlds`, `PlayScreen`, `TitleScreen`, `MusicPlayer`, `App`, `add_log` or `signal_type`, each as a whole word. The checks of `tests/test_sources.gd` pass |
+| T18 | R1 | Read the code of `field_manual.gd`, without comments and strings | No random function, no `randomize`, `RandomNumberGenerator`, `Game`, `GameState`, `KnownWorlds`, `KnownWorld`, `known_worlds`, `GalacticMap`, `MapMarks`, `struck_worlds`, `SectorTraces`, `sector_traces`, `warm_sectors`, `PlayScreen`, `TitleScreen`, `MusicPlayer`, `App`, `add_log` or `signal_type`, each as a whole word. The checks of `tests/test_sources.gd` pass |
 | T19 | R6 | Compare the beginning of `AnalyzerUse` with the text of `OpenAnalyzer` in `scenes/main_screen.tscn` | It begins with that text, and has `a click on the scope` after it |
 | **The look** | | | |
 | T20 | R8 | Read the `theme` of the manual's root: loaded by itself, before it enters the tree and after `open()`; in the title screen, after Field Manual is pressed there; in `scenes/play.tscn` during a run, after Field Manual is pressed there | Each time the object `ConsoleTheme.shared()` |
 | T21 | R8 | In the same three places, with the manual open, read the child of `FieldManual` named `Background`, by its path | A `Panel` with the variation `ScreenBackground` that stops the mouse. Its `panel` box has the color `ConsolePalette.BACKGROUND`, with alpha 1 |
-| T22 | R8 | In the same three places, with the manual open, read variation, font and color of every `Label` and of `Close`, and the `normal` box of `Close` | There are 53 labels. No label and no button has a variation, so there is no primary button. Every font is the default one: that of `ShapesHeading`, `AnalyzerAttempts` (a sentence with a number) and `Close` among them. Every color is `ConsolePalette.TEXT`, except that of the four `PhaseLabel`s, which T3 checks. The box has the color `ConsolePalette.PANEL` |
+| T22 | R8 | In the same three places, with the manual open, read variation, font and color of every `Label` and of `Close`, and the `normal` box of `Close` | There are 58 labels. No label and no button has a variation, so there is no primary button. Every font is the default one: that of `ShapesHeading`, `AnalyzerAttempts` (a sentence with a number) and `Close` among them. Every color is `ConsolePalette.TEXT`, except that of the four `PhaseLabel`s, which T3 checks. The box has the color `ConsolePalette.PANEL` |
 
 That no color of the palette is typed in the scene or the script is checked for all
 screens by T9 of `console_theme.md`, and that the scene holds no color and no theme
@@ -586,7 +671,38 @@ the same for the title screen in `title_screen.md`.
 
 ### Tests that exist already
 
-**With Stage 7** these tests have to change. They were found in a trial with the texts of
+**With Stage 7b** these tests have to change. They were found in a trial with the texts of R7c,
+the new `SourceSpy` and the two constants, and nothing else of the trace rule, run with the
+whole suite. With the changes below, with T30 and T32 worked into the tests of the map's
+section, all passed except `test_no_constant_is_unchecked` in `tests/test_balance.gd`: that
+one asks for the values of the two constants and belongs to the order that builds the trace
+rule (`weapons.md`).
+
+| Test | Why | What it checks then |
+|---|---|---|
+| `test_t4_every_text` in `tests/test_field_manual.gd`, its table `TEXTS` | five texts are new, at the end, and `SourceSpy` has changed | the 59 texts, not 54 |
+| `test_t5_numbers_and_templates`, in the same file | 45 templates, not 40, and eleven numbers, not nine | T5 |
+| `test_t22_labels_and_close_in_each_place`, in the same file | 58 labels, not 53 | T22 |
+| `test_t26_the_section_on_the_map_is_the_last`, in the same file | it is no longer the last. The test looks for the section at the end of `templates()`, of `Page` and of `TEXTS`, and its name says so | T26, under a name that fits |
+| `test_t18_variations_and_sizes_of_the_manual` in `tests/test_console_title_and_manual.gd` | 58 labels, not 53 | the same number; its rule for the sizes covers `TracesHeading` by its ending |
+
+These would pass unchanged, but would leave the new part unchecked or half checked, so
+they are extended:
+
+| Test | What is added |
+|---|---|
+| `test_t6_other_numbers` in `tests/test_field_manual.gd` | the two values and the two texts (T6) |
+| `test_t7_numbers_are_not_typed_again`, in the same file | the two constants, and more than 45 texts in the script, not 40 |
+| `test_t18_knows_nothing_of_a_run`, in the same file | the three names of the traces in `FORBIDDEN` |
+| `test_t15_layout_at_three_sizes` in `tests/test_field_manual_window.gd`, its list `NAMES` | the five new names |
+| `test_t16_what_is_in_view`, in the same file | `TracesSeen` at the end, in place of `MapLimits` |
+
+T30 to T34 are new. T31, T33 and T34 were not run in the trial; T33 needs `SectorTraces`,
+which it did not have. T27, T28 and T29 stay as they are.
+
+The two parts below are the records of earlier stages. Their counts are those of their time.
+
+**With Stage 7** these tests had to change. They were found in a trial with the texts of
 R7b in the manual and nothing else of the map, run with the whole suite. All others passed
 as they stand, and with the changes below and T26 to T28 all passed.
 
@@ -710,6 +826,18 @@ That the section has no number, which the order for it asks and R3 requires, is 
 T7 and T27. All other lines of Stage 7 belong to `signals.md`, `known_worlds.md`,
 `galactic_map.md`, `main_screen.md` and `console_theme.md`.
 
+### Stage 7b acceptance
+
+| Line in `hub/roadmap.md`, Stage 7b | Rules | Tests |
+|---|---|---|
+| The field manual explains traces in a few lines | R7c, R7 (`SourceSpy`); "What each statement rests on" | T4, T5, T30, T32, T34 |
+| With its numbers read from `scripts/sim/balance.gd` | R3 | T5, T6, T7, T31; that they mean what the rule does: T33 |
+| Every other test of earlier stages still passes | "Tests that exist already" | T1 to T29 |
+
+All other lines of Stage 7b belong to `weapons.md`, `turn_and_endings.md`,
+`reconnaissance.md`, `galactic_map.md`, `console_theme.md`, `main_screen.md` and
+`turn_report.md`.
+
 ### For a person to look at
 
 1. After reading the manual, can a new player name the shape on the scope and give a right answer on a near signal?
@@ -730,6 +858,8 @@ T7 and T27. All other lines of Stage 7 belong to `signals.md`, `known_worlds.md`
 16. Does a player who has learned the six fixed shapes recognise them on the play screen, where each signal is closer or wider, higher or lower?
 17. After reading "The galactic map", can a new player say why the mark of a signal is stretched, and what to do about it?
 18. Does the section say enough about the marks without naming a shape or a color, now that the map has its legend?
+19. After reading "Traces of your strikes", can a new player say why the same strike cost more detection than the last one, and name two ways to avoid it: waiting, or a Quantum Spy before the strike?
+20. Is it plain that these traces are not the trace on the scope?
 
 ## Open questions
 
@@ -741,7 +871,7 @@ Each has a default, which is what this spec says and what gets built.
 4. **Should `Echo decay` be shown at all,** since it is never a right answer? Default: yes, as the roadmap asks, with a line that says so. If the owner takes the sixth answer away (`analyzer.md`, Open question 1), its line changes too.
 5. **Should each shape also be shown under a blue and a red shift?** Default: no. One sentence says what changes, and the six stay comparable.
 6. **Should the manual open where the player left it?** Default: no, at the top, where the shapes are.
-7. **Should the manual describe strikes, detection, research and the endings as well?** Default: no. The roadmap asks for the shapes, the colors, the analyzer, the three sources, known worlds and the map. Strikes and detection are mentioned only where a Quantum Spy or a known world changes them. So "powerful" is explained in R7a, by what it does, and nowhere else.
+7. **Should the manual describe strikes, detection, research and the endings as well?** Default: no. The roadmap asks for the shapes, the colors, the analyzer, the three sources, known worlds, the map and traces. Strikes and detection are mentioned only where a Quantum Spy, a known world or a trace changes them. So "powerful" is explained in R7a, by what it does, and nowhere else.
 8. **Are the new words about the Quantum Spy right?** The owner has decided the rules but not the wording. Default: `SourceSpy` and `SourcesNote` as they stand in R7. They do not say that a Hunter cannot be suppressed either, only that the spy learns nothing from one; nor that a strike that misses costs what it always did.
 9. **Should the manual say outright that only threats return?** A player could find it out by playing. Default: yes, in `WorldsThreats` and `WorldsReturn`, as `hub/decisions.md` calls a return honest information, and a player who does not know the rule cannot use it.
 10. **Should the manual give the chances and the price as numbers,** or only say that they exist? Default: as numbers, as the roadmap asks. A balance change then shows in the manual by itself.
@@ -754,3 +884,7 @@ Each has a default, which is what this spec says and what gets built.
 17. **Should the entries on the analyzer and the probe also say that they verify the range?** Default: no, only `MapSignal` does. Those entries tell what is added to the readout, and the screen should say each thing once.
 18. **Should the manual say what the map leaves out?** Default: yes, in the last sentence of `MapLimits`, or a player would look for the natural sources they struck. Anomalies are named with them, as `galactic_map.md` gives them no mark.
 19. **Should it say that a mark may lie under another, or that a far world stands on the rim?** Default: no. Both are rare, and the line about the mark gives the distance.
+20. **"Trace" now has two meanings in the manual,** the curve on the scope and what a strike leaves. Default: the heading `Traces of your strikes` tells them apart, and no text explains the difference. The alternative is another word for one of them, but the roadmap, the log and the readout say "trace".
+21. **Where does the section on traces stand?** Default: last, after the map, as its order suggests. It speaks of sectors and of the map.
+22. **Should the manual advise how to avoid traces,** such as waiting or striking elsewhere? Default: no. It gives the rule, how long a trace lasts and what a spy does, and the player draws the conclusion.
+23. **Should it say that a hit in a sector without live traces costs nothing extra?** Default: no. It follows from "each live trace adds", and the section is meant to be short.

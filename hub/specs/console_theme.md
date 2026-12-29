@@ -4,7 +4,7 @@ What the console look is and how it is built in one place, so that every screen
 takes it from there and a later stage inherits it.
 
 Written from `hub/decisions.md` ("The console look"), Stage 5 of
-`hub/roadmap.md`, `fonts/CREDITS.md`, for the map (R1a) from Stage 7, and in `reference/darkforest.py`
+`hub/roadmap.md`, `fonts/CREDITS.md`, for the map (R1a) from Stages 7 and 7b, and in `reference/darkforest.py`
 `_apply_global_stylesheet`, `create_status_bars` and `TitleScreen.__init__`.
 
 Owned by other specs, and only referred to here:
@@ -12,7 +12,7 @@ Owned by other specs, and only referred to here:
 - `main_screen.md`: the play screen's nodes and sizes, the known-worlds panel, the game-over overlay and its run summary, and when the detection meter is redrawn.
 - `turn_report.md`: the nodes, texts, size, time and fade of the turn report.
 - `title_screen.md` and `field_manual.md`: the nodes, sizes and texts of those screens.
-- `galactic_map.md`: the nodes, sizes, texts, shapes and drawing of the galactic map.
+- `galactic_map.md`: the nodes, sizes, texts, shapes and drawing of the galactic map, the shading of a warm sector included (R14).
 - `scope.md`, and R16 of `main_screen.md`: the colors of the scope and of the spectrum.
 
 Which node takes which type variation is listed in R4 for the three screens and the map. If
@@ -32,7 +32,7 @@ and only the turn report fades (`turn_report.md` R6).
 
 | File | Class | What it is |
 |---|---|---|
-| `scripts/ui/console_palette.gd` (new) | `ConsolePalette` | the thirteen colors, the twelve of the map and the two band numbers, as constants (R1, R1a, R5) |
+| `scripts/ui/console_palette.gd` (new) | `ConsolePalette` | the thirteen colors, the thirteen of the map with the four opacities of its shading, and the two band numbers, as constants (R1, R1a, R5) |
 | `scripts/ui/console_theme.gd` (new) | `ConsoleTheme` | builds the theme once and hands it out (R2, R3, R6) |
 | `tests/test_console_theme.gd` (new) | – | the tests below |
 
@@ -64,7 +64,7 @@ the prototype's; Calm, Amber and Danger are new.)
 | `SHADE` | `#080812` at 92% | 8, 8, 18, alpha 0.92 | behind the game-over panel |
 
 - Each is a `Color`. All but `SHADE` have alpha 1.
-- The map has twelve more constants, in a group of their own (R1a).
+- The map has thirteen more colors and a list of opacities, in a group of their own (R1a).
 - **These values stand in no other script under `scripts/` and in no scene.** Everything else names the constant or, better, takes the color from the theme.
 
 **Not part of the palette, and unchanged:**
@@ -78,12 +78,16 @@ the prototype's; Calm, Amber and Danger are new.)
 
 (**New.** Source: `hub/decisions.md`, "The galactic map"; `hub/roadmap.md`, Stage 7: "named
 constants beside the palette". What each mark is and when it is drawn is in
-`galactic_map.md`.)
+`galactic_map.md`. The shading is from Stage 7b: `hub/roadmap.md`, "The map shades each
+sector that has a live trace".)
 
-They stand in `ConsolePalette`, after the palette, in a group of their own. **Ten are
+They stand in `ConsolePalette`, after the palette, in a group of their own. **Eleven are
 another name for a color of the palette** and are written so, for example
 `const MAP_QUIET := TEXT`, so that no value stands twice and the map follows a change of the
-palette. **Two are new and are proposed for the owner.**
+palette. **Two have a value of their own,** `MAP_SIGNAL` and `MAP_HUNTER`. The owner
+approved both on 2026-12-29, together with the rest of the twelve colors of Stage 7
+(`hub/decisions.md`, "The galactic map"). Only the opacities of the shading, from Stage 7b,
+are still **proposed for the owner**.
 
 | Constant | Is | Value | Used for | On `BACKGROUND` | On `PANEL` |
 |---|---|---|---|---|---|
@@ -97,15 +101,48 @@ palette. **Two are new and are proposed for the owner.**
 | `MAP_ADVANCED` | `DANGER` | `#d04848` | a returned world, advanced when last seen | 4.3 | 3.8 |
 | `MAP_DESTROYED` | `DIM_TEXT` | `#a8a8bc` | a destroyed known world | 8.2 | 7.2 |
 | `MAP_STRUCK` | `DISABLED_TEXT` | `#666680` | a world struck on first contact | 3.4 | 3.0 |
-| `MAP_SIGNAL` | new, **proposed** | `#5cc8e8` (92, 200, 232) | the signal on the scope, verified or not | 9.9 | 8.7 |
-| `MAP_HUNTER` | new, **proposed** | `#ff5c8a` (255, 92, 138) | the Hunter and its number | 6.5 | 5.7 |
+| `MAP_SIGNAL` | its own value, approved | `#5cc8e8` (92, 200, 232) | the signal on the scope, verified or not | 9.9 | 8.7 |
+| `MAP_HUNTER` | its own value, approved | `#ff5c8a` (255, 92, 138) | the Hunter and its number | 6.5 | 5.7 |
+| `MAP_WARM` | `AMBER` | `#e0a030` | the shading of a warm sector, always with an opacity of `MAP_WARM_OPACITIES` | below | below |
 
 - The last two columns are the contrast, as in R4. The chart lies on `BACKGROUND`, the legend on `PANEL`; what is not in the legend has no second figure.
 - **`MAP_STRUCK` has the lowest contrast of all marks,** as the owner asked for a dim one. The lines are lower still: they are the ground and carry no news of their own.
 - **Why the stages use the detection meter's colors:** the reading is the same, calm, then a warning, then danger, and an advanced world does raise detection. In play a returned world is never emerging, so `MAP_EMERGING` is seen only in the legend.
-- **Why two new ones:** no color of the palette is left for them that has no other meaning. The signal is a light cyan, apart from the blue of the primary buttons. The Hunter is a pinker and brighter red than `DANGER`, so that it is not taken for an advanced world; its shape and its number set it apart too.
-- The rule of R1 holds for the two new values too: they stand in no other script and in no scene.
-- No theme type takes any of the twelve. The map's drawing code names them.
+- **Why two of their own:** no color of the palette is left for them that has no other meaning. The signal is a light cyan, apart from the blue of the primary buttons. The Hunter is a pinker and brighter red than `DANGER`, so that it is not taken for an advanced world; its shape and its number set it apart too.
+- The rule of R1 holds for these two values too: they stand in no other script and in no scene.
+- No theme type takes any of the thirteen. The map's drawing code names them.
+
+**The shading of a warm sector** (`galactic_map.md` R14). `MAP_WARM` is opaque, like the
+other names. How strongly it is drawn stands beside it, for 1, 2, 3 and 4 or more live
+traces:
+
+`const MAP_WARM_OPACITIES: Array[float] = [0.10, 0.16, 0.22, 0.28]`, **proposed for the owner.**
+
+The color that is drawn is `MAP_WARM` with that alpha. The contrasts below are on
+`BACKGROUND` with the shading over it. The first column is a cold sector.
+
+| Live traces | none | 1 | 2 | 3 | 4 or more |
+|---|---|---|---|---|---|
+| Opacity | – | 0.10 | 0.16 | 0.22 | 0.28 |
+| Drawn on `BACKGROUND`, as read from the picture | `#0e0e1a` | `#231c1c` | `#30251e` | `#3c2e1f` | `#483720` |
+| **The shading itself** against a cold sector | – | 1.15 | 1.29 | 1.46 | 1.68 |
+| The same on `PANEL` | – | 1.18 | 1.33 | 1.51 | 1.73 |
+| `MAP_POST`, `MAP_QUIET` on it | 16.3 | 14.2 | 12.6 | 11.1 | 9.7 |
+| `MAP_SIGNAL` | 9.9 | 8.6 | 7.7 | 6.8 | 5.9 |
+| `MAP_DEVELOPING`, the same amber, opaque | 8.4 | 7.3 | 6.5 | 5.8 | 5.0 |
+| `MAP_DESTROYED` | 8.2 | 7.1 | 6.4 | 5.6 | 4.9 |
+| `MAP_EMERGING` | 7.0 | 6.1 | 5.5 | 4.8 | 4.2 |
+| `MAP_HUNTER`, the dart | 6.5 | 5.7 | 5.1 | 4.4 | 3.9 |
+| `MAP_ADVANCED` | 4.3 | 3.7 | 3.3 | 2.9 | 2.5 |
+| **`MAP_STRUCK`**, the dimmest mark | 3.4 | 3.0 | 2.7 | 2.4 | **2.0** |
+| `MAP_LINE`, the rings and lines | 2.2 | 1.9 | 1.7 | 1.5 | 1.3 |
+
+- **Not touched by the shading:** the distances on the rings and the Hunter's number stand on boxes in `BACKGROUND`, and the sector names outside the rim. So no text loses any contrast.
+- **What limits the strongest shade is `MAP_STRUCK`.** A strike on first contact leaves such a dot in the very sector it warms, so the two are usually seen together. At 0.28 the dot keeps 2.0; at 0.36 it would have 1.7, and the lines, at 1.1, would be gone.
+- **What limits the weakest is that it must be seen.** At 0.10 it has 1.15 against a cold sector. That is little as a contrast, but the area is large and warm in color beside the blue-black ground.
+- **The four are equal steps of 0.06,** and each shade has 1.12 to 1.15 against the one before. That shows where two warm sectors lie side by side. The exact number is in the hover line.
+- **`MAP_DEVELOPING` cannot be taken for the shading.** It is the same amber at full strength, a small triangle on a wide dark area.
+- **How they were found:** in a trial that is not part of the repository, in Godot 4.8. The map was drawn at 1280×720 and 1920×1080 with every kind of mark, the signal as a bar, with sectors at all four strengths and then with all eight at the strongest, and the colors were read from the picture. They agree with the worked-out mixture within 1 of 255 in each channel. The ratios are worked out from the mixture before it is rounded. In the pictures every mark, ring and line could be made out on the strongest shade.
 
 ### R2. One theme
 
@@ -321,16 +358,20 @@ behind them, and dim text is too weak there (see "Contrast").
 | `MapTitle` | `Label` | 20 |
 | `Close` | `Button` | 14 |
 | `LegendPanel` | `PanelContainer` | – |
-| the ten `LegendText`s | `Label`, running text | 14 |
+| the eleven `LegendText`s | `Label`, running text | 14 |
 | `HoverLine` | `DataLabel` | 14 |
-| `Chart`, the ten `LegendSample`s | no variation. They draw with the colors of R1a | drawn text, below |
+| `Chart`, the eleven `LegendSample`s | no variation. They draw with the colors of R1a | drawn text, below |
 
 Text that is drawn and not in a label is in the console font, the `font` of `DataLabel`,
 taken from the theme: the sector names and the Hunter's number at size 14, on the chart and
 in the legend, and the distances on the rings at size 12. The sizes are constants of the
 drawing code. The map has no primary button, no `CaptionLabel` and no tooltip.
 
-**Where each color appears**. The marks and lines of the map are in R1a; for the rest the
+**Stage 7b adds one row to the legend,** `LegendWarm`, with a `LegendSample` and a
+`LegendText` like the others. The shading is drawn by `Chart` and is no node. No type or
+variation is added.
+
+**Where each color appears**. The marks, the lines and the shading of the map are in R1a; for the rest the
 map has `BACKGROUND` behind everything, behind the drawn numbers and in `Close` pressed;
 `PANEL` in the legend and `Close`; `BORDER` round both, and in `Close` under the pointer;
 and `TEXT` for the title, the legend, the hover line, the label of `Close` and the focus
@@ -414,7 +455,8 @@ in `main_screen.md`, "Sizes". The size is set on `KnownWorldsText`, as
 611×409, `ManualLayout` 980×72. In the manual all six shapes are still in view at
 1280×720; they end at y 601.
 
-**The galactic map** needs 748×554 (`galactic_map.md` R12, measured).
+**The galactic map** needs 748×605 (`galactic_map.md` R12, measured with the eleven rows of the
+legend).
 
 ## What each screen has to change
 
@@ -461,6 +503,19 @@ in the order that makes the change:
 
 T18 for the map is T38 of `galactic_map.md`, in the map's own test file. The tests of the
 play screen that list its children, its buttons or its texts are in `main_screen.md`.
+
+**For Stage 7b** the map gets its shading and the legend a row. The theme does not change.
+These tests of the look must follow:
+
+| Test in `tests/` | What changes | With |
+|---|---|---|
+| `test_console_theme.gd`: the table `MAP_NAMES`, for `test_t1_palette` | `MAP_WARM`, which stands for `AMBER`. It is not added to `COLORS`, or T9 would look for its value a second time | the shading |
+| `test_console_theme.gd`: `test_t1_palette` | a check of `MAP_WARM_OPACITIES`, whose name is known to the check for other constants | the shading |
+| `test_console_theme.gd` | T21 is new | the shading |
+
+T8 and T9 stay as they are: no value is added. The tests of the map itself that change are
+in `galactic_map.md`, "Existing tests that change in Stage 7b", its layout and its look (T18)
+among them.
 
 **The overlay is built before the play screen takes the theme** (`main_screen.md` R11).
 `GameOverShade` already has the variation name `ShadePanel` then, but no theme that
@@ -513,7 +568,7 @@ manual or the galactic map uses them.
 | # | Rule | Do | Expect | When |
 |---|---|---|---|---|
 | **Palette and theme** | | | | |
-| T1 | R1, R1a, R5 | Read the constants of `ConsolePalette` | The thirteen colors of R1 and the twelve of R1a, each component within 0.001; `SHADE` has alpha 0.92 and the others 1. The ten of R1a that are another name equal the color they stand for. `DETECTION_BAND_AMBER` is 50, `DETECTION_BAND_RED` is 75. There are no other constants | A |
+| T1 | R1, R1a, R5 | Read the constants of `ConsolePalette` | The thirteen colors of R1 and the thirteen of R1a, each component within 0.001; `SHADE` has alpha 0.92 and the others 1. The eleven of R1a that are another name equal the color they stand for. `MAP_WARM_OPACITIES` is 0.10, 0.16, 0.22 and 0.28. `DETECTION_BAND_AMBER` is 50, `DETECTION_BAND_RED` is 75. There are no other constants | A |
 | T2 | R2 | Call `ConsoleTheme.shared()` twice | The same object, a `Theme`. Its default font size is 14, it has no default font, and `get_font_size_type_list()` is empty | A |
 | T3 | R3 | Panels: read the `panel` box of `PanelContainer`, `ScreenBackground` and `ShadePanel` | Fill, border width, border color, radius and margins as in R3. The two variations have the base `Panel` | A |
 | T4 | R3 | Labels: read font and color of `Label` and its three variations | As in R3. "Default" is the font of a `Label` without any theme; "console, Regular" is the object `load("res://fonts/JetBrainsMonoNL-Regular.woff2")` | A |
@@ -522,7 +577,7 @@ manual or the galactic map uses them.
 | T7 | R3 | Meters, scroll bars and slider: read their boxes | As in R3. The fills of `ProgressBar`, `CalmBar`, `AmberBar` and `DangerBar` are `#a8a8bc`, `#4caf7a`, `#e0a030` and `#d04848`. The minimum width of a `VScrollBar` is 8 | A |
 | **One place** | | | | |
 | T8 | R1 | Give the search these samples, one at a time: `Color("#0e0e1a")`, `"#0E0E1A"`, `Color('0e0e1a')`, `[color=#0e0e1aff]`, `Color.hex(0x0e0e1aff)`, `Color(0.05490196, 0.05490196, 0.101960786, 1)`, `Color(0.055, 0.055, 0.102)`, `Color(14 / 255.0, 14/255.0, 26 / 255.0)`, `Color8(14, 14, 26)`, `Color8( 14,14,26 , 128)`. Then `#080812` and `Color(0.03137255, 0.03137255, 0.07058824, 0.92)`. Then these: `Color(0, 0, 0, 0.6)`, `#0e0e1b`, `Color8(8, 8, 14)`, `uid://b0e0e1a`, `Color(name, 0.5, 1)`, `BACKGROUND` | `BACKGROUND` once for each of the first ten; `SHADE` for the next two; nothing for the last six. From Stage 7 also `Color("#5cc8e8")` and `Color8(255, 92, 138)`: `MAP_SIGNAL` and `MAP_HUNTER` | A |
-| T9 | R1, R1a | Search every `.gd` file under `scripts/` and every `.tscn` file under `scenes/`, subfolders too | In `console_palette.gd` each of the thirteen and the two new values of R1a once. In every other file nothing. The test fails if it finds fewer than 6 scenes (5 before the map's) or 20 scripts, so that a wrong path does not pass | A, and always after |
+| T9 | R1, R1a | Search every `.gd` file under `scripts/` and every `.tscn` file under `scenes/`, subfolders too | In `console_palette.gd` each of the thirteen and the two values of R1a that are its own once. In every other file nothing. The test fails if it finds fewer than 6 scenes (5 before the map's) or 20 scripts, so that a wrong path does not pass | A, and always after |
 | T10 | R1 | Look in every `.tscn` file for `Color(` and for sub-resources of the types `StyleBoxFlat` and `Theme` | The only `Color(` is the title screen's `Shade`, `Color(0, 0, 0, 0.6)`. There is no `StyleBoxFlat`. The only `Theme`s hold `default_font_size = 12` and nothing else | P, T, M, G |
 | T11 | R5 | Look in every `.gd` file under `scripts/sim/` and `scripts/audio/` for `ConsolePalette`, `ConsoleTheme` and `DETECTION_BAND` | None | A, and always after |
 | T12 | R3 | Work out the WCAG contrast of the label on the fill for a `Button`, enabled and disabled, from the colors read from the theme | Enabled at least 7 (it is 14.3). Disabled at most 3 (2.5), and at least 2, so that it can still be read. Enabled is at least 4 times disabled. For a `PrimaryButton`, enabled is at least 7 (9.4) and disabled as before | A |
@@ -535,6 +590,8 @@ manual or the galactic map uses them.
 | T18 | R4 | Read the variation and the font size of every node named in R4 | As in R4, where a node listed with its plain type has no variation. So `AttemptsLabel` and `VersionLabel` are `DataLabel`, the sub-heading `Actions` and the six group titles of the play screen are the only `CaptionLabel`s, and no label of the title screen or the manual is one. `NewGameButton` and `BeginMonitoring` are the only primary buttons. On the map `HoverLine` is the only `DataLabel`, and beside it only `Background` has a variation | P, T, M, G |
 | T19 | R2 | On the play screen and on the title screen compare `get_theme_default_font()` of `Scope` and `Spectrum` with that of a `Control` without any theme | The same | P, T |
 | T20 | R6 | Measure the minimum size of `main_screen.tscn` as R6 describes, in all four cases, with an empty list of known worlds and with one of 12 | At most 1280×720 each time | P |
+| **The shading** | | | | |
+| T21 | R1a | Lay `MAP_WARM` with each of the four opacities over `BACKGROUND` (`Color.blend`) and work out the WCAG contrast of the result against `BACKGROUND`, and of every mark's color and `MAP_LINE` against the result | The figures of the table in R1a within 0.06. The opacities rise. On every shade `MAP_STRUCK` has the lowest contrast of all marks, and at least 2.0; `MAP_DEVELOPING` has at least 4.5; `MAP_LINE` at least 1.3. Each shade has at least 1.1 against the one before, the first against `BACKGROUND` | A, from Stage 7b |
 
 Tests of what the overlay, the title screen and the manual do are in their own
 specs.
@@ -547,6 +604,7 @@ specs.
 3. **The play screen,** with what the overlay leaves open ("What each screen has to change"), and with T14 (`main_screen`, `play`), T15 to T17, T20, and its part of T10, T18 and T19.
 4. **The title screen and the manual,** with the rest of T10, T14, T18 and T19.
 5. **The map's colors** (R1a), with T1, T8 and T9, in the order that draws the marks (`galactic_map.md`, "Splitting the work"). The map's part of T10, T14 and T18 comes with its scene, and `MapButton` with the play screen's order.
+6. **The shading** (R1a), with T1 and T21, in the order that `galactic_map.md` lists fifth.
 
 3 depends on 1 and 2. 4 depends on 1 only. Until all are done, T10, T14, T18 and
 T19 name only the screens that are ready.
@@ -578,6 +636,14 @@ T19 name only the screens that are ready.
 | The view is in the console theme | R2, R4 | T14, T18; `galactic_map.md` T38 |
 | A struck world is dimmer than the other marks | R1a | `galactic_map.md` T24 |
 
+### Stage 7b acceptance
+
+| Line in `hub/roadmap.md`, Stage 7b | Rules | Tests |
+|---|---|---|
+| The shading uses the palette's amber, translucent | R1a | T1; `galactic_map.md` T41 |
+| The spec proposes the strengths for the owner | R1a, open question 12 | T1, T21 |
+| The rest of the line on the map | – | `galactic_map.md`, "Stage 7b acceptance, the line on the map" |
+
 ### For a person to look at
 
 1. Is the text easy to read, for an hour and not just at first sight? Above all the dim text of the sub-headings and under the buttons, and the details and `DecoyStatus` at size 12.
@@ -589,6 +655,7 @@ T19 name only the screens that are ready.
 7. Can the focus be followed with Tab over all three screens, on the slider too?
 8. Do buttons with 3 beside their text look cramped, as `Open Frequency Analyzer` and `Field Manual`?
 9. Are the tagline, the volume caption and the credit on the title screen readable where the trace passes behind them?
+10. Does the shading of a warm sector read at a glance, and do the marks on it stay easy to read, above all the dim dot of a struck world?
 
 ## Differences from the prototype
 
@@ -611,5 +678,6 @@ Each has a default, which is what this spec says and what gets built.
 7. **Is `TEXT` on `PRIMARY_HOVER`, at 4.4, enough?** It is just under the 4.5 usually asked of small text, and only while the pointer is on the button. Default: yes; both values are the owner's.
 8. **Should the turn report have a stronger border, or color a rise and a fall?** Default: no, it looks like every other panel. If it is easy to miss, a brighter border is the first thing to try.
 9. **Should the three stages on the map use the detection meter's green, amber and red?** Default: yes. They mean the same there, calm, warning and danger, and the stages need no new color. Three colors of their own are the alternative.
-10. **Are the two new colors right,** `MAP_SIGNAL` `#5cc8e8` and `MAP_HUNTER` `#ff5c8a`? Default: yes, until the owner has seen them. They are the only two values the map adds.
+10. **Settled: the two colors of the map's own,** `MAP_SIGNAL` `#5cc8e8` and `MAP_HUNTER` `#ff5c8a`. The owner approved them on 2026-12-29 (`hub/decisions.md`, "The galactic map").
 11. **Is `MAP_STRUCK` too dim?** Its contrast is 3.4. Default: no. It is meant to stay in the background, and `DISABLED_TEXT` is the dimmest text color of the palette.
+12. **Are the four opacities of the shading right,** 0.10, 0.16, 0.22 and 0.28? Default: yes, until the owner has seen them. If one trace is overlooked, raise the first; above 0.28 the dot of a struck world has less than 2.0.
