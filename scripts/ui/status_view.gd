@@ -69,14 +69,19 @@ static func show_log(screen: MainScreen, state: GameState) -> void:
 static func show_known_worlds(screen: MainScreen, state: GameState) -> void:
 	var lines := PackedStringArray()
 	for entry: Dictionary in KnownWorlds.panel_entries(state):
-		lines.append("%s · turn %d · %s" % [
-				entry["designation"], entry["first_turn"], _world_status_text(entry)])
+		lines.append(known_world_line(entry))
 	var text := "No known worlds." if lines.is_empty() else "\n".join(lines)
 	var list := screen.known_worlds_text
 	if list.text == text:
 		return
 	list.text = text
 	list.get_v_scroll_bar().value = 0
+
+
+## The line of one world, from its entry in KnownWorlds.panel_entries().
+static func known_world_line(entry: Dictionary) -> String:
+	return "%s · turn %d · %s" % [
+			entry["designation"], entry["first_turn"], _world_status_text(entry)]
 
 
 ## Also keeps the keyboard out of Content while the message is shown. The shade keeps
