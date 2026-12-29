@@ -1,13 +1,13 @@
 extends RefCounted
 ## Tests of the turn report as a node of the play screen: T11, T13 to T15 and T17 of
 ## hub/specs/turn_report.md and T108 of hub/specs/main_screen.md, whose numbers these are.
-## Its texts are in test_turn_report.gd. Reports are shown by code, and the clicks and keys
-## are real input, sent through the root window.
-## LATER ORDER: T12, T16 and T18, and the parts of T14 and T15 in which a turn that ends
-## brings the next report. Play shows none yet.
+## Its texts are in test_turn_report.gd, and the reports of a run in
+## test_turn_report_in_play.gd. Reports are shown by code, but for those that follow a turn
+## in T14 and T15. The clicks and keys are real input, sent through the root window.
 
 const PlayTests := preload("res://tests/test_play_screen.gd")
 const TextTests := preload("res://tests/test_turn_report.gd")
+const FactsTests := preload("res://tests/test_turn_facts.gd")
 const Fixture := PlayTests.Fixture
 
 const SMALL := Vector2i(1280, 720)
@@ -55,6 +55,25 @@ func _on_plain(body: Callable, size := SMALL) -> String:
 
 func _show(f: Fixture) -> void:
 	f.screen.turn_report.show_report("No action taken.", "Resources: +7 res\nLatent threats: +1")
+
+
+## Puts the plain signal on the scope for a turn without an action in which nothing happens.
+func _prepare_quiet_turn(f: Fixture) -> void:
+	_play._put_plain_signal(f.state)
+	f.screen.game.mark_turn_start()
+	f.screen.redraw()
+	f.screen.generator.seed = PlayTests.Helpers.seed_for(
+			[TextTests.NOTHING_ESCALATES, FactsTests.NO_ANOMALY])
+
+
+## "" if the report of that turn is shown, at full opacity. Its changes are not those of
+## _show().
+func _check_quiet_report(f: Fixture) -> String:
+	var problem := _check(f, true)
+	var texts := [f.text("ReportOutcome"), f.text("ReportChanges")]
+	if problem == "" and texts != ["No action taken.", "Resources: +7 res"]:
+		problem = "the report says %s" % [texts]
+	return problem
 
 
 func _panel(f: Fixture) -> Control:
@@ -213,6 +232,7 @@ func test_t14_mouse_over_do_nothing() -> String:
 			var opacity := 1.0 if age == 0.0 else 0.5
 			var button := f.screen.do_nothing
 			var turn := f.state.turn
+			_prepare_quiet_turn(f)
 			_show(f)
 			f.screen.turn_report.advance(age)
 			await _frames()
@@ -241,6 +261,9 @@ func test_t14_mouse_over_do_nothing() -> String:
 			_mouse(place, false)
 			if f.state.turn != turn + 1:
 				return "at %s, after the release the turn is %d" % [age, f.state.turn]
+			problem = _check_quiet_report(f)
+			if problem != "":
+				return "at %s, after the release: %s" % [age, problem]
 			await _frames()
 		return "")
 
@@ -289,6 +312,7 @@ func test_t15_keys() -> String:
 	return await _on_plain(func(f: Fixture) -> String:
 		var button := f.screen.do_nothing
 		var turn := f.state.turn
+		_prepare_quiet_turn(f)
 		button.grab_focus()
 		_show(f)
 		if not button.has_focus():
@@ -298,8 +322,19 @@ func test_t15_keys() -> String:
 		_key(KEY_ENTER, false)
 		if problem == "" and f.state.turn != turn + 1:
 			problem = "the turn went from %d to %d" % [turn, f.state.turn]
+		if problem == "":
+			problem = _check_quiet_report(f)
 		if problem != "":
 			return "Enter: " + problem
+		var after_enter := [f.state.snapshot(), f.screen.generator.state, f.screen.redraws]
+		_key(KEY_A, true)
+		problem = _check(f, false)
+		_key(KEY_A, false)
+		if problem == "" and [f.state.snapshot(), f.screen.generator.state,
+				f.screen.redraws] != after_enter:
+			problem = "it did something else"
+		if problem != "":
+			return "A after Enter: " + problem
 		await _frames()
 		button.grab_focus()
 		_show(f)
