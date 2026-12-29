@@ -297,7 +297,7 @@ Acceptance:
 
 Out of scope for Stage 6: a map; worlds that go quiet or die on their own; worlds that react to probes or strikes; diplomacy; any change to victory.
 
-## Stage 6b: after the playtest (current)
+## Stage 6b: after the playtest (finished 2026-12-28)
 
 **Goal:** fix what the owner met while playing Stage 6, and make the play screen
 quicker to read. The notes and the choices are in `hub/decisions.md`, "After the
@@ -336,7 +336,51 @@ Acceptance:
 
 Out of scope for Stage 6b: a new layout of the play screen; a map; any other rule of the simulation.
 
+## Stage 7: the galactic map (current)
+
+**Goal:** the player can see the run laid out in space: the listening post at the
+centre, the worlds it has spared and struck around it, the signal now on the scope,
+and a Hunter closing in. The map shows what the game already tracks. **No rule of
+the simulation changes in this stage.** The choices are in `hub/decisions.md`,
+"The galactic map".
+
+Order of work:
+
+1. **Specs.** New `galactic_map.md`: bearings and sectors, what is recorded, the chart, each kind of marker, what a marker may and may not show, the view and how it opens. Revise `signals.md` or `known_worlds.md` for the bearing and the record of struck worlds, `console_theme.md` for the map's colours, `main_screen.md` for the Map button, and `field_manual.md`.
+2. **The data**, with no screen: a bearing for each signal, the sector it falls in, and the record of worlds struck on first contact.
+3. **The chart**: turning a bearing and a distance into a point, the rings, the sector lines and labels, drawn by code.
+4. **The markers** and the hover line.
+5. **The view**: the Map button and key, opening and closing, the legend.
+6. **The field manual's entry.**
+
+Acceptance:
+
+- **Every signal has a bearing,** a whole number of degrees from 0 to 359, with 0 at the top of the map and growing clockwise. It comes from the signal's own data and never from the game's random draws. A known world keeps one bearing for the whole run, however often it returns. The replay test of order 153 still passes, and both blocks of the balance check are printed and unchanged (5 and 79 of 200).
+- **Eight sectors** of 45 degrees, named N, NE, E, SE, S, SW, W and NW, with N centred on 0. The readout of a signal names its sector on one line.
+- **Worlds struck on first contact are recorded** in the game's state: a civilization destroyed by a strike without ever being a known world, with its bearing, the distance as it was read and the turn. A natural source that was struck is not recorded. This record is for the map only and no rule reads it.
+- **The chart** is a circle with the listening post at its centre, rings at 25, 50, 75 and 100 light-years with their distances written on them, and eight sector lines with the sector names at the rim. A function turns a bearing and a distance into a point; a test checks it at the four compass points and at two distances.
+- **The markers.** Each kind has its own shape, not only its own colour, and is named in a legend:
+  - a known world that is quiet;
+  - a known world that has returned, in a colour for its stage as last seen (emerging, developing, advanced);
+  - a known world that is destroyed;
+  - a world struck on first contact, dimmer and smaller than the others;
+  - the signal now on the scope, when it is an ordinary signal or a returning world;
+  - a Hunter, with the turns left on its countdown beside it. It starts at its distance and moves towards the centre by an equal step each turn of the countdown.
+- **A marker never shows more than the player has been told.** A quiet world that is a threat and one that is not are drawn exactly alike; a test compares them. A world is placed at the distance as it was last read, not at its true distance.
+- **The current signal shows how sure its reading is.** While its range is not verified, its marker is stretched along its bearing by the reading's range error on each side. Once a probe or the analyzer has verified it, it is a sharp mark. A natural signal and a civilization are drawn alike while unverified.
+- Natural signals that were logged and left are not on the map.
+- **Hovering a marker** shows one line for it: for a known world its line from the Known Worlds panel with its sector added; for a struck world `Struck turn N · sector · distance`; for the current signal its sector and range as the readout gives them. Nothing can be done to a world from the map.
+- **The view** fills the window, in the console theme, and is opened by a `Map` button beside `Field Manual` on the play screen and by the M key, and closed by its own button, by M and by Escape. Opening and closing it changes nothing in the run and makes no random draw; a test compares the state and `rng.state` before and after, as for the field manual. It cannot be opened over the game-over overlay.
+- The Known Worlds panel on the play screen stays as it is.
+- The map's colours are named constants beside the palette, with their values in `hub/decisions.md` or, where new ones are needed, proposed in the spec for the owner.
+- The field manual explains the map and its markers in a few lines.
+- Every test of earlier stages still passes.
+
+**For the owner to judge by playing:** whether the map is worth opening; whether the markers can be told apart at a glance; whether the stretched marker makes reconnaissance feel visible; whether eight sectors and four rings are the right grain; anything about colour and spacing.
+
+Out of scope for Stage 7: any rule that reads a bearing or a sector; actions taken from the map; zooming or panning; invented sector names; natural signals on the map.
+
 ## Later stages
 
-- **Stage 7: the galactic map.** The known worlds by sector and distance, in place of the panel.
+- **Stage 7b, if the map earns it: rules for sectors.** A strike that gives away a direction, threats that cluster, invented sector names.
 - **After that:** worlds that go quiet or die out, and that react to the player; more technologies; diplomacy; crisis events; lore and endings.
