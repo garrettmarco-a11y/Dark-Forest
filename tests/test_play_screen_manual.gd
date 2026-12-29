@@ -15,6 +15,11 @@ const PROBE_HEADING := "── STEALTH PROBE INTEL ──"
 ## How far the scope moves in a second, with a plain signal.
 const ONE_STEP := 0.545455
 
+## What is opened over Content: its button and its node. The tests of the galactic map set
+## these to their own, for the rules that hold for both.
+var opener := "FieldManualButton"
+var opened := "FieldManual"
+
 ## Its helpers put signals on the scope.
 var _play := PlayTests.new()
 var _root: Window = (Engine.get_main_loop() as SceneTree).root
@@ -63,15 +68,16 @@ func _fill_screen(f: Fixture) -> void:
 
 
 func _close_button(f: Fixture) -> Button:
-	return f.screen.field_manual.get_node("%Close")
+	return f.screen.get_node(opened).get_node("%Close")
 
 
-## "" if the manual is open and Content hidden, or the reverse.
+## "" if the manual is open and Content hidden, or the reverse, and the map is closed. With
+## the map as what is opened it is the other way round.
 func _check_open(f: Fixture, open: bool) -> String:
-	if f.screen.field_manual.is_visible_in_tree() != open or f.screen.content.visible == open:
-		return "the manual is shown: %s, Content: %s" % [
-				f.screen.field_manual.is_visible_in_tree(), f.screen.content.visible]
-	return ""
+	for view: Control in [f.screen.field_manual, f.screen.galactic_map]:
+		if view.is_visible_in_tree() != (open and view.name == opened):
+			return "%s is shown: %s" % [view.name, view.is_visible_in_tree()]
+	return "" if f.screen.content.visible != open else "Content is shown: %s" % open
 
 
 ## Everything that T63 notes, by what it is.
@@ -181,7 +187,7 @@ func _check_positions(f: Fixture, with_panel: bool) -> String:
 
 	scope.advance(1.0)
 	var places := [scope.scroll_value()]
-	var problem := f.press("FieldManualButton")
+	var problem := f.press(opener)
 	await _frames()
 	scope.advance(1.0)
 	places.append(scope.scroll_value())
@@ -221,7 +227,7 @@ func test_t65_no_button_works_behind_the_manual() -> String:
 		f.screen.main_menu_requested.connect(func(): sent.append(true))
 		var panel := [f.screen.analyzer_panel.visible, f.text("AttemptsLabel"),
 				f.screen.spectrum.get_levels()]
-		var problem := f.press("FieldManualButton")
+		var problem := f.press(opener)
 		if problem != "":
 			return problem
 		var names := []
@@ -243,8 +249,8 @@ func test_t65_no_button_works_behind_the_manual() -> String:
 					problem = "Main Menu was requested"
 				if problem != "":
 					return "after %s, redrawn: %s: %s" % [button.name, redrawn, problem]
-		for wanted in ["FieldManualButton", "NewGameButton", "MainMenuButton", "OpenAnalyzer",
-				"CloseAnalyzer", "COMPLEX", "DoNothing", "Scramblers", "QUANTUM_SPY_LOGISTICS"]:
+		for wanted in ["MapButton", "FieldManualButton", "NewGameButton", "MainMenuButton",
+				"OpenAnalyzer", "CloseAnalyzer", "COMPLEX", "DoNothing", "Scramblers", "QUANTUM_SPY_LOGISTICS"]:
 			if not names.has(wanted):
 				return "%s was not tried" % wanted
 		problem = Helpers.press(_close_button(f))
@@ -263,7 +269,7 @@ func test_t65_no_button_works_behind_the_manual() -> String:
 		return problem)
 
 
-## Presses these, opens the manual in the same frame, closes it after `wait` frames, and
+## Presses these, opens the manual or the map in the same frame, closes it after `wait` frames, and
 ## gives the screen to the check two frames later. `blocks` puts the probe's and the spy's
 ## block in the readout first, so that it can be scrolled; without any it fits.
 ## SPEC GAP: T66. The spec asks for all three blocks. The right answer needs a signal that is
@@ -278,7 +284,7 @@ func _open_straight_after(presses: Array, wait: int, check: Callable, blocks := 
 		f.screen.log_text.get_v_scroll_bar().value = 0
 		await _frames()
 		f.screen.generator.seed = Helpers.seed_for([PlayTests.HIT])
-		var problem := f.press_all(presses + ["FieldManualButton"])
+		var problem := f.press_all(presses + [opener])
 		if wait > 0:
 			await _frames(wait)
 		if problem == "":

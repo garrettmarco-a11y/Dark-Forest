@@ -5,7 +5,8 @@ The archive of signatures the player has dealt with, what adds to it, and the
 
 Written from `reference/darkforest.py`. `hub/decisions.md` overrides the
 prototype. What concerns known worlds is not in the prototype: its source is
-`hub/decisions.md`, "Worlds that remember".
+`hub/decisions.md`, "Worlds that remember", and for the distance at which a world was
+last read "The galactic map".
 
 Owned by other specs, and only referred to here:
 
@@ -16,7 +17,7 @@ Owned by other specs, and only referred to here:
 - `anomalies.md`: ghost signal, spy probe, tomb world and their choices.
 - `turn_and_endings.md`: everything the next turn does, and the endings.
 - `main_screen.md`: how the screen shows the log and the buttons.
-- `known_worlds.md`: the record of a civilization left alone, how it develops, broadcasts and returns, and the values the interface gets.
+- `known_worlds.md`: the record of a civilization left alone, how it develops, broadcasts and returns, and the values the interface gets. Also `read_distance` and "the distance as read" (R15).
 
 ## What the player sees and does
 
@@ -147,16 +148,16 @@ reconnaissance on the same signal (`hub/decisions.md`).
 ### R6. Taking no action, in order
 
 (Source: `use_weapon`, `WeaponType.NONE` branch. Step 5a and the case of a
-returning world: `hub/decisions.md`, "Worlds that remember"; they differ from
-`reference/`.)
+returning world: `hub/decisions.md`, "Worlds that remember"; `read_distance` in step 5a:
+"The galactic map" there, and `known_worlds.md` R15. They differ from `reference/`.)
 
 1. Log: `No action taken.` This is logged whether or not the signature was already in the archive. The line does not mention the archive, but the signature is catalogued all the same, in step 5.
 2. Note whether the signature is **uncatalogued** at this moment, before this action adds it.
-   **If the signal is a returning world (`known_world` above 0), go to step 5.** Neither of the next two steps is reached, whatever the archive says.
+   **If the signal is a returning world (`known_world` above 0), go to step 5**, and from there through step 5a and the rest like any signal. Neither step 3 nor step 4 is reached, whatever the archive says.
 3. If the signal is a threat, make a roll of `INACTION_THREAT_CHANCE` (0.35). If it succeeds, add 1 to the threats remaining, log `Inaction has allowed a latent threat to escalate!`, and go to step 5.
 4. If the signal is a civilization **and** was uncatalogued in step 2, make a roll of `SPARE_CIV_THREAT_CHANCE` (0.45). If it succeeds, add 1 to the threats remaining and log `An uncatalogued technosignature was left intact — strategic risk increased.`
 5. Add the signature to the archive.
-   - **5a.** If the signal is a civilization, is not a Hunter, is not an anomaly and has `known_world` 0, add it to the known worlds, with the number of the turn being ended (`known_worlds.md` R2, R3). This makes no roll and logs nothing.
+   - **5a.** If the signal is a civilization, is not a Hunter, is not an anomaly and has `known_world` 0, add it to the known worlds, with the number of the turn being ended (`known_worlds.md` R2, R3), its `read_distance` set to the distance as read. If it is a returning world, its `read_distance` is set to the distance as read instead (`known_worlds.md` R15), and nothing else of its record changes. This makes no roll and logs nothing.
 6. If a Hunter is active, log `You cannot ignore a Hunter! It continues its approach.`
 7. Start the next turn (`turn_and_endings.md`). This happens whether or not a Hunter is active.
 
@@ -168,7 +169,9 @@ What follows from this order:
 - A roll is made only when its step is reached: none for a natural source, none for a catalogued harmless civilization, and none for a returning world.
 - The lines logged in steps 1 to 6 belong to the turn being ended, not the one step 7 starts. (`log_message` stamps each line with the turn number at that moment.)
 - **A world is added whatever the rolls gave.** A threat whose escalation succeeded in step 3 or 4 becomes a known world like one whose rolls failed. So does a civilization whose signature was catalogued already.
-- A returning world never adds a threat, and is not added to the list again.
+- A returning world never adds a threat, and is not added to the list again. Step 5a only sets its `read_distance`.
+- **Step 5a comes before the next turn,** which clears what a probe or the analyzer verified (`known_worlds.md` R15). So a range verified during this visit counts: `read_distance` is then the true distance. If nothing was verified, a returning world gets the number it already had.
+- `read_distance` is for the galactic map only. No rule reads it.
 
 The number of rolls, complete:
 
@@ -193,7 +196,7 @@ signatures or fields.
 
 Taking no action changes nothing else itself. Detection, resources, stability and
 the count of confirmed strikes are as they were until the next turn starts. On a
-returning world its record stays as it is too, `last_seen_turn` included.
+returning world only `read_distance` of its record changes; `last_seen_turn` stays.
 
 The prototype's colours, for the interface only: step 1 gray; the lines in steps
 3, 4 and 6 red.
@@ -269,7 +272,8 @@ A refused probe or spy catalogues nothing and changes none of this.
 A civilization that was probed or spied on and is then left alone becomes a known
 world like any other (R6, step 5a). Reconnaissance alone adds nothing to the list.
 On a returning world the probe is of no use against the escalation rolls, as there
-are none.
+are none. For either kind of world, a probe that succeeded makes the `read_distance` set
+in step 5a the true distance; a failed probe or a spy does not (`known_worlds.md` R15).
 
 ### R10. The two counts
 
@@ -344,7 +348,7 @@ Player-facing text. Known worlds change none of it and add none here:
 12. **A new signal with the signature of a known world,** or alike in every field, has `known_world` 0. It makes the rolls of R7 and becomes a second known world.
 13. **A threat that escalates and is recorded.** With step 3 or 4 successful, the threats remaining go up by 1 and the world is on the list as well. Both consequences stand. Being on the list does not itself change the threats remaining.
 14. **An ending on the next turn** leaves the world on the list, as it leaves the signature and the threat (edge case 7).
-15. **A returning world replaced by a Hunter on arrival.** The signal on the scope is the Hunter, with `known_world` 0, so taking no action is R8. The world was not left alone by the player and its record is not touched here.
+15. **A returning world replaced by a Hunter on arrival.** The signal on the scope is the Hunter, with `known_world` 0, so taking no action is R8. The world was not left alone by the player and its record is not touched here: step 5a does nothing for a Hunter, and `read_distance` stays as the return set it.
 
 ## How to test
 
@@ -352,7 +356,7 @@ Requirements this puts on the build: a test can start a game with its own `rng`;
 put a signal on the scope with every field set directly; read and add to the
 archive; set a Hunter active; read the threats remaining, the counts, the
 turn number and the log lines with their turn numbers; set and read the known
-worlds (`known_worlds.md`, "How to test"); and take no action without the next turn
+worlds and their records (`known_worlds.md`, "How to test"); and take no action without the next turn
 starting. No scene is needed.
 
 **Fixing the rolls.** Do not subclass `RandomNumberGenerator`: its `randf` is a
@@ -400,7 +404,9 @@ the known worlds, by growth or a return, so T30 to T36 take the action without i
 and with `known_world` 0. "The step 1 line" is exactly `No action taken.`, with nothing
 after the full stop. "**Returning**" means a threat with `known_world` 1, whose
 record is number 1 on the list, first logged on turn 3, last seen on turn 6, with
-the stage given. The turn is 6 in T30 to T37.
+the stage given and with the `read_distance` its return gave it: the reading of the signal
+on the scope, `distance + range_error`, at least 1. Its range is not verified unless the
+test uses a probe. The turn is 6 in T30 to T37.
 
 | Test | Rule | How the outcome is fixed | Expect |
 |---|---|---|---|
@@ -434,12 +440,12 @@ the stage given. The turn is 6 in T30 to T37.
 | T28 | R1 | Collect the log lines from T20 to T22 | No line contains `<` or `[`; the texts match the table in "Numbers" exactly, so the first of each action is `No action taken.` |
 | T29 | Numbers | None needed | A test reads each constant and compares it with the tables |
 | T30 | R6, R7, edge case 11 | **No escalation on a returning world.** Returning, each of the three stages, its signature not in the archive and then in it; LOW-LOW, with which both rolls would succeed if they were made. Beside each, the same signal with `known_world` 0 | Returning, all six times: no threat added; only the step 1 line; `NEXT_TURN`; catalogued; `rng.state` unchanged. With `known_world` 0: one threat added every time. |
-| T31 | R6, step 5a | **No second record.** The six games of T30 | One record, equal in every field to what it was before |
-| T32 | R6, step 5a | **A civilization is added.** Threat, uncatalogued: LOW, MID-MID, MID-HIGH; threat, catalogued: MID; harmless, uncatalogued: MID, HIGH; harmless, catalogued: any seed. A fresh game each | Every time one record: number 1, `first_turn` and `last_seen_turn` 6, `EMERGING`, not destroyed, its signal equal to the one on the scope, whose `known_world` is still 0. Threats added 1, 1, 0, 0, 1, 0, 0. The lines are those of T11 to T16 and no more. |
+| T31 | R6, step 5a | **No second record.** The six games of T30 | One record, equal in every field to what it was before. That includes `read_distance`: nothing was verified, so step 5a sets the same number again. |
+| T32 | R6, step 5a | **A civilization is added.** Threat, uncatalogued: LOW, MID-MID, MID-HIGH; threat, catalogued: MID; harmless, uncatalogued: MID, HIGH; harmless, catalogued: any seed. A fresh game each | Every time one record: number 1, `first_turn` and `last_seen_turn` 6, `EMERGING`, not destroyed, `read_distance` the signal's `distance + range_error`, at least 1, its signal equal to the one on the scope, whose `known_world` is still 0. Threats added 1, 1, 0, 0, 1, 0, 0. The lines are those of T11 to T16 and no more. |
 | T33 | R6, R8 | **Nothing else is added.** Natural, uncatalogued and catalogued; an active Hunter that is a civilization, ignored twice; an active Hunter that is not; any seed | The list is empty each time |
-| T34 | R5 | None needed: each case of T8 with a threat on the scope where there is a signal; then (a) and (b) of T8 with a returning world | Refused. The list is empty; for the returning world its one record is unchanged. |
+| T34 | R5 | None needed: each case of T8 with a threat on the scope where there is a signal; then (a) and (b) of T8 with a returning world | Refused. The list is empty; for the returning world its one record is unchanged, as step 5a is not reached. |
 | T35 | R6, edge case 12 | On the list a known world, living and then in a fresh game destroyed, made from a threat; its signature in the archive. On the scope a threat equal to it in every field, `known_world` 0; LOW | One threat added; step 1 and step 3 lines; two records, numbers 1 and 2 |
-| T36 | R9, R10 | Harmless, then threat, with a Stealth Probe before (success or failure fixed as in `reconnaissance.md`; do both); then no action, seed MID. Then returning, the signature in the archive, confirmed strikes 2: a Stealth Probe, then no action, LOW-LOW | After the probe the list is empty, after the action it has one record; no threat added. For the returning world no threat added, Catalogued still 1, confirmed strikes still 2, one record. |
+| T36 | R9, R10 | Harmless, then threat, with a Stealth Probe before (success or failure fixed as in `reconnaissance.md`; do both); then no action, seed MID. Then returning, the signature in the archive, confirmed strikes 2: a Stealth Probe, then no action, LOW-LOW | After the probe the list is empty, after the action it has one record; no threat added. For the returning world no threat added, Catalogued still 1, confirmed strikes still 2, one record. **`read_distance` after the action,** for the new record and for that of the returning world: after a successful probe the true distance, 50 for a returning world at distance 50; after a failed probe the reading, which for the returning world is that of its return, so its record is as before. After the probe and before the action the returning world still has the reading of its return. Its other fields are as before every time. |
 | T37 | R6, step 5a | Threat, turn 6, the whole action with the next turn. By result: seeds 1, 2, 3 and so on until the next turn brings an ordinary signal with `known_world` 0; fail after 1,000 | The turn is 7 and the record's `first_turn` and `last_seen_turn` are 6. Every line of the action carries turn 6. |
 
 **Existing tests that changed for known worlds** (Stage 6; done, and kept for the record):
@@ -451,6 +457,15 @@ the stage given. The turn is 6 in T30 to T37.
 | `test_no_action_after_a_probe` in `tests/test_rules_together.gd` | The same: it compares the whole state after a civilization is left alone. |
 
 All other tests above stayed as they were.
+
+**Existing tests that change for `read_distance`** (Stage 7). The whole list is in
+`known_worlds.md`, "Existing tests that change". Those of taking no action:
+
+| Test | Change |
+|---|---|
+| `_returning` in `tests/test_archive_known_worlds.gd`, used by T30, T31, T34 and T36 | it sets `read_distance` of the record to the reading of the signal it puts on the scope |
+| `test_taking_no_action_after_a_probe` (T36) in the same file | a returning world whose probe succeeded ends with `read_distance` 50, its true distance; after a failed probe the record is as before |
+| `test_costs_nothing_and_leaves_the_rest_alone` in `tests/test_archive.gd`, `test_no_action_after_a_probe` in `tests/test_rules_together.gd` | `read_distance` in the record expected |
 
 **What changes for the shorter line** (Stage 6b). The text is in `take_no_action` in
 `scripts/sim/archive.gd`; nothing else in `scripts/sim/` holds it. These tests in
@@ -475,7 +490,7 @@ named in `main_screen.md`.
 4. **Plain values instead of HTML**; the words are the prototype's. (`hub/decisions.md`, "Rules never return markup".)
 5. **Random sequences need not match Python's**, only the rules and probabilities. (`hub/decisions.md`, "Randomness is injected".)
 6. **A civilization left alone is recorded as a known world** (R6, step 5a). In the prototype it is gone for good. (`hub/decisions.md`, "Worlds that remember".)
-7. **A known world can be on the scope again, and leaving it alone then makes no escalation roll** (R6, R7). The prototype has no such signal. (The same decision: "Sparing a returning world does not repeat the escalation rolls.")
+7. **A known world can be on the scope again, and leaving it alone then makes no escalation roll** (R6, R7). The prototype has no such signal. (The same decision: "Sparing a returning world does not repeat the escalation rolls.") Of its record only `read_distance` is set again, for the galactic map (R6, step 5a). (`hub/decisions.md`, "The galactic map".)
 8. **The line of taking no action is shorter** (R6, step 1). After `No action taken.` the prototype has a second sentence, about the archive. What is catalogued, and when, is the same. (`hub/roadmap.md`, Stage 6b.)
 
 ## Open questions

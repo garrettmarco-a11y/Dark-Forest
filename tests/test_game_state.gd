@@ -15,6 +15,7 @@ const START := {
 	"active_event": null,
 	"archive": {},
 	"known_worlds": [],
+	"struck_worlds": [],
 	"confirmed_strikes": 0,
 	"failure_choice_pending": false,
 	"failed_weapon": &"",
@@ -90,6 +91,7 @@ func test_changes_do_not_reach_another_object_or_an_earlier_snapshot() -> String
 	state.research_queue.append([&"QUANTUM_SPY", &"LOGISTICS"])
 	state.add_log("first")
 	state.recon_states[&"QUANTUM_SPY"] = &"FAILED"
+	state.struck_worlds.append({"bearing": 90, "distance": 53, "turn": 12})
 	var before: Dictionary = state.snapshot()
 
 	state.archive[[&"NEUTRAL", &"GAS_GIANT", &"SIMPLE"]] = true
@@ -98,6 +100,8 @@ func test_changes_do_not_reach_another_object_or_an_earlier_snapshot() -> String
 	state.log_entries[0]["message"] = "altered"
 	state.add_log("second")
 	state.recon_states[&"QUANTUM_SPY"] = &"SUCCEEDED"
+	state.struck_worlds[0]["distance"] = 1
+	state.struck_worlds.append({"bearing": 0, "distance": 2, "turn": 13})
 
 	if other.snapshot() != START:
 		return "another object changed: %s" % other.snapshot()
@@ -109,6 +113,8 @@ func test_changes_do_not_reach_another_object_or_an_earlier_snapshot() -> String
 		return "the snapshot's log changed: %s" % [before["log_entries"]]
 	if before["recon_states"] != {&"STEALTH_PROBE": &"UNUSED", &"QUANTUM_SPY": &"FAILED"}:
 		return "the snapshot's recon states changed: %s" % before["recon_states"]
+	if before["struck_worlds"] != [{"bearing": 90, "distance": 53, "turn": 12}]:
+		return "the snapshot's struck worlds changed: %s" % [before["struck_worlds"]]
 	return ""
 
 
@@ -118,6 +124,7 @@ func test_changing_a_snapshot_does_not_change_the_state() -> String:
 	snapshot["turn"] = 9
 	snapshot["research_queue"].append([&"QUANTUM_SPY", &"LOGISTICS"])
 	snapshot["recon_states"][&"QUANTUM_SPY"] = &"FAILED"
+	snapshot["struck_worlds"].append({"bearing": 90, "distance": 53, "turn": 12})
 	return "" if state.snapshot() == START else "the state changed: %s" % state.snapshot()
 
 
@@ -188,6 +195,7 @@ func _change_everything(state) -> void:
 	state.active_event = FakeSignal.new()
 	state.archive[[&"RED_SHIFT", &"GAS_GIANT", &"SIMPLE"]] = true
 	state.known_worlds.append(FakeSignal.new())
+	state.struck_worlds.append({"bearing": 90, "distance": 53, "turn": 12})
 	state.confirmed_strikes = 4
 	state.failure_choice_pending = true
 	state.failed_weapon = &"RELATIVISTIC_STRIKE"

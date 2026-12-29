@@ -142,7 +142,7 @@ class Fixture:
 		var button := find(wanted) as Button
 		return button != null and button.is_visible_in_tree() and not button.disabled
 
-	## Hidden ones too, but not the manual's own.
+	## Hidden ones too, but not the manual's and the map's own.
 	func buttons() -> Array:
 		return screen.content.find_children("*", "BaseButton", true, false) \
 				+ screen.game_over.find_children("*", "BaseButton", true, false)
@@ -345,7 +345,10 @@ func test_t40_first_redraw_replaces_every_stand_in() -> String:
 		if not left.is_empty():
 			return "still with their stand-ins: %s" % [left]
 		var manual := fixture.screen.get_node_or_null("FieldManual") as FieldManual
-		return "" if manual != null and not manual.visible else "FieldManual is missing or shown")
+		if manual == null or manual.visible:
+			return "FieldManual is missing or shown"
+		var map := fixture.screen.get_node_or_null("GalacticMap") as GalacticMap
+		return "" if map != null and not map.visible else "GalacticMap is missing or shown")
 
 
 func test_given_generator_is_not_seeded() -> String:
@@ -793,11 +796,11 @@ func test_press_security_and_new_game() -> String:
 func test_press_disables_what_cannot_be_paid_for() -> String:
 	# Each run of presses, with the buttons that each press leaves.
 	var runs := [
-		[["SecretPolice", ["FieldManualButton", "OpenAnalyzer", "DoNothing"]]],
+		[["SecretPolice", ["MapButton", "FieldManualButton", "OpenAnalyzer", "DoNothing"]]],
 		[["RELATIVISTIC_STRIKE_PRECISION",
-				["FieldManualButton", "OpenAnalyzer", "DoNothing", "StealthProbe", "RetrievalTeam",
+				["MapButton", "FieldManualButton", "OpenAnalyzer", "DoNothing", "StealthProbe", "RetrievalTeam",
 					"RELATIVISTIC_STRIKE_LOGISTICS"]],
-			["RELATIVISTIC_STRIKE_LOGISTICS", ["FieldManualButton", "OpenAnalyzer", "DoNothing"]]],
+			["RELATIVISTIC_STRIKE_LOGISTICS", ["MapButton", "FieldManualButton", "OpenAnalyzer", "DoNothing"]]],
 	]
 	for steps in runs:
 		var problem := _on_screen(_rng(1), func(fixture: Fixture) -> String:
@@ -806,7 +809,7 @@ func test_press_disables_what_cannot_be_paid_for() -> String:
 			state.owned_upgrades[ADVANCED_DECOYS] = true
 			state.resources = 150.0
 			fixture.screen.redraw()
-			var affordable := ["FieldManualButton", "OpenAnalyzer", "DoNothing", "QuantumSpy",
+			var affordable := ["MapButton", "FieldManualButton", "OpenAnalyzer", "DoNothing", "QuantumSpy",
 				"StealthProbe", "RelativisticStrike",
 				"Scramblers", "SecretPolice", "RetrievalTeam", "BuildDecoy",
 				"QUANTUM_SPY_LOGISTICS", "QUANTUM_SPY_ADVANCED", "STEALTH_PROBE_LOGISTICS",
@@ -1412,7 +1415,8 @@ const UPGRADES_OFF := [
 
 
 ## The columns of R12: how the mode is made, whether the panel is opened, the buttons
-## that are enabled and those that are shown but off, without the upgrades and Field Manual.
+## that are enabled and those that are shown but off, without the upgrades, Map and
+## Field Manual.
 func _modes() -> Dictionary:
 	var over := func(put: Callable) -> Callable: return func(state: GameState):
 		put.call(state)
@@ -1476,9 +1480,9 @@ func test_t34_buttons_in_each_mode() -> String:
 				return found
 			var enabled: Array = modes[mode][2].duplicate()
 			if not mode.begins_with("game over"):
-				enabled += UPGRADES_AVAILABLE + ["FieldManualButton"]
+				enabled += UPGRADES_AVAILABLE + ["MapButton", "FieldManualButton"]
 			var shown: Array = modes[mode][2] + modes[mode][3] + UPGRADES_AVAILABLE + UPGRADES_OFF \
-					+ ["FieldManualButton"]
+					+ ["MapButton", "FieldManualButton"]
 			if _sorted(fixture.shown()) != _sorted(shown):
 				return "shown are %s, not %s" % [_sorted(fixture.shown()), _sorted(shown)]
 			if _sorted(fixture.enabled()) != _sorted(enabled):

@@ -1,9 +1,10 @@
 class_name PlayScreen
 extends MainScreen
-## The main screen with a running game (hub/specs/main_screen.md R1, R2, R11, R17, R18).
+## The main screen with a running game (hub/specs/main_screen.md R1, R2, R11, R17 to R18a).
 ## Each press calls one method of Game and then redraws everything, also if the rules
 ## refused the action. Opening and closing the analyzer panel calls none. Main Menu only
-## sends a signal and Field Manual only opens the manual, both without a redraw.
+## sends a signal, Field Manual only opens the manual, and Map and the key M only open the
+## map, all without a redraw.
 ## All of these but the analyzer panel first close the turn report. After an action that
 ## ended the turn a new one is shown (hub/specs/turn_report.md R1 and R7), never by a
 ## redraw. Nothing is decided here.
@@ -23,11 +24,12 @@ var _analyzer_view := AnalyzerView.new()
 var _action_view := ActionView.new()
 var _research_view := ResearchView.new()
 
-## True from an opening or closing of the manual until the next press of a mouse button.
+## True from an opening or closing of the manual or the map until the next press of a mouse button.
 var _awaits_first_press := false
 
-## Lies over Content, which is hidden while it is open.
+# Each lies over Content, which is hidden while it is open. So only one can be.
 @onready var field_manual: FieldManual = %FieldManual
+@onready var galactic_map: GalacticMap = %GalacticMap
 
 
 func _ready() -> void:
@@ -55,13 +57,16 @@ func _ready() -> void:
 	_connect_press(new_game_button, _act.bind(game.new_game))
 	_connect_press(main_menu_button, _request_main_menu)
 	_connect_press(field_manual_button, _open_manual)
-	field_manual.closed.connect(_on_manual_closed)
+	field_manual.closed.connect(_show_content.bind(field_manual_button))
+	_connect_press(map_button, _open_map)
+	galactic_map.closed.connect(_show_content.bind(map_button))
 
 	_act(game.new_game)
 
 
-## Drops the second half of a double click whose first half opened or closed the manual.
-## The manual's Close lies where the Field Manual button is, so it would undo the first.
+## Drops the second half of a double click whose first half opened or closed the manual or
+## the map. The Close of both lies where the Field Manual button is, so it would undo the
+## first, or open the manual after the map.
 func _input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if not _awaits_first_press or click == null or not click.pressed:
@@ -72,6 +77,19 @@ func _input(event: InputEvent) -> void:
 		return
 	_awaits_first_press = false
 	if click.double_click:
+		get_viewport().set_input_as_handled()
+
+
+## M does what a press on the Map button does. The open map gets the key before this and
+## marks it as handled, so the press that closes it never comes here.
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or key.keycode != KEY_M:
+		return
+	if key.ctrl_pressed or key.alt_pressed or key.meta_pressed:
+		return
+	_press(map_button, _open_map)
+	if galactic_map.visible:
 		get_viewport().set_input_as_handled()
 
 
@@ -90,17 +108,26 @@ func redraw() -> void:
 	_research_view.redraw(game.state)
 
 
-## Content goes first: nothing in it may keep the focus or be pressed behind the manual.
 func _open_manual() -> void:
+	_open_over_content(field_manual.open)
+
+
+func _open_map() -> void:
+	_open_over_content(galactic_map.open.bind(game.state))
+
+
+## Content goes first: nothing in it may keep the focus or be pressed behind what is opened.
+func _open_over_content(open: Callable) -> void:
 	turn_report.close()
 	content.hide()
-	field_manual.open()
+	open.call()
 	_awaits_first_press = true
 
 
-func _on_manual_closed() -> void:
+## After the manual or the map was closed. The focus goes to the button that opens it.
+func _show_content(opener: Button) -> void:
 	content.show()
-	field_manual_button.grab_focus()
+	opener.grab_focus()
 	_awaits_first_press = true
 
 

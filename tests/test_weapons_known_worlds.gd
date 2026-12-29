@@ -320,6 +320,11 @@ func test_a_hit_marks_the_world_whatever_the_strike() -> String:
 				var beside_rng := _giving(problems, draws)
 				_same(problems, "%s: second outcome" % label, _attack(beside, attack, beside_rng), &"NEXT_TURN")
 				_same(problems, "%s: second list" % label, beside.known_worlds, [])
+				_same(problems, "%s: struck worlds" % label, state.struck_worlds, [])
+				_same(problems, "%s: second struck worlds" % label, beside.struck_worlds, [{
+					"bearing": beside.current_signal.bearing(),
+					"distance": _reading(beside.current_signal), "turn": 12,
+				}])
 				_same(problems, "%s: rng.state" % label, rng.state, beside_rng.state)
 				_same(problems, "%s: resources" % label, state.resources,
 						beside.resources - (0.0 if stage == &"EMERGING" else dearer[attack]))
@@ -327,7 +332,7 @@ func test_a_hit_marks_the_world_whatever_the_strike() -> String:
 				var target: SignalData = state.current_signal.copy()
 				target.known_world = 0
 				_same(problems, "%s: signal" % label, target.to_dict(), beside.current_signal.to_dict())
-				var left_out := ["known_worlds", "resources", "current_signal"]
+				var left_out := ["known_worlds", "struck_worlds", "resources", "current_signal"]
 				_same(problems, "%s: the rest" % label, _all_but(state, left_out), _all_but(beside, left_out))
 				_same(problems, "%s: confirmed strikes" % label, state.confirmed_strikes, 1)
 	return _report(problems)

@@ -2,7 +2,7 @@ extends RefCounted
 ## Each method starting with "test_" returns "" to pass, or a message to fail.
 ## The numbers are those of hub/specs/console_theme.md, "How to test". T10 and T14 to
 ## T20 need the screens and are not here yet. Expected colors are literals copied from
-## R1, not read from ConsolePalette.
+## R1 and R1a, not read from ConsolePalette.
 
 const REGULAR := "res://fonts/JetBrainsMonoNL-Regular.woff2"
 const BOLD := "res://fonts/JetBrainsMonoNL-Bold.woff2"
@@ -22,6 +22,22 @@ const COLORS := {
 	"AMBER": [224, 160, 48, 1.0],
 	"DANGER": [208, 72, 72, 1.0],
 	"SHADE": [8, 8, 18, 0.92],
+	"MAP_SIGNAL": [92, 200, 232, 1.0],
+	"MAP_HUNTER": [255, 92, 138, 1.0],
+}
+## The map's other names of palette colors, and the color each stands for. Not in COLORS,
+## or T9 would look for their values a second time.
+const MAP_NAMES := {
+	"MAP_LINE": "BORDER",
+	"MAP_RING_TEXT": "DIM_TEXT",
+	"MAP_SECTOR_TEXT": "TEXT",
+	"MAP_POST": "TEXT",
+	"MAP_QUIET": "TEXT",
+	"MAP_EMERGING": "CALM",
+	"MAP_DEVELOPING": "AMBER",
+	"MAP_ADVANCED": "DANGER",
+	"MAP_DESTROYED": "DIM_TEXT",
+	"MAP_STRUCK": "DISABLED_TEXT",
 }
 const BANDS := {"DETECTION_BAND_AMBER": 50, "DETECTION_BAND_RED": 75}
 
@@ -42,7 +58,7 @@ const LABEL_COLORS := {
 	"font_disabled_color": "DISABLED_TEXT",
 }
 
-const MIN_SCENES := 5
+const MIN_SCENES := 6
 const MIN_SCRIPTS := 20
 
 
@@ -56,10 +72,15 @@ func test_t1_palette() -> String:
 			problems.append("%s is not a color" % name)
 		else:
 			_check_color(problems, name, constants[name], name)
+	for name: String in MAP_NAMES:
+		if not constants.get(name) is Color:
+			problems.append("%s is not a color" % name)
+		else:
+			_check_color(problems, name, constants[name], MAP_NAMES[name])
 	for name: String in BANDS:
 		_check(problems, name, constants.get(name), BANDS[name])
 	for name in constants:
-		if not (COLORS.has(name) or BANDS.has(name)):
+		if not (COLORS.has(name) or MAP_NAMES.has(name) or BANDS.has(name)):
 			problems.append("there is another constant, %s" % name)
 	return "; ".join(problems)
 
@@ -201,6 +222,8 @@ func test_t8_search_finds_every_spelling() -> String:
 		"uid://b0e0e1a": [],
 		"Color(name, 0.5, 1)": [],
 		"BACKGROUND": [],
+		'Color("#5cc8e8")': ["MAP_SIGNAL"],
+		"Color8(255, 92, 138)": ["MAP_HUNTER"],
 	}
 	var problems: Array[String] = []
 	for sample: String in samples:

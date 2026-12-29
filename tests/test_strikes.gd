@@ -291,11 +291,21 @@ func _choose(state: GameState, choice: StringName, draws: Array, outcome: String
 
 
 ## The change to the list of known worlds when the first civilization is left alone by a
-## choice: one record of it (known_worlds.md R2, R3).
+## choice: one record of it (known_worlds.md R2, R3). No range is verified in these tests.
 func _added(target: SignalData) -> Dictionary:
 	return {"known_worlds": [{
 		"number": 1, "signal_data": target.to_dict(), "first_turn": 12, "last_seen_turn": 12,
 		"stage": &"EMERGING", "seen_stage": &"EMERGING", "destroyed_turn": 0,
+		"read_distance": maxi(target.distance + target.range_error, 1),
+	}]}
+
+
+## The change to the list of struck worlds when a strike hits this civilization, the first
+## in the game (known_worlds.md R16).
+func _struck(target: SignalData) -> Dictionary:
+	return {"struck_worlds": [{
+		"bearing": target.bearing(), "distance": maxi(target.distance + target.range_error, 1),
+		"turn": 12,
 	}]}
 
 
@@ -351,7 +361,8 @@ func test_worked_run_a_a_hit() -> String:
 	var state := _state(_hostile(true), {"resources": 850.0}, [PRECISION, CLOAKING])
 	return _strike(state, RELATIVISTIC, [_hit_roll(72), _salvage_roll(RELATIVISTIC, 28)],
 			&"NEXT_TURN",
-			{"resources": 798, "threats_remaining": 9, "detection": 32, "confirmed_strikes": 1},
+			{"resources": 798, "threats_remaining": 9, "detection": 32, "confirmed_strikes": 1}
+					.merged(_struck(state.current_signal)),
 			[_salvage(28), NEUTRALIZED[RELATIVISTIC]])
 
 
@@ -559,13 +570,15 @@ func test_rolls_of_a_hit_and_a_miss_of_each_strike() -> String:
 	return _first([
 		_strike(_state(target), RELATIVISTIC,
 				[RAISES, _hit_roll(1, 70), _salvage_roll(RELATIVISTIC, 50)], &"NEXT_TURN",
-				{"resources": 4970, "detection": 20, "threats_remaining": 9, "confirmed_strikes": 1},
+				{"resources": 4970, "detection": 20, "threats_remaining": 9, "confirmed_strikes": 1}
+						.merged(_struck(target)),
 				[_salvage(50), NEUTRALIZED[RELATIVISTIC]]),
 		_miss(_state(target), RELATIVISTIC, [RAISES, _hit_roll(71, 100)],
 				{"resources": 4920, "detection": 30}),
 		_strike(_state(target), DIMENSIONAL,
 				[_damage_roll(7), QUIET, _hit_roll(1, 80), _salvage_roll(DIMENSIONAL, 75)], &"NEXT_TURN",
-				{"resources": 4675, "universe_stability": 93, "threats_remaining": 9, "confirmed_strikes": 1},
+				{"resources": 4675, "universe_stability": 93, "threats_remaining": 9, "confirmed_strikes": 1}
+						.merged(_struck(target)),
 				[_damaged(7), _salvage(75), NEUTRALIZED[DIMENSIONAL]]),
 		_miss(_state(target), DIMENSIONAL, [_damage_roll(7), QUIET, _hit_roll(81, 100)],
 				{"resources": 4600, "detection": 30, "universe_stability": 93}, [_damaged(7)]),
@@ -580,7 +593,8 @@ func test_hitting_a_harmless_civilization_costs_stability() -> String:
 	for case in [[80, 75], [3, 0]]:
 		results.append(_strike(_state(_harmless(), {"internal_stability": case[0]}), RELATIVISTIC,
 				[QUIET, _hit_roll(1, 90), _salvage_roll(RELATIVISTIC, 30)], &"NEXT_TURN",
-				{"resources": 4950, "internal_stability": case[1], "confirmed_strikes": 1},
+				{"resources": 4950, "internal_stability": case[1], "confirmed_strikes": 1}
+						.merged(_struck(_harmless())),
 				[_salvage(30), LIMITED_VALUE, STABILITY_FELL]))
 	return _first(results)
 
@@ -624,6 +638,7 @@ func test_a_kill_changes_no_currency_other_than_resources() -> String:
 		}, [CLOAKING])
 		var draws := [QUIET, _hit_roll(1, 90), _salvage_roll(case[0], case[1])]
 		var changes := {"resources": 5000 - case[2] + case[1], "threats_remaining": 9, "confirmed_strikes": 1}
+		changes.merge(_struck(state.current_signal))
 		var lines := [_salvage(case[1]), NEUTRALIZED[case[0]]]
 		if case[0] == DIMENSIONAL:
 			draws.push_front(_damage_roll(5))
@@ -661,7 +676,8 @@ func test_confirmed_strikes_after_a_miss_and_an_emergency_collapse() -> String:
 		_expect(state.confirmed_strikes == 0, "a miss was counted"),
 		_choose(state, EMERGENCY,
 				[_damage_roll(5), QUIET, ANY_HIT_ROLL, _salvage_roll(DIMENSIONAL, 45)], &"NEXT_TURN",
-				{"resources": 4565, "universe_stability": 95, "internal_stability": 75, "confirmed_strikes": 1},
+				{"resources": 4565, "universe_stability": 95, "internal_stability": 75, "confirmed_strikes": 1}
+						.merged(_struck(state.current_signal)),
 				[AUTHORIZED, _damaged(5), _salvage(45), LIMITED_VALUE, STABILITY_FELL]),
 	])
 
@@ -732,7 +748,8 @@ func test_an_unaffordable_emergency_collapse_can_be_tried_again() -> String:
 	state.resources = 850.0
 	results.append(_choose(state, EMERGENCY,
 			[_damage_roll(10), QUIET, ANY_HIT_ROLL, _salvage_roll(DIMENSIONAL, 45)], &"NEXT_TURN",
-			{"resources": 495, "universe_stability": 90, "threats_remaining": 9, "confirmed_strikes": 1},
+			{"resources": 495, "universe_stability": 90, "threats_remaining": 9, "confirmed_strikes": 1}
+					.merged(_struck(state.current_signal)),
 			[AUTHORIZED, _damaged(10), _salvage(45), NEUTRALIZED[DIMENSIONAL]]))
 	return _first(results)
 
@@ -745,9 +762,10 @@ func test_an_emergency_collapse_hits_at_85() -> String:
 	var rolled := _results_of(draws)
 	if rolled.is_empty():
 		return "no seed gives the draws"
-	return _choose(_pending(_hostile(true, [&"TECHNOLOGICALLY_ADVANCED"])), EMERGENCY, draws, &"NEXT_TURN",
+	var target := _hostile(true, [&"TECHNOLOGICALLY_ADVANCED"])
+	return _choose(_pending(target), EMERGENCY, draws, &"NEXT_TURN",
 			{"resources": 4600 + rolled[2], "universe_stability": 90,
-				"threats_remaining": 9, "detection": 40, "confirmed_strikes": 1},
+				"threats_remaining": 9, "detection": 40, "confirmed_strikes": 1}.merged(_struck(target)),
 			[AUTHORIZED, _damaged(10), _salvage(rolled[2]), NEUTRALIZED[DIMENSIONAL]])
 
 
@@ -903,7 +921,8 @@ func test_destroying_the_last_threat_wins_even_at_detection_100() -> String:
 		_miss(state, RELATIVISTIC, [_hit_roll(61, 100)], {"resources": 4920, "detection": 100}),
 		_choose(state, EMERGENCY,
 				[_damage_roll(10), ANY_HIT_ROLL, _salvage_roll(DIMENSIONAL, 45)], &"NEXT_TURN",
-				{"resources": 4565, "universe_stability": 90, "threats_remaining": 0, "confirmed_strikes": 1},
+				{"resources": 4565, "universe_stability": 90, "threats_remaining": 0, "confirmed_strikes": 1}
+						.merged(_struck(state.current_signal)),
 				[AUTHORIZED, _damaged(10), _salvage(45), NEUTRALIZED[DIMENSIONAL]]),
 		_ends_as(state, &"MISSION_COMPLETE"),
 	])
@@ -1133,7 +1152,7 @@ func _three_ways(powerful: bool, spy: String, roll: Array, detection: Array, res
 		states.append(state)
 		if spy != "none":
 			results.append(_spy(state, spy == "hit"))
-	var hit := {"threats_remaining": 9, "confirmed_strikes": 1}
+	var hit := {"threats_remaining": 9, "confirmed_strikes": 1}.merged(_struck(_hostile(powerful)))
 	var collapse_draws := [_damage_roll(10)] + roll + [_hit_roll(1, 70), _salvage_roll(DIMENSIONAL, 45)]
 	var collapse_lines := [_damaged(10), _salvage(45), NEUTRALIZED[DIMENSIONAL]]
 	results.append_array([
@@ -1159,7 +1178,8 @@ func test_a_hit_on_a_suppressed_target_leaves_detection_95() -> String:
 		"detection": 95.0, "recon_states": {&"STEALTH_PROBE": &"UNUSED", SPY: &"SUCCEEDED"},
 	})
 	return _strike(state, RELATIVISTIC, [_hit_roll(1, 60), _salvage_roll(RELATIVISTIC, 28)], &"NEXT_TURN",
-			{"resources": 4948, "threats_remaining": 9, "confirmed_strikes": 1, "detection": 95.0},
+			{"resources": 4948, "threats_remaining": 9, "confirmed_strikes": 1, "detection": 95.0}
+					.merged(_struck(state.current_signal)),
 			[_salvage(28), NEUTRALIZED[RELATIVISTIC]])
 
 
@@ -1294,7 +1314,7 @@ func test_a_strike_on_a_hive_mind_adds_detection_after_a_spy() -> String:
 			_spy(state, true, "Hive Mind"),
 			_strike(state, RELATIVISTIC, case[1] + [_salvage_roll(RELATIVISTIC, 28)], &"NEXT_TURN", {
 				"resources": 696, "detection": case[2], "threats_remaining": 9, "confirmed_strikes": 1,
-			}, [_salvage(28), NEUTRALIZED[RELATIVISTIC]]),
+			}.merged(_struck(state.current_signal)), [_salvage(28), NEUTRALIZED[RELATIVISTIC]]),
 		])
 	return _first(results)
 

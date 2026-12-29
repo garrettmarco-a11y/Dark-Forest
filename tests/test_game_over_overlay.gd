@@ -117,8 +117,8 @@ func _compare(before: Dictionary, after: Dictionary) -> String:
 func test_t2_order_of_the_layers() -> String:
 	return _play._on_screen(_play._rng(1), func(f: Fixture) -> String:
 		var children := f.screen.get_children().map(func(node): return String(node.name))
-		return "" if children == ["Background", "Content", "TurnReport", "GameOver", "FieldManual"] \
-				else "they are %s" % [children])
+		return "" if children == ["Background", "Content", "TurnReport", "GameOver", "FieldManual",
+				"GalacticMap"] else "they are %s" % [children])
 
 
 func test_t79_the_overlay_covers_the_screen() -> String:

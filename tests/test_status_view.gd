@@ -595,6 +595,29 @@ func test_nothing_is_left_after_a_reset() -> String:
 		return "" if screen.log_text.get_parsed_text() == "" else "the log is not empty")
 
 
+# --- The line of a known world ---
+
+## galactic_map.md R8: the line needs only the entry, no screen and no state.
+func test_known_world_line_needs_only_the_entry() -> String:
+	var expected := {
+		"KW-01 · turn 4 · quiet": ["KW-01", 4, &"QUIET", 4, ""],
+		"KW-02 · turn 12 · returned turn 32, developing":
+			["KW-02", 12, &"RETURNED", 32, "developing"],
+		"KW-100 · turn 123 · destroyed turn 234": ["KW-100", 123, &"DESTROYED", 234, ""],
+	}
+	for line: String in expected:
+		var values: Array = expected[line]
+		var entry := {"designation": values[0], "first_turn": values[1], "status": values[2],
+			"status_turn": values[3], "stage_name": values[4]}
+		var before := entry.duplicate()
+		var got := StatusView.known_world_line(entry)
+		if got != line:
+			return "the line is '%s', expected '%s'" % [got, line]
+		if entry != before:
+			return "the entry has changed to %s" % entry
+	return ""
+
+
 # --- All of them ---
 
 func test_further_calls_change_nothing() -> String:

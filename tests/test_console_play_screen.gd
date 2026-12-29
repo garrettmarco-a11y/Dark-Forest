@@ -2,7 +2,7 @@ extends RefCounted
 ## Tests of the console look of the play screen. The names give the spec and the number:
 ## main_t74 to main_t78 are of hub/specs/main_screen.md, theme_t10 and theme_t14 to
 ## theme_t20 of hub/specs/console_theme.md. A test with two numbers covers both. The inside
-## of the field manual is left out. Colors of console_theme.md are literals here.
+## of the field manual and of the galactic map is left out. Colors of console_theme.md are literals here.
 
 const PlayTests := preload("res://tests/test_play_screen.gd")
 const Fixture := PlayTests.Fixture
@@ -48,7 +48,7 @@ const LOOKS := [
 	["RichTextLabel", "ConsoleText", 12, ["KnownWorldsText"]],
 	["Button", "DangerButton", 14, ["DimensionalCollapse"]],
 	["Button", "PrimaryButton", 14, ["NewGameButton"]],
-	["Button", "", 14, ["FieldManualButton", "OpenAnalyzer", "DoNothing", "QuantumSpy",
+	["Button", "", 14, ["MapButton", "FieldManualButton", "OpenAnalyzer", "DoNothing", "QuantumSpy",
 		"StealthProbe", "RelativisticStrike", "Scramblers", "SecretPolice", "RetrievalTeam",
 		"BuildDecoy", "EmergencyTeleport", "MainMenuButton",
 		"EmergencyCollapse", "WaitItOut", "Investigate", "Ignore", "Attack", "Contact", "Destroy"]],
@@ -80,9 +80,11 @@ func _default_font() -> Font:
 	return font
 
 
+## Every control outside the manual and the galactic map.
 func _outside_manual(f: Fixture) -> Array:
 	return f.screen.find_children("*", "Control", true, false).filter(func(node: Node) -> bool:
-		return node != f.screen.field_manual and not f.screen.field_manual.is_ancestor_of(node))
+		return [f.screen.field_manual, f.screen.galactic_map].all(func(view: Control) -> bool:
+			return node != view and not view.is_ancestor_of(node)))
 
 
 ## The name of a node in LOOKS.

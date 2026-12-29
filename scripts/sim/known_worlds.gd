@@ -2,7 +2,8 @@ class_name KnownWorlds
 extends RefCounted
 ## The civilizations the player left alone: adding one, growth, broadcasting, returning
 ## and what the interface may know of them (hub/specs/known_worlds.md). The list is
-## GameState.known_worlds. A returning world is told by the known_world of its signal,
+## GameState.known_worlds. A world struck on first contact is no known world and goes to
+## GameState.struck_worlds instead. A returning world is told by the known_world of its signal,
 ## never by comparing signals. Tests replay the rolls, so their order matters.
 ##
 ## The interface may call only readout_values() and panel_entries(). A quiet threat and a
@@ -11,18 +12,34 @@ extends RefCounted
 
 # --- The list (R2 to R4) ---
 
-## Puts the signal on the scope on the list, if it is a civilization that belongs there.
-## Whether it is a threat plays no part. No roll and no log line.
+## The player leaves the signal on the scope alone. A civilization that belongs on the list
+## is put there, whether or not it is a threat. Of a returning world only the distance as
+## read is set again. No roll and no log line.
 static func add_from_scope(state: GameState) -> void:
 	var target: SignalData = state.current_signal
-	if not target.is_civilization or target.is_hunter or target.is_event or target.known_world > 0:
+	var known := world_of(state, target)
+	if known != null:
+		known.read_distance = read_distance(state)
+		return
+	if not target.is_civilization or target.is_hunter or target.is_event:
 		return
 	var world := KnownWorld.new()
 	world.number = state.known_worlds.size() + 1
 	world.signal_data = target.copy()
 	world.first_turn = state.turn
 	world.last_seen_turn = state.turn
+	world.read_distance = read_distance(state)
 	state.known_worlds.append(world)
+
+
+## The distance of the signal on the scope as the player reads it (R15): the true one if a
+## Stealth Probe or the analyzer has verified the range on this visit, otherwise the
+## measured one, at least 1. There must be a signal.
+static func read_distance(state: GameState) -> int:
+	var target: SignalData = state.current_signal
+	if state.analyzer_verified or state.recon_states[Ids.STEALTH_PROBE] == Ids.SUCCEEDED:
+		return target.distance
+	return maxi(target.distance + target.range_error, 1)
 
 
 ## The record of a returning world's signal, or null for any other signal.
@@ -81,6 +98,7 @@ static func maybe_return(state: GameState, rng: RandomNumberGenerator) -> bool:
 	world.last_seen_turn = state.turn
 	world.seen_stage = world.stage
 	state.current_signal = Signals.generate_returning(world, rng)
+	world.read_distance = read_distance(state)
 	state.add_log("Known world %s has returned to the scope." % world.designation())
 	return true
 
@@ -95,11 +113,19 @@ static func strike_cost_multiplier(state: GameState, target: SignalData) -> floa
 	return Balance.KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER
 
 
-## Marks the world of a signal that a strike has hit. Does nothing for a new signal.
+## Records that a strike has hit the civilization on the scope, which is no Hunter. A known
+## world is marked. Any other gets an entry in struck_worlds (R16). No roll and no log line.
 static func mark_destroyed(state: GameState, target: SignalData) -> void:
 	var world := world_of(state, target)
-	if world != null:
-		world.destroyed_turn = state.turn
+	if world == null:
+		state.struck_worlds.append({
+			"bearing": target.bearing(),
+			"distance": read_distance(state),
+			"turn": state.turn,
+		})
+		return
+	world.destroyed_turn = state.turn
+	world.read_distance = read_distance(state)
 
 
 # --- What the interface gets (R13) ---

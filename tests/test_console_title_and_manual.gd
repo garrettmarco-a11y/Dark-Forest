@@ -1,12 +1,14 @@
 extends RefCounted
 ## The title screen and the field manual in the shared theme: the part of T10, T14, T18
 ## and T19 of hub/specs/console_theme.md that concerns these two screens and, for T10,
-## App. The play screen's part is not here. Names and sizes are written out on purpose.
+## App. T10 and T14 cover the galactic map by itself too. Of the play screen only
+## the two views it holds are here. Names and sizes are written out on purpose.
 
 const TITLE := "res://scenes/title_screen.tscn"
 const MANUAL := "res://scenes/field_manual.tscn"
 const PLAY := "res://scenes/play.tscn"
 const APP := "res://scenes/app.tscn"
+const MAP := "res://scenes/galactic_map.tscn"
 
 ## Each node of R4 that shows a text or takes a look: its class, variation and font size.
 ## The size is 0 where R4 gives none.
@@ -41,7 +43,7 @@ func _count(pattern: String, text: String) -> int:
 
 
 func test_t10_no_look_is_typed_in_the_scenes() -> String:
-	for path in [TITLE, MANUAL, APP]:
+	for path in [TITLE, MANUAL, APP, MAP]:
 		var text := FileAccess.get_file_as_string(path)
 		if not text.contains("[node name="):
 			return "%s cannot be read" % path
@@ -60,7 +62,8 @@ func test_t10_no_look_is_typed_in_the_scenes() -> String:
 func test_t14_the_shared_theme_from_the_start() -> String:
 	# The scene, and the paths in it whose theme is read. The root of the play screen
 	# belongs to the play screen's own tests.
-	for case in [[TITLE, [".", "FieldManual"]], [MANUAL, ["."]], [PLAY, ["FieldManual"]]]:
+	for case in [[TITLE, [".", "FieldManual"]], [MANUAL, ["."]], [PLAY, ["FieldManual", "GalacticMap"]],
+			[MAP, ["."]]]:
 		var screen: Control = load(case[0]).instantiate()
 		var themes := {}
 		for path in case[1]:
@@ -119,7 +122,7 @@ func _manual_problem(manual: FieldManual) -> String:
 	if problem != "":
 		return problem
 	var labels := manual.find_children("*", "Label", true, false)
-	if labels.size() != 47:
+	if labels.size() != 53:
 		return "there are %d labels" % labels.size()
 	for label: Label in labels:
 		var size := 14

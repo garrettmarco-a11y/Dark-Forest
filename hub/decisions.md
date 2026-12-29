@@ -179,6 +179,22 @@ The owner played Stage 6 on 2026-12-27. Decided for Stage 6b:
 - **The screen says each thing once.** The owner reads the panels but found repeated information slow to get through. The list is in the roadmap.
 - **The version becomes `v0.6.1`.**
 
+## The galactic map
+
+Decided by the owner on 2026-12-29 for Stage 7.
+
+- **A map that only shows, first.** It changes no rule. Rules that use sectors come in a later stage, once the owner has seen whether the map is worth having.
+- **The game knew only a signal's distance.** A bearing is added for each signal, from the signal's own data, so the game's random draws and the balance counts do not move.
+- **A radial chart** centred on the listening post, with rings at 25, 50, 75 and 100 light-years and eight sectors named like a compass (N, NE, E and so on). Invented sector names are a hook for lore later.
+- **A full-screen view on a button,** like the field manual. The Known Worlds panel stays on the play screen as the quick view; its space is too small for a readable map.
+- **Worlds struck on first contact are on the map** as a dim mark, so the map is the record of the whole run. They are still not known worlds and are not in the panel's list.
+- **Natural signals are not on the map.** They would outnumber everything else and carry no decision.
+- **The current signal's marker shows the uncertainty of its reading** until a probe or the analyzer verifies it, so reconnaissance can be seen.
+- **The map never tells the player more than the rest of the screen does.** A quiet world looks the same whether or not it is a threat.
+- **Only the owner can judge how it reads.** Tests cover what is on the map and where.
+- **The map's colours are approved** (owner, 2026-12-29), as `console_theme.md` R1a lists them. Two are new: the signal on the scope is `#5cc8e8`, a light cyan, and the Hunter is `#ff5c8a`, a pink-red set apart from the red of an advanced world. The rest reuse the palette. They are no longer proposals.
+- **The version becomes `v0.7.0`.**
+
 ## Not yet decided
 
 The planner plans nothing listed here.

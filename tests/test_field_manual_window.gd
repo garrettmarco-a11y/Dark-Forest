@@ -1,7 +1,7 @@
 extends RefCounted
-## Tests of the field manual's keyboard, mouse and layout: T12 to T16 of
-## hub/specs/field_manual.md, whose numbers these are. T12 to T14 send real input through
-## the root window.
+## Tests of the field manual's keyboard, mouse and layout: T12 to T16 and T28 of
+## hub/specs/field_manual.md, whose numbers these are. T12 to T14 and T28 send real input
+## through the root window.
 
 const ManualTests := preload("res://tests/test_field_manual.gd")
 const Fixture := ManualTests.Fixture
@@ -15,7 +15,8 @@ const NAMES := ["Background", "ManualLayout", "ManualTitleRow", "ManualTitle", "
 	"AnalyzerHeading", "AnalyzerUse", "AnalyzerAttempts", "AnalyzerWrong", "AnalyzerRight",
 	"AnalyzerNoise", "AnalyzerClosed", "SourcesHeading", "SourcesIntro", "SourceAnalyzer",
 	"SourceProbe", "SourceSpy", "SourcesNote", "WorldsHeading", "WorldsListed", "WorldsThreats",
-	"WorldsChances", "WorldsStages", "WorldsReturn"]
+	"WorldsChances", "WorldsStages", "WorldsReturn", "MapHeading", "MapOpening", "MapSpace",
+	"MapWorlds", "MapSignal", "MapLimits"]
 const IN_A_SHAPE := ["ShapeScope", "ShapeName", "ShapeLine"]
 const IN_A_PHASE := ["PhaseSample", "PhaseSample/PhaseLabel", "PhaseMeaning"]
 const IN_A_SOURCE := ["SourceName", "SourceReveals"]
@@ -80,8 +81,8 @@ func test_t12_keys_scroll_and_close_keeps_the_focus() -> String:
 		# Each key, whether it is held, and where the page is afterwards.
 		for step in [
 			[KEY_TAB, false, 0], [KEY_LEFT, false, 0], [KEY_RIGHT, false, 0], [KEY_ESCAPE, false, 0],
-			[KEY_DOWN, false, 40], [KEY_DOWN, false, 80], [KEY_UP, false, 40], [KEY_END, false, end],
-			[KEY_DOWN, false, end], [KEY_HOME, false, 0], [KEY_PAGEDOWN, false, page_step],
+			[KEY_M, false, 0], [KEY_DOWN, false, 40], [KEY_DOWN, false, 80], [KEY_UP, false, 40],
+			[KEY_END, false, end], [KEY_DOWN, false, end], [KEY_HOME, false, 0], [KEY_PAGEDOWN, false, page_step],
 			# Beyond the spec's list.
 			[KEY_PAGEUP, false, 0], [KEY_UP, false, 0], [KEY_DOWN, true, 40],
 		]:
@@ -148,6 +149,42 @@ func test_t14_nothing_behind_gets_the_mouse() -> String:
 		_mouse(MOUSE_BUTTON_LEFT, Vector2(600, 200))
 		_mouse(MOUSE_BUTTON_LEFT, Vector2(4, 4))
 		return "" if presses[0] == 2 else "with the manual closed it was pressed %d times" % presses[0])
+
+
+func test_t28_the_section_on_the_map_can_be_reached() -> String:
+	return await _with_input(func(f: Fixture) -> String:
+		f.manual.open()
+		await ManualTests.frames()
+		_key(KEY_END)
+		await ManualTests.frames()
+		var seen := _map_nodes_in_view(f)
+		if seen != ManualTests.MAP_KEYS:
+			return "after End only %s are in view" % [seen]
+		_key(KEY_HOME)
+		await ManualTests.frames()
+		if f.scroll().scroll_vertical != 0:
+			return "after Home it is at %d" % f.scroll().scroll_vertical
+		seen = _map_nodes_in_view(f)
+		if not seen.is_empty():
+			return "at the top %s are in view" % [seen]
+		var before := -1
+		while f.scroll().scroll_vertical != before:
+			before = f.scroll().scroll_vertical
+			_key(KEY_PAGEDOWN)
+			await ManualTests.frames()
+			for key in _map_nodes_in_view(f):
+				if key not in seen:
+					seen.append(key)
+		for key in ManualTests.MAP_KEYS:
+			if key not in seen:
+				return "%s is never whole in view on the way down" % key
+		return "")
+
+
+## Those of the section on the map that lie whole inside Scroll, from top to bottom.
+func _map_nodes_in_view(f: Fixture) -> Array:
+	return ManualTests.MAP_KEYS.filter(
+			func(key): return _whole_inside(f.scroll(), f.find(key)))
 
 
 # --- Layout ---
@@ -263,8 +300,8 @@ func test_t16_what_is_in_view() -> String:
 		problem = "Close is not inside the window"
 	f.scroll().scroll_vertical = _end(f)
 	await ManualTests.frames()
-	if problem == "" and not _whole_inside(f.scroll(), f.find("WorldsReturn")):
-		problem = "WorldsReturn is not in view at the end"
+	if problem == "" and not _whole_inside(f.scroll(), f.find("MapLimits")):
+		problem = "MapLimits is not in view at the end"
 	if problem == "" and f.close_button().get_global_rect() != place:
 		problem = "Close moved"
 	f.free_all()
