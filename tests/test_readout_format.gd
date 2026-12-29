@@ -12,6 +12,7 @@ Radial readout: spectral energy biased toward the observer (closing geometry sus
 Origin class: Habitable planet (confidence: moderate)
 Modulation family: unresolved
 Range estimate: 40–50 ly (nominal 42 ly)
+Sector: S
 Technosignature index (automated): elevated
 Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only."""
 
@@ -20,6 +21,7 @@ Radial readout: spectral energy biased toward the observer (closing geometry sus
 Origin class: Habitable planet (confidence: high)
 Modulation family: unresolved
 Range estimate: 45–55 ly (nominal 50 ly)
+Sector: S
 Technosignature index (automated): elevated
 Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only."""
 
@@ -28,6 +30,7 @@ Radial readout: spectral energy biased away from the observer (receding geometry
 Origin class: Habitable planet (confidence: high)
 Modulation family: unresolved
 Range estimate: 70–80 ly (nominal 75 ly)
+Sector: NW
 Technosignature index (automated): moderate
 Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only."""
 
@@ -36,6 +39,7 @@ Radial readout: no decisive radial component in this integration window
 Origin class: Gas giant (confidence: high)
 Modulation family: unresolved
 Range estimate: 45–55 ly (nominal 50 ly)
+Sector: E
 Technosignature index (automated): low
 Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only."""
 
@@ -92,6 +96,7 @@ func _readout(changes := {}) -> Dictionary:
 		"range_low": 40,
 		"range_high": 50,
 		"range_nominal": 42,
+		"sector": "S",
 		"technosignature": "elevated",
 		"operator_note": "Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only.",
 	}
@@ -115,6 +120,7 @@ func _harmless() -> Dictionary:
 		"radial_readout": "spectral energy biased away from the observer (receding geometry suspected)",
 		"origin_confidence": "high",
 		"range_low": 70, "range_high": 80, "range_nominal": 75,
+		"sector": "NW",
 		"technosignature": "moderate",
 	})
 
@@ -127,6 +133,7 @@ func _natural() -> Dictionary:
 		"origin_class": "Gas giant",
 		"origin_confidence": "high",
 		"range_low": 45, "range_high": 55, "range_nominal": 50,
+		"sector": "E",
 		"technosignature": "low",
 	})
 
@@ -265,7 +272,7 @@ func test_no_banner_leaves_no_empty_line() -> String:
 	var bbcode := ReadoutFormatScript.signal_bbcode(_readout(), {}, {}, {})
 	return _report([
 		_equal("begins with the archive status", bbcode.begins_with("[b]Archive status:[/b]"), true),
-		_equal("lines", bbcode.split("\n").size(), 7),
+		_equal("lines", bbcode.split("\n").size(), 8),
 	])
 
 
@@ -312,7 +319,7 @@ func test_natural_target() -> String:
 			"Aggressive", NATURAL_BASE, NATURAL_VERIFIED, NATURAL_PROBE, NATURAL_SPY)
 
 
-## The two raw examples of main_screen.md R4.
+## The raw examples of main_screen.md R4.
 func test_raw_examples() -> String:
 	var plain := ReadoutFormatScript.signal_bbcode(_readout(), {}, {}, {})
 	var blocks := ReadoutFormatScript.signal_bbcode(_readout({"modulation_family": "Mathematical sequences"}),
@@ -322,6 +329,7 @@ func test_raw_examples() -> String:
 				"[b]Archive status:[/b] [color=#FFAA44]Uncatalogued — not in mission archive[/color]"),
 		_equal("fourth line", plain.get_slice("\n", 3), "[b]Modulation family:[/b] unresolved"),
 		_equal("fifth line", plain.get_slice("\n", 4), "[b]Range estimate:[/b] 40–50 ly (nominal 42 ly)"),
+		_equal("sixth line", plain.get_slice("\n", 5), "[b]Sector:[/b] S"),
 		_equal("blocks", blocks.substr(blocks.find("[/i]") + 4), """
 
 [color=#88ffcc][b]── DECIPHERED INTELLIGENCE ──[/b][/color]
@@ -345,6 +353,7 @@ func test_whole_raw_text() -> String:
 [b]Origin class:[/b] Habitable planet (confidence: high)
 [b]Modulation family:[/b] Complex modulation
 [b]Range estimate:[/b] 45–55 ly (nominal 50 ly)
+[b]Sector:[/b] S
 [b]Technosignature index (automated):[/b] [color=#CCCCFF]elevated[/color]
 [i]Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only.[/i]
 

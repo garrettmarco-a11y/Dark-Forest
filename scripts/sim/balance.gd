@@ -78,6 +78,9 @@ const RANGE_HALF_WIDTH := 5
 const RANGE_ESTIMATE_MIN := 1
 const RANGE_ESTIMATE_MAX := 120
 const CONFIDENCE_MODERATE_CHANCE := 0.25
+const BEARING_PRIME := 999983
+const BEARING_DEGREES := 360
+const SECTOR_DEGREES := 45
 
 # --- Archive (archive.md) ---
 
