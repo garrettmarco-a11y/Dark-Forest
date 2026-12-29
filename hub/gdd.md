@@ -130,10 +130,16 @@ that were threats develop, return to the scope stronger, and in the end
 broadcast loudly enough to raise detection every turn. Those that were
 harmless stay quiet, and the player cannot tell which is which.
 
+### The galactic map (Stage 7)
+
+A full-screen chart centred on the listening post: range rings, eight sectors,
+the worlds the player has spared and struck, the signal now on the scope and a
+Hunter closing in. It shows what the game tracks and changes no rule.
+
 ### Later
 
-A galactic map with sectors; civilizations that go quiet, die out or react to
-the player; more defensive and signal technologies; limited diplomacy; crisis
+Rules for sectors; civilizations that go quiet, die out or react to the
+player; more defensive and signal technologies; limited diplomacy; crisis
 events and a "Harvester" end-game; discoverable lore and several endings.
 
 ## What the game is not
