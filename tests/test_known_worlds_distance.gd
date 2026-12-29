@@ -1,6 +1,7 @@
 extends "res://tests/test_known_worlds_support.gd"
 ## The distance at which each known world was last read: K70 to K77 of
-## hub/specs/known_worlds.md, and T96 of hub/specs/turn_and_endings.md.
+## hub/specs/known_worlds.md, and T96 of hub/specs/turn_and_endings.md. The entries of
+## struck_worlds are tested in test_struck_worlds.gd.
 
 const Sources := preload("res://tests/test_sources.gd")
 
@@ -23,12 +24,12 @@ const SETTINGS := [
 
 const COLLAPSE_MISSED := "Emergency collapse failed. The target endures — the sector will not forget this energy signature."
 
-## K77: the files that may use the distance, beside the one of the class MapMarks.
+## K77: the files that may use the distance and struck_worlds, beside the one of the class MapMarks.
 const MAY_READ: Array[String] = [
 	"res://scripts/sim/known_world.gd", "res://scripts/sim/known_worlds.gd",
 	"res://scripts/sim/game_state.gd",
 ]
-const READ_DISTANCE := "\\.\\s*read_distance\\b"
+const MAP_RECORDS := "\\.\\s*read_distance\\b|\\bstruck_worlds\\b"
 const MAP_MARKS := "(?m)^\\s*class_name\\s+MapMarks\\b"
 
 ## No game of T96 comes near this. It only keeps a fault from hanging the test.
@@ -151,7 +152,7 @@ func test_the_distance_of_a_world_that_is_added() -> String:
 				state.current_signal.distance = 1
 				state.analyzer_verified = true
 				_same(problems, "%s: later" % label, state.known_worlds[0].read_distance, expected)
-				# LATER ORDER: struck_worlds is empty.
+				_same(problems, "%s: struck worlds" % label, state.struck_worlds, [])
 	return _report(problems)
 
 
@@ -209,7 +210,7 @@ func test_the_distance_after_a_visit() -> String:
 			expected[0]["read_distance"] = 50 if setting[3] else 45
 			expected[0]["destroyed_turn"] = 12 if way in ["hit", "miss, then collapse"] else 0
 			_same(problems, "%s: records" % label, _records(state), expected)
-			# LATER ORDER: struck_worlds is empty.
+			_same(problems, "%s: struck worlds" % label, state.struck_worlds, [])
 	return _report(problems)
 
 
@@ -262,7 +263,7 @@ func test_a_hunter_in_the_place_of_a_returning_world() -> String:
 		else:
 			outcome = Strikes.strike(state, DIMENSIONAL, rng)
 		_same(problems, "%s: after the Hunter" % label, world.read_distance, expected)
-		# LATER ORDER: struck_worlds is empty.
+		_same(problems, "%s: struck worlds" % label, state.struck_worlds, [])
 		if returned:
 			replaced += 1
 			_same(problems, "%s: accepted" % label, outcome != &"PLAYER_ACTS", true)
@@ -270,32 +271,35 @@ func test_a_hunter_in_the_place_of_a_returning_world() -> String:
 	return _report(problems)
 
 
-# LATER ORDER: the name struck_worlds is searched for as well.
-func _reads_the_distance(text: String, path := "") -> Array[String]:
+func _reads_the_map_records(text: String, path := "") -> Array[String]:
 	var sources := Sources.new()
 	var code := sources._code_only(text)
 	if MAY_READ.has(path) or not sources._matches(MAP_MARKS, code).is_empty():
 		return []
-	return sources._matches(READ_DISTANCE, code)
+	return sources._matches(MAP_RECORDS, code)
 
 
 # K77
-func test_only_the_map_reads_the_distance() -> String:
+func test_only_the_map_reads_its_records() -> String:
 	var sources := Sources.new()
-	var problem := sources._try_check(_reads_the_distance, [
+	var problem := sources._try_check(_reads_the_map_records, [
 		"var a := world.read_distance", "world.read_distance = 5",
 		"var a := KnownWorlds.read_distance(state)", "var a := KnownWorlds . read_distance(state)",
 		"var a := MapMarks.new(world.read_distance)",
+		"var a := state.struck_worlds", "state.struck_worlds.append({})", "for a in struck_worlds:",
 	], [
 		"# world.read_distance", "var a := \"world.read_distance\"", "var a := world.read_distances",
 		"class_name MapMarks\nvar a := world.read_distance",
+		"# state.struck_worlds", "var a := \"struck_worlds\"", "var a := state.struck_worlds_seen",
+		"class_name MapMarks\nvar a := state.struck_worlds",
 	])
-	return problem if problem != "" else sources._check_folder("res://scripts", _reads_the_distance)
+	return problem if problem != "" else sources._check_folder("res://scripts", _reads_the_map_records)
 
 
-## The state without the distance of each record.
-func _without_distances(state: GameState) -> Dictionary:
+## The state without what is recorded for the map.
+func _without_map_records(state: GameState) -> Dictionary:
 	var result := state.snapshot()
+	result.erase("struck_worlds")
 	for world: Dictionary in result["known_worlds"]:
 		world.erase("read_distance")
 	return result
@@ -318,11 +322,8 @@ func _play_t96(state: GameState, rng: RandomNumberGenerator, number: int) -> boo
 
 
 # turn_and_endings.md T96
-# LATER ORDER: the second game also gets struck_worlds set to one entry after each action,
-# the comparison leaves that field out, and some games must end with both a known world and
-# a struck one.
-func test_t96_nothing_depends_on_the_distance() -> String:
-	var with_a_world := 0
+func test_t96_nothing_depends_on_the_map_records() -> String:
+	var with_both := 0
 	var with_a_return := 0
 	for seed_value in range(1, 21):
 		var rngs: Array[RandomNumberGenerator] = [_rng(seed_value), _rng(seed_value)]
@@ -340,13 +341,14 @@ func test_t96_nothing_depends_on_the_distance() -> String:
 					return "%s: refused in game %d" % [label, i + 1]
 			for world: KnownWorld in states[1].known_worlds:
 				world.read_distance = 999
-			if _without_distances(states[0]) != _without_distances(states[1]):
+			states[1].struck_worlds = [{"bearing": 0, "distance": 1, "turn": 1}]
+			if _without_map_records(states[0]) != _without_map_records(states[1]):
 				return "%s: the states differ" % label
 			if rngs[0].state != rngs[1].state:
 				return "%s: the generators differ" % label
-		with_a_world += 0 if states[0].known_worlds.is_empty() else 1
+		with_both += 0 if states[0].known_worlds.is_empty() or states[0].struck_worlds.is_empty() else 1
 		with_a_return += 1 if _lines(states[0]).any(func(line: String) -> bool:
 			return line.ends_with("returned to the scope.")) else 0
-	if with_a_world == 0:
-		return "no game ends with a known world"
+	if with_both == 0:
+		return "no game ends with both a known world and a struck one"
 	return "" if with_a_return > 0 else "no known world returned in any game"

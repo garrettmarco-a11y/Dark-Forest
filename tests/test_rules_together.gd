@@ -422,6 +422,14 @@ func _is_suppressed(state: GameState) -> bool:
 	return Reconnaissance.is_suppressed(state, state.current_signal)
 
 
+## The list of struck worlds once a strike has hit what is on the scope, a civilization at
+## distance 50 that is no known world. Its reading has no error.
+func _struck(state: GameState) -> Array:
+	return state.struck_worlds + [
+		{"bearing": state.current_signal.bearing(), "distance": 50, "turn": state.turn},
+	]
+
+
 ## A Relativistic Strike that destroys "Hostile". It makes no detection roll if a spy has
 ## suppressed the target.
 func _destroy_hostile(problems: Array, state: GameState, suppressed := false) -> StringName:
@@ -432,6 +440,7 @@ func _destroy_hostile(problems: Array, state: GameState, suppressed := false) ->
 		"resources": state.resources - 80 + 28,
 		"threats_remaining": state.threats_remaining - 1,
 		"confirmed_strikes": state.confirmed_strikes + 1, "archive": _catalogued(state),
+		"struck_worlds": _struck(state),
 	}, [SALVAGED, NEUTRALIZED])
 
 
@@ -755,6 +764,7 @@ func test_a_strike_on_the_next_signal_adds_detection_again() -> String:
 			var hit := {
 				"detection": 40, "threats_remaining": state.threats_remaining - 1,
 				"confirmed_strikes": state.confirmed_strikes + 1, "archive": _catalogued(state),
+				"struck_worlds": _struck(state),
 			}
 			if way == "teleport":
 				_resolve(problems, way, state, _after_miss(EMERGENCY), [

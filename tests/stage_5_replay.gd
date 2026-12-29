@@ -8,10 +8,10 @@ extends RefCounted
 
 const SEEDS: Array[int] = [2, 3, 5, 11, 12, 24]
 
-## Not recorded, wherever they stand in the state. The first two are new in Stage 6, and
-## the log is recorded on its own. If a later stage adds a field, its name goes here.
+## Not recorded, wherever they stand in the state. The first two are new in Stage 6, the
+## third in Stage 7, and the log is recorded on its own. If a later stage adds a field, its name goes here.
 ## Nothing else may be left out.
-const LEFT_OUT: Array[String] = ["known_worlds", "known_world", "log_entries"]
+const LEFT_OUT: Array[String] = ["known_worlds", "known_world", "struck_worlds", "log_entries"]
 
 ## The actions, as they are recorded.
 const NEW_GAME := "NEW_GAME"
