@@ -1,13 +1,14 @@
 # The field manual
 
 A page of text and small live scopes that teaches the player to read the scope,
-to use the frequency analyzer, and what becomes of a civilization left alone. It opens from the title screen and during a
-run, and never affects a run.
+to use the frequency analyzer and the galactic map, and what becomes of a
+civilization left alone. It opens from the title screen and during a run, and never
+affects a run.
 
 Written from `hub/decisions.md` ("The title screen, the field manual and
 music", "The scope and the frequency analyzer", "Reconnaissance and the intel
-readout", "The console look", "Worlds that remember", "After the Stage 6 playtest")
-and Stages 4, 5, 6 and 6b of `hub/roadmap.md`. What it says of the Quantum Spy
+readout", "The console look", "Worlds that remember", "After the Stage 6 playtest",
+"The galactic map") and Stages 4, 5, 6, 6b and 7 of `hub/roadmap.md`. What it says of the Quantum Spy
 follows the owner's change of 2026-12-26 for Stage 4b. The prototype has no
 manual.
 
@@ -16,7 +17,8 @@ Owned by other specs, and only referred to here:
 - `scope.md`: the shapes, how signals of one shape vary, the themes, how a scope moves, `trace_only`, and `ScopeTrace.example_signal`.
 - `analyzer.md`, `reconnaissance.md`, `weapons.md`, `signals.md`, `hunters.md`, `anomalies.md`: the rules the manual describes. "What each statement rests on" names the rule for every sentence. If one of those rules changes, the sentence here changes with it.
 - `known_worlds.md`: the rules of known worlds, which the manual describes in R7a. That spec is named here without rule numbers.
-- `title_screen.md`, `main_screen.md`: the two Field Manual buttons, and hiding and showing the screen behind the manual. `main_screen.md` also has the click on the scope that opens the analyzer.
+- `galactic_map.md`: the map itself, its marks, its legend and the line about a mark, which the manual describes in R7b. The bearing and the sector are in `signals.md`.
+- `title_screen.md`, `main_screen.md`: the two Field Manual buttons, and hiding and showing the screen behind the manual. `main_screen.md` also has the click on the scope that opens the analyzer, the button `Map` and the key M.
 - `music.md`: the music, which the manual does not touch.
 - `console_theme.md`: the palette, the fonts, the shared theme, and what each type and type variation looks like.
 
@@ -29,7 +31,8 @@ a **Close** button at the top. Below, on one page that scrolls:
 2. the four colors of the Doppler shift and their meanings;
 3. how the frequency analyzer works;
 4. what the analyzer, the Stealth Probe and the Quantum Spy each reveal, and what a Quantum Spy does to its target;
-5. known worlds: what becomes of a civilization that is left alone.
+5. known worlds: what becomes of a civilization that is left alone;
+6. the galactic map: how to open it, what the chart is, what the marks mean, and what it does not tell.
 
 At 1280×720 all six shapes are in view together when the manual opens. The rest
 is reached with the mouse wheel, the scroll bar or the keyboard. Close brings
@@ -37,7 +40,8 @@ back the screen the manual was opened from, as it was.
 
 The section on known worlds explains the rule. It is the same in every run and on
 the title screen: it does not show which worlds the player has left alone. The
-`Known Worlds` panel of the play screen does that.
+`Known Worlds` panel of the play screen and the map do that. In the same way the
+section on the map holds no map and no mark.
 
 ## Rules
 
@@ -53,12 +57,12 @@ the title screen: it does not show which worlds the player has left alone. The
 | `open()` | R2 |
 | `close()` | R2 |
 | signal `closed`, without arguments | sent once for each closing |
-| `static func templates() -> Dictionary` | every text of R4 to R7a that is typed in the manual, with its placeholders unfilled, under the keys of those tables |
+| `static func templates() -> Dictionary` | every text of R4 to R7b that is typed in the manual, with its placeholders unfilled, under the keys of those tables |
 | `static func numbers() -> Dictionary` | the nine numbers of R3 as they are shown, by the name of their constant |
 | `static func percent(share: float) -> int` | a share as a whole percentage, rounded (R3) |
 | `static func fill(template: String, values: Dictionary) -> String` | the text with each `{NAME}` replaced by `values["NAME"]` |
 
-- **It knows nothing of the run.** It is given no game, no state and no generator, and asks for none. It does not read the list of known worlds and does not use the class `KnownWorlds`. Of `scripts/sim/` it reads only constants: `Balance`, `Ids` and `Analyzer.ANSWER_LABELS`.
+- **It knows nothing of the run.** It is given no game, no state and no generator, and asks for none. It does not read the list of known worlds and does not use the class `KnownWorlds`, nor any class or scene of the map. Of `scripts/sim/` it reads only constants: `Balance`, `Ids` and `Analyzer.ANSWER_LABELS`.
 - It calls no action, starts no turn, writes no log line, makes no random draw of any kind, and does not touch the music.
 - `field_manual.gd` does not contain the word `signal_type`. The existing check in `tests/test_sources.gd` (`main_screen.md` T57) allows it in the two scope files only. Passing an id to `example_signal` does not need it.
 
@@ -69,7 +73,7 @@ the scene file. The manual is open exactly while its own `visible` is true.
 
 **`open()`,** when closed, in this order:
 
-1. The first time only: fill `Page` with everything in R4 to R7a, and give each scope its signal.
+1. The first time only: fill `Page` with everything in R4 to R7b, and give each scope its signal.
 2. Show the manual.
 3. Scroll to the top.
 4. Give `Close` the focus.
@@ -106,9 +110,11 @@ instance each, and neither instance knows of the other.
 - **`percent(share)` is `roundi(share * 100.0)`.** It rounds to the nearest whole number, and a half away from zero. Cutting off instead is wrong: 0.29 × 100 and (1.15 − 1.0) × 100 come out just below 29 and 15 as floats, and would show as 28 and 14.
 - **`numbers()` returns the shown values,** all of type `int`: 10 for `KNOWN_WORLD_GROWTH_CHANCE`, not 0.1. It works them out from `Balance`. The `%` sign stands in the text, after the placeholder.
 - No text in the script or the scene contains a digit or a number written as a word. The sizes of R8 are layout, not text, and are typed in the usual way, as are the 100.0 and the 1.0 of the conversion.
+- **The section on the map has no number and no placeholder.** It says that the rings mark equal steps of distance, and gives neither the steps nor the number of rings or sectors. Beware of the interface's own words for a struck world, "struck on first contact": "first" is on the list of T7, so R7b says it in another way.
 - The sentences are worded so that they stay correct English for any value. The one exception is the spy's cost, which would read wrongly at 1 ("1 resources"); a base cost of 1 is not to be expected.
 - **The order of building.** `KNOWN_WORLD_ADVANCED_RETURN_CHANCE` comes into `balance.gd` with the return rule of Stage 6b (`known_worlds.md` R7). Until then a script that reads it does not load. The click on the scope comes with the screen (`main_screen.md` R17). So the manual's texts are built after both, or they would say what is not yet true.
 - Between the order for the return rule and the one for the manual, `KNOWN_WORLD_RETURN_CHANCE` is already 0.50, and the old `WorldsChances` shows it by itself. The order for the return rule changes only `20%` to `50%` in that text in `TEXTS` of `tests/test_field_manual.gd`. All else here is for the manual's own order.
+- **For Stage 7** the texts of R7b are built last, after the map, its button and its key (`galactic_map.md`, "Splitting the work"), or the manual would tell of what is not there.
 
 ### R4. The shapes
 
@@ -195,11 +201,11 @@ Under them:
 
 - The names of the probe and the spy are read from `Ids.WEAPON_LABELS`. `Frequency Analyzer` is typed, and `templates()` has it under `SourceAnalyzerName`.
 - The base cost is what `balance.gd` holds, before distance and before the Logistics upgrade. It is not what a spy costs on a given signal: the button on the play screen tells that.
+- **What the probe and the analyzer do for the map is said in R7b only.** `SourcesIntro`, `SourceAnalyzer`, `SourceProbe` and `AnalyzerRight` speak of the readout, and stay as they are: neither adds a line about the range to it.
 
 ### R7a. Known worlds
 
-The last section of the page. (It has a letter so that R8 to R10 keep their
-numbers.) A heading and five texts, in this order:
+(It has a letter so that R8 to R10 keep their numbers.) A heading and five texts, in this order:
 
 | Key and node | Text | Today, if it has a number |
 |---|---|---|
@@ -220,16 +226,42 @@ numbers.) A heading and five texts, in this order:
 - `WorldsReturn` speaks of taking no action only. Waiting after a failed strike can add a threat, on a returning world too.
 - The section does not explain the line in the log about broadcasting worlds, but `WorldsStages` gives its cause. It does not use the word "broadcast" either, which in this manual is the name of a shape.
 - `WorldsListed` and `WorldsThreats` are as in Stage 6. "Only a threat develops and returns" says which worlds can return; `WorldsChances` says when.
+- **The five texts stay as they are with the map** (Stage 7). A world on the list is on the map too, and a quiet one tells no more there; R7b says so.
 
-**All texts.** With the title `Field Manual` and the button `Close`, R4 to R7a are
+### R7b. The galactic map
+
+The last section of the page, after `WorldsReturn`. A heading and five texts, in this
+order:
+
+| Key and node | Text |
+|---|---|
+| `MapHeading` | `The galactic map` |
+| `MapOpening` | `During a run, the Map button beside Field Manual, or the M key, opens a chart of the run so far. Close, M or Escape goes back to the run. Opening the map does not end the turn and changes nothing, and nothing can be done to a world from it.` |
+| `MapSpace` | `Your listening post is at the center. The rings mark equal steps of distance. The sectors are named like a compass, with N at the top, and the readout names the sector of a signal.` |
+| `MapWorlds` | `The map shows whether a known world is quiet, has returned or is destroyed. A world that has returned is marked by the stage it last showed. A civilization you destroy before it is ever on the list of known worlds has a mark too. A world stands at the distance at which it was last read, which may be a little off.` |
+| `MapSignal` | `The signal on the scope has a mark of its own, also when it is a known world that has returned. The mark is stretched over the estimated range until a Stealth Probe that succeeds, or a right answer on the analyzer, verifies the range. Then it is sharp. A Quantum Spy does not verify the range. A Hunter comes closer to the center each turn, and its mark shows the turns left.` |
+| `MapLimits` | `The legend shows what each mark means, and pointing at a mark shows a line about it. A quiet world looks the same whether or not it is a threat. A natural source is on the map only while it is on the scope, and an anomaly never is.` |
+
+- **The marks are described by what they mean,** not by a shape or a color. The legend of the map shows how they look, and `galactic_map.md` can change that without a change here. The exceptions are "stretched" and "sharp", which are the meaning itself: how sure the reading is.
+- **"During a run"** is there because the manual can also be read from the title screen, where there is no map. When exactly the map can be opened is in `main_screen.md`.
+- "Close" in `MapOpening` is the map's own button. M and Escape do nothing in the manual (R10).
+- **"A civilization you destroy before it is ever on the list"** is a world struck on first contact. It gets a mark, but it does not become a known world, so `WorldsListed` stays true.
+- **"Also when it is a known world that has returned":** while such a world is on the scope the map has only the mark of the signal for it, and not a second one (`galactic_map.md` R2).
+- "The mark" in `MapSignal` is that of an ordinary signal or a returning world. A Hunter has its own, which is never stretched.
+- "A Stealth Probe that succeeds": one that fails leaves the mark stretched.
+- "A little off" speaks of known worlds and of those struck. It is the error of the reading, which stays if the range was not verified.
+- `MapLimits` does not say that the map tells no more than the rest of the screen. That is the owner's rule for the map; what the player needs of it is the sentence on quiet worlds.
+- `MapSpace` names only N. The words "listening post" are those of the legend.
+
+**All texts.** With the title `Field Manual` and the button `Close`, R4 to R7b are
 every word of the manual. There are no tooltips. No text uses the word "loyalty":
 the meter is called Internal Stability everywhere (`hub/roadmap.md`, Stage 6b), and
 the manual does not speak of it. It does not explain the turn report, the income or
-the log either. `templates()` has 34 entries:
+the log either. `templates()` has 40 entries:
 
 | Entries | Number | Go to |
 |---|---|---|
-| the "key and node" texts of R4 (2), R5 (2), R6 (7), R7 (3) and R7a (6) | 20 | the node with the name of the key |
+| the "key and node" texts of R4 (2), R5 (2), R6 (7), R7 (3), R7a (6) and R7b (6) | 26 | the node with the name of the key |
 | the lines of the shapes | 6 | `ShapeLine` inside the node of the key (R8) |
 | the meanings of the phases | 4 | `PhaseMeaning` inside it |
 | what each source reveals | 3 | `SourceReveals` inside it |
@@ -257,7 +289,8 @@ FieldManual                   fills the window; hidden until opened; has the sha
                ├─ SourcesHeading, SourcesIntro
                ├─ SourceAnalyzer, SourceProbe, SourceSpy     each a row: SourceName, SourceReveals; 16 between
                ├─ SourcesNote
-               └─ WorldsHeading, WorldsListed, WorldsThreats, WorldsChances, WorldsStages, WorldsReturn
+               ├─ WorldsHeading, WorldsListed, WorldsThreats, WorldsChances, WorldsStages, WorldsReturn
+               └─ MapHeading, MapOpening, MapSpace, MapWorlds, MapSignal, MapLimits
 ```
 
 `PhaseSample` is a `ColorRect` in the wash color and holds the label
@@ -271,7 +304,7 @@ spacing may be added.
 | Part | Size |
 |---|---|
 | `ManualTitle` | font size 20 |
-| The five headings | font size 18 |
+| The six headings | font size 18 |
 | `ShapeName`, `SourceName` | font size 16 |
 | All other text | font size 14 |
 | `Close` | at least 96×32 |
@@ -294,8 +327,8 @@ shared theme's default. Each node takes this from it:
 | Node | Type | Variation |
 |---|---|---|
 | `Background` | `Panel` | `ScreenBackground` |
-| `ManualTitle`, the five headings, `ShapeName`, `SourceName` | `Label` | none: the default font, in Text |
-| `ShapesIntro`, `ShapeLine`, `PhasesIntro`, `PhaseMeaning`, `SourcesIntro`, `SourceReveals`, `SourcesNote`, the six `Analyzer…` texts and the five `Worlds…` texts under their headings | `Label` | none: the same |
+| `ManualTitle`, the six headings, `ShapeName`, `SourceName` | `Label` | none: the default font, in Text |
+| `ShapesIntro`, `ShapeLine`, `PhasesIntro`, `PhaseMeaning`, `SourcesIntro`, `SourceReveals`, `SourcesNote`, the six `Analyzer…` texts, the five `Worlds…` texts and the five `Map…` texts under their headings | `Label` | none: the same |
 | `PhaseLabel` | `Label` | none: the default font. Its color is the scope's (R5), set on the node |
 | `Close` | `Button` | none: an ordinary button |
 | The bar of `Scroll` | `VScrollBar` | none |
@@ -305,24 +338,34 @@ shared theme's default. Each node takes this from it:
 - The font sizes above are set on the nodes. The scene holds no color. The only colors the script sets are the two it reads from `ScopeTrace.theme`.
 
 **Measured** in Godot 4.8 with the shared theme, the looks above and the texts of R4
-to R7a, in a trial that is not part of the repository. `ManualLayout` needs 980×72.
+to R7b, in a trial that is not part of the repository. `ManualLayout` needs 980×72.
 
 | Window | `Scroll` | `ShapeScope` | Both rows of shapes end at y | Height of `Page` | It scrolls by |
 |---|---|---|---|---|---|
-| 1280×720 | 1248×648, from y 56 | 400×150 | 365 and 624 | 1564 | 916 |
-| 1920×1080 | 1888×1008 | 614×150 | 319 and 555 | 1349 | 341 |
-| 2560×1440 | 2528×1368 | 827×150 | 319 and 555 | 1303 | nothing |
+| 1280×720 | 1248×648, from y 56 | 400×150 | 365 and 624 | 1853 | 1205 |
+| 1920×1080 | 1888×1008 | 614×150 | 319 and 555 | 1569 | 561 |
+| 2560×1440 | 2528×1368 | 827×150 | 319 and 555 | 1477 | 109 |
 
 At 1280×720 `Scroll` ends at y 704, so all six shapes are in view when the manual
-opens. The section on known worlds is below them and moves nothing above it. Without
-it the page is 1275, 1129 and 1106 high.
+opens. The sections on known worlds and on the map are below them and move nothing
+above them.
+
+**The section on the map,** from the top of its heading to the end of `MapLimits`, is
+281, 212 and 166 high at the three sizes; with the 8 above it, it adds 289, 220 and
+174 to the page. Its heading is 26 high. The lines of its five texts, in order: 2, 1, 2,
+3 and 2 at 1280×720; 1, 1, 2, 2 and 1 at 1920×1080; one each at 2560×1440. At 1280×720
+the whole section is in view after End, and also after Page Down pressed twice.
+
+Before Stage 7 the page was 1564, 1349 and 1303 high and scrolled by 916, 341 and
+nothing. So at 2560×1440 the page scrolls now, which it did not before. Without the
+section on known worlds as well it was 1275, 1129 and 1106 high.
 
 Before Stage 6b the page was 1518, 1326 and 1280 high, and at 1280×720 the rows of
 shapes ended at 342 and 601. Two texts have become a line longer. `ShapesIntro` has
 two lines at 1280×720, which moves the shapes down by 23, and one at the larger
 sizes. `WorldsChances` has three lines at 1280×720 and two at the others.
 
-The theme changes none of the figures above that section: the same measurement
+The theme changes none of the figures above the section on known worlds: the same measurement
 without the theme gave the same before Stage 6. Side margins of a button from 3 to 12
 were tried then and change nothing, and neither do upper and lower margins up to 6.
 With 8, `Close` is 36 high and all below it moves down by 4; the shapes then end at
@@ -350,7 +393,7 @@ pixels.
 | `ui_home`, `ui_end` | Home, End | to the top, to the end |
 
 - The page stops at its ends. A key that moves nothing does nothing else.
-- Escape does nothing (Open question 3).
+- Escape does nothing (Open question 3), and neither does M: the manual handles neither key. That M does not open the map behind the open manual is for the play screen (`main_screen.md`).
 - The mouse wheel and the scroll bar work as in any `ScrollContainer`, also with the pointer over a scope or a text.
 
 ## Numbers
@@ -413,6 +456,33 @@ uses them, not in `balance.gd`.
 | A world that comes back is always a threat | `hub/decisions.md`, "A return is honest information"; `known_worlds.md`, returning |
 | No action on it adds no new threat, and the world stays on the list | `known_worlds.md`, taking no action on a returning world; `archive.md` |
 | A destroyed world never returns | `known_worlds.md`, what a strike does |
+| **`MapOpening`** | |
+| During a run the `Map` button beside `Field Manual`, or the M key, opens the map | `hub/roadmap.md`, Stage 7, "The view"; `main_screen.md`, the Map button and the key M |
+| It is a chart of the run so far | `hub/decisions.md`, "The galactic map": "the map is the record of the whole run" |
+| Close, M or Escape goes back to the run | `hub/roadmap.md`, Stage 7, "The view"; `galactic_map.md` R11 |
+| Opening it does not end the turn and changes nothing | the same |
+| Nothing can be done to a world from it | `hub/roadmap.md`, Stage 7, "Hovering a marker"; `galactic_map.md` R8 |
+| **`MapSpace`** | |
+| The listening post is at the center | `hub/decisions.md`, "The galactic map", "A radial chart"; `galactic_map.md` R5 |
+| The rings mark equal steps of distance | the same: 25, 50, 75 and 100 light-years |
+| The sectors are named like a compass, with N at the top | the same; `signals.md` R14 |
+| The readout names the sector of a signal | `hub/roadmap.md`, Stage 7, "Eight sectors"; `signals.md` R12 |
+| **`MapWorlds`** | |
+| The map shows whether a known world is quiet, has returned or is destroyed | `hub/roadmap.md`, Stage 7, "The markers"; `galactic_map.md` R2, R7 |
+| A world that has returned is marked by the stage it last showed | the same; `galactic_map.md` R2: `seen_stage`, never `stage` |
+| A civilization destroyed before it was ever a known world has a mark too | `hub/decisions.md`, "The galactic map", "Worlds struck on first contact"; `galactic_map.md` R2 |
+| A world stands at the distance at which it was last read, which may be a little off | `hub/roadmap.md`, Stage 7, "A marker never shows more"; `galactic_map.md` R2; the error of a reading: `signals.md` R4, R12 |
+| **`MapSignal`** | |
+| The signal on the scope has a mark of its own, also when it is a known world that has returned | `hub/roadmap.md`, Stage 7, "The markers"; `galactic_map.md` R2 |
+| The mark is stretched over the estimated range until a successful Stealth Probe or a right answer verifies the range | `hub/decisions.md`, "The galactic map", "The current signal's marker"; `galactic_map.md` R3, R6 |
+| Then it is sharp | the same; `galactic_map.md` R3, R7 |
+| A Quantum Spy does not verify the range | `galactic_map.md` R3 |
+| A Hunter comes closer to the center each turn, and its mark shows the turns left | `hub/roadmap.md`, Stage 7, "The markers"; `galactic_map.md` R4, R7 |
+| **`MapLimits`** | |
+| The legend shows what each mark means, and pointing at a mark shows a line about it | `hub/roadmap.md`, Stage 7, "The markers" and "Hovering a marker"; `galactic_map.md` R8, R10 |
+| A quiet world looks the same whether or not it is a threat | `hub/decisions.md`, "The galactic map", "The map never tells the player more"; `galactic_map.md` R13 |
+| A natural source is on the map only while it is on the scope | `hub/decisions.md`, "The galactic map", "Natural signals"; `galactic_map.md` R2 |
+| An anomaly is never on it | `galactic_map.md` R2 |
 
 ## Edge cases
 
@@ -426,12 +496,14 @@ uses them, not in `balance.gd`.
 8. **After the game is over.** Whether the play screen offers the manual then is up to `main_screen.md`. If it does, nothing changes in the ended run.
 9. **A double click on Close** closes the manual, and it stays closed. The second click lands on whatever the screen behind has at the top right corner. On the title screen nothing is there. On the play screen `FieldManualButton` is there, and the screen drops the second click (`main_screen.md` R18). Without that rule the second click would open the manual again.
 10. **The window is resized while the manual is open.** The page is laid out anew. At 1280×720 more lines wrap than at larger sizes. The scroll position is left to Godot, held to the ends of the page.
-11. **Everything fits without scrolling,** as at 2560×1440. The scroll bar has nothing to move, and the scroll keys do nothing.
+11. **Everything fits without scrolling,** as in a window still higher than 2560×1440, where the page has scrolled a little since Stage 7. The scroll bar has nothing to move, and the scroll keys do nothing.
 12. **The font has no `◀`, `▶` or `▲`.** As in `scope.md`, edge case 6.
 13. **The scene is run by itself.** It shows nothing, because the manual starts hidden. A test calls `open()`.
 14. **During a run with known worlds,** with a returning world on the scope or without. The manual says what it always says, and names no world and no stage of one. After closing, the list, the scope and the choices are the same.
-15. **On the title screen, or with an empty list.** The section on known worlds is there all the same.
+15. **On the title screen, or with an empty list.** The sections on known worlds and on the map are there all the same.
 16. **The owner sets a chance or the multiplier finer than a whole percent.** The manual shows it rounded: 0.125 as 13%, 0.004 as 0%. The rule still uses the exact value.
+17. **The map and the manual.** They are never open together: each hides the content of the play screen with the other's button (`main_screen.md`). The manual shows nothing of the map's present marks, and reading it changes none.
+18. **The rings or the sectors change,** in their number or their distances. The manual stays true as long as the steps are equal and the names are those of a compass.
 
 ## How to test
 
@@ -456,34 +528,39 @@ Tests are headless. No test plays sound or waits for a length of real time;
 | T1 | R4 | Open a manual. List the children of `Shapes`, and count each answer label of `Analyzer.ANSWER_LABELS` among every text | Six children: `Shape_` with `NATURAL`, `SIMPLE`, `COMPLEX`, `MATHEMATICAL`, `BROADCAST`, `REPEATING_ECHO`, in that order. Each `ShapeName` equals the answer label of its id. Each of the six labels is the whole text of exactly one node |
 | T2 | R4 | A still manual, after two frames. For each shape compare `ShapeScope` with the reference scopes of all six ids | It is a `ScopeView` with `trace_only` true, and `texts()` is empty. Its points equal those of its own id's reference and of none of the other five |
 | T3 | R5 | Open a manual. List the nodes whose name begins with `Phase_`; read each `PhaseLabel`, its font color and the color of `PhaseSample` | Four: `BLUE_SHIFT`, `RED_SHIFT`, `NEUTRAL`, `ANOMALOUS`, in that order. Label, font color and box equal `label`, `trace_color` and `wash` of `ScopeTrace.theme(phase, false)`. Each of the four labels is the whole text of exactly one node |
-| T4 | R3 to R7a | Open a manual; compare every text with the tables, written out in the test with today's numbers. The one exception is the spy's cost in `SourcesNote`, which the test takes from `Balance.QUANTUM_SPY_BASE_COST` | All equal, character for character, and in the order of R8: the 20 texts, the six lines, the four meanings, the three names and what each reveals, `Field Manual` and `Close`. There is no other text, no tooltip, and exactly one `Button` |
+| T4 | R3 to R7b | Open a manual; compare every text with the tables, written out in the test with today's numbers. The one exception is the spy's cost in `SourcesNote`, which the test takes from `Balance.QUANTUM_SPY_BASE_COST` | All equal, character for character, and in the order of R8: the 26 texts, the six lines, the four meanings, the three names and what each reveals, `Field Manual` and `Close`. There is no other text, no tooltip, and exactly one `Button` |
 | **Numbers** | | | |
-| T5 | R3 | `numbers()`; then `fill` each of `templates()` with `numbers()` and compare with the open manual | Exactly the nine keys of R3, each value an `int`. Five equal their constant in `Balance`. `KNOWN_WORLD_GROWTH_CHANCE`, `KNOWN_WORLD_RETURN_CHANCE` and `KNOWN_WORLD_ADVANCED_RETURN_CHANCE` equal `roundi(100 * …)` of theirs, and `KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER` equals `roundi(100 * (… - 1))` of its own; the test works these out itself, without `percent`. `templates()` has 34 entries, and each filled one is the text of its node |
+| T5 | R3 | `numbers()`; then `fill` each of `templates()` with `numbers()` and compare with the open manual | Exactly the nine keys of R3, each value an `int`. Five equal their constant in `Balance`. `KNOWN_WORLD_GROWTH_CHANCE`, `KNOWN_WORLD_RETURN_CHANCE` and `KNOWN_WORLD_ADVANCED_RETURN_CHANCE` equal `roundi(100 * …)` of theirs, and `KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER` equals `roundi(100 * (… - 1))` of its own; the test works these out itself, without `percent`. `templates()` has 40 entries, and each filled one is the text of its node |
 | T6 | R3 | `fill` the templates `AnalyzerAttempts`, `AnalyzerWrong`, `SourcesNote`, `WorldsChances` and `WorldsStages` with 7, 33, 444, 68, 3, 44, 12, 66 and 5 for the nine names in the order of R3 | `Attempts on each signal: 7. Each attempt …`, the rest as in R6; `A wrong answer uses up an attempt and raises detection by 33. If that takes detection to 444, the run is over.`; `The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is 68 resources, and it rises with distance.`; `A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 3%, until it is advanced. It comes back to show each new stage, and then stays away until the next. Only an advanced world keeps coming back. On a turn that would bring an ordinary signal, the chance that a threat with a new stage to show returns instead is 44%. If there is none, the chance that an advanced world returns is 12%.`; `A world that comes back is developing or advanced, and every strike on it costs 66% more than usual. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 5 to detection every turn, whether it is on the scope or not.` |
 | T7 | R3 | **The numbers are not typed again.** Look through every value of `templates()`, every string in `field_manual.gd`, and every `text = ` in `field_manual.tscn`. Then look in the code of `field_manual.gd`, without comments and strings, for the nine constants | No string or text contains a digit, or one of these as a whole word in any case: zero, one, two, three, four, five, six, seven, eight, nine, ten, hundred, once, twice, first, second, both, double, half, third, quarter, twenty. The code contains `Balance.` followed by each of the nine names |
 | T23 | R3 | `percent` of 0.0, 0.07, 0.10, 0.125, 0.20, 0.29, 0.50, 1.0, 1.15 − 1.0 and 1.25 − 1.0 | 0, 7, 10, 13, 20, 29, 50, 100, 15, 25 |
 | T24 | R7a | Read the three stage names where the rules keep them (`known_worlds.md`), and look for each as a whole word in the template `WorldsChances`; look for the second and third in `WorldsStages` too | Each is there, and in `WorldsChances` they stand in the order of the stages |
 | T25 | R7a | Open a manual; look through every text for `loyal`, in any case | None has it |
+| **The section on the map** | | | |
+| T26 | R7b | The last six keys of `templates()`. Open a manual; read the names of the children of `Page`, and look for each of the six keys among the names of all nodes and for each of the six texts of R7b, written out in the test, among every text | The keys are `MapHeading`, `MapOpening`, `MapSpace`, `MapWorlds`, `MapSignal`, `MapLimits`, in this order. The last children of `Page` are `WorldsReturn` and then these six. Each name is there once. Each text is, letter for letter, the whole text of exactly one node, the one with the name of its key |
+| T27 | R3, R7b | Look through the six templates of R7b for a digit, for the words of T7 and for `{` | None has any of them |
+| T28 | R7b, R8, R10 | **Real input,** at 1280×720. Open a manual, two frames; send End. Then send Home, and Page Down until the position no longer changes, two frames after each | After End all six nodes lie whole inside `Scroll`. On the way down with Page Down each of the six lies whole inside `Scroll` at one stop at least |
+| T29 | R7b | Read the texts of `MapButton` and `FieldManualButton` on the play screen, and the labels of the probe and the spy in `Ids.WEAPON_LABELS` | `MapOpening` contains `the {text of MapButton} button beside {text of FieldManualButton}`. `MapSignal` contains both labels |
 | **Opening and closing** | | | |
 | T8 | R2 | Add an instance and do not open it; wait two frames | `visible` is false. `Page` has no children. Every text is `Field Manual` or `Close` |
 | T9 | R2, edge cases 1, 2 | Count `closed`. `close()`; `open()`; two frames; scroll to 200; `open()`; press `Close`; `close()`; send `pressed` from `Close` by code | After the first `close()` the count is 0. The second `open()` leaves the scroll position at 200. After the press the manual is hidden and the count is 1, and it stays 1. When `closed` arrives, `visible` is already false |
 | T10 | R2, edge case 3 | Open, two frames, scroll to 200, close, open, two frames | The scroll position is 0 and `Close` has the focus. The nodes in `Page` are the same objects as before: six in `Shapes`, four `Phase_` rows |
 | T11 | R9 | A still manual. For each scope: `advance(1)`; close and `advance(1)`; open and `advance(1)` | `scroll_value()` is 0 at first, then 0.545455, 0.545455 and 1.090909, give or take 0.0001 |
 | **Input** | | | |
-| T12 | R10 | Open a manual, two frames. Send Tab, Left, Right, Escape. Then Down, Down, Up, End, Down, Home, Page Down | After each, `Close` has the focus and the manual is open. The first four leave the position at 0. Then it is 40, 80, 40, the end, the end, 0, and the smaller of the height of `Scroll` less 40 and the end. "The end" is the bar's `max_value` − `page` |
+| T12 | R10 | Open a manual, two frames. Send Tab, Left, Right, Escape, M. Then Down, Down, Up, End, Down, Home, Page Down | After each, `Close` has the focus and the manual is open. The first five leave the position at 0. Then it is 40, 80, 40, the end, the end, 0, and the smaller of the height of `Scroll` less 40 and the end. "The end" is the bar's `max_value` − `page` |
 | T13 | R10 | Open a manual and send Enter; open it and send Space. Now that it is closed, send Down and Enter | Closed each time, `closed` sent twice in all. The last two keys do nothing |
 | T14 | R8, R10 | Behind the manual, in the same window and before it in the tree, put a `Button` as large as the window. Open the manual and send a click at (600, 200), one at (4, 4), and a turn of the wheel at (600, 200) | The button is never pressed. The wheel moves the page down |
 | **Layout** | | | |
 | T15 | R8 | Open a manual at 1280×720, 1920×1080 and 2560×1440 | Every name in the tree of R8 is found. The manual and `Background` are as large as the window, and the `panel` box of `Background` has alpha 1. The least size of `ManualLayout` is at most 1280×720. Everything in `Page` lies within the left and right edges of `Scroll`, left of its bar. No two of the texts, scopes and samples overlap, other than a `PhaseLabel` in its `PhaseSample`. Each `ShapeScope` is 150 high and at least 300 wide |
-| T16 | R8 | At 1280×720, straight after opening; then scrolled to the end | At first each of the six shapes' nodes lies whole inside `Scroll`. At the end `WorldsReturn` does. `Close` is whole inside the window and at the same place both times |
+| T16 | R8 | At 1280×720, straight after opening; then scrolled to the end | At first each of the six shapes' nodes lies whole inside `Scroll`. At the end `MapLimits` does. `Close` is whole inside the window and at the same place both times |
 | **It never affects a run** | | | |
 | T17 | R1, edge cases 4 to 8, 14 | **In each situation of the table below,** with the play screen and a manual in one window: note `state.snapshot()`, the number of log entries and the generator's `state`; `open()`; 100 frames; scroll to the end; `close()`; note them again. Then redraw the play screen | The snapshots, the number of log entries and `rng.state` are equal before and after. Every text of the play screen is as before, and so is whether its analyzer panel is open |
-| T18 | R1 | Read the code of `field_manual.gd`, without comments and strings | No random function, no `randomize`, `RandomNumberGenerator`, `Game`, `GameState`, `KnownWorlds`, `KnownWorld`, `known_worlds`, `PlayScreen`, `TitleScreen`, `MusicPlayer`, `App`, `add_log` or `signal_type`, each as a whole word. The checks of `tests/test_sources.gd` pass |
+| T18 | R1 | Read the code of `field_manual.gd`, without comments and strings | No random function, no `randomize`, `RandomNumberGenerator`, `Game`, `GameState`, `KnownWorlds`, `KnownWorld`, `known_worlds`, `GalacticMap`, `MapMarks`, `struck_worlds`, `PlayScreen`, `TitleScreen`, `MusicPlayer`, `App`, `add_log` or `signal_type`, each as a whole word. The checks of `tests/test_sources.gd` pass |
 | T19 | R6 | Compare the beginning of `AnalyzerUse` with the text of `OpenAnalyzer` in `scenes/main_screen.tscn` | It begins with that text, and has `a click on the scope` after it |
 | **The look** | | | |
 | T20 | R8 | Read the `theme` of the manual's root: loaded by itself, before it enters the tree and after `open()`; in the title screen, after Field Manual is pressed there; in `scenes/play.tscn` during a run, after Field Manual is pressed there | Each time the object `ConsoleTheme.shared()` |
 | T21 | R8 | In the same three places, with the manual open, read the child of `FieldManual` named `Background`, by its path | A `Panel` with the variation `ScreenBackground` that stops the mouse. Its `panel` box has the color `ConsolePalette.BACKGROUND`, with alpha 1 |
-| T22 | R8 | In the same three places, with the manual open, read variation, font and color of every `Label` and of `Close`, and the `normal` box of `Close` | There are 47 labels. No label and no button has a variation, so there is no primary button. Every font is the default one: that of `ShapesHeading`, `AnalyzerAttempts` (a sentence with a number) and `Close` among them. Every color is `ConsolePalette.TEXT`, except that of the four `PhaseLabel`s, which T3 checks. The box has the color `ConsolePalette.PANEL` |
+| T22 | R8 | In the same three places, with the manual open, read variation, font and color of every `Label` and of `Close`, and the `normal` box of `Close` | There are 53 labels. No label and no button has a variation, so there is no primary button. Every font is the default one: that of `ShapesHeading`, `AnalyzerAttempts` (a sentence with a number) and `Close` among them. Every color is `ConsolePalette.TEXT`, except that of the four `PhaseLabel`s, which T3 checks. The box has the color `ConsolePalette.PANEL` |
 
 That no color of the palette is typed in the scene or the script is checked for all
 screens by T9 of `console_theme.md`, and that the scene holds no color and no theme
@@ -509,7 +586,33 @@ the same for the title screen in `title_screen.md`.
 
 ### Tests that exist already
 
-**With Stage 6b** these tests have to change, all in `tests/test_field_manual.gd`.
+**With Stage 7** these tests have to change. They were found in a trial with the texts of
+R7b in the manual and nothing else of the map, run with the whole suite. All others passed
+as they stand, and with the changes below and T26 to T28 all passed.
+
+| Test | Why | What it checks then |
+|---|---|---|
+| `test_t4_every_text` in `tests/test_field_manual.gd`, its table `TEXTS` | six texts are new, at the end | the 54 texts |
+| `test_t5_numbers_and_templates`, in the same file | 40 templates, not 34 | T5. The nine numbers stay |
+| `test_t22_labels_and_close_in_each_place`, in the same file | 53 labels, not 47 | T22 |
+| `test_t18_variations_and_sizes_of_the_manual` in `tests/test_console_title_and_manual.gd` | the same | the same number; its rule for the sizes covers `MapHeading` by its ending |
+
+These would pass unchanged, but would leave the new part unchecked or half checked, so
+they are extended:
+
+| Test | What is added |
+|---|---|
+| `test_t7_numbers_are_not_typed_again` in `tests/test_field_manual.gd` | more than 40 texts in the script, not 34. The search goes through all templates, so it covers the new ones by itself (T27) |
+| `test_t18_knows_nothing_of_a_run`, in the same file | the three names of the map in `FORBIDDEN` |
+| `test_t15_layout_at_three_sizes` in `tests/test_field_manual_window.gd`, its list `NAMES` | the six new names |
+| `test_t12_keys_scroll_and_close_keeps_the_focus`, in the same file | the key M, after Escape |
+| `test_t16_what_is_in_view`, in the same file | `MapLimits` at the end, in place of `WorldsReturn` |
+
+T26 to T29 are new. T29 needs the button `Map`, which the trial did not have; there only
+its parts on `FieldManualButton` and the two labels were tried. The section on Stage 6b
+below gives the numbers of that stage.
+
+**With Stage 6b** these tests had to change, all in `tests/test_field_manual.gd`.
 They were found in a trial with the constants and texts of this spec, run with the
 six test files that open the manual: `test_field_manual.gd`,
 `test_field_manual_window.gd`, `test_field_manual_in_play.gd`,
@@ -594,6 +697,19 @@ The trial had no click on the scope and no new return rule, as neither was built
 | "Loyalty" is not used, the field manual included | R7a | T25 |
 | Every test of earlier stages still passes | "Tests that exist already" | T1 to T24 |
 
+### Stage 7 acceptance
+
+| Line in `hub/roadmap.md`, Stage 7 | Rules | Tests |
+|---|---|---|
+| The field manual explains the map and its markers in a few lines | R7b; "What each statement rests on" | T4, T5, T26, T28, T29 |
+| Each kind of marker is named in a legend | R7b points to the legend | T26; the legend itself: `galactic_map.md` |
+| A marker never shows more than the player has been told | R1, R7b: the manual knows no mark, and says that quiet worlds look alike | T18, T26; the map itself: `galactic_map.md` |
+| Every test of earlier stages still passes | "Tests that exist already" | T1 to T25 |
+
+That the section has no number, which the order for it asks and R3 requires, is checked by
+T7 and T27. All other lines of Stage 7 belong to `signals.md`, `known_worlds.md`,
+`galactic_map.md`, `main_screen.md` and `console_theme.md`.
+
 ### For a person to look at
 
 1. After reading the manual, can a new player name the shape on the scope and give a right answer on a near signal?
@@ -612,6 +728,8 @@ The trial had no click on the scope and no new return rule, as neither was built
 14. Is the section found at all, at the end of a page that is now longer?
 15. After reading `WorldsChances`, can a new player say why a world that was spared a second time stays away, and why an advanced one does not? It has six sentences and three numbers.
 16. Does a player who has learned the six fixed shapes recognise them on the play screen, where each signal is closer or wider, higher or lower?
+17. After reading "The galactic map", can a new player say why the mark of a signal is stretched, and what to do about it?
+18. Does the section say enough about the marks without naming a shape or a color, now that the map has its legend?
 
 ## Open questions
 
@@ -619,13 +737,20 @@ Each has a default, which is what this spec says and what gets built.
 
 1. **Which name should a shape have?** The answer button says `Complex beat`, while the readout and the log then say `Complex modulation` (`Ids.SIGNAL_TYPE_NAMES`). Default: the answer button's, because that is the word the player must pick. The manual does not give the second name.
 2. **Should the manual say what makes a civilization dangerous?** A blue shift, a broadcast and a near source each make a threat more likely (`signals.md` R7), and nothing in the game says so. Default: no. The Stealth Probe is there to answer that, and the player can find the pattern.
-3. **Should Escape close the manual?** Default: no, like everywhere else in the game. `Close` has the focus, so Enter does it.
+3. **Should Escape close the manual?** The map is closed by Escape (Stage 7), and a player who knows that may expect it here. Default: no, as nobody has asked for it and `Close` has the focus, so Enter does it. If the owner wants it, it is a change to R10 and T12.
 4. **Should `Echo decay` be shown at all,** since it is never a right answer? Default: yes, as the roadmap asks, with a line that says so. If the owner takes the sixth answer away (`analyzer.md`, Open question 1), its line changes too.
 5. **Should each shape also be shown under a blue and a red shift?** Default: no. One sentence says what changes, and the six stay comparable.
 6. **Should the manual open where the player left it?** Default: no, at the top, where the shapes are.
-7. **Should the manual describe strikes, detection, research and the endings as well?** Default: no. The roadmap asks for the shapes, the colors, the analyzer, the three sources and known worlds. Strikes and detection are mentioned only where a Quantum Spy or a known world changes them. So "powerful" is explained in R7a, by what it does, and nowhere else.
+7. **Should the manual describe strikes, detection, research and the endings as well?** Default: no. The roadmap asks for the shapes, the colors, the analyzer, the three sources, known worlds and the map. Strikes and detection are mentioned only where a Quantum Spy or a known world changes them. So "powerful" is explained in R7a, by what it does, and nowhere else.
 8. **Are the new words about the Quantum Spy right?** The owner has decided the rules but not the wording. Default: `SourceSpy` and `SourcesNote` as they stand in R7. They do not say that a Hunter cannot be suppressed either, only that the spy learns nothing from one; nor that a strike that misses costs what it always did.
 9. **Should the manual say outright that only threats return?** A player could find it out by playing. Default: yes, in `WorldsThreats` and `WorldsReturn`, as `hub/decisions.md` calls a return honest information, and a player who does not know the rule cannot use it.
 10. **Should the manual give the chances and the price as numbers,** or only say that they exist? Default: as numbers, as the roadmap asks. A balance change then shows in the manual by itself.
 11. **Should the manual say that a known world keeps its trace when it returns** (`scope.md` R15)? Default: no. The readout names the world, so nobody has to recognise the trace.
 12. **Should the manual say what happens when several worlds have a new stage to show?** Default: no. The chance is the same however many there are, and the text is long enough.
+13. **Where does the section on the map stand?** Default: last, after "Known worlds", as its order asks. It uses the words known world, returned and stage, which that section explains.
+14. **Should the section give the distances of the rings, or the number of rings and sectors?** Default: no. The distances are written on the map, and the manual then needs no new number.
+15. **How far should it describe the look of a mark?** Default: only "stretched" and "sharp". The legend shows the rest.
+16. **What is a world struck on first contact called here?** The legend says `World struck on first contact`, but the manual allows no number word, and "first" counts as one (T7). Default: "A civilization you destroy before it is ever on the list of known worlds". The alternative is to let T7 pass that word in this text.
+17. **Should the entries on the analyzer and the probe also say that they verify the range?** Default: no, only `MapSignal` does. Those entries tell what is added to the readout, and the screen should say each thing once.
+18. **Should the manual say what the map leaves out?** Default: yes, in the last sentence of `MapLimits`, or a player would look for the natural sources they struck. Anomalies are named with them, as `galactic_map.md` gives them no mark.
+19. **Should it say that a mark may lie under another, or that a far world stands on the rim?** Default: no. Both are rare, and the line about the mark gives the distance.
