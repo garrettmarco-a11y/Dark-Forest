@@ -122,7 +122,7 @@ func _manual_problem(manual: FieldManual) -> String:
 	if problem != "":
 		return problem
 	var labels := manual.find_children("*", "Label", true, false)
-	if labels.size() != 47:
+	if labels.size() != 53:
 		return "there are %d labels" % labels.size()
 	for label: Label in labels:
 		var size := 14
