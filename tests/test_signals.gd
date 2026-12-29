@@ -87,6 +87,7 @@ func _example_signal(row: Array) -> SignalData:
 ## The signal of the example at the top of the spec.
 func _top_signal() -> SignalData:
 	var s := _set_signal(&"BLUE_SHIFT", &"HABITABLE_PLANET", &"MATHEMATICAL", 42)
+	s.threat_level = 57
 	s.range_error = 3
 	s.confidence = &"MODERATE"
 	return s
@@ -499,6 +500,7 @@ func test_t21_the_example_of_the_spec() -> String:
 		"range_low": 40,
 		"range_high": 50,
 		"range_nominal": 42,
+		"sector": "S",
 		"technosignature": "elevated",
 		"operator_note": "Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only.",
 	}

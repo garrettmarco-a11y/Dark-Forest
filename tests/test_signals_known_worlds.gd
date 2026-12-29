@@ -11,7 +11,7 @@ const KEPT := [
 const READOUT_KEYS := [
 	"hunter_banner", "catalogued", "archive_status", "radial_readout", "origin_class",
 	"origin_confidence", "modulation_family", "range_low", "range_high", "range_nominal",
-	"technosignature", "operator_note",
+	"sector", "technosignature", "operator_note",
 ]
 
 

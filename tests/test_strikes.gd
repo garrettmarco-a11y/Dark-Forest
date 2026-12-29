@@ -291,11 +291,12 @@ func _choose(state: GameState, choice: StringName, draws: Array, outcome: String
 
 
 ## The change to the list of known worlds when the first civilization is left alone by a
-## choice: one record of it (known_worlds.md R2, R3).
+## choice: one record of it (known_worlds.md R2, R3). No range is verified in these tests.
 func _added(target: SignalData) -> Dictionary:
 	return {"known_worlds": [{
 		"number": 1, "signal_data": target.to_dict(), "first_turn": 12, "last_seen_turn": 12,
 		"stage": &"EMERGING", "seen_stage": &"EMERGING", "destroyed_turn": 0,
+		"read_distance": maxi(target.distance + target.range_error, 1),
 	}]}
 
 

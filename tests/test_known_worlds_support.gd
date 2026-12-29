@@ -155,7 +155,8 @@ func _add_destroyed(state: GameState, stage := &"EMERGING") -> KnownWorld:
 	return world
 
 
-## "On the scope": world 1, made from the signal on turn 5, has returned on this turn.
+## "On the scope": world 1, made from the signal on turn 5, has returned on this turn. Its
+## read_distance is that of the signal on the scope, as a return would have set it.
 func _returned(stage: StringName, target: SignalData = null, state: GameState = null) -> GameState:
 	if state == null:
 		state = _state()
@@ -163,7 +164,13 @@ func _returned(stage: StringName, target: SignalData = null, state: GameState = 
 	world.last_seen_turn = state.turn
 	world.seen_stage = stage
 	state.current_signal = Signals.generate_returning(world, _rng(1))
+	world.read_distance = _reading(state.current_signal)
 	return state
+
+
+## The distance of a signal whose range is not verified, as the player reads it.
+func _reading(target: SignalData) -> int:
+	return maxi(target.distance + target.range_error, 1)
 
 
 ## Runs the action on a fresh state with each seed until the result is wanted. Both are

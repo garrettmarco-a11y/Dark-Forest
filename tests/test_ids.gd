@@ -15,6 +15,7 @@ func _ordered_sets() -> Dictionary:
 		"SOURCES": IdsScript.SOURCES,
 		"SIGNAL_TYPES": IdsScript.SIGNAL_TYPES,
 		"TRAITS": IdsScript.TRAITS,
+		"SECTORS": IdsScript.SECTORS,
 		"CONFIDENCES": IdsScript.CONFIDENCES,
 		"ESTIMATES": IdsScript.ESTIMATES,
 		"WEAPONS": IdsScript.WEAPONS,
@@ -71,6 +72,7 @@ func test_ordered_sets_match_the_specs() -> String:
 			&"TECHNOLOGICALLY_ADVANCED", &"HIVE_MIND", &"NATURALLY_STEALTHY", &"AGGRESSIVE",
 			&"FRAGILE",
 		],
+		"SECTORS": [&"N", &"NE", &"E", &"SE", &"S", &"SW", &"W", &"NW"],
 		"CONFIDENCES": [&"HIGH", &"MODERATE"],
 		"ESTIMATES": [&"LOW", &"MODERATE", &"ELEVATED", &"HUNTER", &"EVENT"],
 		"WEAPONS": [

@@ -15,6 +15,9 @@ var stage: StringName = Ids.EMERGING
 var seen_stage: StringName = Ids.EMERGING
 ## 0 while the world is not destroyed.
 var destroyed_turn: int = 0
+## The distance as the player last read it, for the galactic map only: no rule reads it.
+## Not the true one, which is signal_data.distance.
+var read_distance: int = 0
 
 
 func designation() -> String:
@@ -41,4 +44,5 @@ func to_dict() -> Dictionary:
 		"stage": stage,
 		"seen_stage": seen_stage,
 		"destroyed_turn": destroyed_turn,
+		"read_distance": read_distance,
 	}

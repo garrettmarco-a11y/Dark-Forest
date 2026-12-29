@@ -207,6 +207,7 @@ func test_costs_nothing_and_leaves_the_rest_alone() -> String:
 			before["known_worlds"] = [{
 				"number": 1, "signal_data": target.to_dict(), "first_turn": 6, "last_seen_turn": 6,
 				"stage": &"EMERGING", "seen_stage": &"EMERGING", "destroyed_turn": 0,
+				"read_distance": maxi(target.distance + target.range_error, 1),
 			}]
 		for field in before:
 			if field in ["archive", "log_entries", "threats_remaining"]:

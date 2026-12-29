@@ -40,6 +40,7 @@ static func signal_bbcode(readout: Dictionary, verified_block: Dictionary,
 	lines.append(_line("Range estimate", "%s–%s ly (nominal %s ly)" % [
 			_escape(readout["range_low"]), _escape(readout["range_high"]),
 			_escape(readout["range_nominal"])]))
+	lines.append(_line("Sector", _escape(readout["sector"])))
 	lines.append(_line("Technosignature index (automated)",
 			_colored(readout["technosignature"], TECHNOSIGNATURE_INDEX_COLOR)))
 	lines.append("[i]%s[/i]" % _escape(readout["operator_note"]))

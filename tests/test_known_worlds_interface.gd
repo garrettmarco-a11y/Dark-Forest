@@ -247,6 +247,7 @@ func test_a_snapshot_holds_the_records_by_value() -> String:
 	var world: KnownWorld = state.known_worlds[0]
 	world.stage = &"ADVANCED"
 	world.destroyed_turn = 12
+	world.read_distance = 99
 	world.signal_data.traits.append(&"AGGRESSIVE")
 	_same(problems, "the earlier snapshot", before, copy)
 	var fields := []

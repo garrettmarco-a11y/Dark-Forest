@@ -52,6 +52,7 @@ func test_the_record_of_a_spared_threat() -> String:
 	_same(problems, "records", _records(state), [{
 		"number": 1, "signal_data": before, "first_turn": 12, "last_seen_turn": 12,
 		"stage": &"EMERGING", "seen_stage": &"EMERGING", "destroyed_turn": 0,
+		"read_distance": 53,
 	}])
 	_same(problems, "the same object", state.known_worlds[0].signal_data == state.current_signal, false)
 	for line in _lines(state):
