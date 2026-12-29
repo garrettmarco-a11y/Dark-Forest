@@ -1,14 +1,14 @@
 extends RefCounted
 ## Each method starting with "test_" returns "" to pass, or a message to fail.
 ## Names and texts are literals copied from hub/specs/. Only T39,
-## scope.md T20 and the tests of Content add the scene to the scene tree. In the other tests _ready does not run and nothing is laid out.
+## scope.md T20, the sizes and the tests of Content add the scene to the scene tree. In the other tests _ready does not run and nothing is laid out.
 
 const SCENE := "res://scenes/main_screen.tscn"
 
 ## Each named node, by the path of named regions above it.
 const REGIONS := {
-	"": ["Content"],
-	"Content": ["Header", "Meters", "Centre", "Bottom", "GameOver"],
+	"": ["Background", "Content", "TurnReport", "GameOver"],
+	"Content": ["Header", "Meters", "Centre", "Bottom"],
 	"Header": [
 		"TurnLabel", "ResourcesLabel", "ThreatsLabel", "ArchiveLabel", "FieldManualButton",
 	],
@@ -16,7 +16,7 @@ const REGIONS := {
 	"Meters/DetectionMeter": ["Heading", "Bar", "ValueLabel"],
 	"Meters/UniverseMeter": ["Heading", "Bar", "ValueLabel"],
 	"Meters/InternalMeter": ["Heading", "Bar", "ValueLabel"],
-	"Centre": ["SignalPanel", "ActionsPanel", "LogPanel"],
+	"Centre": ["SignalPanel", "ActionsPanel", "LogPanel", "KnownWorldsPanel"],
 	"Centre/SignalPanel": ["TitleRow", "SignalBody"],
 	"Centre/SignalPanel/TitleRow": ["SignalTitle", "OpenAnalyzer"],
 	"Centre/SignalPanel/SignalBody": ["Scope", "Readout", "AnalyzerPanel"],
@@ -33,16 +33,15 @@ const REGIONS := {
 		"DimensionalCollapse", "DimensionalCollapseDetail",
 	],
 	"Centre/LogPanel": ["Heading", "LogText"],
+	"Centre/KnownWorldsPanel": ["Heading", "KnownWorldsText"],
 	"Bottom": ["SecurityPanel", "ResearchPanel"],
-	"Bottom/SecurityPanel": ["Heading", "SecurityActions", "DefenseStatus"],
+	"Bottom/SecurityPanel": ["Heading", "SecurityActions"],
 	"Bottom/SecurityPanel/SecurityActions": [
 		"Heading", "Scramblers", "ScramblersDetail", "SecretPolice", "SecretPoliceDetail",
-		"RetrievalTeam", "RetrievalTeamDetail", "BuildDecoy", "BuildDecoyDetail",
+		"RetrievalTeam", "RetrievalTeamDetail", "BuildDecoy", "DecoyRow",
 		"EmergencyTeleport", "EmergencyTeleportDetail",
 	],
-	"Bottom/SecurityPanel/DefenseStatus": [
-		"Heading", "ScramblerStatus", "PoliceStatus", "RetrievalStatus", "DecoyStatus",
-	],
+	"Bottom/SecurityPanel/SecurityActions/DecoyRow": ["BuildDecoyDetail", "DecoyStatus"],
 	"Bottom/ResearchPanel": ["Heading", "ResearchStatus", "UpgradeTrees"],
 	"Bottom/ResearchPanel/ResearchStatus": ["CurrentLabel", "QueueLabel"],
 	"Bottom/ResearchPanel/UpgradeTrees": ["Weapons", "Defensive", "SpecialProjects"],
@@ -51,8 +50,15 @@ const REGIONS := {
 	],
 	"Bottom/ResearchPanel/UpgradeTrees/Defensive": ["Heading", "CORE_SYSTEMS"],
 	"Bottom/ResearchPanel/UpgradeTrees/SpecialProjects": ["Heading", "UNIQUE_SIGNALS"],
-	"GameOver": ["GameOverPanel"],
-	"GameOver/GameOverPanel": ["GameOverTitle", "GameOverText", "NewGameButton", "MainMenuButton"],
+	"TurnReport": ["TurnReportPanel"],
+	"TurnReport/TurnReportPanel": ["ReportOutcome", "ReportChanges"],
+	"GameOver": ["GameOverShade", "GameOverPanel"],
+	"GameOver/GameOverPanel": [
+		"GameOverTitle", "GameOverText", "GameOverSummary", "NewGameButton", "MainMenuButton",
+	],
+	"GameOver/GameOverPanel/GameOverSummary": [
+		"SummaryTurn", "SummaryDetection", "SummaryInternal", "SummaryResources",
+	],
 }
 
 ## The text of each fixed heading, label and button.
@@ -77,6 +83,7 @@ const TEXTS := {
 	"RelativisticStrike": "Relativistic Strike",
 	"DimensionalCollapse": "Dimensional Collapse",
 	"LogPanel/Heading": "Event Log",
+	"KnownWorldsPanel/Heading": "Known Worlds",
 	"SecurityPanel/Heading": "Internal Security",
 	"SecurityActions/Heading": "Actions",
 	"Scramblers": "Upgrade Scramblers",
@@ -84,7 +91,6 @@ const TEXTS := {
 	"RetrievalTeam": "Retrieval Team",
 	"BuildDecoy": "Build Decoy",
 	"EmergencyTeleport": "Emergency Teleport",
-	"DefenseStatus/Heading": "Defense Status",
 	"ResearchPanel/Heading": "Research & Development",
 	"Weapons/Heading": "Weapons",
 	"Defensive/Heading": "Defensive",
@@ -100,8 +106,8 @@ const STAND_INS := {
 	"ThreatsLabel": "Latent threats: —",
 	"ArchiveLabel": "Catalogued: — · Confirmed strikes: —",
 	"DetectionMeter/ValueLabel": "—",
-	"UniverseMeter/ValueLabel": "Stability: —",
-	"InternalMeter/ValueLabel": "Loyalty: —",
+	"UniverseMeter/ValueLabel": "—",
+	"InternalMeter/ValueLabel": "—",
 	"SignalTitle": "Signal: —",
 	"AttemptsLabel": "Attempts remaining: — · Wrong match raises detection",
 	"DoNothingDetail": "—",
@@ -109,21 +115,21 @@ const STAND_INS := {
 	"StealthProbeDetail": "Cost: —\nEffectiveness: —",
 	"RelativisticStrikeDetail": "Cost: —\nEffectiveness: —",
 	"DimensionalCollapseDetail": "Cost: —\nEffectiveness: —",
-	"ScramblersDetail": "— resources",
-	"SecretPoliceDetail": "— resources",
-	"RetrievalTeamDetail": "— resources",
-	"BuildDecoyDetail": "— resources",
-	"EmergencyTeleportDetail": "— resources",
-	"ScramblerStatus": "Signal Scrambler Level: —",
-	"PoliceStatus": "Secret Police: —",
-	"RetrievalStatus": "Retrieval Teams: —",
-	"DecoyStatus": "Decoys Available: —",
+	"ScramblersDetail": "— res · level —",
+	"SecretPoliceDetail": "— res · —",
+	"RetrievalTeamDetail": "— res · — teams",
+	"BuildDecoyDetail": "— res",
+	"EmergencyTeleportDetail": "— res",
+	"DecoyStatus": "Decoys: —",
 	"CurrentLabel": "Researching: —",
 	"QueueLabel": "Queue: …",
 }
 
 ## Empty in the scene by itself (R13).
-const EMPTY := ["Readout", "LogText", "GameOverTitle", "GameOverText"]
+const EMPTY := [
+	"Readout", "LogText", "KnownWorldsText", "ReportOutcome", "ReportChanges", "GameOverTitle", "GameOverText",
+	"SummaryTurn", "SummaryDetection", "SummaryInternal", "SummaryResources",
+]
 
 ## Every button of the scene by itself, in tree order.
 const BUTTONS := [
@@ -145,8 +151,8 @@ const GROUP_TITLES := {
 }
 
 const HIDDEN := [
-	"OpenAnalyzer", "AnalyzerPanel", "ChoiceButtons", "BuildDecoy", "BuildDecoyDetail", "EmergencyTeleport",
-	"EmergencyTeleportDetail", "SpecialProjects", "GameOver",
+	"OpenAnalyzer", "AnalyzerPanel", "ChoiceButtons", "BuildDecoy", "DecoyRow", "EmergencyTeleport",
+	"EmergencyTeleportDetail", "SpecialProjects", "TurnReport", "GameOver",
 ]
 
 
@@ -216,6 +222,48 @@ func test_every_named_node_is_in_its_region() -> String:
 				if _nearest(parent, wanted) == null:
 					return "no %s in %s" % [wanted, region]
 		return "")
+
+
+## Names of the prototype's status block, which may not come back (R8).
+const REMOVED := ["DefenseStatus", "ScramblerStatus", "PoliceStatus", "RetrievalStatus"]
+
+
+## T2, on the screen that is played.
+func test_t2_every_name_on_the_play_screen() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var old_min_size := tree.root.min_size
+	var screen: PlayScreen = load("res://scenes/play.tscn").instantiate()
+	screen.generator = RandomNumberGenerator.new()
+	screen.generator.seed = 1
+	tree.root.add_child(screen)
+	var problem := _check_names_in_play(screen)
+	screen.free()
+	tree.root.min_size = old_min_size
+	return problem
+
+
+func _check_names_in_play(screen: PlayScreen) -> String:
+	for region: String in REGIONS:
+		for wanted: String in REGIONS[region]:
+			var parent := _find(screen, region)
+			if parent == null or _nearest(parent, wanted) == null:
+				return "no %s in '%s'" % [wanted, region]
+	var problem := _check_texts(screen, TEXTS)
+	if problem != "":
+		return problem
+	for node in _all_nodes(screen):
+		if String(node.name) in REMOVED or str(node.get("text")).contains("Defense Status"):
+			return "%s is still there" % screen.get_path_to(node)
+	var children := screen.get_children().map(func(n): return String(n.name))
+	if children != ["Background", "Content", "TurnReport", "GameOver", "FieldManual"]:
+		return "the children of MainScreen are %s" % [children]
+	for node in _all_nodes(screen.content):
+		if String(node.name).begins_with("GameOver") or String(node.name).begins_with("Summary") \
+				or node.name in [&"NewGameButton", &"MainMenuButton"]:
+			return "%s is inside Content" % node.name
+	if not screen.readout.bbcode_enabled or screen.log_text.bbcode_enabled:
+		return "BBCode is off in the readout or on in the log"
+	return ""
 
 
 ## T2: the parts of the signal panel stand in the order of the tree of regions.
@@ -308,13 +356,16 @@ func test_text_areas() -> String:
 	return _with_screen(func(screen: Control) -> String:
 		var readout := _find(screen, "Readout") as RichTextLabel
 		var log_text := _find(screen, "LogText") as RichTextLabel
-		if readout == null or log_text == null:
-			return "Readout and LogText must be RichTextLabels"
+		var worlds := _find(screen, "KnownWorldsText") as RichTextLabel
+		if readout == null or log_text == null or worlds == null:
+			return "Readout, LogText and KnownWorldsText must be RichTextLabels"
 		if not readout.bbcode_enabled:
 			return "Readout has BBCode off"
 		if log_text.bbcode_enabled:
 			return "LogText has BBCode on"
-		for area: RichTextLabel in [readout, log_text]:
+		if worlds.bbcode_enabled:
+			return "KnownWorldsText has BBCode on"
+		for area: RichTextLabel in [readout, log_text, worlds]:
 			if not area.scroll_active or area.fit_content:
 				return "%s does not scroll" % area.name
 			if area.autowrap_mode == TextServer.AUTOWRAP_OFF:
@@ -354,10 +405,11 @@ func test_hidden_at_start() -> String:
 		return "")
 
 
+## In the tree, because the box of GameOverPanel comes from the theme.
 func test_sizes_and_overlay() -> String:
-	return _with_screen(func(screen: Control) -> String:
-		if screen.theme == null or screen.theme.default_font_size != 14:
-			return "the font size is not 14"
+	return await _in_the_tree(func(screen: Control) -> String:
+		if not is_same(screen.theme, ConsoleTheme.shared()) or screen.theme.default_font_size != 14:
+			return "the screen does not have the shared theme with font size 14"
 		for small in ["CloseAnalyzer", "Answers"]:
 			var theme: Theme = _find(screen, small).theme
 			if theme == null or theme.default_font_size != 12:
@@ -366,16 +418,36 @@ func test_sizes_and_overlay() -> String:
 			return "TitleRow can be less than 28 high"
 		if _find(screen, "Spectrum").custom_minimum_size != Vector2(200, 60):
 			return "the smallest size of Spectrum is not 200x60"
-		if _find(screen, "LogPanel").custom_minimum_size.x < 300.0:
-			return "the log can be less than 300 wide"
+		if _find(screen, "LogPanel").custom_minimum_size.x != 390.0:
+			return "the least width of the log is not 390"
 		if _find(screen, "QueueLabel").text_overrun_behavior != TextServer.OVERRUN_TRIM_ELLIPSIS:
 			return "QueueLabel is not cut with an ellipsis"
-		if _find(screen, "GameOver").mouse_filter != Control.MOUSE_FILTER_IGNORE:
-			return "the area around GameOverPanel catches the mouse"
+		var shade := _find(screen, "GameOverShade") as Panel
+		if shade == null or shade.mouse_filter != Control.MOUSE_FILTER_STOP:
+			return "GameOverShade is not a Panel that stops the mouse"
+		if shade.theme_type_variation != &"ShadePanel":
+			return "GameOverShade has the variation '%s'" % shade.theme_type_variation
 		var panel: Control = _find(screen, "GameOverPanel")
-		var style := panel.get("theme_override_styles/panel") as StyleBoxFlat
+		# So that the mouse reaches the shade beside the panel.
+		if panel.get_parent().mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			return "the container that centres GameOverPanel catches the mouse"
+		if _find(screen, "GameOverTitle").get_theme_font_size("font_size") != 32:
+			return "GameOverTitle does not have font size 32"
+		for label in ["GameOverTitle", "GameOverText"]:
+			if _find(screen, label).custom_minimum_size.x < 500.0:
+				return "%s has no fixed least width" % label
+		if panel.has_theme_stylebox_override("panel") or panel.theme_type_variation != &"":
+			return "GameOverPanel is not a plain PanelContainer"
+		var style := panel.get_theme_stylebox("panel") as StyleBoxFlat
 		if style == null or style.bg_color.a != 1.0:
 			return "GameOverPanel is not opaque"
+		var margin := panel.get_child(0) as MarginContainer
+		if margin == null or not margin.is_ancestor_of(_find(screen, "GameOverTitle")):
+			return "the content of GameOverPanel is not in a MarginContainer"
+		var margins := ["left", "top", "right", "bottom"].map(
+				func(side): return margin.get_theme_constant("margin_" + side))
+		if margins != [20, 16, 20, 16]:
+			return "the margins in GameOverPanel are %s" % [margins]
 		if panel.custom_minimum_size.x > 560.0:
 			return "GameOverPanel is more than 560 wide"
 		return "")
@@ -417,14 +489,15 @@ func test_scope_t20_standby_in_the_scene_by_itself() -> String:
 		return "it moves" if scope.scroll_value() != 0.0 else _check_standby(scope))
 
 
-## Content holds the margin and every region, so that hiding it hides the whole screen and
-## a later child of MainScreen can reach the edges of the window.
+## Content holds the margin and every region of a run, so that hiding it hides them all and
+## its later siblings, such as GameOver, can reach the edges of the window.
 func test_content_holds_every_region() -> String:
 	return await _in_the_tree(func(screen: Control) -> String:
 		var content: Control = screen.get_node("Content")
-		if screen.get_child_count() != 1:
-			return "MainScreen has %d children" % screen.get_child_count()
-		for wanted in ["Header", "Meters", "Centre", "Bottom", "GameOver"]:
+		var children := screen.get_children().map(func(n): return String(n.name))
+		if children != ["Background", "Content", "TurnReport", "GameOver"]:
+			return "the children of MainScreen are %s" % [children]
+		for wanted in ["Header", "Meters", "Centre", "Bottom"]:
 			if not content.is_ancestor_of(_find(screen, wanted)):
 				return "%s is not below Content" % wanted
 		if content.get_global_rect() != screen.get_global_rect():
@@ -435,15 +508,17 @@ func test_content_holds_every_region() -> String:
 		return "")
 
 
+## But Background. While GameOver is hidden, as it is whenever the manual can be opened.
 func test_hidden_content_leaves_nothing_visible() -> String:
 	return await _in_the_tree(func(screen: Control) -> String:
-		_find(screen, "GameOver").show()
 		var shown := func() -> Array: return screen.find_children("*", "Control", true, false).filter(
 				func(node): return node.is_visible_in_tree())
-		if not shown.call().has(_find(screen, "MainMenuButton")):
+		if not shown.call().has(_find(screen, "FieldManualButton")):
 			return "the buttons are not shown before"
+		if _find(screen, "GameOver").visible:
+			return "GameOver is not hidden"
 		screen.get_node("Content").hide()
-		return "" if shown.call().is_empty() else "still visible: %s" % [shown.call()])
+		return "" if shown.call() == [_find(screen, "Background")] else "visible: %s" % [shown.call()])
 
 
 ## Runs the check on the scene in the scene tree, two frames after it was added.
@@ -480,8 +555,8 @@ func _check_neutral(screen: Control) -> String:
 	var problem := _check_texts(screen, STAND_INS)
 	if problem != "":
 		return problem
-	if STAND_INS.size() != 25 or stand_ins != 25:
-		return "%d texts are stand-ins, %d are expected, not 25" % [stand_ins, STAND_INS.size()]
+	if STAND_INS.size() != 22 or stand_ins != 22:
+		return "%d texts are stand-ins, %d are expected, not 22" % [stand_ins, STAND_INS.size()]
 	for wanted in EMPTY:
 		if _find(screen, wanted).text != "":
 			return "%s is not empty: '%s'" % [wanted, _find(screen, wanted).text]
@@ -489,6 +564,10 @@ func _check_neutral(screen: Control) -> String:
 		var bar: ProgressBar = _find(screen, meter + "/Bar")
 		if bar.value != 0.0:
 			return "the bar of %s stands at %s" % [meter, bar.value]
+	if _find(screen, "DetectionMeter/Bar").theme_type_variation != &"CalmBar":
+		return "the bar of DetectionMeter is not a CalmBar"
+	if not is_same(screen.theme, ConsoleTheme.shared()) or not _find(screen, "Background").is_visible_in_tree():
+		return "the shared theme or Background is missing"
 	# So there are no upgrade buttons and no choice buttons.
 	if _button_names(screen) != BUTTONS:
 		return "buttons: %s, expected %s" % [_button_names(screen), BUTTONS]

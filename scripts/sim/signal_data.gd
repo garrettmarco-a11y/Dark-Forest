@@ -24,6 +24,9 @@ var confidence: StringName = &""
 var anomaly_type: StringName = &""
 ## The stage of an anomaly.
 var stage: int = 0
+## The number of its record for a returning world, otherwise 0 (known_worlds.md R4).
+## Never shown to the player.
+var known_world: int = 0
 
 
 ## Whether an ordinary signal with this source and type is a civilization
@@ -64,4 +67,14 @@ func to_dict() -> Dictionary:
 		"confidence": confidence,
 		"anomaly_type": anomaly_type,
 		"stage": stage,
+		"known_world": known_world,
 	}
+
+
+## An equal signal that shares nothing with this one.
+func copy() -> SignalData:
+	var result := SignalData.new()
+	var fields := to_dict()
+	for field in fields:
+		result.set(field, fields[field])
+	return result

@@ -177,6 +177,11 @@ func _put(state: GameState, upgrade: Array, id: StringName, number := 0.0) -> vo
 			state.resources = number
 
 
+## The label of an upgrade. Without a second line there is no line break either.
+func _text(first_line: String, second_line: String) -> String:
+	return first_line if second_line == "" else first_line + "\n" + second_line
+
+
 ## T27
 func test_new_run() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
@@ -195,8 +200,8 @@ func test_new_run() -> String:
 		for upgrade in _all_upgrades():
 			if upgrade != GHOST:
 				var line: Array = FIRST_LINES[upgrade]
-				problems.append(f.check(upgrade, "%s\n%s" % [line[0],
-						"Available" if line[1] == "" else "Needs " + line[1]], line[1] == ""))
+				problems.append(f.check(upgrade,
+						_text(line[0], "" if line[1] == "" else "Needs " + line[1]), line[1] == ""))
 		return _first_problem(problems))
 
 
@@ -213,18 +218,19 @@ func test_every_state() -> String:
 			[&"IN_PROGRESS", 2.0, "In progress: 1 turn left"],
 			[&"QUEUED", 0.0, "Queued"],
 			[&"NEEDS_PREREQUISITE", 0.0, "Needs Precision"],
-			[&"CANNOT_AFFORD", 199.9, "Cannot afford"],
-			[&"AVAILABLE", 200.0, "Available"],
+			[&"CANNOT_AFFORD", 199.9, ""],
+			[&"AVAILABLE", 200.0, ""],
 		]:
 			_put(f.state, SILENT, row[0], row[1])
 			if Research.upgrade_state(f.state, SILENT) != row[0]:
 				return "the state is not %s" % row[0]
 			f.view.redraw(f.state)
-			var problem := f.check(SILENT, "Silent · 200 res\n" + row[2], row[0] == &"AVAILABLE")
+			var problem := f.check(SILENT, _text("Silent · 200 res", row[2]), row[0] == &"AVAILABLE")
 			if problem != "":
 				return problem
 			labels[f.button(SILENT).text] = true
-		return "" if labels.size() == 8 else "two states have the same label: %s" % [labels.keys()])
+		# Too dear and available have the same.
+		return "" if labels.size() == 7 else "two states have the same label: %s" % [labels.keys()])
 
 
 ## T28, for each upgrade
@@ -237,14 +243,14 @@ func test_every_state_of_every_upgrade() -> String:
 				[&"OWNED", 0.0, "Owned"], [&"QUEUED", 0.0, "Queued"],
 				[&"IN_PROGRESS", 0.0, "In progress: 3 turns left"],
 				[&"IN_PROGRESS", 2.0, "In progress: 1 turn left"],
-				[&"CANNOT_AFFORD", price - 0.1, "Cannot afford"], [&"AVAILABLE", price, "Available"],
+				[&"CANNOT_AFFORD", price - 0.1, ""], [&"AVAILABLE", price, ""],
 			]
 			if line[1] != "":
 				rows.append([&"NEEDS_PREREQUISITE", 0.0, "Needs " + line[1]])
 			for row in rows:
 				_put(f.state, upgrade, row[0], row[1])
 				f.view.redraw(f.state)
-				var problem := f.check(upgrade, "%s\n%s" % [line[0], row[2]], row[0] == &"AVAILABLE")
+				var problem := f.check(upgrade, _text(line[0], row[2]), row[0] == &"AVAILABLE")
 				if problem != "":
 					return "%s: %s" % [row[0], problem]
 		return "")
@@ -267,7 +273,7 @@ func test_ghost_project_and_new_game() -> String:
 		f.state.current_research = PRECISION.duplicate()
 		f.state.owned_upgrades = {STRIKE_LOGISTICS: true}
 		f.view.redraw(f.state)
-		var problem := f.check(GHOST, "Decode Ghost Signal · 50 res\nAvailable", true)
+		var problem := f.check(GHOST, "Decode Ghost Signal · 50 res", true)
 		if problem != "":
 			return problem
 		for label: Label in f.screen.special_projects.find_children("*", "Label", true, false):
@@ -321,7 +327,7 @@ func test_disabled_buttons_call_nothing() -> String:
 		f.state.resources = 10000.0
 		f.state.game_over = true
 		f.view.redraw(f.state)
-		var problem := f.check([&"DIMENSIONAL_COLLAPSE", &"VOID"], "Void · 200 res\nAvailable", false)
+		var problem := f.check([&"DIMENSIONAL_COLLAPSE", &"VOID"], "Void · 200 res", false)
 		if problem != "":
 			return problem
 		for button: Button in f.buttons():
@@ -393,16 +399,16 @@ func test_modes() -> String:
 ## the labels are put there by hand. T3 is in test_play_screen.gd.
 func test_fits_the_window() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
-		for path in ["%BuildDecoy", "%BuildDecoyDetail", "%EmergencyTeleport", "%EmergencyTeleportDetail"]:
+		for path in ["%BuildDecoy", "%DecoyRow", "%BuildDecoyDetail", "%EmergencyTeleport", "%EmergencyTeleportDetail"]:
 			f.screen.get_node(path).show()
 		Research.reveal_ghost_project(f.state)
 		f.state.current_research = TELEPORT.duplicate()
 		f.state.research_queue = _all_upgrades()
 		f.view.redraw(f.state)
-		for kind in ["Owned", "In progress: 3 turns left", "Queued", "Needs", "Cannot afford", "Available"]:
+		for kind in ["Owned", "In progress: 3 turns left", "Queued", "Needs", ""]:
 			for upgrade in FIRST_LINES:
 				var line: Array = FIRST_LINES[upgrade]
-				f.button(upgrade).text = "%s\n%s" % [line[0], "Needs " + line[1] if kind == "Needs" else kind]
+				f.button(upgrade).text = _text(line[0], "Needs " + line[1] if kind == "Needs" else kind)
 			for frame in 2:
 				await f.window.get_tree().process_frame
 			if f.shown().size() != 16:

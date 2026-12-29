@@ -39,6 +39,8 @@ const DEFAULT_MUSIC_VOLUME := 55  # In percent, like the next two.
 const MUSIC_VOLUME_MIN := 0
 const MUSIC_VOLUME_MAX := 100
 const TITLE_SCOPE_SECONDS := 8  # How long the title screen shows each modulation.
+const TURN_REPORT_SECONDS := 4  # Fully visible, before it fades.
+const TURN_REPORT_FADE_SECONDS := 0.5
 
 # --- Turn and endings (turn_and_endings.md) ---
 
@@ -168,6 +170,14 @@ const SPY_PROBE_CONTACT_FAILURE_CHANCE := 0.7
 const FIRST_CONTACT_UNIVERSE_STABILITY := 100
 const TOMB_WORLD_DISASTER_CHANCE := 0.25
 const TOMB_WORLD_DISASTER_STABILITY_LOSS := 50
+
+# --- Known worlds (known_worlds.md) ---
+
+const KNOWN_WORLD_GROWTH_CHANCE := 0.10
+const KNOWN_WORLD_SHOUT_DETECTION := 1  # Each turn, for each advanced world.
+const KNOWN_WORLD_RETURN_CHANCE := 0.50  # If at least one world is due.
+const KNOWN_WORLD_ADVANCED_RETURN_CHANCE := 0.20  # If none is due but one is advanced.
+const KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER := 1.25  # For strikes, from developing on.
 
 # --- The frequency analyzer (analyzer.md) ---
 
@@ -299,7 +309,7 @@ const UPGRADE_TREE := [
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"EMERGENCY_TELEPORT",
 		"name": "Emergency Teleport", "price": 600,
 		"prerequisite": &"ADVANCED_DECOYS",
-		"tooltip": "One-time emergency displacement — breaks Hunter lock at a loyalty cost.",
+		"tooltip": "One-time emergency displacement — breaks Hunter lock at a cost in internal stability.",
 	},
 	{
 		"category": &"SPECIAL", "group": &"UNIQUE_SIGNALS", "id": &"DECODE_GHOST_SIGNAL",

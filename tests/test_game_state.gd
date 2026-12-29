@@ -14,6 +14,7 @@ const START := {
 	"current_estimate": &"",
 	"active_event": null,
 	"archive": {},
+	"known_worlds": [],
 	"confirmed_strikes": 0,
 	"failure_choice_pending": false,
 	"failed_weapon": &"",
@@ -186,6 +187,7 @@ func _change_everything(state) -> void:
 	state.current_estimate = &"LOW"
 	state.active_event = FakeSignal.new()
 	state.archive[[&"RED_SHIFT", &"GAS_GIANT", &"SIMPLE"]] = true
+	state.known_worlds.append(FakeSignal.new())
 	state.confirmed_strikes = 4
 	state.failure_choice_pending = true
 	state.failed_weapon = &"RELATIVISTIC_STRIKE"

@@ -52,7 +52,8 @@ static func detection_penalty(state: GameState) -> float:
 	return maxf(penalty, 0.0)
 
 
-## The penalty with one decimal, an exact half going to the even tenth (R5).
+## The penalty rounded to one decimal, an exact half going to the even tenth, and then
+## without a trailing ".0" (R5): 1.9 is "1.9", 1.0 is "1" and 2.05 is "2".
 ## For 0 and for penalties from 0.05 to 4.0. "%.1f" is not used because it leaves
 ## the rounding to the platform. Multiplying by 2^57 is exact.
 static func penalty_text(penalty: float) -> String:
@@ -64,7 +65,8 @@ static func penalty_text(penalty: float) -> String:
 	if rest > half or (rest == half and tenths % 2 == 1):
 		tenths += 1
 	@warning_ignore("integer_division")
-	return "%d.%d" % [tenths / 10, tenths % 10]
+	var whole := tenths / 10
+	return "%d" % whole if tenths % 10 == 0 else "%d.%d" % [whole, tenths % 10]
 
 
 ## The stability step of a turn (R4): the penalty, then the decay (R6),
@@ -191,7 +193,7 @@ static func teleport_refusal(state: GameState) -> StringName:
 
 ## Steps 1 to 5 of R12. The signal on the scope and a waiting anomaly are left to
 ## the next turn. A pending failed-strike choice stays pending (R13).
-static func emergency_teleport(state: GameState) -> StringName:
+static func emergency_teleport(state: GameState, facts := TurnFacts.new()) -> StringName:
 	if _refused(state, teleport_refusal(state), _TELEPORT_REFUSAL_LINES):
 		return Ids.PLAYER_ACTS
 	state.resources -= Balance.EMERGENCY_TELEPORT_COST
@@ -201,6 +203,7 @@ static func emergency_teleport(state: GameState) -> StringName:
 	state.hunter_turns_remaining = 0
 	_lose_stability(state, Balance.EMERGENCY_TELEPORT_STABILITY_COST)
 	state.add_log("Emergency Teleport Activated! The Hunter has lost your trail, but the massive energy expenditure has destabilized your society.")
+	facts.result = Ids.TELEPORTED
 	return Ids.NEXT_TURN
 
 

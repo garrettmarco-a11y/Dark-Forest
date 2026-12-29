@@ -23,6 +23,9 @@ func _ordered_sets() -> Dictionary:
 		"OUTCOMES": IdsScript.OUTCOMES,
 		"ANOMALY_TYPES": IdsScript.ANOMALY_TYPES,
 		"ANOMALY_CHOICES": IdsScript.ANOMALY_CHOICES,
+		"WORLD_STAGES": IdsScript.WORLD_STAGES,
+		"WORLD_STATUSES": IdsScript.WORLD_STATUSES,
+		"TURN_RESULTS": IdsScript.TURN_RESULTS,
 		"ENDINGS": IdsScript.ENDINGS,
 	}
 
@@ -78,6 +81,15 @@ func test_ordered_sets_match_the_specs() -> String:
 		"OUTCOMES": [&"PLAYER_ACTS", &"CHOICE_PENDING", &"NEXT_TURN", &"GAME_OVER"],
 		"ANOMALY_TYPES": [&"GHOST_SIGNAL", &"SPY_PROBE", &"TOMB_WORLD"],
 		"ANOMALY_CHOICES": [&"INVESTIGATE", &"IGNORE", &"ATTACK", &"CONTACT", &"DESTROY"],
+		"WORLD_STAGES": [&"EMERGING", &"DEVELOPING", &"ADVANCED"],
+		"WORLD_STATUSES": [&"QUIET", &"RETURNED", &"DESTROYED"],
+		"TURN_RESULTS": [
+			&"HIT_THREAT", &"HIT_HARMLESS", &"HIT_NATURAL", &"HIT_HUNTER", &"COLLAPSE_MISSED",
+			&"WAITED", &"NO_ACTION", &"NO_ACTION_RETURNED", &"NO_ACTION_HUNTER",
+			&"GHOST_INVESTIGATED", &"GHOST_IGNORED", &"PROBE_ATTACKED", &"PROBE_IGNORED",
+			&"PROBE_CONTACTED", &"TOMB_DESTROYED", &"TOMB_DISASTER", &"TOMB_IGNORED",
+			&"TELEPORTED",
+		],
 		"ENDINGS": [
 			&"MISSION_COMPLETE", &"DETECTED", &"UNIVERSE_COLLAPSE",
 			&"FIRST_CONTACT", &"NEW_PATH",
@@ -327,13 +339,21 @@ func test_turn_t66_there_are_five_endings() -> String:
 	return ""
 
 
+# known_worlds.md R2
+func test_world_stage_names() -> String:
+	return _compare("stage name", IdsScript.WORLD_STAGE_NAMES, {
+		&"EMERGING": "emerging", &"DEVELOPING": "developing", &"ADVANCED": "advanced",
+	})
+
+
 func test_no_text_contains_markup() -> String:
 	var texts: Array[String] = []
 	_collect_texts(_constants(), texts)
 	# 23 signal names, 7 confidence and estimate texts, 10 weapon and failure
-	# choice names, 8 anomaly names and labels, 12 readout parts, 15 ending texts.
-	if texts.size() != 75:
-		return "found %d texts, expected 75" % texts.size()
+	# choice names, 8 anomaly names and labels, 12 readout parts, 3 stages of a known
+	# world, 15 ending texts.
+	if texts.size() != 78:
+		return "found %d texts, expected 78" % texts.size()
 	for text in texts:
 		if text.contains("<") or text.contains("["):
 			return "markup in: %s" % text

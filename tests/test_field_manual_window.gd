@@ -14,7 +14,8 @@ const NAMES := ["Background", "ManualLayout", "ManualTitleRow", "ManualTitle", "
 	"Scroll", "Page", "ShapesHeading", "ShapesIntro", "Shapes", "PhasesHeading", "PhasesIntro",
 	"AnalyzerHeading", "AnalyzerUse", "AnalyzerAttempts", "AnalyzerWrong", "AnalyzerRight",
 	"AnalyzerNoise", "AnalyzerClosed", "SourcesHeading", "SourcesIntro", "SourceAnalyzer",
-	"SourceProbe", "SourceSpy", "SourcesNote"]
+	"SourceProbe", "SourceSpy", "SourcesNote", "WorldsHeading", "WorldsListed", "WorldsThreats",
+	"WorldsChances", "WorldsStages", "WorldsReturn"]
 const IN_A_SHAPE := ["ShapeScope", "ShapeName", "ShapeLine"]
 const IN_A_PHASE := ["PhaseSample", "PhaseSample/PhaseLabel", "PhaseMeaning"]
 const IN_A_SOURCE := ["SourceName", "SourceReveals"]
@@ -186,12 +187,14 @@ func _layout_problem(f: Fixture, size: Vector2) -> String:
 				and path.contains("/"):
 			return "there is no %s" % path
 
-	var background: ColorRect = f.find("Background")
+	var background: Panel = f.manual.get_node("Background")
 	for part: Control in [f.manual, background]:
 		if part.get_global_rect() != Rect2(Vector2.ZERO, size):
 			return "%s is at %s" % [part.name, part.get_global_rect()]
-	if background.color != Color8(26, 26, 31):
-		return "the background is %s" % background.color
+	var box := background.get_theme_stylebox("panel") as StyleBoxFlat
+	if box == null or box.bg_color != ConsolePalette.BACKGROUND or box.bg_color.a != 1.0 \
+			or not box.draw_center:
+		return "the background is drawn with %s" % [box if box == null else box.bg_color]
 	var least := (f.find("ManualLayout") as Control).get_combined_minimum_size()
 	if least.x > SMALLEST.x or least.y > SMALLEST.y:
 		return "ManualLayout needs %s" % least
@@ -260,8 +263,8 @@ func test_t16_what_is_in_view() -> String:
 		problem = "Close is not inside the window"
 	f.scroll().scroll_vertical = _end(f)
 	await ManualTests.frames()
-	if problem == "" and not _whole_inside(f.scroll(), f.find("SourcesNote")):
-		problem = "SourcesNote is not in view at the end"
+	if problem == "" and not _whole_inside(f.scroll(), f.find("WorldsReturn")):
+		problem = "WorldsReturn is not in view at the end"
 	if problem == "" and f.close_button().get_global_rect() != place:
 		problem = "Close moved"
 	f.free_all()

@@ -200,7 +200,7 @@ Acceptance:
 
 Out of scope for Stage 4: console styling of the main screen, a styled game-over overlay, sound effects, options other than music volume, and any rule of the simulation.
 
-## Stage 4b: a quiet spy that suppresses (current)
+## Stage 4b: a quiet spy that suppresses (finished 2026-12-27)
 
 **Goal:** the Quantum Spy becomes worth its price and does what its
 description says. The rule and the reasons are in `hub/decisions.md`,
@@ -227,7 +227,116 @@ Acceptance:
 
 Out of scope for Stage 4b: any other number, and anything that lets the player see "powerful" without a Quantum Spy.
 
+## Stage 5: the console look and the game-over overlay (finished 2026-12-27)
+
+**Goal:** every screen has one dark console look, set in one place, and an
+ending covers the screen properly. The choices and the colours are in
+`hub/decisions.md`, "The console look". No rule of the simulation changes in
+this stage.
+
+Order of work:
+
+1. **Specs.** New `console_theme.md`: the palette by name, where each colour is used, the two fonts and where each is used, the detection meter's bands, and how the theme is built. Revise `main_screen.md` (the overlay and its run summary), `title_screen.md` and `field_manual.md` (they take the shared theme; the version example).
+2. **The theme**, as one resource or one script that every screen loads, with the palette as named constants in one file.
+3. **The play screen** in the theme: panels, buttons, meters, the readout and the log in the console font, the detection meter's bands, the accent on Dimensional Collapse.
+4. **The title screen and the field manual** in the same theme.
+5. **The game-over overlay**: the shade, the larger title, the run summary.
+
+Acceptance:
+
+- **One theme.** `scenes/title_screen.tscn`, `scenes/main_screen.tscn` (and so `scenes/play.tscn`) and `scenes/field_manual.tscn` all take the same theme, from one place. A test loads each scene and checks it.
+- **One palette.** Every colour of the look is a named constant in one file under `scripts/ui/`, with the values in `hub/decisions.md`. No screen script and no scene states one of these colours again as a literal; a test searches for the hex values. The scope's own colours (Stage 2) and the victory and defeat title colours are not part of this and do not change.
+- **The fonts.** The readout, the log, the meters' values, costs and every other number use `fonts/JetBrainsMonoNL-Regular.woff2`. Headings, button labels and running text keep Godot's default font. A test checks the font of the readout, the log and one number label, and of one heading and one button.
+- **Panels and buttons.** The screen background, panels, borders, text, disabled buttons and primary buttons use the palette's colours for them. Begin Monitoring and New Game are primary buttons. A disabled button is plainly dimmer than an enabled one.
+- **The detection meter has three bands** by the detection shown: calm below `DETECTION_BAND_AMBER` (50), amber from there, red from `DETECTION_BAND_RED` (75). The two numbers are constants beside the palette, not in `scripts/sim/balance.gd`, since they change no rule. A test sets detection to 49, 50, 74 and 75 and reads the meter's fill colour.
+- **Dimensional Collapse carries the danger accent** on its button, enabled or not. No other action does.
+- **The game-over overlay.** At an ending a shade covers the whole play screen in the palette's shade colour and takes every click, so nothing behind it can be pressed or hovered; a test presses an action button's position and checks that nothing happened. The panel sits centred on it. The ending's title is at least twice the body's size, in the victory or defeat colour as now. New Game and Main Menu work as before.
+- **The run summary** is on the overlay under the ending's text, four lines read from the game's state: the turn reached, final detection, internal stability and resources, each formatted as the status bar formats it. A test ends a game and compares the lines with the state.
+- Nothing is visible of the overlay during a run, and it takes no clicks then.
+- The field manual still opens and closes without changing a run. Every test of Stages 1 to 4b still passes; where a test read a colour or a font that this stage changes, the spec is revised first.
+- Both blocks of the balance check are printed and unchanged, since no rule changed.
+- Nothing under `fonts/` or `audio/` is changed by any order. The owner put those files there. `config/version` is the owner's too.
+
+**For the owner to judge by playing:** the palette as a whole and whether the text is easy to read; the console font in the readout and the log; the meter's bands; whether the overlay reads as an ending. Expect notes on colours and spacing after the first build; they come back as a short follow-up.
+
+Out of scope for Stage 5: scanlines, glow or any other screen effect; animation; sound effects; a new layout of the play screen; any rule of the simulation.
+
+## Stage 6: worlds that remember (finished 2026-12-27)
+
+**Goal:** a civilization the player leaves alone is not forgotten. It goes on a
+list of known worlds, and the ones that were threats develop, come back on the
+scope and in the end give the post away. The rules, the numbers and the
+simulation behind them are in `hub/decisions.md`, "Worlds that remember".
+
+Order of work:
+
+1. **Specs.** New `known_worlds.md`: the record, when a world is added, growth, broadcasting, returning, what a return changes for a strike, and what the player is shown. Revise `turn_and_endings.md` (the new steps of a turn and their order among the random draws), `archive.md` and `weapons.md` (taking no action on a return; the cost of a strike on a developing world; an advanced world is powerful), `signals.md` (a returning signal and its new reading), `main_screen.md` (the known-worlds panel and the readout lines) and `field_manual.md`.
+2. **The rules**, with no screen: the list in the game's state, adding, growth, broadcasting, returning, and the changes to a strike and to taking no action.
+3. **The screen.** The known-worlds panel, the readout's lines for a returning world, the log lines.
+4. **The field manual's entry** for known worlds.
+
+Acceptance:
+
+- **The record.** The game's state holds the known worlds in the order they were added. Each has a designation (`KW-01`, `KW-02`, and so on), the signal as it was, the turn it was first logged, the turn it was last on the scope, a stage (emerging, developing or advanced) and whether it has been destroyed. A new game has none.
+- **Adding.** A civilization that is still there when its turn ends becomes a known world: the player took no action, or waited after a failed strike. A Hunter and an anomaly never do. A world already on the list is not added twice.
+- **Only a threat develops.** At the start of each turn, each known world that is a threat, is not destroyed and is not yet advanced moves up one stage with chance `KNOWN_WORLD_GROWTH_CHANCE` (0.10). A world that is not a threat never changes stage and never returns. Nothing shown to the player tells the two kinds apart while a world is quiet.
+- **Broadcasting.** At the start of each turn, each advanced world that is not destroyed adds `KNOWN_WORLD_SHOUT_DETECTION` (1) to detection, before the ending check. One log line says how many worlds are broadcasting and how much detection rose; it does not say which.
+- **Returning.** When the turn would bring an ordinary signal (no Hunter on the scope, no anomaly), and at least one known world is a threat and not destroyed, then with chance `KNOWN_WORLD_RETURN_CHANCE` (0.20) one of those worlds, chosen evenly, is the signal instead. It keeps its source, modulation, Doppler phase, distance and traits; its reading (range error, confidence, automated estimate) is rolled anew. Its last-seen turn is updated.
+- **A strike on a returning world.** Any strike weapon costs `KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER` (1.25) times its usual cost if the world is developing or advanced. An advanced world is powerful from then on, with everything the existing rules give a powerful target. A strike that succeeds marks the world destroyed and does everything a successful strike does now. A failed strike follows the existing rules.
+- **Taking no action on a returning world** logs it and moves on. It makes neither of the two escalation rolls of `archive.md` again.
+- Reconnaissance, the analyzer and suppression work on a returning world as on any civilization.
+- **The readout** of a returning world says it is a known world, with its designation, the turn it was first logged and its stage. A new signal shows none of this.
+- **The known-worlds panel** on the play screen lists every known world: designation, the turn first logged, and one of `Quiet since turn N`, `Returned turn N` with its stage, or `Destroyed turn N`. With none it says so. It is in the console theme and it never shows whether a quiet world is a threat.
+- **The field manual** explains known worlds in a few lines, with its numbers read from `scripts/sim/balance.gd`.
+- Victory and the other endings are unchanged: the game is still won when no threats remain, even if a known world is still broadcasting.
+- **The order of random draws** in a turn is stated in `turn_and_endings.md`, and no draw is made for known worlds when the list has no living threat, so a game in which nothing is spared plays exactly as before. A test replays a seeded game with no sparing and compares it with Stage 5.
+- **The balance check** prints both blocks. The counts may move, since a policy that spares now meets its worlds again. The order that builds the rules writes the new counts into the spec and its ledger entry for the owner; it does not tune numbers to restore the old ones.
+- The four numbers are constants in `scripts/sim/balance.gd` with a test each.
+
+**For the owner to judge by playing:** whether a return feels like a consequence or a chore; whether one detection a turn from an advanced world is felt; whether the panel is read at all; whether 20% is too often.
+
+Out of scope for Stage 6: a map; worlds that go quiet or die on their own; worlds that react to probes or strikes; diplomacy; any change to victory.
+
+## Stage 6b: after the playtest (current)
+
+**Goal:** fix what the owner met while playing Stage 6, and make the play screen
+quicker to read. The notes and the choices are in `hub/decisions.md`, "After the
+Stage 6 playtest". One rule of the simulation changes: when a known world returns.
+
+Order of work:
+
+1. **Specs.** Revise `known_worlds.md` and `turn_and_endings.md` (the return rule and its draws; result rows marked `PENDING`), `main_screen.md` (the fixed scope, the panel, the turn report, the scope as a button, income, the tidied labels), `console_theme.md` if the turn report needs a style, the scope's spec (variation within a family), the specs whose log messages change, and `field_manual.md`.
+2. **The return rule**, with its tests. Then a short spec order fills in the `PENDING` result rows from the printed blocks.
+3. **The screen's faults:** the scope's fixed size; the known-worlds panel.
+4. **The turn report.**
+5. **Small additions:** the scope opens the analyzer; income beside resources; variation in the waveforms.
+6. **The tidying** of labels, the log, the defence status and the research list.
+
+Acceptance:
+
+- **A known world returns only when there is something new to see.** A living threat is *due* when its stage differs from the stage it last showed on the scope. When the turn would bring an ordinary signal: if any world is due, one of them (chosen evenly) returns with chance `KNOWN_WORLD_RETURN_CHANCE` (0.50, was 0.20); if none is due but an advanced world is alive, one of those returns with chance `KNOWN_WORLD_ADVANCED_RETURN_CHANCE` (0.20), since it is broadcasting. Otherwise no draw is made. A world just added is not due until it develops. Everything else about a return is as in Stage 6.
+- A game in which nothing is spared still plays exactly as in Stage 5; the replay test of order 153 still passes.
+- **The balance check** prints both blocks. The spec's rows for this stage are marked `PENDING` and are filled in by a spec order after the rule is built, not by the code order. No number is tuned to restore old counts.
+- **The scope keeps its size.** At 1280x720 and at 1920x1080 the scope's rectangle is the same for an ordinary signal, a Hunter, each anomaly with its full text, a returning world and after each of them. The readout scrolls inside its own box when its text is long. A test measures it.
+- **The known-worlds panel** shows one line for each world, for example `KW-02 · turn 12 · returned turn 32, developing`, `KW-01 · turn 4 · quiet` and `KW-03 · turn 14 · destroyed turn 40`. The world that changed most recently is at the top. The panel shows at least eight lines without scrolling and scrolls beyond that. Only spared worlds are listed, as now: a world struck on first contact is not a known world.
+- **The turn report.** After every action that ends a turn, a small panel appears over the play area with: the outcome of the action in one or two lines, and the change in resources, in detection and in latent threats over that turn, each shown only if it changed. It fades after `TURN_REPORT_SECONDS` (4) and closes at once on any click or key; that click or key also does what it would have done without the report, so a fast player is never slowed. It is not shown at an ending, where the overlay speaks. The event log stays as the history. Tests cover its lines for a hit, a miss, a spared signal, a probe and a turn with a broadcast, and that a click through it presses the button under it.
+- **Clicking the scope opens the analyzer,** exactly as its button does, whenever that button is enabled. When it is not, a click does nothing. The pointer shows that the scope can be clicked.
+- **Income is shown beside the total,** as `Resources: 892 (+7)`, where the second number is what the next turn will add.
+- **Two signals of one family no longer look the same.** Each signal's trace has its own frequency, amplitude and phase, within limits the spec sets so that the six families stay distinct. They come from the signal's own data, not from the game's random draws, so a signal looks the same every time it is shown and the game plays the same. The reader test of the analyzer still passes at its present thresholds. The title screen's cycling scopes are unchanged.
+- **One name for each thing, said once:**
+  - The three meters show only the percentage under their heading. "Loyalty" is not used; the meter is Internal Stability everywhere, the log and the field manual included.
+  - Whole numbers are shown without `.0`. Costs use `res` everywhere on the play screen.
+  - The Defense Status block is removed. Each fact moves to the detail line of the button it belongs to (`75 res · level 0 / 3`, `150 res · inactive`, `50 res · 1 team`); decoys keep one line beside them.
+  - A research item shows a state only when it is not simply available: `Needs ...`, `Queued`, `In progress`, `Owned`.
+  - The log shows the turn once, as a heading over that turn's lines. `No action taken. Signal logged to archive.` becomes `No action taken.`
+- Every test of earlier stages still passes; where a test read a label, a message or a size that this stage changes, the spec is revised first.
+- The field manual says what is true after this stage.
+
+**For the owner to judge by playing:** whether the turn report helps or gets in the way, and whether four seconds is right; whether the waveforms now feel varied and are still readable; whether the screen is quicker to read; whether returns feel right at the new rule.
+
+Out of scope for Stage 6b: a new layout of the play screen; a map; any other rule of the simulation.
+
 ## Later stages
 
-- **Stage 5: console styling and the game-over overlay.** The dark console look across the main screen, and the game-over message as an overlay.
-- **After that:** the galactic map; civilizations that develop and react; more technologies; diplomacy; crisis events; lore and endings.
+- **Stage 7: the galactic map.** The known worlds by sector and distance, in place of the panel.
+- **After that:** worlds that go quiet or die out, and that react to the player; more technologies; diplomacy; crisis events; lore and endings.

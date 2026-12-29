@@ -3,8 +3,10 @@ extends MainScreen
 ## The main screen with a running game (hub/specs/main_screen.md R1, R2, R11, R17, R18).
 ## Each press calls one method of Game and then redraws everything, also if the rules
 ## refused the action. Opening and closing the analyzer panel calls none. Main Menu only
-## sends a signal and Field Manual only opens the manual, both without a redraw. Nothing
-## is decided here.
+## sends a signal and Field Manual only opens the manual, both without a redraw.
+## All of these but the analyzer panel first close the turn report. After an action that
+## ended the turn a new one is shown (hub/specs/turn_report.md R1 and R7), never by a
+## redraw. Nothing is decided here.
 
 ## The player pressed Main Menu after an ending. Sent once for each press.
 signal main_menu_requested
@@ -51,7 +53,7 @@ func _ready() -> void:
 	_connect_press(build_decoy, _act.bind(game.build_decoy))
 	_connect_press(emergency_teleport, _act.bind(game.emergency_teleport))
 	_connect_press(new_game_button, _act.bind(game.new_game))
-	_connect_press(main_menu_button, main_menu_requested.emit)
+	_connect_press(main_menu_button, _request_main_menu)
 	_connect_press(field_manual_button, _open_manual)
 	field_manual.closed.connect(_on_manual_closed)
 
@@ -79,6 +81,7 @@ func redraw() -> void:
 	StatusView.show_meters(self, game.state)
 	StatusView.show_security(self, game.state)
 	StatusView.show_log(self, game.state)
+	StatusView.show_known_worlds(self, game.state)
 	StatusView.show_game_over(self, game.state)
 	scope.show_signal(game.state.current_signal, game.state.game_over)
 	_signal_view.redraw(game.state)
@@ -89,6 +92,7 @@ func redraw() -> void:
 
 ## Content goes first: nothing in it may keep the focus or be pressed behind the manual.
 func _open_manual() -> void:
+	turn_report.close()
 	content.hide()
 	field_manual.open()
 	_awaits_first_press = true
@@ -100,9 +104,18 @@ func _on_manual_closed() -> void:
 	_awaits_first_press = true
 
 
+func _request_main_menu() -> void:
+	turn_report.close()
+	main_menu_requested.emit()
+
+
 func _act(action: Callable) -> void:
+	turn_report.close()
 	action.call()
 	redraw()
+	var facts := game.turn_facts
+	if facts != null:
+		turn_report.show_report(TurnReportFormat.outcome(facts), TurnReportFormat.changes(facts))
 
 
 func _connect_press(button: Button, on_press: Callable) -> void:

@@ -5,7 +5,7 @@ extends MarginContainer
 ## holds no rules. The labels that a redraw sets hold neutral stand-ins in the
 ## scene, which the first redraw of the connected screen replaces.
 
-## Holds every region, and the margin around them.
+## Holds every region of a run, and the margin around them. The game-over overlay is beside it.
 @onready var content: Container = %Content
 
 # Header
@@ -23,11 +23,12 @@ extends MarginContainer
 @onready var internal_bar: ProgressBar = %InternalMeter/Bar
 @onready var internal_value: Label = %InternalMeter/ValueLabel
 
-# Signal and log
+# Signal, log and known worlds
 @onready var signal_title: Label = %SignalTitle
 @onready var scope: ScopeView = %Scope
 @onready var readout: RichTextLabel = %Readout
 @onready var log_text: RichTextLabel = %LogText
+@onready var known_worlds_text: RichTextLabel = %KnownWorldsText
 
 # Frequency analyzer
 @onready var open_analyzer: Button = %OpenAnalyzer
@@ -51,9 +52,7 @@ extends MarginContainer
 @onready var retrieval_team: Button = %RetrievalTeam
 @onready var build_decoy: Button = %BuildDecoy
 @onready var emergency_teleport: Button = %EmergencyTeleport
-@onready var scrambler_status: Label = %ScramblerStatus
-@onready var police_status: Label = %PoliceStatus
-@onready var retrieval_status: Label = %RetrievalStatus
+@onready var decoy_row: Container = %DecoyRow
 @onready var decoy_status: Label = %DecoyStatus
 
 # Research
@@ -63,12 +62,24 @@ extends MarginContainer
 @onready var defensive: Container = %Defensive
 @onready var special_projects: Container = %SpecialProjects
 
+# The report of the last turn
+@onready var turn_report: TurnReport = %TurnReport
+
 # Game over
 @onready var game_over: Container = %GameOver
 @onready var game_over_title: Label = %GameOverTitle
 @onready var game_over_text: Label = %GameOverText
+@onready var summary_turn: Label = %SummaryTurn
+@onready var summary_detection: Label = %SummaryDetection
+@onready var summary_internal: Label = %SummaryInternal
+@onready var summary_resources: Label = %SummaryResources
 @onready var new_game_button: Button = %NewGameButton
 @onready var main_menu_button: Button = %MainMenuButton
+
+
+## Here and not in _ready, so that the look is there before the screen enters the tree.
+func _init() -> void:
+	theme = ConsoleTheme.shared()
 
 
 ## The detail label of one of the action or security buttons.

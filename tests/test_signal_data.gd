@@ -22,6 +22,7 @@ func _filled_signal() -> SignalScript:
 	s.confidence = &"MODERATE"
 	s.anomaly_type = &"GHOST_SIGNAL"
 	s.stage = 1
+	s.known_world = 7
 	return s
 
 
@@ -42,6 +43,7 @@ func _filled_dict() -> Dictionary:
 		"confidence": &"MODERATE",
 		"anomaly_type": &"GHOST_SIGNAL",
 		"stage": 1,
+		"known_world": 7,
 	}
 
 
@@ -142,8 +144,8 @@ func test_to_dict_holds_every_field() -> String:
 			fields += 1
 			if not result.has(property["name"]):
 				return "%s is missing" % property["name"]
-	if fields != 15 or result.size() != 15:
-		return "%d fields and %d entries, expected 15 of each" % [fields, result.size()]
+	if fields != 16 or result.size() != 16:
+		return "%d fields and %d entries, expected 16 of each" % [fields, result.size()]
 	return "" if _filled_signal().to_dict() == result else "two equal signals differ"
 
 
@@ -156,6 +158,18 @@ func test_to_dict_is_a_copy() -> String:
 		return "changing the signal changed the result: %s" % result
 	result["traits"].clear()
 	return "" if s.traits.size() == 3 else "changing the result changed the signal"
+
+
+func test_copy_is_equal_and_shares_nothing() -> String:
+	var s := _filled_signal()
+	var copy := s.copy()
+	if copy == s or copy.to_dict() != _filled_dict():
+		return "the copy is %s" % copy.to_dict()
+	copy.traits.append(&"FRAGILE")
+	copy.distance = 1
+	if s.to_dict() != _filled_dict():
+		return "changing the copy changed the signal: %s" % s.to_dict()
+	return ""
 
 
 func test_reading_changes_nothing() -> String:

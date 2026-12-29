@@ -144,6 +144,12 @@ const EXPECTED_NUMBERS := {
 	"FIRST_CONTACT_UNIVERSE_STABILITY": 100,
 	"TOMB_WORLD_DISASTER_CHANCE": 0.25,
 	"TOMB_WORLD_DISASTER_STABILITY_LOSS": 50,
+	# known_worlds.md, K57
+	"KNOWN_WORLD_GROWTH_CHANCE": 0.10,
+	"KNOWN_WORLD_SHOUT_DETECTION": 1,
+	"KNOWN_WORLD_RETURN_CHANCE": 0.50,
+	"KNOWN_WORLD_ADVANCED_RETURN_CHANCE": 0.20,
+	"KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER": 1.25,
 	# analyzer.md
 	"SPECTRUM_PROFILES": {
 		&"NATURAL": [45, 62, 38, 71, 55, 48, 66, 42, 58, 50],
@@ -164,6 +170,9 @@ const EXPECTED_NUMBERS := {
 	"MUSIC_VOLUME_MAX": 100,
 	# title_screen.md
 	"TITLE_SCOPE_SECONDS": 8,
+	# turn_report.md
+	"TURN_REPORT_SECONDS": 4,
+	"TURN_REPORT_FADE_SECONDS": 0.5,
 }
 
 const EXPECTED_TREE := [
@@ -240,7 +249,7 @@ const EXPECTED_TREE := [
 	{
 		"category": &"DEFENSIVE", "group": &"CORE_SYSTEMS", "id": &"EMERGENCY_TELEPORT", "name": "Emergency Teleport",
 		"price": 600, "prerequisite": &"ADVANCED_DECOYS",
-		"tooltip": "One-time emergency displacement — breaks Hunter lock at a loyalty cost.",
+		"tooltip": "One-time emergency displacement — breaks Hunter lock at a cost in internal stability.",
 	},
 	{
 		"category": &"SPECIAL", "group": &"UNIQUE_SIGNALS", "id": &"DECODE_GHOST_SIGNAL", "name": "Decode Ghost Signal",

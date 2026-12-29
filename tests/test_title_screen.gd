@@ -386,3 +386,111 @@ func test_t25_the_play_screen_by_itself() -> String:
 		problem = "it was sent %d times, or the message is gone" % sent.size()
 	stage.close()
 	return problem
+
+
+# --- The look ---
+
+## The font of a Label in the tree without any theme.
+func _default_font() -> Font:
+	var label := Label.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(label)
+	var font := label.get_theme_font("font")
+	label.free()
+	return font
+
+
+# T26 is in test_console_title_and_manual.gd for the title screen by itself, and in
+# test_app.gd for App.
+
+func test_t27_background() -> String:
+	for size in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+		var stage := TitleStage.new(-1, size)
+		await stage.frames(2)
+		var problem := _background_problem(stage.title, size)
+		stage.close()
+		if problem != "":
+			return "at %s: %s" % [size, problem]
+	return ""
+
+
+func _background_problem(title: TitleScreen, size: Vector2) -> String:
+	# By its path: the manual has a Background too.
+	var background := title.get_node_or_null("Background") as Panel
+	if background == null or background.theme_type_variation != &"ScreenBackground":
+		return "Background is no Panel with the variation ScreenBackground"
+	if background.get_index() != 0 or title.content.get_index() != 1:
+		return "Background is child %d and Content child %d" % [
+				background.get_index(), title.content.get_index()]
+	if background.get_global_rect() != Rect2(Vector2.ZERO, size):
+		return "it is at %s" % background.get_global_rect()
+	if background.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+		return "it catches the mouse"
+	var box := background.get_theme_stylebox("panel") as StyleBoxFlat
+	if box == null or not box.draw_center:
+		return "it is not filled"
+	if box.bg_color != ConsolePalette.BACKGROUND or box.bg_color.a != 1.0:
+		return "its color is %s" % box.bg_color
+	return ""
+
+
+func test_t28_one_primary_button() -> String:
+	return await _on_title(func(stage: TitleStage) -> String:
+		var variations := {}
+		for button in stage.title.find_children("*", "BaseButton", true, false):
+			variations[String(button.name)] = button.theme_type_variation
+		if variations != {"BeginMonitoring": &"PrimaryButton", "FieldManualButton": &"",
+				"Quit": &"", "Close": &""}:
+			return "the buttons are %s" % variations
+		var font := _default_font()
+		for wanted in BUTTONS:
+			var box := stage.find(wanted).get_theme_stylebox("normal") as StyleBoxFlat
+			var expected := ConsolePalette.PRIMARY if wanted == "BeginMonitoring" \
+					else ConsolePalette.PANEL
+			if box == null or box.bg_color != expected:
+				return "%s has the wrong box" % wanted
+			if not is_same(stage.find(wanted).get_theme_font("font"), font):
+				return "%s is not in the default font" % wanted
+		return "")
+
+
+func test_t29_labels() -> String:
+	return await _on_title(func(stage: TitleStage) -> String:
+		var console: Font = load("res://fonts/JetBrainsMonoNL-Regular.woff2")
+		var plain := _default_font()
+		var labels := stage.find("Content").find_children("*", "Label", true, false)
+		if labels.size() != 6:
+			return "there are %d labels" % labels.size()
+		for label: Label in labels:
+			var data := label.name in [&"VolumeValue", &"VersionLabel"]
+			if label.theme_type_variation != (&"DataLabel" if data else &""):
+				return "%s has the variation '%s'" % [label.name, label.theme_type_variation]
+			if not is_same(label.get_theme_font("font"), console if data else plain):
+				return "%s has the wrong font" % label.name
+			if label.get_theme_color("font_color") != ConsolePalette.TEXT:
+				return "%s has the color %s" % [label.name, label.get_theme_color("font_color")]
+		return "")
+
+
+func test_t30_contrast_over_the_trace() -> String:
+	return await _on_title(func(stage: TitleStage) -> String:
+		var trace: Color = ScopeTrace.theme(Ids.NEUTRAL, false)["trace_color"]
+		var behind := trace.blend((stage.find("Shade") as ColorRect).color)
+		var labels := stage.find("Content").find_children("*", "Label", true, false)
+		if labels.size() != 6:
+			return "there are %d labels" % labels.size()
+		var ratios := {}
+		for label: Label in labels:
+			ratios[String(label.name)] = snappedf(
+					_contrast(label.get_theme_color("font_color"), behind), 0.01)
+		print("  title screen, contrast over the shaded trace: %s" % ratios)
+		for wanted in ratios:
+			if ratios[wanted] < 4.5:
+				return "%s has only %s to 1" % [wanted, ratios[wanted]]
+		return "")
+
+
+## The WCAG contrast ratio of two opaque colors.
+func _contrast(one: Color, other: Color) -> float:
+	var first := one.srgb_to_linear().get_luminance()
+	var second := other.srgb_to_linear().get_luminance()
+	return (maxf(first, second) + 0.05) / (minf(first, second) + 0.05)

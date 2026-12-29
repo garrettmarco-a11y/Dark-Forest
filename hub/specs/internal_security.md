@@ -13,26 +13,23 @@ Owned by other specs, and only referred to here:
 - `turn_and_endings.md`: the order of events within a turn, and the endings.
 - `weapons.md`: strikes, the failed-strike choice, and the stability lost by striking a harmless civilization.
 - `anomalies.md`: the anomalies and their choices, and the stability lost through the tomb world.
+- `main_screen.md`: what the screen shows of all this, word for word.
 
 ## What the player sees and does
 
-A bar headed **Internal Stability** reads `Loyalty: 80%` at the start. It falls a
-little on most turns. Below 80, each new turn raises detection and says so in the
-log:
+A bar headed **Internal Stability** reads `80%` at the start. It falls a little on
+most turns. Below 80, each new turn raises detection and says so in the log, under
+the heading of that turn:
 
 ```
-Turn 9: Low internal stability increased detection level by 0.7!
+Turn 9
+Low internal stability increased detection level by 0.7!
 ```
 
-The **Internal Security** panel has a list of buttons and a **Defense Status**
-list:
-
-```
-Signal Scrambler Level: 0 / 3
-Secret Police: Inactive
-Retrieval Teams: 1
-Decoys Available: 0
-```
+The **Internal Security** panel has a list of buttons. The line beside each button
+gives its cost and, where there is something to tell, what the player has already:
+the scrambler level, whether the secret police are active, the number of teams
+(R14). The decoys have one line of their own.
 
 | Button | Cost | What it does |
 |---|---|---|
@@ -49,7 +46,7 @@ The first four do not use up the turn. The teleport brings the next turn at once
 ### R1. Conventions
 
 - All chance goes through one injected `RandomNumberGenerator` (`rng` below).
-- Rules return plain values, never markup. Log lines are plain text with the prototype's words. (`hub/decisions.md`)
+- Rules return plain values, never markup. Log lines are plain text with the prototype's words (`hub/decisions.md`). One differs in its number only: the penalty line drops a `.0` (R5).
 - "Uniform integer a to b" includes both ends: `rng.randi_range(a, b)`.
 - "Stability" means internal stability. Universe stability is a different number and nothing here touches it.
 - A log line belongs to the turn in progress when it is logged.
@@ -108,7 +105,7 @@ applying and logging it.)
 
 1. If stability is 80 or more, the penalty is 0.
 2. Otherwise it is (80 − stability) / 20 − 0.5 × scrambler level, and never less than 0.
-3. If the penalty is more than 0, add it to detection, to at most 100, and log `Low internal stability increased detection level by {penalty}!`
+3. If the penalty is more than 0, add it to detection, to at most 100, and log `Low internal stability increased detection level by {penalty}!`, for example `Low internal stability increased detection level by 1!` or `Low internal stability increased detection level by 1.9!`
 4. If it is 0, change nothing and log nothing.
 
 | Stability | Scramblers 0 | 1 | 2 | 3 |
@@ -129,20 +126,28 @@ What follows from the formula:
 - The secret police do not stop the penalty or make it smaller. They only slow the decay.
 - Everything that compares detection with a limit uses the unrounded number: 99.95 is not 100.
 
-**What is shown.** `{penalty}` has exactly one decimal place: 1 is shown as
-`1.0`, and 0.05 as `0.1`. It is the whole penalty even when detection was stopped
-at 100.
+**What is shown.** `{penalty}` is the penalty rounded to one decimal place, and then
+a trailing `.0` is dropped: 1 is shown as `1`, 1.9 as `1.9` and 0.05 as `0.1`. It is
+the whole penalty even when detection was stopped at 100. Only the text is rounded,
+never the penalty that is added.
 
-The text is the prototype's `f"{detection_penalty:.1f}"`: the exact value of the
-64-bit float, rounded to the nearest tenth, and an exact half to the even tenth.
-So 0.25 is `0.2` and 0.75 is `0.8`. Two things decide the last digit:
+**First the rounding.** It is that of the prototype's `f"{detection_penalty:.1f}"`:
+the exact value of the 64-bit float, rounded to the nearest tenth, and an exact half
+to the even tenth. So 0.25 is `0.2` and 0.75 is `0.8`. **Then the `.0`,** which is
+dropped from the rounded result and not judged from the penalty itself: at
+stability 39 with level 0 the penalty is 2.05, which is rounded to `2.0` and so shown
+as `2`. (`hub/roadmap.md`, Stage 6b; it differs from `reference/`, which keeps the
+`.0`.) Two things decide the last digit:
 
 - **Work the penalty out in the prototype's order**, `(80 - stability) / 20.0 - scrambler_level * 0.5`. Most of these fractions have no exact float, and the last digit depends on which side of the half the result falls. At stability 51 with level 0 the penalty is a hair under 1.45 and reads `1.4`; at stability 31 with level 2 it is a hair over and reads `1.5`.
 - **Do not use GDScript's `"%.1f" % penalty`.** It leaves the rounding to the platform. Godot 4.8 on Windows gives a different text from the prototype in 17 of the 260 cases, for example `0.3` for 0.25 and `1.5` at stability 51 with level 0.
 
 This function uses whole numbers only, so it gives the same text on every
-platform. Its text was compared with the prototype's expression for every
-stability and scrambler level that has a penalty, and is the same in all 260.
+platform. Its rounding was compared with the prototype's expression for every
+stability and scrambler level that has a penalty, and is the same in all 260. In 28
+of them the prototype's text ends in `.0` and this one does not; the other 232 texts
+are the same. `NumberFormat` of `main_screen.md` R3 is not used here, since it rounds
+with `"%.1f"`.
 
 ```gdscript
 # For 0 and for penalties from 0.05 to 4.0. Multiplying by 2^57 is exact.
@@ -154,8 +159,14 @@ func penalty_text(penalty: float) -> String:
 	var half := one >> 1
 	if rest > half or (rest == half and tenths % 2 == 1):
 		tenths += 1
+	if tenths % 10 == 0:
+		return "%d" % (tenths / 10)
 	return "%d.%d" % [tenths / 10, tenths % 10]
 ```
+
+**No penalty is shown as zero.** None is shown as `0.0` today either: the smallest
+penalty there is, 0.05, reads `0.1`, and a penalty of 0 logs no line. Asked for the
+text of 0 directly, the function gives `0`, where it gave `0.0`.
 
 The detection meter shows detection with the fraction dropped, `int(detection)`:
 99.95 reads 99 (source: `_update_ui`).
@@ -398,19 +409,32 @@ If the new turn ends the game, nothing is pending any more
 (Source: `create_status_bars`, `create_internal_security_panel`, `_update_ui`,
 `_update_internal_security_ui`.)
 
-**Status texts**
+**Texts**
 
 | What | Text |
 |---|---|
-| Stability bar heading | `Internal Stability` |
-| Stability bar | `Loyalty: {stability}%` |
-| Panel, and its two parts | `Internal Security`; `Actions`, `Defense Status` |
-| Scramblers | `Signal Scrambler Level: {level} / 3` |
-| Secret police | `Secret Police: Active` or `Secret Police: Inactive` |
-| Retrieval teams | `Retrieval Teams: {n}`, always 1 |
-| Decoys | `Decoys Available: {n}` |
+| The meter's heading | `Internal Stability` |
+| The meter | `{stability}%` and nothing else: `80%` |
+| Panel, and its one part | `Internal Security`; `Actions` |
 
-The status list has no line for the teleport, before or after its use.
+The meter has no other name anywhere, tooltips and log included.
+
+**What the player has stands in the detail line of the button that adds to it.**
+There is no list of status lines (`hub/roadmap.md`, Stage 6b; `hub/decisions.md`,
+"After the Stage 6 playtest"). `main_screen.md` R8 owns these texts and says where
+they stand and when they are shown. They are given here once, so that it is clear
+which values the rules supply:
+
+| Button | Detail line | Values from the rules |
+|---|---|---|
+| `Upgrade Scramblers` | `75 res · level 0 / 3` | cost, `scrambler_level`, `MAX_SCRAMBLER_LEVEL` |
+| `Secret Police` | `150 res · inactive` or `150 res · active` | cost, `secret_police_active` |
+| `Retrieval Team` | `50 res · 1 team` | cost, `retrieval_teams`, always 1 |
+| `Build Decoy` | `100 res` | cost |
+| `Emergency Teleport` | `250 res` | cost |
+
+The decoys have one line of their own, `Decoys: {n}`, from `decoys`. Nothing says
+whether the teleport has been used; its button is then gone.
 
 **Buttons**
 
@@ -427,15 +451,16 @@ in ordinary play. The rules still give them.
 
 **Tooltips** ("/" marks a line break; tooltips beyond cost and effectiveness are
 out of scope for Stage 1 in `hub/roadmap.md`, and the words are kept here for
-later)
+later; the prices use `res`, and the secret police slow the "stability decay", which
+differs from `reference/`: `hub/roadmap.md`, Stage 6b)
 
 | Button | Text |
 |---|---|
-| Upgrade Scramblers | Upgrade signal scramblers (75 resources). / Each level reduces detection drift from low internal stability. / Current level: {level} / 3 (the last "/" is part of the text) |
-| Secret Police | Establish secret police (150 resources). / One-time purchase: +20 internal stability and slower loyalty decay. |
-| Retrieval Team | Deploy a salvage team (50 resources). / 60% chance to recover 20–80 resources from prior operations. |
-| Build Decoy | Construct a high-energy decoy (100 resources). / Absorbs one Hunter strike before your homeworld is hit. |
-| Emergency Teleport | Emergency displacement (250 resources). One use only. / Breaks an active Hunter lock; costs 20 internal stability. |
+| Upgrade Scramblers | Upgrade signal scramblers (75 res). / Each level reduces detection drift from low internal stability. / Current level: {level} / 3 (the last "/" is part of the text) |
+| Secret Police | Establish secret police (150 res). / One-time purchase: +20 internal stability and slower stability decay. |
+| Retrieval Team | Deploy a salvage team (50 res). / 60% chance to recover 20–80 resources from prior operations. |
+| Build Decoy | Construct a high-energy decoy (100 res). / Absorbs one Hunter strike before your homeworld is hit. |
+| Emergency Teleport | Emergency displacement (250 res). One use only. / Breaks an active Hunter lock; costs 20 internal stability. |
 
 "20–80" has an en dash (U+2013).
 
@@ -491,7 +516,7 @@ The log lines, all of them:
 
 | Text | Prototype source |
 |---|---|
-| Low internal stability increased detection level by {penalty}! | `_process_turn_events` |
+| Low internal stability increased detection level by {penalty}! With `{penalty}` as in R5: `1`, `1.9` | `_process_turn_events`; without a trailing `.0` (`hub/roadmap.md`, Stage 6b) |
 | Signal scramblers upgraded. | `upgrade_scramblers` |
 | Signal scramblers are at maximum level. | `upgrade_scramblers` |
 | Secret police established. Internal stability increased. | `establish_secret_police` |
@@ -589,8 +614,8 @@ and the secret police active.
 |---|---|---|---|
 | T1 | R2 | None needed: start a game; then change all six fields and choose New Game | Both times the values in R2 |
 | T2 | R5 | Secret police active, any seed; the decay comes after the penalty, so detection does not depend on it. Set stability afresh before each step. Stability step at each stability and scrambler level in the table, detection 10 | Detection is 10 plus the table's value, within 0.0001. A log line exactly when the value is not 0. Also stability 100: detection 10, no line. |
-| T3 | R5 | The same, at stability 79, 60 and 40 with level 0, and 40 with level 3 | The number in the line is `0.1`, `1.0`, `2.0`, `0.5`. T44 covers every other case. |
-| T4 | R5 | Secret police active, any seed; stability 60; detection 99.5, then in a fresh game 98.5 | 100 exactly, with the line still saying `1.0`; then 99.5. |
+| T3 | R5 | The same, at stability 79, 60 and 40 with level 0, and 40 with level 3 | The number in the line is `0.1`, `1`, `2`, `0.5`; the second line is exactly `Low internal stability increased detection level by 1!`. T44 covers every other case. |
+| T4 | R5 | Secret police active, any seed; stability 60; detection 99.5, then in a fresh game 98.5 | 100 exactly, with the line still saying `1`; then 99.5, with the same line. |
 | T5 | R5 | Secret police active, any seed, stability set afresh before each step: stability 70, 60, 50 with levels 1, 2, 3; then 69, 59, 49 | No penalty; then 0.05 each |
 | T6 | R4 | Stability 80; step with DECAY-3; then again with DECAY-3 | After the first: stability 77, detection 10, no line. After the second: stability 74, detection 10.15 (from 77, not from 74). |
 | T7 | R6 | DECAY-1, DECAY-2, DECAY-3 on turn 2 | Stability 79, 78, 77; nothing logged |
@@ -624,17 +649,17 @@ and the secret police active.
 | T35 | R13 | As T33, detection 60, trying seeds until a new Hunter is active and no anomaly is | The choice is pending and the new Hunter is on the scope |
 | T36 | R13 | As T33, stability 0, detection 99, any seed | The game is over, "Detected"; nothing pending |
 | T37 | R7, R12 | HUNTER state with an anomaly's choice also waiting, any seed | Teleport accepted; turn 7; the old anomaly's choice is gone |
-| T38 | R14 | None needed. Advanced Decoys owned (set directly). Read the status values at the start, and after buying two scrambler levels, the police and three decoys | `Signal Scrambler Level: 0 / 3`, `Secret Police: Inactive`, `Retrieval Teams: 1`, `Decoys Available: 0`; then `2 / 3`, `Active`, `1`, `3` |
+| T38 | R14 | None needed. Advanced Decoys owned (set directly). Read `scrambler_level`, `secret_police_active`, `retrieval_teams` and `decoys` at the start, and after buying two scrambler levels, the police and three decoys | 0, false, 1, 0; then 2, true, 1, 3. The lines the screen makes of them are tested in `main_screen.md`, T25 and T107. |
 | T39 | R1, Numbers | None needed. Collect all log lines from all the other tests; read each constant | The texts equal the table exactly; no line contains `<` or `[`; the constants equal the tables |
 | T40 | R13 | As T33, detection 60, resources 5,000, trying seeds until an anomaly **and** a new Hunter are both active. This state is the start of T41 and T42. | Turn 7; resources 4,757; stability 80 or 79; detection 60; the choice pending; the new Hunter, not the anomaly, on the scope, with `HUNTER_DURATION_TURNS` turns left. The anomaly's own choices are refused and change nothing. |
 | T41 | R13 | From T40, the emergency collapse: with resources set to 10; then with resources 4,757, any seed | First: refused with the insufficient-resources line, still pending, turn 7, nothing spent. Second: accepted; turn 8; nothing pending; resources 4,757 − the collapse's cost against the Hunter + 7; universe stability lower; the old anomaly no longer active and never answered. |
 | T42 | R13 | From T40, with stability set to 80 so that the next turn has no penalty: "Wait It Out", `rng.seed` set just before it: randf 0.0–0.55; then in a fresh copy randf 0.55–1.0 followed by randf 0.35–1.0 | Threats remaining 1 higher; then unchanged. Both times: turn 8, detection 72, nothing pending, no anomaly active, the same Hunter on the scope with one turn less left. |
 | T43 | R7 | NOTHING for the retrieval team, otherwise none needed. HUNTER state, secret police off: scramblers, police, retrieval, decoy | All accepted; the Hunter still active and on the scope with 5 turns left; turn 6; `teleport_used` false |
-| T44 | R5 | Secret police active, any seed; the decay comes after the penalty, so the line does not depend on it. Set stability and detection afresh before each step. At each scrambler level, the stability step at every stability from the highest that has a penalty (79, 69, 59, 49) down to 0, detection 10 | The number in the line is the entry of `PENALTY_TENTHS` below, divided by 10 and written with one decimal place. Among them, at level 0: stability 75 `0.2`, 65 `0.8`, 55 `1.2`, 51 `1.4`, 41 `1.9`, 35 `2.2`, 15 `3.2`; and at stability 31: level 1 `2.0`, level 2 `1.5`. The same on Windows and on Linux. |
+| T44 | R5 | Secret police active, any seed; the decay comes after the penalty, so the line does not depend on it. Set stability and detection afresh before each step. At each scrambler level, the stability step at every stability from the highest that has a penalty (79, 69, 59, 49) down to 0, detection 10 | The number in the line is the entry of `PENALTY_TENTHS` below, written as below: with one decimal place, or without one if it is a whole number. Among them, at level 0: stability 75 `0.2`, 65 `0.8`, 55 `1.2`, 51 `1.4`, 41 `1.9`, 35 `2.2`, 15 `3.2`; and at stability 31: level 1 `2`, level 2 `1.5`. In 28 of the 260 there is no decimal point. The same on Windows and on Linux. The text of 0, asked for directly, is `0`. |
 | T45 | R6 | Secret police active, stability 80. One stability step with POLICE-0, then in a fresh game with POLICE-1; both on turn 2 and on turn 6 | POLICE-0: stability 80. POLICE-1: stability 79. Each time detection 10 and nothing logged. |
 | T46 | R6 | Secret police active, stability 80. One stability step with POLICE-0, then in a fresh game with POLICE-1; both on turn 2 and on turn 6 | `rng.state` equals that of a second generator with the same seed after one `randi_range(0, 1)` |
 | T47 | R6 | Turn 1, secret police active (set directly), stability 80, then in a fresh game 100; any seed; one stability step | Stability unchanged, 80 and 100; `rng.state` unchanged; nothing logged |
-| T48 | R6 | Turn 6, secret police active, stability 0, detection 10, POLICE-1; one stability step | Stability 0; detection 14, with the line's number `4.0`; `rng.state` equals that of a second generator with the same seed after one `randi_range(0, 1)` |
+| T48 | R6 | Turn 6, secret police active, stability 0, detection 10, POLICE-1; one stability step | Stability 0; detection 14, with the line's number `4`; `rng.state` equals that of a second generator with the same seed after one `randi_range(0, 1)` |
 | T49 | R6 | Statistical: turn 6, secret police active, 2,000 stability steps, stability reset to 100 before each, one `rng` with a fixed seed | Every fall is 0 or 1; both occur; each has a share of 0.5 ± 0.05 |
 | T50 | R6, R9 | Turn 6, stability 50, no secret police: establish them, then take no action, `rng.seed` set just before that. Do this in fresh copies of the state with seeds 1 to 200. | After establishing: stability 70 and `rng.state` unchanged. After the new turn has started: turn 7, detection 10.5 (the penalty at 70), and stability 70 or 69 for every seed, never 68 or 67. Both values occur. |
 | T51 | R4, R6 | Turn 6, secret police active, stability 80, detection 10; one stability step with POLICE-1; then another with POLICE-1 | After the first: stability 79, detection 10, no line. After the second: stability 78, detection 10.05 (from 79, not from 78), and the line with `0.1`. |
@@ -643,8 +668,11 @@ and the secret police active.
 `PENALTY_TENTHS` for T44 was made with the prototype's own expression in Python.
 There is one list for each scrambler level, 0 to 3. The first entry is for
 stability 79, 69, 59 and 49 respectively, and each next entry is for one less,
-down to 0. Compare whole numbers: for an entry `t` the expected text is
-`"%d.%d" % [t / 10, t % 10]`.
+down to 0. The entries stay as they are: they are the prototype's rounding, in
+tenths. **The expected text is the prototype's without a trailing `.0`.** Work it out
+from the whole number: for an entry `t` it is `"%d" % (t / 10)` if `t % 10` is 0, and
+otherwise `"%d.%d" % [t / 10, t % 10]`. So 10 is `1`, 40 is `4` and 19 is `1.9`. Do
+not take the expected text from the function under test.
 
 ```gdscript
 const PENALTY_TENTHS := [
@@ -654,6 +682,22 @@ const PENALTY_TENTHS := [
 	[1, 1, 1, 2, 2, 3, 4, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 9, 10, 10, 10, 11, 11, 12, 12, 13, 14, 14, 15, 15, 15, 16, 16, 17, 18, 18, 19, 19, 20, 20, 20, 21, 21, 22, 22, 23, 24, 24, 25, 25],
 ]
 ```
+
+**What changes for the new wording** (Stage 6b). The penalty line is in
+`stability_step` in `scripts/sim/internal_security.gd` and its number comes from
+`penalty_text` there. Only `penalty_text` changes, with its comment. The tooltips of
+R14 are not in the code. These tests in `tests/` change, only in the text they expect:
+
+| File | Where |
+|---|---|
+| `test_internal_security.gd` | `test_penalty_line` (T3), `test_penalty_stops_at_the_maximum` (T4), `test_penalty_on_turn_1`, `test_police_decay_stops_at_zero` (T48), `test_decay_stops_at_zero` (T10), `test_penalty_text_in_all_260_cases` (T44), `test_penalty_text_of_zero` (T44: `0`). `PENALTY` and `PENALTY_TENTHS` stay |
+| `test_turn.gd` | the amounts `2.0` and `1.0` given to `PENALTY`, which become `2` and `1` |
+| `test_endings_in_play.gd` | the constant `PENALTY_2`, which ends `by 2!` |
+| `test_hunters.gd` | `test_a_decoy_does_not_stop_the_stability_penalty`, which expects `by 4!` |
+
+The recording of the Stage 5 replay has the former texts and is not changed.
+`turn_and_endings.md` R9 says how its test handles that. Tests of the interface are
+named in `main_screen.md`.
 
 ## Differences from the prototype
 
@@ -668,6 +712,7 @@ const PENALTY_TENTHS := [
 
 9. **The secret police slow the decay and do not stop it** (R6; `hub/decisions.md`, "The oddities, settled"). In the prototype `_process_turn_events` makes no decay roll once they are active, so stability never falls by itself again. Here it falls by 0 or 1 a turn, with one roll.
 10. **A decoy is spent when a Hunter's time runs out, not by a strike that hits** (R11; `hunters.md`; same decision). What a decoy costs and needs is unchanged.
+11. **The words are tidied** (`hub/roadmap.md`, Stage 6b). The penalty line has no `.0` (R5), the meter and the Secret Police tooltip use the one name, stability, prices are in `res`, and the list of status lines is gone: what the player has stands beside the buttons (R14).
 
 ## Open questions
 
@@ -675,7 +720,7 @@ Each has a default, which is what this spec says and what gets built.
 
 1. **Should the teleport cancel a failed-strike choice that is pending against the Hunter?** Default: no, as in the prototype. The turn advances and the choice is still pending on the new signal, which the player has not struck (R13). It looks unintended: the player must spend a collapse on, or take 12 detection from, a signal unrelated to the failure, and an anomaly that arrives then cannot be answered, whether or not a new Hunter arrives with it. The alternative is for the teleport to clear the choice.
 2. **Should the refusals the prototype holds only by hiding a button have a message?** This covers a missing upgrade, no active Hunter, and the game being over. Default: no message, since the prototype has no words for them and the button is not shown.
-3. **Should the retrieval team count mean anything?** Default: no. It is shown as 1 and never changes, as in the prototype.
+3. **Should the retrieval team count mean anything?** Default: no. It is shown as `1 team` and never changes, as in the prototype.
 4. **Should decoys have a maximum?** Default: none, as in the prototype.
-5. **Answered: the Secret Police tooltip promises "slower loyalty decay", but in the prototype the decay stops altogether.** The owner settled it on 2026-12-26 (`hub/decisions.md`, "The oddities, settled"): the decay is slowed to 0 or 1 a turn (R6), so the tooltip is true and its words stay. The owner may tune the two numbers after playing.
+5. **Answered: the Secret Police tooltip promises a slower decay, but in the prototype the decay stops altogether.** The owner settled it on 2026-12-26 (`hub/decisions.md`, "The oddities, settled"): the decay is slowed to 0 or 1 a turn (R6), so the promise is true and stays. Since Stage 6b it reads "slower stability decay", as the meter has only one name (R14). The owner may tune the two numbers after playing.
 6. **Should the retrieval team be worth using?** It loses 20 resources on average, so its only use is a gamble when a little more is needed. Default: keep the prototype's numbers.

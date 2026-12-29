@@ -116,14 +116,23 @@ The game opens on a title screen with the scope alive behind the title and
 music playing. A field manual teaches the six trace shapes and what each
 source of intelligence reveals. A run has its own music.
 
-### Console styling (Stage 5)
+### The console look (Stage 5)
 
-The dark console look across the main screen, and the game-over message as an
-overlay.
+One dark console look across the title screen, the play screen and the field
+manual: the prototype's blue-black palette, a monospace font for the readout,
+the log and numbers, a detection meter that turns amber and then red, and an
+ending that covers the screen with a short summary of the run.
+
+### Worlds that remember (Stage 6)
+
+A civilization the player leaves alone goes on a list of known worlds. Those
+that were threats develop, return to the scope stronger, and in the end
+broadcast loudly enough to raise detection every turn. Those that were
+harmless stay quiet, and the player cannot tell which is which.
 
 ### Later
 
-A galactic map with sectors; civilizations that develop over time and react to
+A galactic map with sectors; civilizations that go quiet, die out or react to
 the player; more defensive and signal technologies; limited diplomacy; crisis
 events and a "Harvester" end-game; discoverable lore and several endings.
 

@@ -42,7 +42,7 @@ const ENDINGS := {
 	&"NEW_PATH": ["A New Path", "A NEW PATH... Your teams retrieve the data core."],
 }
 
-const NO_ACTION := "No action taken. Signal logged to archive."
+const NO_ACTION := "No action taken."
 const HELD_FIRE := "You hold fire. The signal remains on scope — unresolved."
 const EMERGENCY := "EMERGENCY AUTHORIZATION — dimensional collapse initiated."
 const STRIKE_MISSED := "Failure! Relativistic strike did not neutralize the signal."

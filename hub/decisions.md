@@ -106,6 +106,79 @@ did that looked unintended; Stages 1 and 2 kept them as they were.
 - **There is no "Resources Exhausted" ending.** It needed resources below zero, and every purchase is refused when it cannot be afforded, so it could not happen. Being short of resources is its own punishment.
 - **Hunters, measured:** with the sensible policy a Hunter appears in about half of all games and its arrival ends about 1 game in 70, because that policy strikes a Hunter at once. The decoy matters to a player who cannot afford the strike or keeps missing.
 
+## The console look
+
+Decided by the owner on 2026-12-27 for Stage 5.
+
+- **One look, set in one place.** The title screen, the play screen and the field manual share one theme, so a later stage inherits it without restating it.
+- **The palette is the prototype's blue-black** (`_apply_global_stylesheet` and the title screen in `reference/darkforest.py`), not a green or amber terminal. That leaves green, amber and red free to mean something.
+
+  | Name | Value | Used for |
+  |---|---|---|
+  | Background | `#0e0e1a` | Behind everything |
+  | Panel | `#1c1c2c` | Panels, the readout, the log |
+  | Border | `#4a4a62` | Panel and button borders |
+  | Text | `#ececf2` | Running text and labels |
+  | Dim text | `#a8a8bc` | Captions, details under buttons |
+  | Disabled text | `#666680` | A disabled button's label |
+  | Disabled fill | `#2a2a38` | A disabled button |
+  | Primary | `#0d3d6e` | Begin Monitoring, New Game |
+  | Primary, hovered | `#1a6ec0` | The same, under the pointer |
+  | Calm | `#4caf7a` | The detection meter below 50 |
+  | Amber | `#e0a030` | The detection meter from 50 |
+  | Danger | `#d04848` | The detection meter from 75; the accent on Dimensional Collapse |
+  | Shade | `#080812` at 92% | Behind the game-over panel |
+
+  The first nine and the shade are the prototype's. Calm, amber and danger are new, since the prototype's meter had one colour. The owner will adjust values after seeing them.
+- **A monospace font for what is read as data:** the readout, the log and every number. Headings, buttons and running text keep the regular font, so the screen is easy to scan. The font is JetBrains Mono NL, in `fonts/` with its licence and `CREDITS.md`; the owner put it there and the factory does not change it.
+- **The detection meter changes colour at 50 and at 75.** These are for the eye only. No rule reads them, so they are kept with the palette and not in `scripts/sim/balance.gd`.
+- **Only Dimensional Collapse is marked as dangerous,** because it is the one action that harms the universe.
+- **An ending covers the screen.** The game-over message was already a centred panel; it now sits on a shade that stops every click, with a larger title and a run summary of four values the game already tracks: turn, detection, stability, resources. No new counters are kept for it.
+- **No screen effects yet:** no scanlines, glow or animation in this stage.
+- **The version becomes `v0.5.0`.**
+- **Only the owner can judge the look.** Tests cover that the theme is applied, which font and colour each part uses, the meter's bands and that the overlay blocks the screen.
+
+## Worlds that remember
+
+Decided by the owner on 2026-12-27 for Stage 6.
+
+- **Why.** The premise says a spared world can grow into a threat. Until now a signal was gone once the player decided, so sparing cost nothing later.
+- **Every spared civilization is listed. Only real threats come back.** A world that was never a threat stays quiet for the rest of the run, and the player is not told which those are. A world that was a threat develops in three stages and returns to the scope.
+- **A grown world hurts through detection,** the rule the player already knows: an advanced world adds 1 detection every turn until it is dealt with.
+- **A return is a second chance at a rising price.** A developing world costs a quarter more to strike. An advanced world is powerful, by the existing rule.
+- **A return is honest information:** if a world came back, it was a threat.
+- **Sparing a returning world does not repeat the escalation rolls.** The world itself is now the consequence.
+- **Victory does not change** in this stage.
+- **The numbers:** growth 0.10 a turn, return 0.20 a turn, 1 detection a turn for each advanced world, cost times 1.25 from developing.
+- **Why harmless worlds never return.** In the first draft every spared world could return. Simulated over 400 seeded games, a player who spares distant, receding worlds fell from 43% wins to 16%, and to 27% at the gentlest numbers, while a player who strikes everything stayed at 36%. Sparing became simply wrong, which removes the game's dilemma. Most of the harm came from harmless worlds taking up turns.
+- **What the simulation showed for the rule as decided** (same 400 games, same sparing player): 39% if a returning world is struck at once, 24% if the player waits until it is advanced, 16% if returns are ignored. Striking everything stays at 36%. An average game had 3 to 4 spared worlds and 2 to 4 returns. The sparing player is a stand-in for a careful human, not a measurement of one.
+- **Worlds that go quiet or die out on their own** are wanted, and come later.
+- **The version becomes `v0.6.0`.**
+
+## After the Stage 6 playtest
+
+The owner played Stage 6 on 2026-12-27. Decided for Stage 6b:
+
+- **A returning world should bring something new.** The owner liked returns but did not want the same world back with the same reading. A world now returns once for each new stage it reaches. So that this still gives the player time to act, the chance is 0.50 a turn while a world is due.
+- **An advanced world keeps returning** at 0.20 a turn, because it is broadcasting and would otherwise raise detection for the rest of the run with no way to reach it.
+- **What the simulation showed** (400 seeded games on the Stage 6 build, a player who spares distant, receding worlds):
+
+  | Rule | Strikes returns at once | Waits for advanced | Ignores returns |
+  |---|---|---|---|
+  | Stage 6 as built | 38% | 22% | 15% |
+  | New stage only, 0.20 | 30% | 18% | 18% |
+  | New stage 0.50, advanced again 0.20 (decided) | 35% | 18% | 12% |
+
+  A player who strikes everything wins 37% under all three. At 0.20 the careful player loses the cheap early chance and sparing falls behind, which is why the chance was raised.
+- **Only spared worlds are known worlds.** A world destroyed on first contact is not listed; the owner met this and agreed it is right.
+- **The scope must not change size.** Its height followed the readout's text and jumped after an event.
+- **A turn report** pops up after each action, because the log alone was easy to miss. It fades by itself and never needs dismissing.
+- **Clicking the scope opens the analyzer.**
+- **Income is shown beside the resource total.**
+- **Waveforms vary within a family,** not only by colour. The shape was already the modulation family, the colour the Doppler phase and the noise the distance; every signal of a family was otherwise identical.
+- **The screen says each thing once.** The owner reads the panels but found repeated information slow to get through. The list is in the roadmap.
+- **The version becomes `v0.6.1`.**
+
 ## Not yet decided
 
 The planner plans nothing listed here.

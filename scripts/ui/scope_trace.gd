@@ -1,9 +1,10 @@
 class_name ScopeTrace
 extends RefCounted
 ## The scope's trace, seed, themes and range marker as plain functions
-## (hub/specs/scope.md R1 to R8 and R11), and the example signals for a scope outside a
-## run (R14). Nothing is drawn or kept here, nothing given is changed and no chance is
-## used. The modulation decides the height of the trace and nothing else.
+## (hub/specs/scope.md R1 to R8 and R11), the example signals for a scope outside a run
+## (R14), and what sets the traces of one modulation apart (R15). Nothing is drawn or kept
+## here, nothing given is changed and no chance is used. The modulation decides the height
+## of the trace and nothing else.
 
 # --- The frequency factor (R2) ---
 
@@ -58,12 +59,12 @@ const ECHOES: Array[Array] = [[0.22, 0.5], [0.38, 0.28], [0.52, 0.14]]
 
 # --- The seed (R5) ---
 
-const SEED_RANGE_ERROR := 100
+## What a range error of 0 gave when the seed still had one, so that the example signals
+## keep their traces.
+const SEED_BASE := 800
 const SEED_SOURCE := 1700
 const SEED_PHASE := 8500
 const SEED_MASK := 0xFFFF
-## Makes the lowest range error 0.
-const SEED_RANGE_ERROR_SHIFT := 8
 const SEED_PHASES: Array[StringName] = [
 	Ids.BLUE_SHIFT, Ids.RED_SHIFT, Ids.NEUTRAL, Ids.ANOMALOUS,
 ]
@@ -140,41 +141,85 @@ const EXAMPLE_RANGE_ERROR := 0
 ## Never holds a civilization, so is_civilization is right for every type.
 const EXAMPLE_SOURCE := Ids.NEUTRON_STAR
 
+# --- The variation within a family (R15) ---
+
+## The lowest and the highest frequency of each modulation. COMPLEX stays below 1 and
+## BROADCAST above it, because only their numbers of waves tell the two apart.
+const FREQUENCY_LIMITS: Dictionary[StringName, Array] = {
+	Ids.NATURAL: [0.75, 1.25],
+	Ids.SIMPLE: [0.75, 1.25],
+	Ids.COMPLEX: [0.75, 0.89],
+	Ids.MATHEMATICAL: [1.00, 1.40],
+	Ids.BROADCAST: [1.07, 1.30],
+	Ids.REPEATING_ECHO: [0.75, 1.25],
+}
+const AMPLITUDE_MIN := 0.70
+const AMPLITUDE_MAX := 1.0
+## Chosen so that signals at neighbouring distances are far apart.
+const FREQUENCY_BY_DISTANCE := 37
+const FREQUENCY_BY_SOURCE := 20
+const AMPLITUDE_BY_DISTANCE := 41
+const AMPLITUDE_BY_SOURCE := 40
+const SHIFT_BY_DISTANCE := 71
+const SHIFT_BY_SOURCE := 60
+## A share is a whole number from 0 up to but not including this.
+const VARIATION_STEPS := 100
+
+
+## A signal made by example_signal(). It adds nothing: its class alone tells it from a
+## real signal with the same fields, which is varied.
+class ExampleSignal extends SignalData:
+	pass
+
 
 ## The trace's value at a position from 0 (left) to 1 (right): -1 is the bottom, 1 the
-## top (R4). The time is the scroll value, which may be negative.
+## top (R4). The time is the scroll value, which may be negative. The last three are those
+## of variation_for(); left out, they give the plain shape.
 static func height(signal_type: StringName, phase: StringName, seed_value: int,
-		position: float, time: float) -> float:
+		position: float, time: float, frequency := 1.0, amplitude := 1.0, shift := 0.0) -> float:
+	return amplitude * _full_height(
+			signal_type, phase, seed_value, position, time, frequency, shift)
+
+
+static func _full_height(signal_type: StringName, phase: StringName, seed_value: int,
+		position: float, time: float, frequency: float, shift: float) -> float:
 	var x := position * TAU + time
 	var factor := _frequency_factor(phase, seed_value, time)
 	match signal_type:
 		Ids.NATURAL:
-			var slow := NATURAL_SLOW_AMP * sin(x * NATURAL_SLOW_FREQ * factor + seed_value)
-			var fast := NATURAL_FAST_AMP * sin(x * NATURAL_FAST_FREQ + seed_value * NATURAL_FAST_SEED)
+			var slow := NATURAL_SLOW_AMP * sin(
+					x * NATURAL_SLOW_FREQ * factor * frequency + seed_value + shift * TAU)
+			var fast := NATURAL_FAST_AMP * sin(
+					x * NATURAL_FAST_FREQ * frequency + seed_value * NATURAL_FAST_SEED)
 			var rough := NATURAL_NOISE_AMP * noise(position * NATURAL_NOISE_DENSITY, seed_value, time)
 			return clampf(slow + fast + rough, -1.0, 1.0)
 		Ids.SIMPLE:
-			var place := fposmod(position + time * SIMPLE_DRIFT, SIMPLE_PERIOD)
-			return SIMPLE_LEVEL if place < SIMPLE_PERIOD * SIMPLE_DUTY else -SIMPLE_LEVEL
+			var period := SIMPLE_PERIOD / frequency
+			var place := fposmod(position + time * SIMPLE_DRIFT + shift * period, period)
+			return SIMPLE_LEVEL if place < period * SIMPLE_DUTY else -SIMPLE_LEVEL
 		Ids.COMPLEX:
 			var swell := COMPLEX_SWELL_BASE \
-					+ COMPLEX_SWELL_AMP * sin(x * COMPLEX_SWELL_FREQ + time * COMPLEX_SWELL_TIME)
-			return sin(x * COMPLEX_FREQ * factor + seed_value * COMPLEX_SEED) * swell
+					+ COMPLEX_SWELL_AMP * sin(
+							x * COMPLEX_SWELL_FREQ + time * COMPLEX_SWELL_TIME + shift * TAU)
+			return sin(x * COMPLEX_FREQ * factor * frequency + seed_value * COMPLEX_SEED) * swell
 		Ids.MATHEMATICAL:
 			var count := MATHEMATICAL_LEVELS.size()
 			# int() and not floor: the step where this crosses 0 is twice as wide, as in the
 			# prototype.
-			var step := int((position + time * MATHEMATICAL_DRIFT) * count)
+			var step := int(
+					(position + time * MATHEMATICAL_DRIFT) * count * frequency + count * shift)
 			return MATHEMATICAL_LEVELS[posmod(step + seed_value, count)]
 		Ids.BROADCAST:
 			var envelope := BROADCAST_ENVELOPE_BASE \
-					+ BROADCAST_ENVELOPE_AMP * absf(sin((position + time * BROADCAST_DRIFT) * PI))
-			return sin(x * BROADCAST_FREQ * factor + seed_value) * envelope
+					+ BROADCAST_ENVELOPE_AMP * absf(sin(
+							(position + time * BROADCAST_DRIFT + shift) * PI))
+			return sin(x * BROADCAST_FREQ * factor * frequency + seed_value) * envelope
 		Ids.REPEATING_ECHO:
 			var strength := exp(-((position - ECHO_MAIN_CENTER) ** 2) * ECHO_MAIN_WIDTH)
 			for echo in ECHOES:
 				strength += echo[1] * exp(-((position - echo[0]) ** 2) * ECHO_WIDTH)
-			return clampf(sin(x * ECHO_FREQ + seed_value) * strength, -1.0, 1.0)
+			var wave := sin(x * ECHO_FREQ * frequency + seed_value + shift * TAU)
+			return clampf(wave * strength, -1.0, 1.0)
 	return 0.0
 
 
@@ -184,12 +229,30 @@ static func noise(place: float, seed_value: int, time: float) -> float:
 	return (n - floorf(n)) * 2.0 - 1.0
 
 
-## Gives each signal a trace of its own, from values the readout shows (R5).
+## Where the waves of this signal's trace begin, and its noise (R5). Only from values the
+## readout shows, and none that is rolled anew when a known world returns.
 static func seed_for(signal_data: SignalData) -> int:
 	return ((signal_data.distance - 1)
-			+ SEED_RANGE_ERROR * (signal_data.range_error + SEED_RANGE_ERROR_SHIFT)
+			+ SEED_BASE
 			+ SEED_SOURCE * _index_in(SEED_SOURCES, signal_data.source)
 			+ SEED_PHASE * _index_in(SEED_PHASES, signal_data.phase)) & SEED_MASK
+
+
+## The frequency, amplitude and shift that this signal's trace has in height() (R15). They
+## come from its distance and source; the modulation only picks the frequency's limits.
+## An example signal and an unknown modulation are not varied.
+static func variation_for(signal_data: SignalData) -> Dictionary:
+	if signal_data is ExampleSignal or not FREQUENCY_LIMITS.has(signal_data.signal_type):
+		return {"frequency": 1.0, "amplitude": 1.0, "shift": 0.0}
+	var limits := FREQUENCY_LIMITS[signal_data.signal_type]
+	var highest := float(VARIATION_STEPS - 1)
+	return {
+		"frequency": lerpf(limits[0], limits[1],
+				_share(signal_data, FREQUENCY_BY_DISTANCE, FREQUENCY_BY_SOURCE) / highest),
+		"amplitude": lerpf(AMPLITUDE_MIN, AMPLITUDE_MAX,
+				_share(signal_data, AMPLITUDE_BY_DISTANCE, AMPLITUDE_BY_SOURCE) / highest),
+		"shift": _share(signal_data, SHIFT_BY_DISTANCE, SHIFT_BY_SOURCE) / float(VARIATION_STEPS),
+	}
 
 
 ## The trace_color, wash, label and scroll_speed (per second) for a phase (R7). No phase
@@ -234,7 +297,7 @@ static func marker_fraction(distance: int) -> float:
 ## A new signal of this shape and phase, for a scope outside a run (R14). It is for a
 ## scope only, never for the rules.
 static func example_signal(signal_type: StringName, phase: StringName) -> SignalData:
-	var result := SignalData.new()
+	var result := ExampleSignal.new()
 	result.signal_type = signal_type
 	result.phase = phase
 	result.distance = EXAMPLE_DISTANCE
@@ -252,6 +315,11 @@ static func _frequency_factor(phase: StringName, seed_value: int, time: float) -
 		Ids.ANOMALOUS:
 			return FREQ_NEUTRAL + FREQ_ANOMALOUS_SWING * sin(time * FREQ_ANOMALOUS_RATE + seed_value)
 	return FREQ_NEUTRAL
+
+
+static func _share(signal_data: SignalData, by_distance: int, by_source: int) -> int:
+	return posmod(by_distance * (signal_data.distance - 1)
+			+ by_source * _index_in(SEED_SOURCES, signal_data.source), VARIATION_STEPS)
 
 
 ## An id that is not in the list counts as the first.

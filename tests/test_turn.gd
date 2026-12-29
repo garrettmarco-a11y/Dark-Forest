@@ -18,7 +18,7 @@ const DECOYS_UPGRADE := [&"CORE_SYSTEMS", &"ADVANCED_DECOYS"]
 const TELEPORT_UPGRADE := [&"CORE_SYSTEMS", &"EMERGENCY_TELEPORT"]
 const GHOST_PROJECT := [&"UNIQUE_SIGNALS", &"DECODE_GHOST_SIGNAL"]
 
-const INCOME := "Income: +7.0 res."
+const INCOME := "Income: +7 res."
 const ARRIVAL := "Anomalous signal detected: %s"
 const ANOMALY_NAMES := {
 	&"GHOST_SIGNAL": "Ghost Signal", &"SPY_PROBE": "Spy Probe", &"TOMB_WORLD": "Tomb World",
@@ -28,7 +28,7 @@ const WARNING := "WARNING! Your activity has attracted a HUNTER! It will track y
 const FAILURE := "FAILURE! The Hunter tracked you down!"
 const DECOY_LOST := "A decoy was destroyed, saving you from the Hunter's attack!"
 const PENALTY := "Low internal stability increased detection level by %s!"
-const NO_ACTION := "No action taken. Signal logged to archive."
+const NO_ACTION := "No action taken."
 const TELEPORTED := "Emergency Teleport Activated! The Hunter has lost your trail, but the massive energy expenditure has destabilized your society."
 const PROBE_ATTACKED := "You destroy the probe. The energy signature will increase your detection level."
 const PROBE_CONTACTED := "You send a simple, peaceful message to the probe..."
@@ -242,7 +242,7 @@ func test_first_turn() -> String:
 		_fields(problems, "seed %d" % seed_value, state, {
 			"turn": 1, "resources": 857.0,
 			"detection": 0.0, "threats_remaining": 10, "universe_stability": 100,
-			"archive": {}, "confirmed_strikes": 0,
+			"archive": {}, "known_worlds": [], "confirmed_strikes": 0,
 			"failure_choice_pending": false, "failed_weapon": &"",
 			"recon_states": {&"STEALTH_PROBE": &"UNUSED", &"QUANTUM_SPY": &"UNUSED"},
 			"analyzer_attempts_left": 2, "analyzer_verified": false,
@@ -284,6 +284,7 @@ func _used_state() -> GameState:
 	_add_anomaly(state, &"SPY_PROBE")
 	state.current_estimate = &"EVENT"
 	state.archive = {[&"NEUTRAL", &"GAS_GIANT", &"SIMPLE"]: true}
+	state.known_worlds = [KnownWorld.new()]
 	state.confirmed_strikes = 6
 	state.failure_choice_pending = true
 	state.failed_weapon = &"RELATIVISTIC_STRIKE"
@@ -398,7 +399,7 @@ func test_order_with_an_anomaly_and_a_hunter() -> String:
 	_same(problems, "turn", state.turn, 10)
 	_same(problems, "lines of turn 10", _lines(state, 10), [
 		ARRIVAL % ANOMALY_NAMES[state.active_event.anomaly_type], INCOME, RESEARCHED, WARNING,
-		PENALTY % "2.0", ENDINGS[&"DETECTED"][3],
+		PENALTY % "2", ENDINGS[&"DETECTED"][3],
 	])
 	_same(problems, "number of lines", state.log_entries.size(), 6)
 	_between(problems, "internal stability", state.internal_stability, 37, 39)
@@ -417,7 +418,7 @@ func test_order_with_a_hunter_out_of_time() -> String:
 		return "no seed found"
 	var problems := []
 	_same(problems, "lines", _lines(found["state"]), [
-		INCOME, RESEARCHED, FAILURE, PENALTY % "2.0", ENDINGS[&"DETECTED"][3],
+		INCOME, RESEARCHED, FAILURE, PENALTY % "2", ENDINGS[&"DETECTED"][3],
 	])
 	return "; ".join(problems)
 
@@ -936,6 +937,15 @@ func test_rolls_of_taking_no_action() -> String:
 		_same(problems, "%s: outcome" % case[0], _pass_turn(states[0], rng), &"NEXT_TURN")
 		for i in case[5]:
 			second.randf()
+		# A threat left alone may grow and return on the turn that follows. That turn's
+		# rolls are the same with the same world on the list (known_worlds.md R14).
+		if case[2]:
+			var world := KnownWorld.new()
+			world.number = 1
+			world.signal_data = states[1].current_signal
+			world.first_turn = 12
+			world.last_seen_turn = 12
+			states[1].known_worlds.append(world)
 		_start(states[1], second)
 		_same(problems, "%s: rng.state" % case[0], rng.state, second.state)
 	return "; ".join(problems)
@@ -1186,7 +1196,7 @@ func test_teleport_and_its_turn() -> String:
 		seen[state.internal_stability] = true
 		_same(problems, "the old Hunter is gone", state.current_signal != old, true)
 		_same(problems, "lines of turn 6", _lines(state, 6), [TELEPORTED])
-		_same(problems, "last line of turn 7", _lines(state, 7).back(), PENALTY % "1.0")
+		_same(problems, "last line of turn 7", _lines(state, 7).back(), PENALTY % "1")
 	_same(problems, "both 59 and 60 occur", seen.size(), 2)
 	return "; ".join(problems)
 

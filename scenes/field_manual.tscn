@@ -2,9 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/ui/field_manual.gd" id="1"]
 
-[sub_resource type="Theme" id="ManualTheme"]
-default_font_size = 14
-
 [node name="FieldManual" type="Control"]
 visible = false
 layout_mode = 3
@@ -14,10 +11,9 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_force_pass_scroll_events = false
-theme = SubResource("ManualTheme")
 script = ExtResource("1")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" type="Panel" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -25,7 +21,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_force_pass_scroll_events = false
-color = Color(0.101960786, 0.101960786, 0.12156863, 1)
+theme_type_variation = &"ScreenBackground"
 
 [node name="ManualLayout" type="MarginContainer" parent="."]
 layout_mode = 1

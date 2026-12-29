@@ -78,7 +78,8 @@ func _check_open(f: Fixture, open: bool) -> String:
 func _noted(f: Fixture) -> Dictionary:
 	var texts := []
 	var bars := []
-	for node in f.screen.content.find_children("*", "Control", true, false):
+	for node in f.screen.content.find_children("*", "Control", true, false) \
+			+ f.screen.game_over.find_children("*", "Control", true, false):
 		if node is Label or node is Button or node is RichTextLabel:
 			texts.append([String(node.name), node.text, node.is_visible_in_tree()])
 		elif node is ProgressBar:
@@ -263,12 +264,16 @@ func test_t65_no_button_works_behind_the_manual() -> String:
 
 
 ## Presses these, opens the manual in the same frame, closes it after `wait` frames, and
-## gives the screen to the check two frames later.
-func _open_straight_after(presses: Array, wait: int, check: Callable) -> String:
+## gives the screen to the check two frames later. `blocks` puts the probe's and the spy's
+## block in the readout first, so that it can be scrolled; without any it fits.
+## SPEC GAP: T66. The spec asks for all three blocks. The right answer needs a signal that is
+## not verified yet, so the third comes with the press.
+func _open_straight_after(presses: Array, wait: int, check: Callable, blocks := false) -> String:
 	return await _on_screen(func(f: Fixture) -> String:
+		if blocks:
+			f.state.recon_states = {&"STEALTH_PROBE": &"SUCCEEDED", &"QUANTUM_SPY": &"SUCCEEDED"}
 		_fill_screen(f)
 		await _frames(3)
-		# The readout has no block yet and scrolls by 11 only.
 		f.screen.readout.get_v_scroll_bar().value = 5
 		f.screen.log_text.get_v_scroll_bar().value = 0
 		await _frames()
@@ -301,12 +306,13 @@ func test_t66_opened_straight_after_a_new_block() -> String:
 func test_t66_opened_straight_after_other_presses() -> String:
 	for wait in [0, 3]:
 		var problem := await _open_straight_after(["OpenAnalyzer", "COMPLEX"], wait,
-				func(f: Fixture) -> String: return SignalTests.verified_block_problem(f.screen.readout))
+				func(f: Fixture) -> String: return SignalTests.verified_block_problem(f.screen.readout),
+				true)
 		if problem != "":
 			return "a right answer, " + problem
 		problem = await _open_straight_after(["Scramblers"], wait, func(f: Fixture) -> String:
 			var place := f.screen.readout.get_v_scroll_bar().value
-			return "" if place == 5 else "the readout is at %s" % place)
+			return "" if place == 5 else "the readout is at %s" % place, true)
 		if problem != "":
 			return "Scramblers, " + problem
 	return ""

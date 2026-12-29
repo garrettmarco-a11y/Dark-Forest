@@ -4,7 +4,8 @@ extends RefCounted
 ## miss (hub/specs/weapons.md R7 to R13, hunters.md R8 and R9).
 ## Each action has a query that gives the reason it would be refused now, or &""
 ## if it is allowed. An action returns what comes next, an id from Ids.OUTCOMES;
-## the caller starts the next turn. Tests replay the rolls, so their order matters.
+## the caller starts the next turn. What an action did is put into its facts. Tests
+## replay the rolls, so their order matters.
 
 const STRIKES: Array[StringName] = [Ids.RELATIVISTIC_STRIKE, Ids.DIMENSIONAL_COLLAPSE]
 
@@ -55,14 +56,16 @@ static func strike_refusal(state: GameState, weapon: StringName) -> StringName:
 	return &""
 
 
-static func strike(state: GameState, weapon: StringName, rng: RandomNumberGenerator) -> StringName:
+static func strike(state: GameState, weapon: StringName, rng: RandomNumberGenerator,
+		facts := TurnFacts.new()) -> StringName:
 	var reason := strike_refusal(state, weapon)
 	if STRIKE_REFUSAL_LINES.has(reason):
 		state.add_log(STRIKE_REFUSAL_LINES[reason] % Ids.WEAPON_MESSAGE_NAMES[weapon])
 	if reason != &"":
 		return Ids.PLAYER_ACTS
 	var target: SignalData = state.current_signal
-	if _fire(state, weapon, WeaponMath.effectiveness(state, weapon, target), rng):
+	if _fire(state, weapon, WeaponMath.effectiveness(state, weapon, target), rng, facts):
+		facts.weapon = weapon
 		return Ids.NEXT_TURN
 
 	state.failed_weapon = weapon
@@ -94,7 +97,7 @@ static func failure_choice_refusal(state: GameState, choice: StringName) -> Stri
 
 
 static func choose_after_failure(state: GameState, choice: StringName,
-		rng: RandomNumberGenerator) -> StringName:
+		rng: RandomNumberGenerator, facts := TurnFacts.new()) -> StringName:
 	var reason := failure_choice_refusal(state, choice)
 	if reason == NOT_ENOUGH_RESOURCES:
 		state.add_log("Insufficient resources for emergency dimensional collapse.")
@@ -104,24 +107,31 @@ static func choose_after_failure(state: GameState, choice: StringName,
 	state.failure_choice_pending = false
 	state.failed_weapon = &""
 	if choice == Ids.EMERGENCY_COLLAPSE:
-		return _emergency_collapse(state, rng)
-	return _wait_it_out(state, rng)
+		return _emergency_collapse(state, rng, facts)
+	return _wait_it_out(state, rng, facts)
 
 
-static func _emergency_collapse(state: GameState, rng: RandomNumberGenerator) -> StringName:
+static func _emergency_collapse(state: GameState, rng: RandomNumberGenerator,
+		facts: TurnFacts) -> StringName:
 	var target: SignalData = state.current_signal
 	state.add_log("EMERGENCY AUTHORIZATION — dimensional collapse initiated.")
-	if _fire(state, Ids.DIMENSIONAL_COLLAPSE, WeaponMath.emergency_effectiveness(state, target), rng):
+	facts.weapon = Ids.EMERGENCY_COLLAPSE
+	if _fire(state, Ids.DIMENSIONAL_COLLAPSE, WeaponMath.emergency_effectiveness(state, target),
+			rng, facts):
 		return Ids.NEXT_TURN
+	facts.result = Ids.COLLAPSE_MISSED
 	state.add_log("Emergency collapse failed. The target endures — the sector will not forget this energy signature.")
 	state.raise_detection(Balance.DESPERATION_FAILURE_DETECTION)
 	if target.is_threat:
 		state.threats_remaining += 1
+	KnownWorlds.add_from_scope(state)
 	return _next_turn_unless_over(state)
 
 
-static func _wait_it_out(state: GameState, rng: RandomNumberGenerator) -> StringName:
+static func _wait_it_out(state: GameState, rng: RandomNumberGenerator,
+		facts: TurnFacts) -> StringName:
 	var target: SignalData = state.current_signal
+	facts.result = Ids.WAITED
 	state.add_log("You hold fire. The signal remains on scope — unresolved.")
 	state.raise_detection(Balance.FAILURE_WAIT_DETECTION_BONUS)
 	if target.is_threat and rng.randf() < Balance.FAILURE_WAIT_THREAT_CHANCE:
@@ -131,14 +141,16 @@ static func _wait_it_out(state: GameState, rng: RandomNumberGenerator) -> String
 	elif target.is_civilization and rng.randf() < Balance.FAILURE_WAIT_CIV_CHANCE:
 		state.threats_remaining += 1
 		state.add_log("An uncatalogued technosignature gains strategic momentum.")
+	KnownWorlds.add_from_scope(state)
 	return _next_turn_unless_over(state)
 
 
 # --- Shared ---
 
-## Steps 3 to 7 of R8, and what a hit brings. Returns whether it hit.
+## Steps 3 to 7 of R8, and what a hit brings. Returns whether it hit. Only a hit sets the
+## result in the facts, and the weapon is left to the caller.
 static func _fire(state: GameState, weapon: StringName, effectiveness: int,
-		rng: RandomNumberGenerator) -> bool:
+		rng: RandomNumberGenerator, facts: TurnFacts) -> bool:
 	var target: SignalData = state.current_signal
 	state.resources -= WeaponMath.cost(state, weapon, target)
 	if weapon == Ids.DIMENSIONAL_COLLAPSE:
@@ -152,10 +164,13 @@ static func _fire(state: GameState, weapon: StringName, effectiveness: int,
 		return false
 
 	if target.is_hunter:
+		facts.result = Ids.HIT_HUNTER
 		_hit_hunter(state)
 	elif target.is_civilization:
+		facts.result = Ids.HIT_THREAT if target.is_threat else Ids.HIT_HARMLESS
 		_hit_civilization(state, weapon, target, rng)
 	else:
+		facts.result = Ids.HIT_NATURAL
 		state.add_log("Action completed. No technosignature confirmed — likely natural source.")
 	state.raise_detection(increase)
 	return true
@@ -184,6 +199,7 @@ static func _hit_civilization(state: GameState, weapon: StringName, target: Sign
 		state.internal_stability = maxi(
 				state.internal_stability - Balance.STRIKE_HARMLESS_STABILITY_LOSS, 0)
 		state.add_log("Internal stability fell — possible false positive.")
+	KnownWorlds.mark_destroyed(state, target)
 
 
 static func _next_turn_unless_over(state: GameState) -> StringName:

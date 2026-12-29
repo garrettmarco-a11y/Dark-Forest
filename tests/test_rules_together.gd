@@ -55,7 +55,7 @@ const FROM_HUNTER := {
 }
 const RECON_USED_SPY := "Quantum spy device has already been used on this signal."
 const FOUND_NOTHING := "Retrieval team found nothing of value."
-const NO_ACTION := "No action taken. Signal logged to archive."
+const NO_ACTION := "No action taken."
 const ESCALATED := "Inaction has allowed a latent threat to escalate!"
 const CANNOT_IGNORE := "You cannot ignore a Hunter! It continues its approach."
 const SALVAGED := "Salvage from confirmed civilization: +28 resources."
@@ -505,8 +505,13 @@ func test_no_action_after_a_probe() -> String:
 		var state := _recon_state()
 		var target := state.current_signal
 		_probe_hostile(problems, state)
+		var known_world := {
+			"number": 1, "signal_data": target.to_dict(), "first_turn": 6, "last_seen_turn": 6,
+			"stage": &"EMERGING", "seen_stage": &"EMERGING", "destroyed_turn": 0,
+		}
 		var outcome := _resolve(problems, "no action", state, Archive.take_no_action,
-				[{"randf": case[0]}], &"NEXT_TURN", {"threats_remaining": case[1]}, case[2])
+				[{"randf": case[0]}], &"NEXT_TURN",
+				{"threats_remaining": case[1], "known_worlds": [known_world]}, case[2])
 		_follow(state, outcome, _rng(1))
 		_fields(problems, "next turn", state, {
 			"turn": 7, "resources": 797,

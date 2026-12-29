@@ -1,6 +1,6 @@
 extends RefCounted
 ## Tests of scripts/ui/analyzer_view.gd, and of the analyzer and the scope on the screen
-## that is played: T11 and T43 to T58 of hub/specs/main_screen.md, whose numbers these are.
+## that is played: T11, T43 to T58 and T73 of hub/specs/main_screen.md, whose numbers these are.
 ## T57 is in test_sources.gd. T59 to T61, a Hunter and the player's decoys, are here too,
 ## as they check the scope in the same way. Buttons are pressed as a player could, unless a test emits
 ## `pressed` itself. Names and texts are written out here on purpose.
@@ -28,10 +28,13 @@ const ORDINARY_TYPES: Array[StringName] = [
 const TWO_LEFT := "Attempts remaining: 2 · Wrong match raises detection"
 const ONE_LEFT := "Attempts remaining: 1 · Wrong match raises detection"
 const NONE_LEFT := "Attempts remaining: 0 · Wrong match raises detection"
-const MISMATCH := "Turn 1: Decipher mismatch — spectrogram does not fit that class. +10 detection."
-const EXHAUSTED := "Turn 1: Analyzer exhausted on this signature."
-const DETECTED := "Turn 1: DISASTER! A powerful civilization has detected you!"
+const MISMATCH := "Decipher mismatch — spectrogram does not fit that class. +10 detection."
+const EXHAUSTED := "Analyzer exhausted on this signature."
+const DETECTED := "DISASTER! A powerful civilization has detected you!"
 const VERIFIED_HEADING := "── DECIPHERED INTELLIGENCE ──"
+const PROBE_HEADING := "── STEALTH PROBE INTEL ──"
+const SPY_HEADING := "── QUANTUM SPY INTEL ──"
+const SUPPRESSION := "Tech suppression: target suppressed — strikes on this signal add no detection"
 
 const LOGISTICS := [&"RELATIVISTIC_STRIKE", &"LOGISTICS"]
 const PRECISION := [&"RELATIVISTIC_STRIKE", &"PRECISION"]
@@ -138,7 +141,38 @@ func _check_answers_alike(f: Fixture) -> String:
 	return "the answers have a tooltip" if looks[0][8] != "" else ""
 
 
-# --- T11: scrolling, by presses ---
+# --- T11 and T73: scrolling, by presses ---
+
+## "" if every line from the heading to the end of the block's last paragraph is whole
+## inside the readout. The block has this many paragraphs, the heading included.
+func _block_problem(readout: RichTextLabel, heading: String, paragraphs: int) -> String:
+	var text := readout.get_parsed_text()
+	if text.count(heading) != 1:
+		return "'%s' is there %d times" % [heading, text.count(heading)]
+	var first := text.substr(0, text.find(heading)).count("\n")
+	var after := first + paragraphs
+	var top := readout.get_paragraph_offset(first)
+	var bottom := readout.get_paragraph_offset(after) if after < readout.get_paragraph_count() \
+			else float(readout.get_content_height())
+	var bar := readout.get_v_scroll_bar()
+	if top < bar.value or bottom > bar.value + bar.page:
+		return "'%s' is at %s to %s, but %s to %s is seen" % [
+				heading, top, bottom, bar.value, bar.value + bar.page]
+	return ""
+
+
+## "" if the spy's block is whole inside the readout and ends the text, with its last
+## paragraph, about the suppression, on the last two lines.
+func _spy_block_problem(readout: RichTextLabel) -> String:
+	var text := readout.get_parsed_text()
+	if not text.ends_with("\n" + SUPPRESSION):
+		return "the readout does not end with the suppression line"
+	var start := readout.get_character_line(text.length() - SUPPRESSION.length())
+	var end := readout.get_character_line(text.length() - 1)
+	if end - start != 1 or end != readout.get_line_count() - 1:
+		return "the suppression line is on lines %d to %d of %d" % [start, end, readout.get_line_count()]
+	return _block_problem(readout, SPY_HEADING, 4)
+
 
 func test_t11_scrolling_by_presses() -> String:
 	var probe := ["StealthProbe", PROBE_HITS]
@@ -166,6 +200,10 @@ func test_t11_scrolling_by_presses() -> String:
 					found = SignalTests.verified_block_problem(readout)
 				elif found == "" and bar.value + bar.page < bar.max_value:
 					found = "the readout is not at its end"
+				if found == "" and step[0] == "StealthProbe":
+					found = _block_problem(readout, PROBE_HEADING, 3)
+				elif found == "" and step[0] == "QuantumSpy":
+					found = _spy_block_problem(readout)
 				if found != "":
 					return "after %s %s" % [step[0], found]
 			f.screen.generator.seed = _seed_for_next(f, "ordinary signal")
@@ -176,6 +214,44 @@ func test_t11_scrolling_by_presses() -> String:
 			return "on the new turn it is at %s" % bar.value if found == "" and bar.value != 0 else found)
 		if problem != "":
 			return "%s first: %s" % [order[0][0], problem]
+	return ""
+
+
+## With the two longest traits, so that the spy's block is as large as it can be.
+func test_t73_both_intel_blocks() -> String:
+	# Hits in spite of the first trait, which makes both weapons less effective.
+	var hit := [{"randi": [1, 100], "in": [1, 10]}]
+	for order: Array in [["StealthProbe", "QuantumSpy"], ["QuantumSpy", "StealthProbe"]]:
+		var problem := await _on_plain(func(f: Fixture) -> String:
+			Research.reveal_ghost_project(f.state)
+			f.state.current_signal.traits.assign([&"TECHNOLOGICALLY_ADVANCED", &"NATURALLY_STEALTHY"])
+			f.screen.redraw()
+			await _frames()
+			for wanted: String in order:
+				f.screen.generator.seed = Helpers.seed_for(hit)
+				var found := f.press(wanted)
+				await _frames()
+				if found != "":
+					return found
+			for weapon: StringName in [&"STEALTH_PROBE", &"QUANTUM_SPY"]:
+				if f.state.recon_states[weapon] != &"SUCCEEDED":
+					return "%s did not succeed" % weapon
+			var readout := f.screen.readout
+			var bar := readout.get_v_scroll_bar()
+			if bar.value <= 0 or bar.value + bar.page < bar.max_value:
+				return "the readout is at %s, not at its end" % bar.value
+			var text := readout.get_parsed_text()
+			if not text.contains("\nObserved traits: Technologically Advanced, Naturally Stealthy\n"):
+				return "the traits are not in the readout: %s" % text
+			# The probe's block has two lines once the spy has succeeded.
+			var probe := text.find("\n\n" + PROBE_HEADING + "\n")
+			var between := text.substr(probe, text.find("\n\n" + SPY_HEADING + "\n") - probe)
+			if probe == -1 or between.count("\n") != 3:
+				return "the probe's block is not right above the spy's: %s" % text
+			var found := _block_problem(readout, PROBE_HEADING, 2)
+			return found if found != "" else _spy_block_problem(readout))
+		if problem != "":
+			return "%s first: %s" % [order[0], problem]
 	return ""
 
 
@@ -264,8 +340,8 @@ func test_one_redraw_for_each_press() -> String:
 func test_t45_right_answer() -> String:
 	var problem := await _on_plain(func(f: Fixture) -> String:
 		return _check_right_answer(f, "[color=lime]CONFIRMED — artificial origin[/color]", [
-			"Turn 1: Decipher success. Pattern matches Complex modulation.",
-			"Turn 1: Verified technosignature — artificial origin confirmed."]))
+			"Decipher success. Pattern matches Complex modulation.",
+			"Verified technosignature — artificial origin confirmed."]))
 	if problem != "":
 		return "a civilization: " + problem
 	problem = await _on_plain(func(f: Fixture) -> String:
@@ -273,7 +349,7 @@ func test_t45_right_answer() -> String:
 		f.state.current_signal.is_civilization = false
 		f.screen.redraw()
 		return _check_right_answer(f, "[color=#888]NOT DETECTED — natural[/color]", [
-			"Turn 1: Decipher success. Pattern matches Complex modulation."]))
+			"Decipher success. Pattern matches Complex modulation."]))
 	return "" if problem == "" else "no civilization: " + problem
 
 
@@ -298,7 +374,7 @@ func _check_right_answer(f: Fixture, technosignature: String, lines: Array) -> S
 			+ technosignature):
 		return "the readout has no such block: '%s'" % raw
 	log_before.append_array(PackedStringArray(lines))
-	if f.log_lines() != log_before:
+	if f.log_lines() != log_before or f.log_under(1) != log_before.slice(1):
 		return "the log is %s" % [f.log_lines()]
 	if actions.size() != 5 or f.enabled().filter(
 			func(wanted): return wanted in PlayTests.ACTIONS) != actions:
@@ -314,7 +390,7 @@ func test_t46_right_answer_finishes_research() -> String:
 		f.state.research_progress = 2
 		f.state.research_queue = [PRECISION.duplicate()]
 		f.screen.redraw()
-		if not f.text("RelativisticStrikeDetail").begins_with("Cost: 80.0 resources") \
+		if f.text("RelativisticStrikeDetail") != "Cost: 80 res\nEffectiveness: 90%" \
 				or f.can_press("RelativisticStrike"):
 			return "before, the strike is '%s'" % f.text("RelativisticStrikeDetail")
 		var found := f.press_all(["OpenAnalyzer", "COMPLEX"])
@@ -323,7 +399,7 @@ func test_t46_right_answer_finishes_research() -> String:
 		if found != "":
 			return found
 		return f.compare_texts({"TurnLabel": "Turn: 1",
-			"RelativisticStrikeDetail": "Cost: 65.6 resources\nEffectiveness: 90%",
+			"RelativisticStrikeDetail": "Cost: 65.6 res\nEffectiveness: 90%",
 			"RELATIVISTIC_STRIKE_LOGISTICS": "Logistics · 70 res\nOwned",
 			"CurrentLabel": "Researching: Precision (0/3)", "QueueLabel": "Queue: —"}))
 	if problem != "":
@@ -364,8 +440,8 @@ func test_t47_first_wrong_answer() -> String:
 			return "the answers look different"
 		if f.screen.readout.text != readout:
 			return "the hidden readout changed"
-		if f.log_lines()[-1] != MISMATCH:
-			return "the last line is '%s'" % f.log_lines()[-1]
+		if not f.log_ends_with(1, [MISMATCH]):
+			return "the log is %s" % [f.log_lines()]
 		problem = f.press_all(["CloseAnalyzer", "OpenAnalyzer"])
 		if problem == "":
 			problem = _first_problem([_check_open(f), f.compare_texts(after)])
@@ -383,8 +459,8 @@ func test_t48_second_wrong_answer() -> String:
 				"DetectionMeter/ValueLabel": "40%", "AttemptsLabel": NONE_LEFT, "TurnLabel": "Turn: 1"})])
 		if problem != "":
 			return problem
-		if f.log_lines().slice(-3) != PackedStringArray([MISMATCH, MISMATCH, EXHAUSTED]):
-			return "the log ends with %s" % [f.log_lines().slice(-3)]
+		if not f.log_ends_with(1, [MISMATCH, MISMATCH, EXHAUSTED]):
+			return "the log is %s" % [f.log_lines()]
 		var before := _snapshot(f)
 		var texts := f.texts_without_log()
 		f.find("SIMPLE").pressed.emit()
@@ -410,8 +486,8 @@ func test_t49_wrong_answer_that_ends_the_run() -> String:
 					or f.enabled() != ["NewGameButton", "MainMenuButton"]:
 				return "the message is shown: %s, enabled are %s" % [
 						f.screen.game_over.is_visible_in_tree(), f.enabled()]
-			if f.log_lines()[-1] != DETECTED:
-				return "the last line is '%s'" % f.log_lines()[-1]
+			if not f.log_ends_with(1, [DETECTED]):
+				return "the log is %s" % [f.log_lines()]
 			var scope := f.screen.scope
 			var value := scope.scroll_value()
 			scope.advance(1.0)
@@ -437,12 +513,14 @@ func test_t49_wrong_answer_that_ends_the_run() -> String:
 ## R4, rule 4, when the run ends on the same turn: the message must not disturb the layout
 ## of the screen behind it. Once by a wrong answer, with the readout hidden until then, and
 ## once by a redraw with the readout in view.
+## SPEC GAP: T49. The spec says to fill the readout with all three blocks. With the verified
+## one the analyzer cannot be opened, so it has the other two, which are enough to scroll.
 func test_t49_an_ending_keeps_the_position() -> String:
 	for by_answer: bool in [true, false]:
 		for start: int in [6, 20, 40]:
 			var problem := await _on_plain(func(f: Fixture) -> String:
 				Research.reveal_ghost_project(f.state)
-				f.state.recon_states[&"STEALTH_PROBE"] = &"SUCCEEDED"
+				f.state.recon_states = {&"STEALTH_PROBE": &"SUCCEEDED", &"QUANTUM_SPY": &"SUCCEEDED"}
 				f.state.detection = 90.0
 				f.screen.redraw()
 				await _frames()
@@ -598,10 +676,11 @@ func test_t51_other_presses_leave_it_open() -> String:
 
 
 ## R4, rule 4: by hand, opening and closing leaves the readout where the player had it.
+## With two blocks, for the same reason as in test_t49_an_ending_keeps_the_position.
 func test_r4_opening_and_closing_keeps_the_position() -> String:
 	return await _on_plain(func(f: Fixture) -> String:
 		Research.reveal_ghost_project(f.state)
-		f.state.recon_states[&"STEALTH_PROBE"] = &"SUCCEEDED"
+		f.state.recon_states = {&"STEALTH_PROBE": &"SUCCEEDED", &"QUANTUM_SPY": &"SUCCEEDED"}
 		f.screen.redraw()
 		await _frames()
 		var bar := f.screen.readout.get_v_scroll_bar()
@@ -885,8 +964,10 @@ func test_t56_movement_and_redraws_leave_each_other_alone() -> String:
 			return "the scope says %s" % [scope.texts()]
 		var new_seed := ScopeTrace.seed_for(target)
 		var places := ScopeView.layout(scope.size, target.distance)
+		var factors := ScopeTrace.variation_for(target)
 		var expected: float = places["trace_middle"] - places["trace_reach"] * ScopeTrace.height(
-				target.signal_type, target.phase, new_seed, 0.0, value)
+				target.signal_type, target.phase, new_seed, 0.0, value,
+				factors["frequency"], factors["amplitude"], factors["shift"])
 		if new_seed == old_seed or not is_equal_approx(scope.trace_points()[0].y, expected):
 			return "the trace is not the new signal's"
 		if scope.scroll_value() != value:
@@ -913,38 +994,52 @@ func test_r17_the_scope_moves_by_itself() -> String:
 
 func test_t58_nothing_jumps_when_the_panel_opens() -> String:
 	for size: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
-		for answers: Array in [["COMPLEX"], ["SIMPLE", "SIMPLE"]]:
-			var problem := await _on_plain(func(f: Fixture) -> String:
-				f.window.size = size
-				Research.reveal_ghost_project(f.state)
-				f.screen.redraw()
-				await _frames()
-				var scope := f.screen.scope.get_global_rect()
-				var readout := f.screen.readout.get_global_rect()
-				if scope.size.y < 145 or readout.size.y < 145:
-					return "the scope is %s, the readout %s" % [scope.size, readout.size]
-				for wanted: String in ["OpenAnalyzer"] + answers:
-					var found := f.press(wanted)
-					if found != "":
-						return found
-					await _frames()
-					if f.screen.scope.get_global_rect() != scope:
-						return "after %s the scope is at %s, not %s" % [
-								wanted, f.screen.scope.get_global_rect(), scope]
-					var panel := f.screen.analyzer_panel
-					var beside: Control = panel if panel.visible else f.screen.readout
-					if beside.get_global_rect() != readout:
-						return "after %s %s is at %s, not %s" % [
-								wanted, beside.name, beside.get_global_rect(), readout]
-				return "")
-			if problem != "":
-				return "%s, %s: %s" % [size, answers, problem]
+		# The rectangles of the scope and the readout, the same in all runs of this size.
+		var places := []
+		for special: bool in [false, true]:
+			for answers: Array in [["COMPLEX"], ["SIMPLE", "SIMPLE"]]:
+				var problem := await _on_plain(_check_t58.bind(size, special, answers, places))
+				if problem != "":
+					return "%s, Special Projects %s, %s: %s" % [size, special, answers, problem]
+	return ""
+
+
+func _check_t58(f: Fixture, size: Vector2, special: bool, answers: Array, places: Array) -> String:
+	f.window.size = size
+	if special:
+		Research.reveal_ghost_project(f.state)
+	f.screen.redraw()
+	await _frames()
+	if f.screen.special_projects.is_visible_in_tree() != special:
+		return "Special Projects is wrongly shown or hidden"
+	var scope := f.screen.scope.get_global_rect()
+	var readout := f.screen.readout.get_global_rect()
+	if places.is_empty():
+		places.assign([scope, readout])
+	if places != [scope, readout]:
+		return "scope and readout are at %s, before at %s" % [[scope, readout], places]
+	if scope.size.y < 240 or readout.size.y < 240:
+		return "the scope is %s, the readout %s" % [scope.size, readout.size]
+	for wanted: String in ["OpenAnalyzer"] + answers:
+		var found := f.press(wanted)
+		if found != "":
+			return found
+		await _frames()
+		if f.screen.scope.get_global_rect() != scope:
+			return "after %s the scope is at %s, not %s" % [
+					wanted, f.screen.scope.get_global_rect(), scope]
+		var panel := f.screen.analyzer_panel
+		var beside: Control = panel if panel.visible else f.screen.readout
+		if beside.get_global_rect() != readout:
+			return "after %s %s is at %s, not %s" % [
+					wanted, beside.name, beside.get_global_rect(), readout]
 	return ""
 
 
 # --- A Hunter and decoys, by presses ---
 
 const DECOY_LOST := "A decoy was destroyed, saving you from the Hunter's attack!"
+const TRACKED_DOWN := "FAILURE! The Hunter tracked you down!"
 const HUNTER_DESTROYED := "HUNTER DESTROYED! You are safe... for now."
 const HUNTER_SEED_LIMIT := 1000
 
@@ -1014,7 +1109,7 @@ func test_t59_a_decoy_saves_the_player() -> String:
 		f.screen.redraw()
 		var problem := _first_problem([
 			f.compare_texts({"SignalTitle": "HUNTER ANALYSIS (1 turns remaining)",
-				"DecoyStatus": "Decoys Available: 1"}),
+				"DecoyStatus": "Decoys: 1"}),
 			_check_scope(f.screen.scope, ALERT + [PHASES[&"NEUTRAL"][3] * 1.35], true),
 		])
 		if problem != "":
@@ -1023,10 +1118,10 @@ func test_t59_a_decoy_saves_the_player() -> String:
 		problem = f.press("DoNothing")
 		if problem != "":
 			return problem
-		if not f.text("InternalMeter/ValueLabel") in ["Loyalty: 99%", "Loyalty: 100%"]:
+		if not f.text("InternalMeter/ValueLabel") in ["99%", "100%"]:
 			return "it says '%s'" % f.text("InternalMeter/ValueLabel")
-		if _log_lines_with(f, "Turn 13: ") != ["Turn 13: " + DECOY_LOST]:
-			return "the lines of turn 13 are %s" % [_log_lines_with(f, "Turn 13: ")]
+		if f.log_under(13) != PackedStringArray([DECOY_LOST]):
+			return "the lines of turn 13 are %s" % [f.log_under(13)]
 		if _log_lines_with(f, DECOY_LOST).size() != 1 or _log_lines_with(f, "FAILURE!") != []:
 			return "the log is %s" % [f.log_lines()]
 		if f.screen.game_over.visible:
@@ -1036,8 +1131,8 @@ func test_t59_a_decoy_saves_the_player() -> String:
 		if not f.can_press("DoNothing") or not f.can_press("OpenAnalyzer"):
 			return "Do Nothing or the analyzer cannot be pressed"
 		return _first_problem([
-			f.compare_texts({"TurnLabel": "Turn: 13", "DecoyStatus": "Decoys Available: 0",
-				"DetectionMeter/ValueLabel": "60%", "ResourcesLabel": "Resources: 857.0"}),
+			f.compare_texts({"TurnLabel": "Turn: 13", "DecoyStatus": "Decoys: 0",
+				"DetectionMeter/ValueLabel": "60%", "ResourcesLabel": "Resources: 857 (+7)"}),
 			_check_ordinary_title(f, default_color),
 			_check_scope(f.screen.scope, PHASES[f.state.current_signal.phase], true),
 		]))
@@ -1053,19 +1148,19 @@ func test_t60_no_decoy_when_time_runs_out() -> String:
 			return problem
 		if not f.screen.game_over.is_visible_in_tree():
 			return "the game-over message is not shown"
-		if _log_lines_with(f, "FAILURE!") != ["Turn 13: FAILURE! The Hunter tracked you down!"]:
+		if _log_lines_with(f, "FAILURE!") != [TRACKED_DOWN] or not f.log_under(13).has(TRACKED_DOWN):
 			return "the log is %s" % [f.log_lines()]
 		if _log_lines_with(f, "A decoy was destroyed") != []:
 			return "the log has the decoy's line"
-		if f.log_lines()[-1] != "Turn 13: DISASTER! A powerful civilization has detected you!":
-			return "the last line is '%s'" % f.log_lines()[-1]
+		if not f.log_ends_with(13, [DETECTED]):
+			return "the log is %s" % [f.log_lines()]
 		if f.enabled() != ["NewGameButton", "MainMenuButton"]:
 			return "enabled are %s" % [f.enabled()]
 		return _first_problem([
 			f.compare_texts({"GameOverTitle": "Detected",
 				"GameOverText": PlayTests.ENDINGS[&"DETECTED"][1],
 				"DetectionMeter/ValueLabel": "100%", "TurnLabel": "Turn: 13",
-				"DecoyStatus": "Decoys Available: 0"}),
+				"DecoyStatus": "Decoys: 0"}),
 			_check_scope(f.screen.scope, ALERT, false),
 		]))
 
@@ -1083,16 +1178,17 @@ func test_t61_a_strike_spends_no_decoy() -> String:
 			var default_color := f.screen.signal_title.get_theme_color(&"font_color")
 			_put_hunted_run(f.state, 5, decoys, 20.0)
 			f.screen.redraw()
-			var available := {"DecoyStatus": "Decoys Available: %d" % decoys}
+			var available := {"DecoyStatus": "Decoys: %d" % decoys}
 			var found := f.compare_texts({"RelativisticStrikeDetail":
-					"Cost: 80.0 resources\nEffectiveness: 40%"}.merged(available))
+					"Cost: 80 res\nEffectiveness: 40%"}.merged(available))
 			if found != "":
 				return "before: " + found
 			f.screen.generator.seed = press_seed
 			found = f.press("RelativisticStrike")
 			if found != "":
 				return found
-			if _log_lines_with(f, HUNTER_DESTROYED) != ["Turn 12: " + HUNTER_DESTROYED]:
+			if _log_lines_with(f, HUNTER_DESTROYED) != [HUNTER_DESTROYED] \
+					or not f.log_under(12).has(HUNTER_DESTROYED):
 				return "the log is %s" % [f.log_lines()]
 			if _log_lines_with(f, "A decoy was destroyed") != []:
 				return "the log has the decoy's line"
@@ -1104,7 +1200,7 @@ func test_t61_a_strike_spends_no_decoy() -> String:
 					f.texts_without_log().filter(func(item): return item[0] != "DecoyStatus")])
 			return _first_problem([
 				f.compare_texts({"TurnLabel": "Turn: 13", "DetectionMeter/ValueLabel": "50%",
-					"ResourcesLabel": "Resources: 777.0", "ThreatsLabel": "Latent threats: 10",
+					"ResourcesLabel": "Resources: 777 (+7)", "ThreatsLabel": "Latent threats: 10",
 				}.merged(available)),
 				_check_ordinary_title(f, default_color),
 				_check_scope(f.screen.scope, PHASES[f.state.current_signal.phase], true),
