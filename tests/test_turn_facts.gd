@@ -16,7 +16,8 @@ const TELEPORT_UPGRADE := [&"CORE_SYSTEMS", &"EMERGENCY_TELEPORT"]
 ## Everything a TurnFacts holds (R3).
 const FIELDS := [
 	"broadcasting", "designation", "detection_after", "detection_before", "missed_weapon",
-	"resources_after", "resources_before", "result", "threats_after", "threats_before", "weapon",
+	"resources_after", "resources_before", "result", "threats_after", "threats_before",
+	"trace_detection", "trace_sector", "weapon",
 ]
 
 const RESULTS := [
@@ -166,6 +167,7 @@ func _check(problems: Array, label: String, facts: TurnFacts, given: Dictionary)
 		"resources_before": 850.0, "resources_after": 857.0,
 		"detection_before": 0.0, "detection_after": 0.0,
 		"threats_before": 10, "threats_after": 10, "broadcasting": 0,
+		"trace_detection": 0, "trace_sector": &"",
 	}
 	expected.merge(given, true)
 	var got := _fields(facts)
