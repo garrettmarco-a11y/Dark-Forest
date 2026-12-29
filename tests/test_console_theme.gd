@@ -58,7 +58,7 @@ const LABEL_COLORS := {
 	"font_disabled_color": "DISABLED_TEXT",
 }
 
-const MIN_SCENES := 5
+const MIN_SCENES := 6
 const MIN_SCRIPTS := 20
 
 
