@@ -695,8 +695,8 @@ R14 are not in the code. These tests in `tests/` change, only in the text they e
 | `test_endings_in_play.gd` | the constant `PENALTY_2`, which ends `by 2!` |
 | `test_hunters.gd` | `test_a_decoy_does_not_stop_the_stability_penalty`, which expects `by 4!` |
 
-The recording of the Stage 5 replay has the former texts and is not changed.
-`turn_and_endings.md` R9 says how its test handles that. Tests of the interface are
+The recording of the replay is made in Stage 7b and has the present texts
+(`turn_and_endings.md` R9). Tests of the interface are
 named in `main_screen.md`.
 
 ## Differences from the prototype
