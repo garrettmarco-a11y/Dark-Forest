@@ -2,7 +2,7 @@ class_name GalacticMap
 extends Control
 ## The galactic map (hub/specs/galactic_map.md R8, R10 to R12): a view over the whole window
 ## with the chart, the legend and one line on the mark under the pointer. It only shows, and
-## knows of the run no more than the entries it is given. It starts hidden, with an empty
+## keeps of the run no more than the entries of its marks. It starts hidden, with an empty
 ## legend that the first opening fills. The screen that holds it hides its own content before
 ## the opening and shows it again on `closed`.
 
@@ -46,10 +46,15 @@ func _ready() -> void:
 	_chart.pointed.connect(_on_chart_pointed)
 
 
-## Shows the map with these entries (R1), which nobody changes while it is open. Does nothing
-## while open. Must be in the tree with nothing above it hidden, or Close cannot take the
-## focus. A later order adds open(state), which only calls MapMarks.entries(state) and hands
-## the result on to this.
+## Shows the marks of this run, as they are now. The state is only read, and not kept. Does
+## nothing while open. Must be in the tree with nothing above it hidden, or Close cannot take
+## the focus.
+func open(state: GameState) -> void:
+	if not visible:
+		open_with(MapMarks.entries(state))
+
+
+## The same with entries that are already made (R1), which nobody changes while it is open.
 func open_with(entries: Array[Dictionary]) -> void:
 	if visible:
 		return

@@ -10,7 +10,8 @@ const REGIONS := {
 	"": ["Background", "Content", "TurnReport", "GameOver"],
 	"Content": ["Header", "Meters", "Centre", "Bottom"],
 	"Header": [
-		"TurnLabel", "ResourcesLabel", "ThreatsLabel", "ArchiveLabel", "FieldManualButton",
+		"TurnLabel", "ResourcesLabel", "ThreatsLabel", "ArchiveLabel", "MapButton",
+		"FieldManualButton",
 	],
 	"Meters": ["DetectionMeter", "UniverseMeter", "InternalMeter"],
 	"Meters/DetectionMeter": ["Heading", "Bar", "ValueLabel"],
@@ -63,6 +64,7 @@ const REGIONS := {
 
 ## The text of each fixed heading, label and button.
 const TEXTS := {
+	"MapButton": "Map",
 	"FieldManualButton": "Field Manual",
 	"DetectionMeter/Heading": "Detection Level",
 	"UniverseMeter/Heading": "Universe Stability",
@@ -133,7 +135,7 @@ const EMPTY := [
 
 ## Every button of the scene by itself, in tree order.
 const BUTTONS := [
-	"FieldManualButton",
+	"MapButton", "FieldManualButton",
 	"OpenAnalyzer", "CloseAnalyzer",
 	"NATURAL", "SIMPLE", "COMPLEX", "MATHEMATICAL", "BROADCAST", "REPEATING_ECHO",
 	"DoNothing", "QuantumSpy", "StealthProbe", "RelativisticStrike", "DimensionalCollapse",
@@ -255,7 +257,7 @@ func _check_names_in_play(screen: PlayScreen) -> String:
 		if String(node.name) in REMOVED or str(node.get("text")).contains("Defense Status"):
 			return "%s is still there" % screen.get_path_to(node)
 	var children := screen.get_children().map(func(n): return String(n.name))
-	if children != ["Background", "Content", "TurnReport", "GameOver", "FieldManual"]:
+	if children != ["Background", "Content", "TurnReport", "GameOver", "FieldManual", "GalacticMap"]:
 		return "the children of MainScreen are %s" % [children]
 	for node in _all_nodes(screen.content):
 		if String(node.name).begins_with("GameOver") or String(node.name).begins_with("Summary") \
@@ -576,11 +578,13 @@ func _check_neutral(screen: Control) -> String:
 			return "%s is shown" % wanted
 	if _find(screen, "MainMenuButton").is_visible_in_tree():
 		return "MainMenuButton is shown"
-	var manual_button: Button = _find(screen, "FieldManualButton")
-	if not manual_button.is_visible_in_tree() or manual_button.disabled:
-		return "FieldManualButton is not shown and enabled"
-	if _find(screen, "FieldManual") != null:
-		return "the layout scene has a FieldManual"
+	for wanted in ["MapButton", "FieldManualButton"]:
+		var button: Button = _find(screen, wanted)
+		if not button.is_visible_in_tree() or button.disabled:
+			return "%s is not shown and enabled" % wanted
+	for unwanted in ["FieldManual", "GalacticMap"]:
+		if _find(screen, unwanted) != null:
+			return "the layout scene has a %s" % unwanted
 	if not _find(screen, "Spectrum").get_levels().is_empty():
 		return "Spectrum has bars"
 	return _check_standby(_find(screen, "Scope"))

@@ -1,8 +1,8 @@
 extends RefCounted
 ## The title screen and the field manual in the shared theme: the part of T10, T14, T18
 ## and T19 of hub/specs/console_theme.md that concerns these two screens and, for T10,
-## App. T10 and T14 cover the galactic map by itself too. The play screen's part is not
-## here. Names and sizes are written out on purpose.
+## App. T10 and T14 cover the galactic map by itself too. Of the play screen only
+## the two views it holds are here. Names and sizes are written out on purpose.
 
 const TITLE := "res://scenes/title_screen.tscn"
 const MANUAL := "res://scenes/field_manual.tscn"
@@ -62,7 +62,7 @@ func test_t10_no_look_is_typed_in_the_scenes() -> String:
 func test_t14_the_shared_theme_from_the_start() -> String:
 	# The scene, and the paths in it whose theme is read. The root of the play screen
 	# belongs to the play screen's own tests.
-	for case in [[TITLE, [".", "FieldManual"]], [MANUAL, ["."]], [PLAY, ["FieldManual"]],
+	for case in [[TITLE, [".", "FieldManual"]], [MANUAL, ["."]], [PLAY, ["FieldManual", "GalacticMap"]],
 			[MAP, ["."]]]:
 		var screen: Control = load(case[0]).instantiate()
 		var themes := {}
