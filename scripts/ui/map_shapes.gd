@@ -1,15 +1,18 @@
 class_name MapShapes
 extends RefCounted
-## The shape and the color of each mark on the galactic map, and the one function that
-## draws a mark (hub/specs/galactic_map.md R7). The chart and the legend both use it.
+## The shape and the color of each mark on the galactic map and of the shading of a warm
+## sector, and the one function that draws them (hub/specs/galactic_map.md R7, R14). The
+## chart and the legend both use it.
 ## Never instantiated.
 ##
 ## A mark is told by an entry of the map (R1). Read from it are only `kind`, `sharp`,
 ## `stage`, `bearing` and `turns_left`. A key that is left out counts as one that does
-## not concern the kind.
+## not concern the kind. The shading is told by `kind`, `sector` and `count`.
 
 ## The listening post. No entry of the map has this kind: it is for the legend.
 const POST := &"POST"
+## The shading of a warm sector. No entry of the map has this kind either.
+const WARM := &"WARM"
 
 const LINE_WIDTH := 2.0
 
@@ -59,7 +62,8 @@ const NUMBER_BOX_MARGIN := 2.0
 ##   "filled": bool
 ##   "color": Color
 ## `length` is the distance in pixels between the two ends of a stretched mark, whose
-## (0, 0) is halfway between them. No other mark reads it.
+## (0, 0) is halfway between them. For the shading it is the radius of the chart, whose
+## centre is (0, 0). No other mark reads it.
 ## The result is the caller's own: changing it changes no shape.
 static func look(entry: Dictionary, length := 0.0) -> Dictionary:
 	var parts: Array[PackedVector2Array] = []
@@ -85,6 +89,8 @@ static func look(entry: Dictionary, length := 0.0) -> Dictionary:
 				filled = false
 		Ids.HUNTER:
 			parts = [_turned(DART, -_outward(entry))]
+		WARM:
+			parts = [MapChart.wedge(entry["sector"], Vector2.ZERO, length)]
 	return {"parts": parts, "filled": filled, "color": _color(entry)}
 
 
@@ -133,7 +139,17 @@ static func bounds(entry: Dictionary, length := 0.0, number_at_right := true) ->
 static func _color(entry: Dictionary) -> Color:
 	if entry["kind"] == Ids.RETURNED:
 		return STAGE_COLORS[entry["stage"]]
+	if entry["kind"] == WARM:
+		return _warm_color(entry["count"])
 	return COLORS[entry["kind"]]
+
+
+## Stronger for more live traces, up to the last of the opacities.
+static func _warm_color(count: int) -> Color:
+	var opacities := ConsolePalette.MAP_WARM_OPACITIES
+	var color := ConsolePalette.MAP_WARM
+	color.a = opacities[clampi(count, 1, opacities.size()) - 1]
+	return color
 
 
 ## From the post towards the mark: 0 is at the top, and the bearing grows clockwise.

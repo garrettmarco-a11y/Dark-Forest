@@ -49,6 +49,10 @@ const MAP_STRUCK := DISABLED_TEXT
 const MAP_SIGNAL := Color("#5cc8e8")
 ## The Hunter and its number.
 const MAP_HUNTER := Color("#ff5c8a")
+## The shading of a warm sector, always with one of the opacities below.
+const MAP_WARM := AMBER
+## For 1, 2, 3 and 4 or more live traces.
+const MAP_WARM_OPACITIES: Array[float] = [0.10, 0.16, 0.22, 0.28]
 
 # --- The detection meter (R5) ---
 

@@ -1,6 +1,6 @@
 extends RefCounted
-## The maths of the galactic map's chart: T18 to T22 and T26 of hub/specs/galactic_map.md
-## (R5, R6, R9). Numbers are literals copied from the spec, entries are written by hand.
+## The maths of the galactic map's chart: T18 to T22, T26, T39 and T40 of
+## hub/specs/galactic_map.md (R5, R6, R9, R14). Numbers are literals copied from the spec, entries are written by hand.
 
 ## The chart at 1280x720 (R12).
 const CENTRE := Vector2(466, 310)
@@ -244,3 +244,85 @@ func test_mark_beyond_the_rim_is_found_at_the_rim() -> String:
 
 func test_no_entries_give_no_mark() -> String:
 	return _finds("no entries", [], CENTRE, -1)
+
+
+# --- The sectors (R14) ---
+
+func test_t39_wedge_of_a_sector() -> String:
+	var centre := Vector2(400, 300)
+	var points := MapChart.wedge(&"NE", centre, 200)
+	if MapChart.WEDGE_STEPS != 32 or points.size() != 34:
+		return "%d steps, %d points" % [MapChart.WEDGE_STEPS, points.size()]
+	var problems := "" if points[0] == centre else "it begins at %s; " % points[0]
+	problems += _near("the second", points[1], Vector2(476.537, 115.224))
+	problems += _near("the last", points[33], Vector2(584.776, 223.463))
+	for i in range(1, 34):
+		if absf(points[i].distance_to(centre) - 200) > 0.001:
+			problems += "point %d is %f from the centre; " % [i, points[i].distance_to(centre)]
+		# 45 / 32 = 1.40625 degrees. y grows downward, so clockwise is positive.
+		if i > 1:
+			var turn := rad_to_deg((points[i - 1] - centre).angle_to(points[i] - centre))
+			if absf(turn - 1.40625) > 0.001:
+				problems += "to point %d it turns by %f; " % [i, turn]
+	return problems
+
+
+func test_t39_neighbours_share_the_points_on_their_line() -> String:
+	for i in 8:
+		var points := MapChart.wedge(SECTORS[i], CENTRE, RADIUS)
+		var next := MapChart.wedge(SECTORS[(i + 1) % 8], CENTRE, RADIUS)
+		if points.size() != 34 or points[0] != CENTRE:
+			return "%s has %d points and begins at %s" % [SECTORS[i], points.size(), points[0]]
+		# The very same, not nearly.
+		if points[33] != next[1]:
+			return "%s ends at %s, the next begins at %s" % [SECTORS[i], points[33], next[1]]
+		var problem := _near("the end of %s" % SECTORS[i], points[33], _place(LINES[i], RADIUS))
+		if problem != "":
+			return problem
+	return ""
+
+
+func test_t40_sector_of_every_whole_bearing() -> String:
+	for bearing in 360:
+		for distance in [5, 50, 100]:
+			var problem := _is_in("%d degrees, %d ly" % [bearing, distance],
+					MapChart.point(bearing, distance, CENTRE, RADIUS),
+					SignalData.sector_of_bearing(bearing))
+			if problem != "":
+				return problem
+	return ""
+
+
+func test_t40_sector_on_and_beside_each_line() -> String:
+	var problems := ""
+	for i in 8:
+		var before := SECTORS[i]
+		var after := SECTORS[(i + 1) % 8]
+		for length: float in [10, 141, 282]:
+			var what := "line %s, %s pixels" % [LINES[i], length]
+			problems += _is_in(what, _place(LINES[i], length), after)
+			problems += _is_in(what + ", before", _place(LINES[i] - 0.1, length), before)
+			problems += _is_in(what + ", after", _place(LINES[i] + 0.1, length), after)
+		# Less than 0.001 degrees before a line is on it.
+		var close := "just before line %s" % LINES[i]
+		problems += _is_in(close, _place(LINES[i] - 0.0005, RADIUS), after)
+		problems += _is_in(close, _place(LINES[i] - 0.002, RADIUS), before)
+	return problems
+
+
+func test_t40_centre_and_outside_the_rim() -> String:
+	return _is_in("the centre", CENTRE, &"") \
+			+ _is_in("half a pixel above it", CENTRE + Vector2(0, -0.5), &"N") \
+			+ _is_in("on the rim", CENTRE + Vector2(0, -282), &"N") \
+			+ _is_in("282.1 above it", CENTRE + Vector2(0, -282.1), &"")
+
+
+## A place at a bearing and a number of pixels from the centre, worked out here.
+func _place(bearing: float, length: float) -> Vector2:
+	var angle := deg_to_rad(bearing)
+	return Vector2(466 + length * sin(angle), 310 - length * cos(angle))
+
+
+func _is_in(what: String, pointer: Vector2, expected: StringName) -> String:
+	var sector := MapChart.sector_at(pointer, CENTRE, RADIUS)
+	return "" if sector == expected else "%s: in '%s', not '%s'; " % [what, sector, expected]

@@ -38,7 +38,9 @@ const MAP_NAMES := {
 	"MAP_ADVANCED": "DANGER",
 	"MAP_DESTROYED": "DIM_TEXT",
 	"MAP_STRUCK": "DISABLED_TEXT",
+	"MAP_WARM": "AMBER",
 }
+const WARM_OPACITIES: Array[float] = [0.10, 0.16, 0.22, 0.28]
 const BANDS := {"DETECTION_BAND_AMBER": 50, "DETECTION_BAND_RED": 75}
 
 ## Left, above, right, below.
@@ -79,8 +81,10 @@ func test_t1_palette() -> String:
 			_check_color(problems, name, constants[name], MAP_NAMES[name])
 	for name: String in BANDS:
 		_check(problems, name, constants.get(name), BANDS[name])
+	_check(problems, "MAP_WARM_OPACITIES", constants.get("MAP_WARM_OPACITIES"), WARM_OPACITIES)
 	for name in constants:
-		if not (COLORS.has(name) or MAP_NAMES.has(name) or BANDS.has(name)):
+		if not (COLORS.has(name) or MAP_NAMES.has(name) or BANDS.has(name)
+				or name == "MAP_WARM_OPACITIES"):
 			problems.append("there is another constant, %s" % name)
 	return "; ".join(problems)
 
@@ -304,6 +308,79 @@ func test_t13_small_theme_changes_only_the_size() -> String:
 	_check_label(problems, data, load(REGULAR), "TEXT")
 	frame.free()
 	return "; ".join(problems)
+
+
+# --- The shading of the map (R1a) ---
+
+## The table of R1a: a cold sector, then 1, 2, 3 and 4 or more live traces.
+func test_t21_contrasts_on_the_shading() -> String:
+	var figures := {
+		"MAP_POST": [16.3, 14.2, 12.6, 11.1, 9.7],
+		"MAP_QUIET": [16.3, 14.2, 12.6, 11.1, 9.7],
+		"MAP_SIGNAL": [9.9, 8.6, 7.7, 6.8, 5.9],
+		"MAP_DEVELOPING": [8.4, 7.3, 6.5, 5.8, 5.0],
+		"MAP_DESTROYED": [8.2, 7.1, 6.4, 5.6, 4.9],
+		"MAP_EMERGING": [7.0, 6.1, 5.5, 4.8, 4.2],
+		"MAP_HUNTER": [6.5, 5.7, 5.1, 4.4, 3.9],
+		"MAP_ADVANCED": [4.3, 3.7, 3.3, 2.9, 2.5],
+		"MAP_STRUCK": [3.4, 3.0, 2.7, 2.4, 2.0],
+		"MAP_LINE": [2.2, 1.9, 1.7, 1.5, 1.3],
+	}
+	var least := {"MAP_STRUCK": 2.0, "MAP_DEVELOPING": 4.5, "MAP_LINE": 1.3}
+	var constants: Dictionary = (load(PALETTE_FILE) as Script).get_script_constant_map()
+	var problems: Array[String] = []
+	var grounds := _shades_on(ConsolePalette.BACKGROUND)
+	if grounds.size() != 5:
+		return "there are %d opacities" % (grounds.size() - 1)
+	for i in grounds.size():
+		var struck := _contrast(ConsolePalette.MAP_STRUCK, grounds[i])
+		for name: String in figures:
+			var what := "%s on the shade for %d" % [name, i]
+			var contrast := _contrast(constants[name], grounds[i])
+			_check_figure(problems, what, contrast, figures[name][i])
+			if contrast < least.get(name, 0.0):
+				problems.append("%s: %.3f is below %s" % [what, contrast, least[name]])
+			if name not in ["MAP_STRUCK", "MAP_LINE"] and contrast <= struck:
+				problems.append("%s: %.2f is not above MAP_STRUCK" % [what, contrast])
+	return "; ".join(problems)
+
+
+func test_t21_each_shade_against_the_others() -> String:
+	var problems: Array[String] = []
+	var opacities := ConsolePalette.MAP_WARM_OPACITIES
+	for i in range(1, opacities.size()):
+		if opacities[i] <= opacities[i - 1]:
+			problems.append("the opacities do not rise at %s" % opacities[i])
+	var against_cold := {
+		ConsolePalette.BACKGROUND: [1.0, 1.15, 1.29, 1.46, 1.68],
+		ConsolePalette.PANEL: [1.0, 1.18, 1.33, 1.51, 1.73],
+	}
+	for ground: Color in against_cold:
+		var shades := _shades_on(ground)
+		if shades.size() != 5:
+			return "there are %d opacities" % (shades.size() - 1)
+		for i in shades.size():
+			_check_figure(problems, "shade for %d on %s" % [i, ground],
+					_contrast(shades[i], ground), against_cold[ground][i])
+	var shades := _shades_on(ConsolePalette.BACKGROUND)
+	for i in range(1, shades.size()):
+		var step := _contrast(shades[i], shades[i - 1])
+		if step < 1.1:
+			problems.append("the shade for %d has only %.2f against the one before" % [i, step])
+	return "; ".join(problems)
+
+
+## The ground as it is, then with each of the strengths of the shading over it.
+func _shades_on(ground: Color) -> Array[Color]:
+	var result: Array[Color] = [ground]
+	for opacity in ConsolePalette.MAP_WARM_OPACITIES:
+		result.append(ground.blend(Color(ConsolePalette.MAP_WARM, opacity)))
+	return result
+
+
+func _check_figure(problems: Array[String], what: String, got: float, expected: float) -> void:
+	if absf(got - expected) > 0.06:
+		problems.append("%s: %.3f, not %s" % [what, got, expected])
 
 
 # --- The search ---
