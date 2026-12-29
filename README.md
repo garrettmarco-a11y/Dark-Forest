@@ -56,6 +56,13 @@ FACTORY_APP_KEY=<path to the app's private key .pem, outside the repository>
 python factory/app_token.py
 ```
 
+**Temporary files.** Worker sessions copy the project to try things out, and Windows
+never clears its own temp folder. Each worker therefore gets a scratch folder, emptied
+before and after every session: `_scratch/<worker>` beside the worker clones. To put it
+on another drive, set `FACTORY_SCRATCH` to a folder there (for example
+`D:\factory-scratch`); to move the clones as well, start the launcher with
+`--slots D:\factory\<game>-slots`.
+
 The worker gives the app's token to git and `gh` only. The Claude session is
 started without it, so a session cannot push or merge.
 

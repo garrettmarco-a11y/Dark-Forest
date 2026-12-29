@@ -243,11 +243,52 @@ class Worker:
         if db is not None:
             db.db.close()
 
+    # -- scratch -----------------------------------------------------------
+    def scratch_dir(self):
+        """Where this worker's session puts its temporary files.
+
+        Sessions copy the project to try things out, and Windows never clears its temp
+        folder. So each worker gets a folder of its own, emptied around every session:
+        beside its clone by default, or under FACTORY_SCRATCH (say, on another drive).
+        """
+        base = os.environ.get("FACTORY_SCRATCH") or os.path.join(os.path.dirname(self.clone), "_scratch")
+        return os.path.join(os.path.abspath(base), self.name)
+
+    def empty_scratch(self):
+        """Empty the scratch folder, leaving it in place. Returns its path."""
+        path = self.scratch_dir()
+
+        def writable(func, target, _exc):  # git marks its files read-only on Windows
+            try:
+                os.chmod(target, 0o700)
+                func(target)
+            except OSError:
+                pass
+
+        if os.path.isdir(path):
+            shutil.rmtree(path, onerror=writable)
+        os.makedirs(path, exist_ok=True)
+        return path
+
     def run_session(self, order):
         """Run one Claude session. Returns (ok, text, cost)."""
         cmd = resolve(list(self.cfg["claude"]) + ["--max-budget-usd", str(self.cfg["max_budget_usd"])])
         env = {k: v for k, v in os.environ.items()
                if k not in ("GH_TOKEN", "GITHUB_TOKEN", "FACTORY_APP_ID", "FACTORY_APP_KEY")}
+        try:
+            scratch = self.empty_scratch()
+            env.update(TEMP=scratch, TMP=scratch, TMPDIR=scratch)
+        except OSError as e:  # a full or missing drive must not stop the work
+            self.log("%s: no scratch folder (%s); the session uses the system's temp folder" % (self.name, e))
+        try:
+            return self._run_session(order, cmd, env)
+        finally:
+            try:
+                self.empty_scratch()
+            except OSError:
+                pass
+
+    def _run_session(self, order, cmd, env):
         proc = subprocess.Popen(cmd, cwd=self.clone, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
         self._proc = proc  # so that the heartbeat can stop the session if the order is taken away
