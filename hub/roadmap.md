@@ -380,7 +380,41 @@ Acceptance:
 
 Out of scope for Stage 7: any rule that reads a bearing or a sector; actions taken from the map; zooming or panning; invented sector names; natural signals on the map.
 
+## Stage 7b: triangulation (current)
+
+**Goal:** where the player strikes begins to matter. Two strikes into the same part
+of the sky within a few turns are easier to trace back to the post, and the map
+shows where the sky is still warm. The rule, its numbers and the simulation behind
+it are in `hub/decisions.md`, "Rules for sectors".
+
+Order of work:
+
+1. **Specs.** Revise `weapons.md` (the trace and its detection), `turn_and_endings.md` (where the trace is kept, the facts of a turn, result rows marked `PENDING`), `reconnaissance.md` (a suppressed strike leaves no trace), `galactic_map.md` and `console_theme.md` (the warm sectors), `main_screen.md` and `turn_report.md` (the sector line of the readout, the line of the report), `field_manual.md`.
+2. **The rule**, with its tests, and a new recording for the replay test. Then a short spec order fills in the `PENDING` result rows from the printed blocks.
+3. **The map**: warm sectors.
+4. **The play screen**: the readout's sector line and the turn report's line.
+5. **The field manual's entry.**
+
+Acceptance:
+
+- **A trace.** A strike that succeeds against anything but a Hunter leaves a trace in the sector of its target, kept in the game's state with the turn it was made. A trace is *live* for `SECTOR_TRACE_TURNS` (5) turns: while the current turn minus its turn is less than 5. A new game has none. A miss leaves none.
+- **The cost.** When a strike succeeds against anything but a Hunter, detection rises by `SECTOR_TRACE_DETECTION` (10) for each trace already live in that sector, on top of whatever the strike adds by the existing rules, and before the new trace is added. A first strike into a cold sector therefore costs nothing extra.
+- **Every strike weapon counts alike,** the emergency collapse after a miss included.
+- **A suppressed strike is silent here too.** A strike that succeeds against a suppressed target (`reconnaissance.md`) pays no trace detection and leaves no trace.
+- The rule makes no random draw. The two numbers are constants in `scripts/sim/balance.gd`, with a test each.
+- **The readout** names the sector as now and, when the sector has live traces, says how many and what a successful strike there would add, for example `Sector: NE · 2 live traces (+20 detection on a hit)`.
+- **The turn report and the log** give the trace detection its own line when it is more than 0, apart from the strike's own detection.
+- **The map shades each sector that has a live trace,** stronger for more traces, and the player can read from the map how many traces a sector has and in how many turns the next one fades. The legend names the shading. The shading uses the palette's amber, translucent; the spec proposes the strengths for the owner.
+- **The replay test** (order 153) compared play with Stage 5. Detection now differs whenever two strikes share a sector, so the test gets a new recording made on this stage, by a tool order, and its name and comments say what it now guards: that later stages do not change play by accident.
+- **The balance check** prints both blocks. The counts will move, since a policy that strikes everything now pays for it. The spec's rows for this stage are marked `PENDING` and are filled in by a spec order after the rule is built. No number is tuned to restore the old counts.
+- The field manual explains traces in a few lines, with its numbers read from `scripts/sim/balance.gd`.
+- Every other test of earlier stages still passes; where one read a detection that this rule changes, the spec is revised first.
+
+**For the owner to judge by playing:** whether a warm sector changes what you do; whether the Quantum Spy now has a clear use; whether 10 detection and 5 turns are felt without being punishing; whether the shading reads at a glance.
+
+Out of scope for Stage 7b: sectors that are more or less hostile; a survey of a sector; neighbours that react to a strike; invented sector names; any change to which civilizations are threats.
+
 ## Later stages
 
-- **Stage 7b, if the map earns it: rules for sectors.** A strike that gives away a direction, threats that cluster, invented sector names.
-- **After that:** worlds that go quiet or die out, and that react to the player; more technologies; diplomacy; crisis events; lore and endings.
+- **Stage 8: how many civilizations are threats.** Today about four in five are, so mercy is rarely right and nothing that hints at who is dangerous can be worth much. A rebalance of the threat share together with the number of threats needed to win, simulated first. See `hub/decisions.md`, "Rules for sectors".
+- **After that:** hostile regions and a sector survey; worlds that go quiet or die out, and that react to the player; more technologies; diplomacy; crisis events; lore and endings.

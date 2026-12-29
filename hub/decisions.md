@@ -195,6 +195,27 @@ Decided by the owner on 2026-12-29 for Stage 7.
 - **The map's colours are approved** (owner, 2026-12-29), as `console_theme.md` R1a lists them. Two are new: the signal on the scope is `#5cc8e8`, a light cyan, and the Hunter is `#ff5c8a`, a pink-red set apart from the red of an advanced world. The rest reuse the palette. They are no longer proposals.
 - **The version becomes `v0.7.0`.**
 
+## Rules for sectors
+
+Decided by the owner on 2026-12-29 for Stage 7b, after simulation on the Stage 7 build (400 seeded games for each row).
+
+- **Triangulation is built.** A successful strike leaves a trace in its sector for 5 turns, and each live trace adds 10 detection to the next successful strike there. A strike on a suppressed target leaves no trace and pays none, which gives the Quantum Spy a job.
+
+  | Player | Before | With triangulation |
+  |---|---|---|
+  | Strikes everything, ignores the rule | 37% | 28% |
+  | Strikes everything, spies first in a warm sector | 37% | 33% |
+  | Spares distant, receding worlds, ignores the rule | 35% | 32% |
+  | The same, spies first in a warm sector | 35% | 31% |
+
+  Longer or stronger traces (8 turns, or 20 detection) put every player in the twenties, so the numbers stay at 10 and 5. The game becomes a few points harder; that is accepted.
+- **Hostile regions are held back.** The idea was two sectors a run where civilizations are likelier to be threats, to be worked out from the map. Six strengths were tried and none gave a player who read the map more than about one point, while most broke the balance.
+- **Why they could not work: about four in five civilizations are threats** (81% in these games). There is no room to make a sector more hostile than that. Making the other sectors calmer lowers the number of threats on the scope, and the game is won by striking threats: at a 56% share the win rate fell from about 37% to 13%.
+- **This is a finding about the whole game,** not about sectors. It is why sparing rarely pays in any simulation so far. The next stage after 7b looks at the threat share and the number of threats needed to win together, so that mercy is often right and knowing whom to spare is worth something. Hostile regions and a sector survey come back after that.
+- **Alarmed neighbours** (a strike speeding up nearby threat worlds) was set aside: Stage 6 already made sparing costly.
+- **Sector names stay as compass points** for now.
+- **The version becomes `v0.7.1`.**
+
 ## Not yet decided
 
 The planner plans nothing listed here.
