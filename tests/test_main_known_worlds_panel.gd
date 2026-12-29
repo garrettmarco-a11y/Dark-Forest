@@ -1,5 +1,6 @@
 extends "res://tests/test_main_known_worlds_support.gd"
-## The known-worlds panel of the play screen: T85 to T90 of hub/specs/main_screen.md.
+## The known-worlds panel of the play screen: T85 to T90 of hub/specs/main_screen.md,
+## and T28 of hub/specs/galactic_map.md.
 
 const LookTests := preload("res://tests/test_console_play_screen.gd")
 const OverlayTests := preload("res://tests/test_game_over_overlay.gd")
@@ -44,6 +45,25 @@ func test_t86_every_status() -> String:
 			"KW-02 · turn 9 · returned turn 14, developing",
 			"KW-01 · turn 6 · quiet",
 		]))
+
+
+## T28 of galactic_map.md, with the example of R19.
+func test_map_t28_the_line_of_a_known_world() -> String:
+	return await _on_plain(func(f: Fixture) -> String:
+		f.state.turn = 41
+		_add(f.state, 4)
+		_add_seen(f.state, 12, 32, &"DEVELOPING")
+		_add(f.state, 14).destroyed_turn = 40
+		var expected := [
+			"KW-03 · turn 14 · destroyed turn 40",
+			"KW-02 · turn 12 · returned turn 32, developing",
+			"KW-01 · turn 4 · quiet",
+		]
+		var lines := KnownWorlds.panel_entries(f.state).map(StatusView.known_world_line)
+		if lines != expected:
+			return "the lines are %s" % [lines]
+		f.screen.redraw()
+		return _panel_problem(f, expected))
 
 
 ## Whether the list is at its top although it could be scrolled.
