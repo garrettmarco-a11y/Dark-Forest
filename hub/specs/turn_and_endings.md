@@ -14,13 +14,15 @@ decays under the secret police. Its section "Worlds that remember" adds the know
 worlds of Stage 6; only their place in the state, in the turn and among the rolls is
 given here. Its section "After the Stage 6 playtest" changes when a known world
 returns, and Stage 6b of `hub/roadmap.md` changes the wording of three log lines. Its
-section "The galactic map" adds two records to the state for Stage 7, which no rule reads.
+section "The galactic map" adds two records to the state for Stage 7, which no rule reads. Its
+section "Rules for sectors" adds the traces of strikes for Stage 7b; what they do is in
+`weapons.md`, and only their place in the state, in the turn and before the endings is given here.
 
 Owned by other specs, and only given their place in the order here:
 
 - `signals.md`: generating a signal, and the technosignature estimate.
 - `archive.md`: the archive, and taking no action.
-- `weapons.md`: strikes and the failed-strike choice.
+- `weapons.md`: strikes, the failed-strike choice, and the traces that strikes leave in a sector: when one is made, when it is live, what it costs, its log line and the class `SectorTraces`.
 - `reconnaissance.md`: the Stealth Probe, the Quantum Spy and their intel, and when a target is suppressed.
 - `research_and_upgrades.md`: paying for research, the queue, owning upgrades, hidden projects.
 - `internal_security.md`: internal stability, the detection penalty, scramblers, secret police, retrieval teams, decoys, the emergency teleport.
@@ -31,6 +33,7 @@ Owned by other specs, and only given their place in the order here:
 - `analyzer.md`: the frequency analyzer: its spectrum, answers, rewards, refusals and log lines.
 - `scope.md`: the animated scope. It has no state in the rules.
 - `main_screen.md`: layout, buttons, the game-over message.
+- `turn_report.md`: the report of a turn and the class `TurnFacts`.
 
 ## What the player sees and does
 
@@ -115,6 +118,7 @@ player first sees, where it differs.
 | Archive | `catalogued` | empty | | `archive.md` |
 | Known worlds: `known_worlds`, a list in the order they were added | new | empty | | `known_worlds.md` |
 | Worlds struck on first contact: `struck_worlds`, a list in the order struck | new | empty | | `known_worlds.md` |
+| Traces of strikes: `sector_traces`, an `Array[Dictionary]` in the order made | new | empty | | `weapons.md` |
 | Confirmed strikes | `confirmed_civs_neutralized` | 0 | | `weapons.md` |
 | Failed-strike choice pending | `pending_failure_resolution` | false | | `weapons.md` |
 | Weapon that failed | `failed_weapon_label` | none | | `weapons.md` |
@@ -152,6 +156,13 @@ Each record of `known_worlds` has the field `read_distance`, the distance at whi
 was last read (`known_worlds.md` R15). It has no row of its own. `struck_worlds` and
 `read_distance` are for the galactic map only: no rule reads them.
 
+Each entry of `sector_traces` is `{"sector": <id from Ids.SECTORS>, "turn": <int>}`: the sector
+of the target and the turn of the strike. Entries are never removed during a run. Whether one
+is live is worked out from the turn number when it is needed, and is not stored
+(`weapons.md`). Unlike the two records for the map, the rules do read this one. What the traces
+added to detection in a turn is in `TurnFacts.trace_detection` and `TurnFacts.trace_sector`
+(`turn_report.md`), which are not part of the state.
+
 All of it can be read at any time, also after an ending. Reading makes no roll
 and changes nothing.
 
@@ -160,7 +171,7 @@ and changes nothing.
 (Source: `start_new_game`, `_init_game_state`; `hub/decisions.md`, "Special
 projects are per game".)
 
-1. Every row of R2 goes back to its "Start" value, whatever the state was. Nothing carries over: not the archive, the known worlds, the worlds struck on first contact, revealed projects, a pending failed-strike choice, a waiting anomaly, intel, a Hunter, decoys, a used teleport or the log. `analyzer_attempts_left` is 2 and `analyzer_verified` is false again. The list of known worlds and `struck_worlds` are empty.
+1. Every row of R2 goes back to its "Start" value, whatever the state was. Nothing carries over: not the archive, the known worlds, the worlds struck on first contact, the traces of strikes, revealed projects, a pending failed-strike choice, a waiting anomaly, intel, a Hunter, decoys, a used teleport or the log. `analyzer_attempts_left` is 2 and `analyzer_verified` is false again. The list of known worlds, `struck_worlds` and `sector_traces` are empty.
 2. Turn 1 starts at once (R4). The player does nothing to start it.
 
 New Game does **not** touch the generator. It neither seeds it nor replaces it, so
@@ -236,6 +247,8 @@ What follows from the order:
 - **No upgrade becomes owned while a failed-strike choice is pending**, unless the emergency teleport starts a turn. The analyzer is closed while the choice is pending.
 - Step 7 comes before the ending check. So Decode Ghost Signal can add a threat after the last one was destroyed and before that is judged (R5).
 - Whatever brings a turn, the turn is the same: there is no smaller turn after a teleport or an anomaly.
+- **No step of the turn touches `sector_traces`.** None adds an entry, removes one or changes one, and none reads the list. A trace fades only because step 1 raises the turn number: one made on turn T is live on turns T to T+4 and not on turn T+5. Fading makes no roll and logs nothing.
+- **A strike's trace detection counts for step 9 of the turn it brings**, like all detection of that strike: from 45, one live trace takes it to 55, and a Hunter may arrive.
 - **A pending failed-strike choice is not cleared by a turn.** Only the emergency teleport can start a turn with one pending; it then applies to the new signal (`weapons.md`, edge case 16).
 
 The rolls of one turn, in order:
@@ -271,13 +284,14 @@ If B fails, roll 2 follows directly, for an ordinary signal. In Godot 4.8
 `rng.state` when n is 1. Make the call all the same.
 
 **Without a living threat none of the rolls A to E is made**, and the turn makes
-exactly the rolls it made in Stage 5. A list that is empty, or that holds only
-harmless and destroyed worlds, changes nothing (R9, "The Stage 5 replay"). With living
+exactly the numbered rolls of the table. A list that is empty, or that holds only
+harmless and destroyed worlds, adds none. With living
 threats of which none is due and none advanced, only the growth rolls A are added.
 
 Clearing the intel and the suppression and resetting the analyzer in step 2 make no
 roll, and neither does anything the analyzer does later in the turn (R9). Spending a
-decoy makes none either.
+decoy makes none either. The traces of strikes make no roll anywhere, neither in the turn
+nor in a strike.
 
 So a turn with a Hunter that is not out of time makes the growth rolls, if there are
 living threats that can still grow, and then one more, the decay, with or without the
@@ -378,6 +392,18 @@ So the turn itself records something in step 3 only, when a known world returns.
 recorded by an action, before its direct check or before the next turn starts, and has the
 number of the turn being ended.
 
+**The traces of strikes, and when the list changes.** `weapons.md` has the rule; this is
+only when it happens.
+
+| Moment | `sector_traces` |
+|---|---|
+| New Game | emptied (R3) |
+| A strike that hits, or an emergency collapse that hits, and leaves a trace by the rule of `weapons.md` | one entry is added at the end, with the number of the turn being ended |
+| Every other action, and every step of the turn | left as it is |
+
+- A strike that hits adds its trace detection and then its entry, both before the next turn starts. So both belong to the turn being ended, and so does the log line.
+- **The emergency teleport does nothing to the traces.** It removes none and adds none. It starts a turn like any other, so each trace has one turn less left after it. If a failed-strike choice is still pending, an emergency collapse is then judged by the sector of the new signal.
+
 An action must be resolvable without the next turn starting, so that its effects
 can be tested alone. `weapons.md` R13 suggests that it reports `PLAYER_ACTS`,
 `CHOICE_PENDING`, `NEXT_TURN` or `GAME_OVER`, and that the turn code acts on it.
@@ -406,7 +432,8 @@ one of them on this turn does not win the run.
 
 **The delay after a strike.** A strike that hits may bring threats remaining to
 0, detection to 100 (not on a suppressed target, where a hit adds none) or universe
-stability to 0 or below. The game is not over at
+stability to 0 or below. Detection here is all that the hit adds, the trace detection
+included. The game is not over at
 that moment. With the strike on turn N:
 
 1. Turn N+1 starts and goes through all of R4: known worlds grow and broadcast, a new signal, a returning world or an anomaly, its message, income, research, which may complete, a possible Hunter, the penalty, the decay.
@@ -422,6 +449,17 @@ remaining; the growth of a known world does not either. The turn can add to the
 result, though: if a strike brings universe stability to 0 and broadcasting or the
 penalty then brings detection to 100, the ending is Detected (R6).
 
+**When trace detection brings detection to 100.** It is added by the strike, on turn N,
+so it is there before the ending check that judges this strike, step 12 of turn N+1. R6
+decides as for any other detection:
+
+- **Threats are left:** the run ends as Detected, on turn N+1.
+- **The strike destroyed the last threat:** the run is won, Mission Complete, on turn N+1. Only if Decode Ghost Signal adds a threat in step 7 of that turn is the ending Detected.
+
+No check is made at the strike itself, and nothing in the turn between lowers detection. If
+detection was at 100 already, the strike changes nothing about it; the log line and the facts
+of the turn still have the full amount (`weapons.md`, `turn_report.md`).
+
 **Broadcasting after the last threat fell.** With threats remaining at 0 after turn N,
 the worlds still living broadcast in step 2a of turn N+1 like on any turn, and their
 line is logged. That may bring detection to 100. The check in step 12 still finds
@@ -433,7 +471,7 @@ N+1.
 **Detection at 100 without an ending.** Three things a player does can bring
 detection to 100 and make no check themselves:
 
-- **a strike that hits**, an emergency collapse included, on a target that is not suppressed;
+- **a strike that hits**, an emergency collapse included, on a target that is not suppressed, by its own detection, its trace detection or both;
 - **a spy probe attacked** (the anomaly);
 - **a first miss** against a threat, suppressed or not, which adds 20.
 
@@ -471,7 +509,7 @@ in order; the first that holds ends the game, and the rest are not looked at:
 **When two or more hold at once, the lowest number wins.** So destroying the last
 threat is a victory even with detection at 100 and the universe collapsing, unless
 Decode Ghost Signal adds a threat before the check (R5). Detection can be at 100
-then from the strike itself, if the target was not suppressed, from a first miss
+then from the strike itself, trace detection included, if the target was not suppressed, from a first miss
 before an emergency collapse that hits, or from the broadcasting or the penalty of the
 new turn. Reconnaissance is never the cause.
 
@@ -581,42 +619,54 @@ for. The file never reads or changes the game's generator, which is never passed
 it. So no use of the analyzer, its answers included, moves `rng.state`. The scope
 needs no generator (`scope.md`).
 
-**The Stage 5 replay.** (`hub/roadmap.md`, Stage 6.) A game in which no civilization is
-spared has no known worlds, so it must play exactly as in Stage 5: the same state, the
-same `rng.state` and the same log after every action, but for the three wordings of
-"Changed wordings" below. A recording made with the Stage 5 rules is kept in the
-repository, and T73 plays the same games again and compares.
+**The replay.** (`hub/roadmap.md`, Stage 7b.) Six games played by a fixed policy are kept in
+the repository as a recording: the whole state, the state of the generator and the new log
+lines after every action. T73 plays the same games again and compares. **What it guards:
+that a later stage does not change play by accident.** A stage that only shows something, or
+that adds a rule these games do not reach, must leave every line as it is.
 
-*The files.* All are written by the first order that changes the rules for Stage 6:
+The recording is made with the rules of Stage 7b. Until then the replay compared play with a
+recording of Stage 5. That comparison has ended: a second strike into a warm sector now adds
+detection that Stage 5 did not have, so those games no longer play the same. Nothing of the
+old recording is kept.
+
+*The files:*
 
 | File | What it is |
 |---|---|
-| `tests/stage_5_replay.gd` | `extends RefCounted`. The seeds, the policy and the function that plays all games and returns the lines of the recording as a `PackedStringArray`. The next two both use it, so there is one copy. The function takes an optional `Callable` that it calls with the state after each record, for what T73 checks besides the lines. |
-| `tests/record_stage_5_replay.gd` | `extends SceneTree`. Writes those lines to the file below and quits. It refuses, with an error and exit code 1 and without touching the file, if `GameState` has a field `known_worlds`: a recording by the new rules would prove nothing. |
-| `tests/fixtures/stage_5_replay.jsonl` | the recording |
-| `tests/test_stage_5_replay.gd` | T73 and T74 |
+| `tests/play_replay.gd` | `extends RefCounted`. The seeds, the policy and the function that plays all games and returns the lines of the recording as a `PackedStringArray`. The next two both use it, so there is one copy. |
+| `tests/record_play_replay.gd` | `extends SceneTree`. Writes those lines to the file below and quits. It refuses, with an error and exit code 1 and without writing anything, if `GameState` has no field `sector_traces`, if the recording is there already, or if a game could not be played to its end. |
+| `tests/fixtures/play_replay.jsonl` | the recording |
+| `tests/test_play_replay.gd` | T73, T74 and T103 |
 
-*The build it is made from.* The rules as they stand at commit `c6e3af9`, the last
-with the Stage 5 `scripts/sim/`. Copy that commit to a new folder outside the
-repository (`git archive c6e3af9`), copy the first two files into its `tests/`, and
-run there:
+*The order of building.* Two orders, one after the other:
+
+1. **The code order for the trace rule removes the old replay:** `tests/stage_5_replay.gd`, `tests/record_stage_5_replay.gd`, `tests/test_stage_5_replay.gd` (the three with their `.uid` files) and `tests/fixtures/stage_5_replay.jsonl`. With the rule in, their comparison can no longer hold. It makes no new recording.
+2. **The tool order for the new replay recording** adds the four files of the table, with `.uid` files for the scripts, once the rule is merged. It makes the recording from the merged rules, on its own branch, and changes nothing under `scripts/`.
+
+Between the two there is no replay. What stands in for it is T36, whose two printed blocks
+the reviewer compares with a second run and with the build before the rule (R10), T97 to T102,
+the tests of the trace rule in `weapons.md`, and the whole games of `known_worlds.md` K34.
+
+*Making the recording:*
 
 ```
 godot --headless --import
-godot --headless -s tests/record_stage_5_replay.gd
+godot --headless -s tests/record_play_replay.gd
 ```
 
-Then copy the recording into `tests/fixtures/` of the order's branch. Neither script
-may name a class or a field that this build does not have. The recording is made once.
-It is never made again to get a failing test to pass.
+- **The recording is never made again to get a failing test to pass.** If T73 fails, the rules have changed, and the rules are what must be put right.
+- **A later stage may make a new one only if the owner's roadmap changes a rule of play.** The spec says so first, and which rule it is; a tool order then deletes the old recording and makes the new one from the merged rule, and gives in its report the first difference between the two. A change of the interface, a new record that no rule reads, or a rewriting of the code is no such reason.
+- **If a later stage changes the wording of a log line only,** the recording stays. This spec first gets a list of the changed wordings, and the test puts them into the lines read from the file, in memory, before it compares. There is no such list now, since the recording has the present wordings.
+- **If a later stage adds a field to the state** and changes no rule that these games reach, the recording stays too. This spec first adds the name to the fields left out below.
 
-*The seeds:* 2, 3, 5, 11, 12 and 24, in this order. Each is a new
+*The seeds:* 8, 43, 108, 131, 152 and 271, in this order. Each is a new
 `RandomNumberGenerator` with that seed, a new `GameState`, and New Game.
 
-*The policy.* It is made for this test only. It uses no chance of its own, and unlike the
-policies of R10 it reads the hidden truth. "A civilization" is a signal whose
-`is_civilization` is true and that is not a Hunter. Until the game is over, one action
-at a time, the first line that applies:
+*The policy.* It is made for this test only, and is the one of the replay before it. It uses
+no chance of its own, and unlike the policies of R10 it reads the hidden truth. "A
+civilization" is a signal whose `is_civilization` is true and that is not a Hunter. Until the
+game is over, one action at a time, the first line that applies:
 
 ```
 if a failed-strike choice is pending:
@@ -636,17 +686,15 @@ After each action the next turn is started if the outcome asks for it, as in pla
 
 *How it affords this.* From play alone; the test never sets resources. A game starts
 with 850. The policy buys nothing else: no research, no internal security, no
-reconnaissance. It strikes about 3 signals in 10 for 40 to 120 each and gets 28 to 50
-back for each hit; the income and the 100 to 250 of a ghost signal pay for the rest.
+reconnaissance.
 
-*No civilization may be spared.* A game spares one if the policy, with a civilization
-on the scope, takes no action, waits it out, or misses with the emergency collapse. A
-seed in which that happens is not used. Of seeds 1 to 200, 176 are free of it. All six
-seeds above are, and in every one of them the policy could pay for each strike and each collapse on a
-civilization. If the function meets such a case all the same, it stops and reports the seed and the turn;
-then the policy was built wrongly, and no other seed is looked for. A Hunter that is
-waited out, or missed by the emergency collapse, is not spared, as it never becomes a
-known world.
+*A civilization may now be spared.* The replay before this one used only games in which that
+never happens, because Stage 5 had no known worlds to compare with. That reason is gone. Where
+the policy is too poor to strike, or waits out a miss, the civilization becomes a known world,
+and its growth, its broadcasts and its return are part of what the recording guards.
+
+*A fault while playing.* If the game refuses an action of the policy, or passes turn 100, the
+function stops and reports the seed and the turn. T73 then fails, and the recorder writes nothing.
 
 *The records.* One after New Game and one after each action, when the turn it started, if
 any, is complete. Each is a dictionary with exactly these keys:
@@ -656,20 +704,13 @@ any, is complete. Each is a dictionary with exactly these keys:
 | `seed` | the seed, an integer |
 | `action` | `NEW_GAME`, `NO_ACTION`, `RELATIVISTIC_STRIKE`, `EMERGENCY_COLLAPSE`, `WAIT_IT_OUT`, `INVESTIGATE` or `IGNORE` |
 | `rng_state` | `str(rng.state)`. As text, since JSON has no whole numbers of this size |
-| `state` | `GameState.snapshot()` without the fields left out below: every other row of R2, and every field of the signal, the anomaly and the Hunter |
+| `state` | `GameState.snapshot()` without the field left out below: every other row of R2, and every field of the signal, the anomaly, the Hunter and the known worlds |
 | `log` | the entries added since the record before, each with `turn` and `message` |
 
-*Left out of `state`*, wherever they stand in it:
-
-- `known_worlds` of `GameState`, and `known_world` of a signal, because they are new. What the game must keep in them is checked by T73 itself.
-- `struck_worlds` of `GameState`, because it is new in Stage 7. The recording was made before the field existed. T73 checks what the game must keep in it.
-- `log_entries`, because `log` has its content.
-
-`read_distance` needs no name here: it lies inside `known_worlds`, which is left out whole.
-**Stage 7 does not change the recording and does not make it again.**
-
-These names are one list in `stage_5_replay.gd`. They do no harm in the old build, which has
-no such fields. If a later stage adds a field, its name is added to this list. Nothing else may be left out.
+*Left out of `state`:* `log_entries`, because `log` has its content, **and nothing else.**
+`known_worlds`, `struck_worlds` and `sector_traces` of `GameState`, `known_world` of a signal
+and `read_distance` of a known world are all recorded. The names left out are one list in
+`play_replay.gd`.
 
 *The format.* A text file, UTF-8, no header. Each record is one line,
 `JSON.stringify(record, "", true)`, which sorts the keys, and each line ends with one
@@ -681,56 +722,69 @@ line feed, the last included. Before that, all of a record is made plain:
 - a dictionary and an array are made plain item by item
 - integers, booleans, texts and null stay as they are
 
-The start of a line, shortened. It shows the recording's own wording, that of Stage 5:
+So a trace is written `{"sector":"NE","turn":12}`. The start of a line, shortened, with
+`{...}` for a number that the recording gives:
 
 ```
-{"action":"NO_ACTION","log":[{"message":"No action taken. Signal logged to archive.","turn":1},{"message":"Income: +7.0 res.","turn":2}],"rng_state":"3178359301110443273","seed":2,"state":{"active_event":null,
+{"action":"NEW_GAME","log":[{"message":"Income: +7 res.","turn":1}],"rng_state":"{...}","seed":8,"state":{"active_event":null,
 ```
 
-*What the recording holds.* 163 lines, about 300 kB. This was measured with the build
-named above; a recording that differs from this table was made wrongly. **Stage 6b does
-not change the file and does not make it again.**
+*What the recording must hold.* At least one of each. T74 (b) looks for all but the last,
+which the file cannot show:
 
-| Seed | Lines | Last turn | Ending | Threats remaining | Resources |
-|---|---|---|---|---|---|
-| 2 | 11 | 8 | Detected | 7 | 474.4 |
-| 3 | 30 | 26 | Detected | 6 | 216.0 |
-| 5 | 31 | 30 | Detected | 6 | 860.0 |
-| 11 | 26 | 25 | Mission Complete | 0 | 903.6 |
-| 12 | 32 | 29 | Detected | 2 | 256.0 |
-| 24 | 33 | 33 | Mission Complete | 0 | 953.6 |
+| # | What | How it is seen in the file |
+|---|---|---|
+| 1 | each of the three anomalies | the line `Anomalous signal detected: ...` with its name |
+| 2 | a Hunter in every game | its warning |
+| 3 | a civilization missed and then hit by the emergency collapse | an `EMERGENCY_COLLAPSE` with a line that begins `Strike confirmed technosignature` |
+| 4 | two different endings | a last record with `DETECTED` and one with `MISSION_COMPLETE` |
+| 5 | a strike that pays for exactly one live trace | a line `Strike traced: sector {sector} was still warm. Detection +10.` |
+| 6 | a strike that pays for two or more | such a line with 20 or more |
+| 7 | a strike into a sector whose trace has faded | a record that adds a trace on turn t to a sector that had one or more, all of them made on turn t − 5 or before; no `Strike traced` line in it |
+| 8 | both ends of the 5 turns | a strike that pays for a trace made exactly 4 turns before it; one that pays nothing with a trace made exactly 5 turns before it |
+| 9 | a known world that broadcasts, one that returns, and one that is struck when it has returned | the two lines of `known_worlds.md`; a `destroyed_turn` above 0 in `known_worlds` |
+| 10 | in at least two games, a Hunter that takes the place of a civilization on the turn it arrives | not in the file: the signal replaced leaves no mark. The maker shows it with a temporary line in a copy, and names the seeds and turns in the report. |
 
-It covers what the replay must cover: all three anomalies (the tomb world in seed 24);
-a Hunter in every game, which in two of them takes the place of a civilization (seed 3
-on turn 25, seed 24 on turn 30); a civilization missed and then hit by the emergency
-collapse (seeds 2, 3, 5, 11 and 12); and two different endings.
+The seeds were found by playing seeds 1 to 2,000 on a draft of the rule. If the merged rule
+does not give all ten, first look for a difference between the rule and `weapons.md`. If there
+is none, replace as few seeds as possible, by the lowest seeds that close the gap, and
+report which and why.
 
-*Changed wordings.* Stage 6b words some log messages differently (`hub/roadmap.md`,
-Stage 6b). This is the whole list:
+*The recording, in figures.* They come from the recording made with the merged rule. A later
+spec order fills them in from the tool order's report:
 
-| # | Recorded message | Now | Times in the file |
-|---|---|---|---|
-| 1 | `No action taken. Signal logged to archive.` | `No action taken.` | 74 |
-| 2 | `Income: +7.0 res.` | `Income: +7 res.` | 24 |
-| 3 | `Low internal stability increased detection level by {n}.0!`, where `{n}` is one or more digits | `Low internal stability increased detection level by {n}!`, with the same `{n}` | 9 |
+| Seed | Lines | Last turn | Ending | Threats remaining | Resources | Strikes that paid for traces |
+|---|---|---|---|---|---|---|
+| 8 | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording |
+| 43 | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording |
+| 108 | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording |
+| 131 | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording |
+| 152 | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording |
+| 271 | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording |
 
-The recording has 27 kinds of message. No other of them is changed by Stage 6b: the
-other amounts in them are whole numbers already. The other 130 lines about low
-stability, such as `... by 1.5!`, have a decimal other than 0 and stay as they are.
+Lines in all: PENDING: after order for the new replay recording. Commit the recording was made
+from: PENDING: after order for the new replay recording.
 
-Before it compares, T73 puts these messages of the recording into their present form:
-
-- **Only the lines read from the file are changed, in memory.** The lines just played are never touched. So a build that still logs an old wording fails.
-- **Only a whole message is changed.** It is replaced in the text of the line together with its key and both quotation marks: `"message":"Income: +7.0 res."` becomes `"message":"Income: +7 res."`. That text can stand nowhere else in a line, since a quotation mark inside a JSON text is written `\"`. A message that only contains, begins or ends with one of these wordings stays as it is.
-- **Nothing else is changed:** no other message, no `turn` of an entry, nothing in `state` (a float there stays `"7.000000"`), no `rng_state`, no `seed`, no `action`, no order and no number of entries. The line is not read as JSON and written again for this.
-- **The three changes are one list in one place**, a constant in `tests/test_stage_5_replay.gd`. `stage_5_replay.gd` and `record_stage_5_replay.gd` do not know them and do not change.
-- A later order may add a change to the list only if this table has it first. Any other difference means that the rules are wrong.
+*From a draft build, for orientation only.* The draft was not kept, and these are not the
+figures of the table: 149 lines, about 320 kB; the last turns were 19, 22, 15, 18, 32 and 28, in
+the order of the seeds; seed 152 ended in Mission Complete and the others in Detected. The tomb
+world was in seed 43. Strikes paid 10 in seeds 43, 108 and 152 and 20 in seed 108, there for
+traces made 4 turns and 1 turn before. In seed 271 two strikes came exactly 5 turns after a
+trace and paid nothing. KW-01 broadcast and returned in seed 8 and was struck in seed 131. A
+Hunter took the place of a civilization in seed 108 on turn 15 and in seed 271 on turn 28.
+With `SECTOR_TRACE_TURNS` at 4 or at 6, or `SECTOR_TRACE_DETECTION` at 9, the lines differed.
 
 *The replay.* T73 calls the same function with the present rules and compares the lines
-it returns with those of the file, after the changed wordings, as text, one by one. No number is read back from the file,
+it returns with those of the file, as text, one by one. No number is read back from the file,
 so nothing depends on how JSON reads numbers. At the first difference it fails and
 names the seed, the number of the record in that game, and the first key that differs with both values.
-A message of the recording is named there in its present form.
+
+*How a reviewer checks the tool order:*
+
+1. In a copy outside the repository, delete the recording and make it again: the new file is the same, byte for byte. Without deleting it, the recorder refuses and the file stays as it was.
+2. The order changes nothing under `scripts/`, and no file or comment of the replay speaks of Stage 5 as what play is compared with.
+3. T74 passes, and the report gives every figure of the table above, the number of lines, the commit, and the seeds and turns of row 10.
+4. In the copy, `SECTOR_TRACE_TURNS` set to 4, then to 6, makes T73 fail.
 
 **The source check** in `tests/test_sources.gd` reads every `.gd` file under
 `scripts/sim/`, without its comments and the contents of its strings, and fails on
@@ -858,6 +912,10 @@ struck, or passed over when the policy is too poor, like any signal. A developin
 costs 1.25 times as much, so this policy, which keeps no reserve, passes over a few
 more. That changes who wins, not when the last game is over.
 
+**So do the traces of strikes.** They only ever raise detection. They touch neither the
+stability nor the resources, refuse no action and never make a turn longer. The sum above
+is still a lower bound for detection, so every game is still over by turn 65.
+
 **Why the sensible policy ends before 300.** The proof above does not hold for it:
 it establishes the secret police on turn 1, having 857, which brings stability to
 100, and from turn 2 on each decay is only 0 or 1. A decay can be 0 any number of
@@ -869,6 +927,7 @@ because detection never falls and playing on raises it:
 - From 55 on, a Hunter comes with chance 0.2 on every turn without one. Hitting it adds 13 or more, and leaving it for 10 turns ends the game, as the policy builds no decoys.
 - Each hit on a threat also brings victory closer, and an ignored spy probe can end the game on any turn.
 - Known worlds work the same way. Each advanced one adds 1 to detection on every turn, and hitting one that returned brings victory closer like any threat. Nothing about them lowers detection or keeps a game going.
+- Traces work the same way. A hit into a warm sector adds 10 for each live trace, whatever upgrades are owned, and nothing about traces lowers detection. So the argument holds as it stands. A single game may still last longer than before, since more detection can bring a Hunter, and with it other rolls.
 - **Stability runs down.** It falls by 1 every second turn on average, and by 5 more for each hit on a harmless civilization, and nothing raises it again. Even with all three scrambler levels the penalty begins below 50 and grows from there. So even without strikes and Hunters nearly every game would be over well before turn 300 (edge case 12).
 
 **How the number was found.** By playing the sensible policy with the build before
@@ -892,6 +951,9 @@ passed turn 100; the longest fixed game had 48. A draft of the return rule of St
 kept either, played the same seeds: the longest sensible game had 104 turns, 98 passed
 turn 80 and 5 passed turn 100; the longest fixed game had 48. No action was refused in
 either. Both limits stay.
+**Stage 7b does not change that either.** A draft of the trace rule, not kept, played seeds 1 to
+20,000: the longest sensible game had 105 turns, 78 passed turn 80 and 4 passed turn 100; the
+longest fixed game had 48. No action was refused.
 The limit of the sensible policy cannot be 100: some games are longer. A game that does pass 300 points to a fault, such as detection that
 no longer rises. The policy cannot stall within a turn either: at most three steps
 and two actions.
@@ -931,6 +993,19 @@ balance, sensible policy: 200 games, seeds 1-200
 | **Stage 6** | sensible | 79 | 121 | 0 each | 0 | 34.4 | 1 | 80 |
 | **Stage 6b** | fixed | 5 | 195 | 0 each | 0 | 22.6 | 1 | 41 |
 | **Stage 6b** | sensible | 79 | 121 | 0 each | 0 | 34.7 | 1 | 71 |
+| **Stage 7b** | fixed | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule |
+| **Stage 7b** | sensible | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule |
+
+**The Stage 7b rows are the two blocks that T36 prints** with the trace rule of `weapons.md` in.
+A later spec order fills them in from the printed blocks, because a code order may not change a
+spec. They will differ from the Stage 6b rows: both policies strike everything they can, and
+now pay for a second strike into a warm sector. The policies, the seeds and the limits do not
+change, and **no number is tuned to restore the old counts**, neither in `balance.gd` nor in the
+policies.
+
+*From a draft build, for orientation only,* and not the figures of the rows: it won 2 of 200
+games with the fixed policy and 57 with the sensible one. The simulation in `hub/decisions.md`,
+"Rules for sectors", expects a fall of about this size.
 
 **The Stage 6b rows are the two blocks that T36 prints** with the return rule of R4 in,
 which order 169 built. They were filled in on 2026-12-28 by order 177, a spec order, from
@@ -944,7 +1019,7 @@ worlds in: adding, growth, broadcasting, returning, and the changes to a strike 
 taking no action. They were filled in for the owner on 2026-12-27, beside order 152,
 because a code order may not change a spec.
 
-**Stage 7 has no rows of its own.** Its two records make no draw and no rule reads them, so
+**Stage 7 has no rows of its own.** Its two records for the map make no draw and no rule reads them, so
 both blocks stay as in the Stage 6b rows, digit for digit: 5 and 79 wins of 200. A draft of
 the records, which was not kept, printed exactly these rows.
 
@@ -959,7 +1034,7 @@ About the Stage 6 and Stage 6b rows:
 2. In each row the five endings and "not ended" add up to 200, "not ended" is 0, and First Contact and A New Path are 0.
 3. Run the tests at commit `c6e3af9`. The blocks equal the Stage 5 rows, so the difference comes from the order.
 4. The two policies, their constants and the seeds in `tests/test_full_run.gd` are unchanged, and in `balance.gd` nothing is changed but the four constants added, with the values of `known_worlds.md`.
-5. The Stage 5 replay (T73) passes, so the difference comes from games in which a civilization was spared.
+5. The replay of that time, which compared play with Stage 5, passes, so the difference comes from games in which a civilization was spared.
 
 **How a reviewer checks an order that builds the return rule, and later the Stage 6b rows:**
 
@@ -967,8 +1042,17 @@ About the Stage 6 and Stage 6b rows:
 2. In each block the five endings and "not ended" add up to 200, "not ended" is 0, and First Contact and A New Path are 0.
 3. At the commit before the rule was built, the blocks equal the Stage 6 rows, so the difference comes from the rule.
 4. The policies, their constants and the seeds in `tests/test_full_run.gd` are unchanged. Of the numbers of the rules in `balance.gd` only `KNOWN_WORLD_RETURN_CHANCE` has a new value, and only `KNOWN_WORLD_ADVANCED_RETURN_CHANCE` is added.
-5. The Stage 5 replay (T73) passes.
+5. The replay of that time, which compared play with Stage 5, passes.
 6. For the spec order: the rows it fills in equal the printed blocks, digit for digit.
+
+**How a reviewer checks the order that builds the trace rule, and later the Stage 7b rows:**
+
+1. Two runs of the tests print the same two blocks, and they equal those in the order's report.
+2. In each block the five endings and "not ended" add up to 200, "not ended" is 0, and First Contact and A New Path are 0.
+3. At the commit before the rule was built, the blocks equal the Stage 6b rows. The same holds, in a copy, for the order's own build with `SECTOR_TRACE_DETECTION` set to 0. So the difference comes from the trace detection and from nothing else.
+4. The policies, their constants, the seeds and the limits in `tests/test_full_run.gd` are unchanged. Of the numbers of the rules in `balance.gd` none has a new value, and only `SECTOR_TRACE_TURNS` and `SECTOR_TRACE_DETECTION` are added, with 5 and 10.
+5. The old replay files are gone, and nothing else that compares whole games is: K34 of `known_worlds.md` passes with the rows that this rule cannot change as they were.
+6. For the later spec order: the rows it fills in equal the blocks printed at the merged commit, digit for digit, and no cell marked `PENDING: after order for the trace rule` is left.
 
 About the Stage 5 rows:
 
@@ -983,7 +1067,9 @@ Whoever builds or reviews a code order compares the printed blocks with this tab
 | The build | Compared with |
 |---|---|
 | before the return rule of Stage 6b is in, also with the new wordings, the screen or anything else of Stage 6b in | the Stage 6 rows. A difference is a fault. |
-| with the return rule in, also with anything of Stage 7 in | the Stage 6b rows. A difference is a fault. |
+| with the return rule in, also with anything of Stage 7 in, but without the trace rule of Stage 7b | the Stage 6b rows. A difference is a fault. |
+| with the trace rule in, while the Stage 7b rows are still `PENDING` | the blocks in the ledger entry of the order that built the rule. A difference is a fault. |
+| with the trace rule in, once the Stage 7b rows are filled in, also with anything else of Stage 7b in | the Stage 7b rows. A difference is a fault. |
 
 For orientation only, from before Stage 6: the fixed policy on the prototype itself, 20,000 games, gave
 98.5% Detected and 1.5% Mission Complete, 23.3 turns on average and 50 at most.
@@ -1060,7 +1146,7 @@ and the prices of the upgrades (`research_and_upgrades.md`); the 1 retrieval tea
 the costs of the secret police and the scramblers, the decay of 1 to 3, the decay of 0 to 1 with the secret police
 (`SECRET_POLICE_DECAY_MIN`, `SECRET_POLICE_DECAY_MAX`), the first turn of both, 2, and
 the numbers of the penalty (`internal_security.md`); the 1 decoy a Hunter takes
-(`hunters.md`); and the five numbers of the known worlds below (`known_worlds.md`). There is no constant for a lower limit of resources.
+(`hunters.md`); the five numbers of the known worlds below (`known_worlds.md`); and the two of the traces (`weapons.md`). There is no constant for a lower limit of resources.
 
 | Name | Value | Used here in |
 |---|---|---|
@@ -1069,6 +1155,8 @@ the numbers of the penalty (`internal_security.md`); the 1 decoy a Hunter takes
 | `KNOWN_WORLD_RETURN_CHANCE` | 0.50 (**changed** in Stage 6b; 0.20 before) | R4, step 3: a world is due |
 | `KNOWN_WORLD_ADVANCED_RETURN_CHANCE` | 0.20 (**new** in Stage 6b) | R4, step 3: none is due, one is advanced |
 | `KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER` | 1.25 | R10 |
+| `SECTOR_TRACE_TURNS` | 5 (**new** in Stage 7b) | R4, R9 |
+| `SECTOR_TRACE_DETECTION` | 10 (**new** in Stage 7b) | R5, R9, R10 |
 
 ### Numbers of the balance check
 
@@ -1084,7 +1172,7 @@ New; not from the prototype. They belong in the test, not in `balance.gd`.
 | `SENSIBLE_STABILITY` | 80 (scramblers are raised below this, not at it) |
 | `SENSIBLE_UPGRADES` | the list of seven in R10 |
 
-The six seeds of the Stage 5 replay (R9) belong in `tests/stage_5_replay.gd`.
+The six seeds of the replay (R9) belong in `tests/play_replay.gd`.
 
 ## Edge cases
 
@@ -1126,6 +1214,12 @@ The six seeds of the Stage 5 replay (R9) belong in `tests/stage_5_replay.gd`.
 36. **Living threats of which none is due and none advanced.** They make their growth rolls and nothing else. The turn is otherwise that of a run without them.
 37. **The last threat is destroyed on first contact.** Its entry in `struck_worlds` is made by the strike, on turn N, so it is there when the run is won on turn N+1. It stays readable after the ending, like the rest of the state, until New Game.
 38. **A Hunter replaces a returning world** (edge case 28). `read_distance` was set in step 3 and stays so. What is done to the Hunter afterwards records nothing.
+39. **Trace detection takes detection to 100.** The strike ends nothing by itself. The next turn runs to its end, and step 12 decides: Detected if threats are left, Mission Complete if there are none (R5).
+40. **An emergency collapse hits in a warm sector with detection at 100**, after a first miss. Detection stays at 100. The line and the facts have the full amount, and the trace is left like any other. If it destroyed the last threat, the run is won.
+41. **Trace detection takes detection to 55.** The arrival roll of step 9 is made in the turn that this strike brings.
+42. **The emergency teleport with live traces.** They stay, and each has one turn less left on the new turn.
+43. **A trace made on the turn before an ending** stays in the state, readable like the rest, until New Game.
+44. **A long run.** `sector_traces` holds faded traces too, one entry for each strike that left one. They cost nothing and are never cleared.
 
 ## How to test
 
@@ -1149,7 +1243,7 @@ detection 0, threats remaining 10, resources 850, universe stability 100, intern
 stability 100 with the secret police active, no research, no Hunter,
 `analyzer_attempts_left` 2, `analyzer_verified` false. "A right answer" is the
 signal's own type id, "a wrong answer" the id of another of the analyzer's answers.
-There are no decoys unless a test gives some, and the list of known worlds is empty.
+There are no decoys unless a test gives some, and the list of known worlds and `sector_traces` are empty.
 
 With the secret police active, each turn started from turn 2 on makes one roll for
 the decay and lowers stability by 0 or 1. From 100 that brings no penalty for the
@@ -1157,8 +1251,8 @@ first 20 such turns, so where a test starts fewer, detection is not touched by i
 
 | Test | Rule | How the outcome is fixed | Expect |
 |---|---|---|---|
-| T1 | R2, R3 | A new game object and New Game, for seeds 1 to 50 | Turn 1; the "Turn 1" column of R2 each time, with resources 857.0, no upgrade owned, no known world, `struck_worlds` empty, internal stability 80, `analyzer_attempts_left` 2, `analyzer_verified` false; a signal on the scope; not over; the line `Income: +7 res.` in the log |
-| T2 | R3 | Make every row of R2 differ from its start value, by setting it: archive, one known world, one entry in `struck_worlds`, revealed project, pending choice, waiting anomaly, intel for both weapons, `analyzer_attempts_left` 0, `analyzer_verified` true, Hunter, all research and upgrade state, all internal security state, log. Seed 7, New Game. Beside it, a new game object with seed 7 and New Game. | The two snapshots are equal, `analyzer_attempts_left` 2 and `analyzer_verified` false in both |
+| T1 | R2, R3 | A new game object and New Game, for seeds 1 to 50 | Turn 1; the "Turn 1" column of R2 each time, with resources 857.0, no upgrade owned, no known world, `struck_worlds` and `sector_traces` empty, internal stability 80, `analyzer_attempts_left` 2, `analyzer_verified` false; a signal on the scope; not over; the line `Income: +7 res.` in the log |
+| T2 | R3 | Make every row of R2 differ from its start value, by setting it: archive, one known world, one entry in `struck_worlds`, one in `sector_traces`, revealed project, pending choice, waiting anomaly, intel for both weapons, `analyzer_attempts_left` 0, `analyzer_verified` true, Hunter, all research and upgrade state, all internal security state, log. Seed 7, New Game. Beside it, a new game object with seed 7 and New Game. | The two snapshots are equal, `analyzer_attempts_left` 2 and `analyzer_verified` false in both |
 | T3 | R3 | As T2, starting from a game that has ended, for a victory and a defeat | Equal; not over; ending none, title and body `""`, victory false; actions are accepted again |
 | T4 | R3 | New Game twice on one object with a generator seeded once with 1 | `rng.state` before the second New Game is what the first left, not the state after seeding; the two first signals differ in at least one field (choose another seed if they do not) |
 | T5 | R4 | By result: an anomaly and a Hunter on one turn. Turn 9, detection 99, internal stability 40, no secret police, an upgrade other than Decode Ghost Signal in progress with progress 2. Start the turn. | Turn 10. The log lines, in this order, all of turn 10: anomaly, income, research complete, Hunter warning, `Low internal stability increased detection level by 2!`, `DISASTER! ...`. Internal stability 37 to 39. |
@@ -1193,7 +1287,7 @@ first 20 such turns, so where a test starts fewer, detection is not touched by i
 | T34 | R1, R5 | Any seed: take no action | When the call returns, the turn number is 13 and a new signal is on the scope; no frame is awaited |
 | T35 | R4, R6 | **A full run with no scene.** Seed 1, New Game, the fixed policy of R10 until the game is over; then the same with the sensible policy; `current_scene` of the scene tree is null throughout | Starts on turn 1 with a signal; the turn number never falls and rises by 0 or 1 with each action; the game ends; the ending is one of the five; the last log line is that ending's; no turn above the policy's limit |
 | T36 | R10 | **The balance check**, as written in R10, with both policies | Every game ends within its policy's limit and no action is refused. Both blocks are printed, the fixed policy's first. Nothing else is asserted. |
-| T37 | Numbers | None needed: read all 25 constants of the index, the inline numbers and the five numbers of the known worlds | Equal to the tables, both ends of each pair; `balance.gd` has no constant that no spec lists |
+| T37 | Numbers | None needed: read all 25 constants of the index, the inline numbers, the five numbers of the known worlds and the two of the traces | Equal to the tables, both ends of each pair; `balance.gd` has no constant that no spec lists |
 | T38 | R4, R5, edge case 13 | **The ghost project after the last threat.** As T16, with Decode Ghost Signal revealed and in progress, its progress 2. Any seed. Resolve the strike without the next turn, then start it. | After the strike: threats 0, not over. Then: turn 13, not over, no victory line; Decode Ghost Signal owned; threats 1. The log of turn 13 has `Research complete: Decode Ghost Signal.` and the Nemesis line straight after it. |
 | T39 | R5, edge case 13 | As T38 with progress 1 | Over on turn 13, Mission Complete, threats 0; the project is not owned |
 | T40 | R5, R6, edge case 13 | As T38, with detection set to 100 after the strike and before the turn; in a fresh game universe stability set to 0 instead | Turn 13, threats 1, defeat: Detected; then Universe Collapse |
@@ -1285,26 +1379,71 @@ The Stage 4b acceptance lines of `hub/roadmap.md` that concern the turn:
 | T67 | R4, edge case 18 | As T62 with decoys 1 and detection 100; any seed | Decoys 0; over, Detected, turn 20; the decoy's line is the first of the turn, `DISASTER! ...` the last, and there is no `FAILURE!` line |
 | T68 | R4, step 11 | **The decay with the police from the start.** New Game with seeds 1 to 50, establish the secret police, then start turn 2 directly | Internal stability 100 on turn 1 each time; 99 or 100 on turn 2, and both occur; detection 0 on both |
 
-**The Stage 5 replay.** It is described in R9.
+**The replay.** It is described in R9. T73 and T74 keep their numbers from the replay of Stage 5,
+which they tested until Stage 7b. T89 tested the changed wordings of that recording and is
+gone with them; its number is not used again.
 
 | Test | Rule | How the outcome is fixed | Expect |
 |---|---|---|---|
-| T73 | R4, R9 | **A game without sparing plays as in Stage 5.** The six seeds and the policy of R9, by `stage_5_replay.gd`. | The lines are those of `tests/fixtures/stage_5_replay.jsonl` after the three changed wordings of R9: 163, each equal as text. `known_worlds` is empty after every action, and `known_world` is 0 for every signal that was on the scope. `struck_worlds` has as many entries as the state has confirmed strikes after every record, since no game strikes a returning world: at the end 4, 7, 4, 12, 9 and 12 in the order of the seeds. |
-| T74 | R9 | **The comparison can fail, and the recording covers enough.** No chance: read the file. (a) Give the comparison of T73 the lines of the file with one digit of one `rng_state` changed; then with the last line missing; then with one line more. (b) Look through the records. | (a) A difference is reported each time, the first with its seed, record and key. (b) There is at least one of each: a line `Anomalous signal detected: ...` for each of the three anomalies; the Hunter's warning; an `EMERGENCY_COLLAPSE` with a line that begins `Strike confirmed technosignature`; a last record with `DETECTED` and one with `MISSION_COMPLETE`. |
-| T89 | R9 | **Only the listed wordings are changed.** No chance: read the file. (a) Put its lines through the changed wordings and count the replacements of each. (b) Put these through them, each as a line of its own: `"message":"Low internal stability increased detection level by 10.0!"`; the same with `1.5`; `"message":"Income: +17.0 res."`; `"message":"No action taken. Signal logged to archive. x"`; `"resources":"7.000000"`. (c) Take the changed lines as the recording and, for each change below, a copy of them with that one change, made in the first line that has the message, as the lines played. Give both to the comparison of T73. (d) Give it the changed lines as the recording and the lines of the file, unchanged, as the lines played. | (a) 74, 24 and 9, in 91 of the 163 lines; no line then has a wording of the left column of the table in R9. (b) Only the first is changed, to `... by 10!`. (c) A difference is reported each time, with the seed, the record and the key given. (d) A difference is reported, at seed 2, record 1. |
+| T73 | R4, R5, R9 | **Play has not changed since the recording.** The six seeds and the policy of R9, by `play_replay.gd`. | The lines are those of `tests/fixtures/play_replay.jsonl`: the same number, each equal as text. No game stopped with a fault. |
+| T74 | R9 | **The comparison can fail, and the recording covers enough.** No chance: read the file. (a) Give the comparison of T73 the lines of the file with one digit of one `rng_state` changed, that of the tenth record of seed 43; then with the `turn` of one entry of `sector_traces` changed; then with the last line missing; then with one line more. (b) Look through the records. | (a) A difference is reported each time, the first two with their seed, record and key; the lines compared with themselves give none. (b) Rows 1 to 9 of "What the recording must hold" in R9. |
+| T103 | R9 | **The plain form, and what is left out.** No chance: a dictionary with a float, a whole number, a `StringName`, null, a key that is an array of ids, a list, and the fields `known_worlds`, `struck_worlds`, `sector_traces`, a `known_world` inside a list and `log_entries`. Then read the first record of the file. | The text of R9 for each, with every one of these fields there but `log_entries`. The keys of `state` in the record are those of `snapshot()` without `log_entries`. |
 
-The changes of T89 (c):
+**The traces of strikes in the turn.** What a strike pays, what it leaves and which strikes do
+neither is tested in `weapons.md`; the facts of a turn in `turn_report.md`. "A trace" here is an
+entry put on `sector_traces` directly. "The target of T16" is its civilization: hostile,
+fragile, not powerful, distance 50, so that a Relativistic Strike hits at 100%. "No detection of
+its own" means a seed by draws: the strike's detection roll, its first, is 0.3 or more.
 
-| In the changed recording | In the lines played | Reported at |
+| Test | Rule | How the outcome is fixed | Expect |
+|---|---|---|---|
+| T97 | R2, R3 | **New Game empties the list.** A new game object; then a strike on the target of T16 that hits, resolved without the next turn; take a snapshot; New Game, seed 7 | Empty at first; one entry, the target's sector and turn 12; empty after New Game, whatever turn 1 brings. The snapshot still has its entry. |
+| T98 | R4 | **No step of the turn touches a trace; only the turn number does.** Traces: `N` turn 8, `NE` turn 9, `N` turn 11, `N` turn 12. Start turns 13 to 17 directly, detection set to 0 before each; seeds 1 to 20. Beside each a game with the same seed and no trace. | After every turn: the four entries as they were, in their order; `rng.state` equal, and the snapshots equal but for `sector_traces`, log included. `SectorTraces.warm_sectors` is as in the table below. |
+| T99 | R5, edge case 42 | **The teleport does nothing to the traces.** Traces: `N` turn 8, `NE` turn 11. A Hunter active and on the scope, 5 turns remaining; Emergency Teleport owned, resources 850. The teleport, in full; any seed. Beside it the same game without traces. | Turn 13; both entries as they were; warm is only `NE`, count 1, turns left 3. The snapshots are equal but for `sector_traces`, `rng.state` equal. |
+| T100 | R5, R6, edge case 39 | **Trace detection and the endings.** The target of T16, two traces in its sector, turns 10 and 11; no detection of its own. In fresh games: (a) detection 80, threats remaining 5; (b) detection 80, threats remaining 1; (c) detection 79.9, threats remaining 5. Resolve the strike without the next turn, then start it. | After the strike, each time: not over, turn 12, three traces, the last log line `Strike traced: sector {sector} was still warm. Detection +20.` with the target's sector. Detection 100, 100 and 99.9; threats 4, 0 and 4. Then turn 13: (a) over, Detected, `DISASTER! ...` last; (b) over, Mission Complete, `VICTORY! ...` last, detection 100; (c) not over. |
+| T101 | R4, edge case 41 | **Trace detection counts for the Hunter's arrival.** The target of T16, detection 45, one trace in its sector, turn 8; no detection of its own. Resolve the strike without the next turn, then give the generator seeds 1 to 200, each in a fresh game, and start the turn. The same without the trace. | After the strike: detection 55, and 45 without the trace. With the trace a Hunter arrives on turn 13 on some seeds; without it on none. |
+| T102 | R5, R6, edge case 40 | **An emergency collapse at detection 100.** T72 (a) with one trace, turn 8, in the target's sector; threats remaining 1, then in a fresh game 5 | After the miss: detection 100, still one trace. After the collapse: detection 100, two traces, the last log line `Strike traced: sector {sector} was still warm. Detection +10.` Then turn 13: Mission Complete; with 5 threats, Detected. |
+
+What T98 expects of `warm_sectors`, as sector, count and turns left:
+
+| Turn | `N` | `NE` |
 |---|---|---|
-| `No action taken.` | `No action taken` | seed 2, record 2, `log.0.message` |
-| `No action taken.` | `No action taken. Signal logged to archive.` | seed 2, record 2, `log.0.message` |
-| `Income: +7 res.` | `Income: +8 res.` | seed 2, record 1, `log.0.message` |
-| `Income: +7 res.` | `Income: +7.0 res.` | seed 2, record 1, `log.0.message` |
-| `Low internal stability increased detection level by 1!` | `Low internal stability increased detection level by 2!` | seed 3, record 14, `log.2.message` |
-| `Low internal stability increased detection level by 1!` | `Low internal stability increased detection level by 1.0!` | seed 3, record 14, `log.2.message` |
-| `Low internal stability increased detection level by 1.5!` | `Low internal stability increased detection level by 1.6!` | seed 5, record 15, `log.1.message` |
-| `You leave the tomb world undisturbed.` | `You leave the tomb world.` | seed 24, record 17, `log.0.message` |
+| 12, before the first | 3, 1 | 1, 2 |
+| 13 | 2, 3 | 1, 1 |
+| 14 | 2, 2 | not warm |
+| 15 | 2, 1 | not warm |
+| 16 | 1, 1 | not warm |
+| 17 | not warm | not warm |
+
+The Stage 7b acceptance lines of `hub/roadmap.md` that this spec owns, or has a part in:
+
+| Acceptance | Rules | Tests |
+|---|---|---|
+| A trace is kept in the game's state with the turn it was made; it is live while the current turn minus its turn is less than 5; a new game has none | R2 to R5 | T1, T2, T97, T98, T99; what makes one: `weapons.md` |
+| The cost: here, when it counts for the endings and for a Hunter | R4 to R6 | T100, T101, T102; the amount: `weapons.md` |
+| The rule makes no random draw, here in the turn; the two numbers | R4, Numbers | T98, T37; in a strike: `weapons.md` |
+| The replay test has a new recording made on this stage, and its name and comments say what it guards | R9 | T73, T74, T103 |
+| The balance check prints both blocks; the rows are `PENDING` until a later spec order; no number is tuned | R10 | T35, T36, compared as the table of builds in R10 says |
+| Every other test of earlier stages still passes | R9 | "Existing tests that change for Stage 7b" below |
+
+**Existing tests that change for Stage 7b.** Found by running all 1,343 tests on a draft of the
+rule, which was not kept: 32 fail because of it. No other test changes. Apart from the old
+replay, which this spec replaces, none is weakened or removed. An order that builds the rule
+differently from the draft may find a few fewer or more in the same groups.
+
+| File and test | Why | Change |
+|---|---|---|
+| `test_game_state.gd`: `test_snapshot_holds_every_field_and_no_other`, `test_changes_do_not_reach_another_object_or_an_earlier_snapshot`, `test_changing_a_snapshot_does_not_change_the_state` | their list of fields is that of R2 | `START` gets `sector_traces`, `[]`, and `_change_everything` an entry |
+| `test_turn.gd`: `test_new_game_resets_everything` (T2) | it demands that every field of the state differs from its start | `_used_state` gets one entry |
+| `test_turn.gd`: `test_first_turn` (T1) | it passes either way | `sector_traces`, `[]`, in its list of fields |
+| `test_stage_5_replay.gd`: `test_t73_a_game_without_sparing_plays_as_in_stage_5` | detection differs when two strikes share a sector, so the comparison has lost its subject | the file goes, with the three others of the old replay (R9). The tool order writes T73, T74 and T103 in `test_play_replay.gd`. Its tests of carriage returns and of short messages move there unchanged. The tests of T89 and of what counts as sparing have nothing left to test. |
+| `test_known_worlds_runs.gd`: `test_a_game_that_spares_nothing_plays_as_in_stage_5` | four of its six games strike twice into a warm sector | as `known_worlds.md` K34 says |
+| `test_balance.gd`: `test_no_constant_is_unchecked` | there are two new constants | the two, with 5 and 10 |
+| `test_turn_facts.gd`: `test_the_fields_and_what_is_empty` | there are two new fields | as `turn_report.md` says |
+| `test_strikes.gd`: 21 tests; `test_rules_together.gd`: `test_strike_after_a_probe`, `test_a_strike_on_the_next_signal_adds_detection_again`, `test_a_hit_at_detection_100_ends_the_game_on_the_next_turn` | they compare the whole state after a hit, which now leaves a trace | the entry of `sector_traces` is expected; as `weapons.md` says |
+
+In `test_full_run.gd` nothing changes: T33, T35, T36 and T60 hold as they are, and only what
+T36 prints is different.
 
 **Known worlds in the turn.** What the record holds, and how a stage or a return changes a
 signal, is tested in `known_worlds.md`. "A threat" here is a record put on the list directly: its
@@ -1355,7 +1494,7 @@ which a world grows with chance 0.20 instead of 0.10 fails too.
 
 T96 shows that no rule reads the records. That making them adds no draw, no line and no
 other change is shown by the tests that compare with fixed values or with a replay of the
-rolls: T73, T76 to T79, the table of `known_worlds.md` K34, and both blocks of T36.
+rolls: T73, T76 to T79 and both blocks of T36.
 
 The lists of T78, in order, and what the seeds must bring among them:
 
@@ -1380,7 +1519,7 @@ The Stage 6 acceptance lines of `hub/roadmap.md` that concern the turn:
 | Acceptance | Tests |
 |---|---|
 | The order of random draws; none for known worlds without a living threat | T76 to T79 |
-| A seeded game with no sparing, compared with Stage 5 | T73, T74 |
+| A seeded game with no sparing, compared with Stage 5 | T73 and T74 as they were until Stage 7b, when that comparison ended (R9); since then T77 |
 | Broadcasting before the ending check, one line | T75, T81 |
 | Victory and the other endings unchanged | T24, T66, T82 |
 | Both blocks of the balance check, with the new counts in the spec | T36, compared with the Stage 6 rows of R10 |
@@ -1395,20 +1534,20 @@ The Stage 6b acceptance lines of `hub/roadmap.md` that concern this file:
 | At most one return roll, also with a due world beside a seen advanced one | T78, T90 |
 | A world just added is not due until it develops | T87 |
 | Everything else about a return is as in Stage 6 | T75 to T77, T80 to T86, T88 |
-| A game in which nothing is spared plays as in Stage 5 | T73, T74, T89 |
+| A game in which nothing is spared plays as in Stage 5 | T73, T74 and T89 as they were until Stage 7b, when that comparison ended (R9); since then T77 |
 | Both blocks of the balance check are printed and equal the Stage 6b rows; no number is tuned | T36, compared with the Stage 6b rows of R10 |
-| Whole numbers without `.0`, here in the log | T1, T5, T9, T89 |
-| `No action taken.`; the log's entries are unchanged for the grouping by turn | T31, T89; the grouping itself in `main_screen.md` |
+| Whole numbers without `.0`, here in the log | T1, T5, T9 |
+| `No action taken.`; the log's entries are unchanged for the grouping by turn | T31; the grouping itself in `main_screen.md` |
 | The two constants | T37 |
 
 The Stage 7 acceptance lines of `hub/roadmap.md` that concern this file:
 
 | Acceptance | Tests |
 |---|---|
-| The replay test still passes, and both blocks of the balance check are printed and unchanged | T73; T36, compared with the Stage 6b rows of R10 |
+| The replay test still passes, and both blocks of the balance check are printed and unchanged | T73 as it was until Stage 7b; T36, compared with the Stage 6b rows of R10 |
 | Worlds struck on first contact are recorded in the state, and no rule reads the record | T1, T2, T95, T96; `weapons.md` T94 to T96 |
 
-**Existing tests that must change for Stage 7.** Found by running all 1,207 tests on a draft
+**Existing tests that had to change for Stage 7.** This is done and kept for the record; the files of the old replay named here are gone since Stage 7b. Found by running all 1,207 tests on a draft
 of the two records, which was not kept: 44 fail because of it. No test is weakened or removed. Those of this
 spec are below; the others are in `known_worlds.md`, "Existing tests that change", and in
 `weapons.md`.
@@ -1424,7 +1563,7 @@ spec are below; the others are in `known_worlds.md`, "Existing tests that change
 
 In `test_full_run.gd` nothing changes.
 
-**Existing tests that must change for Stage 6b.** Found by running the tests on a draft of
+**Existing tests that had to change for Stage 6b.** This is done and kept for the record; the old replay and T89 are gone since Stage 7b. Found by running the tests on a draft of
 the return rule and of the three wordings, which was not kept: 58 of 1,086 fail. With the old
 texts in the tests replaced and the constants of `test_balance.gd` brought up to date, 16 are left:
 the 13 that fail for the rule, `test_return_chance`, `test_penalty_line` and T73. No test is weakened or removed. An
@@ -1505,6 +1644,7 @@ The colours in R8 are appearance only and are checked by looking at the interfac
 18. **Known worlds.** The prototype forgets a signal once the player has decided. Now the state holds the civilizations left alone, step 2a lets the threats among them grow and broadcast, and step 3 can bring one back in place of an ordinary signal. The endings are the same. (`hub/decisions.md`, "Worlds that remember" and "After the Stage 6 playtest".)
 19. **Three log lines are worded differently.** After `No action taken.` the prototype has a second sentence about the archive, and it shows the income and the rise from low stability always with one decimal. Now the second sentence is gone, and a whole number has no `.0`. (`hub/roadmap.md`, Stage 6b.)
 20. **Two records for the galactic map**, `struck_worlds` and the `read_distance` of each known world (R2, R5). The prototype has no map. They change nothing in how a run plays. (`hub/decisions.md`, "The galactic map".)
+21. **The traces of strikes**, `sector_traces` (R2, R5). The prototype has neither sectors nor traces, and there a strike never costs more for the strikes before it. The order of the turn and the endings are the same. (`hub/decisions.md`, "Rules for sectors".)
 
 ## Open questions
 
@@ -1523,3 +1663,7 @@ Each has a default, which is what this spec says and what gets built.
 11. **Should the turn on which a decoy is spent be free of a new Hunter?** Default: no; the arrival roll is made as on any turn, so with detection at 55 or more another Hunter follows at once one time in five.
 12. **Which amount does the broadcasting line name when detection reaches its limit?** Default: the full amount, the number of broadcasting worlds times 1, as the line for low stability does. At detection 99.5 one world logs an increase of 1 although only 0.5 is left. The run ends on that turn in any case, unless it is won.
 13. **Should a world that a Hunter replaces on its return stay due?** Default: no. The return counts as in Stage 6: its line is in the log and the stage it showed is noted, so it comes back only when it has grown again, or at 0.20 once it is advanced. The player never had the chance to act on it. The alternative is to note the stage only if the world is still on the scope when the turn is complete.
+14. **Should trace detection that reaches 100 end the game at once?** Default: no. It is part of the strike and is judged like the rest of it, after the next turn's processing (question 1), so the last threat still wins the run.
+15. **Should the emergency teleport shake off the traces?** Default: no. They stay in the sectors they were made in, and the post's flight does not cool the sky. The alternative, clearing the list, would give the teleport a second use.
+16. **Should faded traces be dropped from the state?** Default: no; the list keeps them, which is simplest and lets a test or a later stage see where the run has struck. A run has a few dozen at most.
+17. **Should the replay also hold games of a second policy**, one that uses reconnaissance, research and internal security? Default: no; the policy stays as it was, and only the seeds are new. So the replay does not notice a change in those rules; their own tests do, and the sensible policy of T36 uses two of them.

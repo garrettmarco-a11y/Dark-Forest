@@ -733,8 +733,8 @@ in the code. In `tests/`, only in the text they expect:
 | `test_balance.gd` | the `tooltip` of Emergency Teleport in `EXPECTED_TREE`, read by `test_every_field_of_every_upgrade` (T1) |
 | `test_turn.gd` | the constant `INCOME`, which T5 uses |
 
-The recording of the Stage 5 replay has the income line in the former wording;
-`turn_and_endings.md` R9 says how its test handles that. Tests of the interface are
+The recording of the replay is made in Stage 7b and has the income line in the present
+wording (`turn_and_endings.md` R9). Tests of the interface are
 named in `main_screen.md`.
 
 ## Differences from the prototype
