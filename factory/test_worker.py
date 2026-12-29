@@ -309,6 +309,36 @@ class WorkerTest(unittest.TestCase):
         leftover = [p for p in self.worker("builder-1", "builder").preflight() if "'gh'" not in p]
         self.assertEqual(leftover, [])
 
+    def test_session_gets_its_own_temp_folder_emptied_around_it(self):
+        seen = os.path.join(self.tmp, "seen.json")
+        self.cfg["claude"] = [sys.executable, "-c",
+                              "import json, os, sys, tempfile; sys.stdin.read(); "
+                              "d = tempfile.mkdtemp(); open(os.path.join(d, 'copy.bin'), 'w').write('x' * 10); "
+                              "json.dump({'temp': os.environ['TEMP'], 'tmp': os.environ['TMP'], 'made': d, "
+                              "'old': os.path.exists(os.path.join(os.environ['TEMP'], 'left_over.txt'))}, "
+                              "open(%r, 'w')); print(json.dumps({'result': 'VERDICT: pass', 'total_cost_usd': 0}))" % seen]
+        w = self.worker("verifier-1", "verifier")
+        scratch = w.scratch_dir()
+        self.assertEqual(scratch, os.path.join(os.path.dirname(w.clone), "_scratch", "verifier-1"))
+        os.makedirs(scratch)
+        with open(os.path.join(scratch, "left_over.txt"), "w") as f:
+            f.write("from an earlier session")
+        w.run_session({"id": 1, "stage": 0, "type": "code", "title": "t", "body": "b", "note": "", "attempts": 0})
+        with open(seen) as f:
+            got = json.load(f)
+        self.assertEqual(os.path.normcase(got["temp"]), os.path.normcase(scratch))
+        self.assertEqual(got["tmp"], got["temp"])
+        self.assertFalse(got["old"], "the folder was not emptied before the session")
+        self.assertTrue(os.path.normcase(got["made"]).startswith(os.path.normcase(scratch)))
+        self.assertEqual(os.listdir(scratch), [], "the folder was not emptied after the session")
+
+    def test_scratch_folder_can_be_put_elsewhere(self):
+        elsewhere = os.path.join(self.tmp, "other-drive")
+        os.environ["FACTORY_SCRATCH"] = elsewhere
+        self.addCleanup(os.environ.pop, "FACTORY_SCRATCH", None)
+        w = self.worker("builder-1", "builder")
+        self.assertEqual(w.scratch_dir(), os.path.join(elsewhere, "builder-1"))
+
     def test_missing_claude_is_a_crash_not_a_failure(self):
         self.cfg["claude"] = [sys.executable, "-c", "import sys; sys.exit(3)"]
         self.c.submit("code", "x")
