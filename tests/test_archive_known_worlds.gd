@@ -28,6 +28,7 @@ func _returning(stage: StringName, catalogued: bool) -> GameState:
 	world.last_seen_turn = 6
 	world.seen_stage = stage
 	state.current_signal = Signals.generate_returning(world, _rng(1))
+	world.read_distance = _reading(state.current_signal)
 	if catalogued:
 		Archive.catalogue(state, state.current_signal)
 	return state
@@ -62,13 +63,15 @@ func _act(problems: Array, label: String, state: GameState, rng: RandomNumberGen
 	_same(problems, "%s: catalogued" % label, Archive.is_catalogued(state, state.current_signal), true)
 
 
-## The fields of a civilization that has just been added, first in its list.
-func _check_new_record(problems: Array, label: String, state: GameState) -> void:
+## The fields of a civilization that has just been added, first in its list. Its distance
+## is the reading of the signal on the scope, or the true one if that was verified.
+func _check_new_record(problems: Array, label: String, state: GameState, verified := false) -> void:
 	_same(problems, "%s: number of records" % label, state.known_worlds.size(), 1)
 	if state.known_worlds.is_empty():
 		return
 	_fields(problems, label, state.known_worlds[0], {
 		"number": 1, "first_turn": 6, "last_seen_turn": 6, "stage": &"EMERGING", "destroyed_turn": 0,
+		"read_distance": state.current_signal.distance if verified else _reading(state.current_signal),
 	})
 	_same(problems, "%s: recorded signal" % label, state.known_worlds[0].signal_data.to_dict(),
 			state.current_signal.to_dict())
@@ -210,14 +213,18 @@ func test_taking_no_action_after_a_probe() -> String:
 			_probe(problems, label, state, succeeds)
 			_same(problems, "%s: list after the probe" % label, state.known_worlds, [])
 			_act(problems, label, state, _giving(problems, MID), 0, [NO_ACTION])
-			_check_new_record(problems, label, state)
+			_check_new_record(problems, label, state, succeeds)
 		for stage in STAGES:
 			var label := "returning, %s, probe succeeds %s" % [stage, succeeds]
 			var state := _returning(stage, true)
 			state.confirmed_strikes = 2
 			var before := _records(state)
+			_same(problems, "%s: the reading is wrong" % label, before[0]["read_distance"] == 50, false)
 			_probe(problems, label, state, succeeds)
+			_same(problems, "%s: records after the probe" % label, _records(state), before)
 			_act(problems, label, state, _giving(problems, LOW_LOW), 0, [NO_ACTION])
+			if succeeds:
+				before[0]["read_distance"] = 50
 			_same(problems, "%s: Catalogued" % label, Archive.catalogued_count(state), 1)
 			_same(problems, "%s: confirmed strikes" % label, state.confirmed_strikes, 2)
 			_same(problems, "%s: number of records" % label, state.known_worlds.size(), 1)

@@ -320,6 +320,8 @@ func test_a_hit_marks_the_world_whatever_the_strike() -> String:
 				var beside_rng := _giving(problems, draws)
 				_same(problems, "%s: second outcome" % label, _attack(beside, attack, beside_rng), &"NEXT_TURN")
 				_same(problems, "%s: second list" % label, beside.known_worlds, [])
+				# LATER ORDER: only the second game has an entry in struck_worlds. It is to
+				# be checked here and left out of "the rest" below.
 				_same(problems, "%s: rng.state" % label, rng.state, beside_rng.state)
 				_same(problems, "%s: resources" % label, state.resources,
 						beside.resources - (0.0 if stage == &"EMERGING" else dearer[attack]))

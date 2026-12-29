@@ -54,6 +54,7 @@ func _put(state: GameState, stage := &"EMERGING", threat := true, destroyed_turn
 	world.stage = stage
 	world.seen_stage = seen_stage
 	world.destroyed_turn = destroyed_turn
+	world.read_distance = _reading(target)
 	state.known_worlds.append(world)
 	return world
 
@@ -340,6 +341,8 @@ func _check_replayed(problems: Array, label: String, state: GameState, before: A
 		returned.append(RETURNED % ("KW-0%d" % (index + 1)))
 		expected[index]["last_seen_turn"] = 13
 		expected[index]["seen_stage"] = expected[index]["stage"]
+		expected[index]["read_distance"] = maxi(
+				expected[index]["signal_data"]["distance"] + replayed["range_error"], 1)
 		_same(problems, label + ": estimate", state.current_estimate, replayed["estimate"])
 		if not replayed["hunter"]:
 			_fields(problems, label, state.current_signal, {
@@ -588,6 +591,7 @@ func test_t85_a_civilization_left_alone_is_added() -> String:
 			_check_list(problems, label, state, case[0], case[2], case[3], [{
 				"number": 1, "signal_data": target.to_dict(), "first_turn": 12, "last_seen_turn": 12,
 				"stage": &"EMERGING", "seen_stage": &"EMERGING", "destroyed_turn": 0,
+				"read_distance": 53 if hostile else 83,
 			}])
 			_same(problems, label + ": over", state.game_over, case[3] == &"GAME_OVER")
 			_same(problems, label + ": a missed collapse",
@@ -712,12 +716,14 @@ func test_t90_a_due_world_beside_one_seen_advanced() -> String:
 		var label := "(a)" if returns else "(b)"
 		var state := _state(_natural())
 		_put_seen(state, &"ADVANCED")
-		_put(state, &"ADVANCED")
+		# The seed of (a) reads the true distance, 40, so the world starts with another one.
+		_put(state, &"ADVANCED").read_distance = 47
 		var expected := _records(state)
 		_start_with(problems, state, draws)
 		if returns:
 			expected[1]["last_seen_turn"] = 13
 			expected[1]["seen_stage"] = &"ADVANCED"
+			expected[1]["read_distance"] = _reading(state.current_signal)
 			_same(problems, label + " world on the scope", state.current_signal.known_world, 2)
 		else:
 			_check_ordinary(problems, label, state)
