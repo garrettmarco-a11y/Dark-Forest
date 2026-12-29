@@ -1,10 +1,11 @@
 class_name FieldManual
 extends Control
 ## The field manual: a page that teaches the shapes and colors of the scope, the analyzer,
-## what each source of intelligence reveals and what becomes of a civilization left alone
-## (hub/specs/field_manual.md). It starts hidden, with an empty page that the first open()
-## fills. It knows nothing of a run, so it cannot affect one. The screen that holds it
-## hides its own content before open() and shows it again on `closed`.
+## what each source of intelligence reveals, what becomes of a civilization left alone and
+## how to read the galactic map (hub/specs/field_manual.md). It starts hidden, with an
+## empty page that the first open() fills. It knows nothing of a run, so it cannot affect
+## one. The screen that holds it hides its own content before open() and shows it again on
+## `closed`.
 
 ## Sent once for each closing, when the manual is already hidden.
 signal closed
@@ -31,7 +32,7 @@ const PHASES: Array[StringName] = [
 	Ids.BLUE_SHIFT, Ids.RED_SHIFT, Ids.NEUTRAL, Ids.ANOMALOUS,
 ]
 
-# --- Texts (R4 to R7a) ---
+# --- Texts (R4 to R7b) ---
 
 ## Numbers stand as {NAME}, see numbers(). No text may contain a digit or a number word.
 const TEMPLATES: Dictionary[String, String] = {
@@ -69,6 +70,12 @@ const TEMPLATES: Dictionary[String, String] = {
 	"WorldsChances": "A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of {KNOWN_WORLD_GROWTH_CHANCE}%, until it is advanced. It comes back to show each new stage, and then stays away until the next. Only an advanced world keeps coming back. On a turn that would bring an ordinary signal, the chance that a threat with a new stage to show returns instead is {KNOWN_WORLD_RETURN_CHANCE}%. If there is none, the chance that an advanced world returns is {KNOWN_WORLD_ADVANCED_RETURN_CHANCE}%.",
 	"WorldsStages": "A world that comes back is developing or advanced, and every strike on it costs {KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER}% more than usual. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds {KNOWN_WORLD_SHOUT_DETECTION} to detection every turn, whether it is on the scope or not.",
 	"WorldsReturn": "A return is another chance to deal with a threat, at a higher price. A world that comes back is always a threat. If you take no action again, no new threat is added, but the world stays on the list. A world you destroy never returns.",
+	"MapHeading": "The galactic map",
+	"MapOpening": "During a run, the Map button beside Field Manual, or the M key, opens a chart of the run so far. Close, M or Escape goes back to the run. Opening the map does not end the turn and changes nothing, and nothing can be done to a world from it.",
+	"MapSpace": "Your listening post is at the center. The rings mark equal steps of distance. The sectors are named like a compass, with N at the top, and the readout names the sector of a signal.",
+	"MapWorlds": "The map shows whether a known world is quiet, has returned or is destroyed. A world that has returned is marked by the stage it last showed. A civilization you destroy before it is ever on the list of known worlds has a mark too. A world stands at the distance at which it was last read, which may be a little off.",
+	"MapSignal": "The signal on the scope has a mark of its own, also when it is a known world that has returned. The mark is stretched over the estimated range until a Stealth Probe that succeeds, or a right answer on the analyzer, verifies the range. Then it is sharp. A Quantum Spy does not verify the range. A Hunter comes closer to the center each turn, and its mark shows the turns left.",
+	"MapLimits": "The legend shows what each mark means, and pointing at a mark shows a line about it. A quiet world looks the same whether or not it is a threat. A natural source is on the map only while it is on the scope, and an anomaly never is.",
 }
 
 @onready var _close_button: Button = %Close
@@ -198,6 +205,10 @@ func _fill_page() -> void:
 
 	_add_heading("WorldsHeading", texts)
 	for key in ["WorldsListed", "WorldsThreats", "WorldsChances", "WorldsStages", "WorldsReturn"]:
+		_add_paragraph(key, texts)
+
+	_add_heading("MapHeading", texts)
+	for key in ["MapOpening", "MapSpace", "MapWorlds", "MapSignal", "MapLimits"]:
 		_add_paragraph(key, texts)
 
 

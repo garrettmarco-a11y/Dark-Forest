@@ -1,7 +1,7 @@
 extends RefCounted
 ## Tests of scenes/field_manual.tscn and scripts/ui/field_manual.gd: what the manual shows,
-## its numbers, opening and closing, its code and its look. T1 to T11 and T18 to T25 of
-## hub/specs/field_manual.md, whose numbers these are. T12 to T16 are in
+## its numbers, opening and closing, its code and its look. T1 to T11, T18 to T27 and
+## T29 of hub/specs/field_manual.md, whose numbers these are. T12 to T16 and T28 are in
 ## test_field_manual_window.gd and T17 is in test_field_manual_in_play.gd.
 ## Names and texts are written out here on purpose.
 
@@ -69,14 +69,24 @@ const TEXTS := [
 	["WorldsChances", "A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 10%, until it is advanced. It comes back to show each new stage, and then stays away until the next. Only an advanced world keeps coming back. On a turn that would bring an ordinary signal, the chance that a threat with a new stage to show returns instead is 50%. If there is none, the chance that an advanced world returns is 20%."],
 	["WorldsStages", "A world that comes back is developing or advanced, and every strike on it costs 25% more than usual. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 1 to detection every turn, whether it is on the scope or not."],
 	["WorldsReturn", "A return is another chance to deal with a threat, at a higher price. A world that comes back is always a threat. If you take no action again, no new threat is added, but the world stays on the list. A world you destroy never returns."],
+	["MapHeading", "The galactic map"],
+	["MapOpening", "During a run, the Map button beside Field Manual, or the M key, opens a chart of the run so far. Close, M or Escape goes back to the run. Opening the map does not end the turn and changes nothing, and nothing can be done to a world from it."],
+	["MapSpace", "Your listening post is at the center. The rings mark equal steps of distance. The sectors are named like a compass, with N at the top, and the readout names the sector of a signal."],
+	["MapWorlds", "The map shows whether a known world is quiet, has returned or is destroyed. A world that has returned is marked by the stage it last showed. A civilization you destroy before it is ever on the list of known worlds has a mark too. A world stands at the distance at which it was last read, which may be a little off."],
+	["MapSignal", "The signal on the scope has a mark of its own, also when it is a known world that has returned. The mark is stretched over the estimated range until a Stealth Probe that succeeds, or a right answer on the analyzer, verifies the range. Then it is sharp. A Quantum Spy does not verify the range. A Hunter comes closer to the center each turn, and its mark shows the turns left."],
+	["MapLimits", "The legend shows what each mark means, and pointing at a mark shows a line about it. A quiet world looks the same whether or not it is a threat. A natural source is on the map only while it is on the scope, and an anomaly never is."],
 ]
+
+## The section on the galactic map, from top to bottom.
+const MAP_KEYS := ["MapHeading", "MapOpening", "MapSpace", "MapWorlds", "MapSignal", "MapLimits"]
 
 const NUMBER_OR_DIGIT := "(?i)\\d|\\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten" \
 		+ "|hundred|once|twice|first|second|both|double|half|third|quarter|twenty)\\b"
 
 const FORBIDDEN := "\\b(?:randf|randi|randf_range|randi_range|randfn|rand_weighted|rand_from_seed" \
 		+ "|seed|pick_random|shuffle|randomize|RandomNumberGenerator|Game|GameState|KnownWorlds" \
-		+ "|KnownWorld|known_worlds|PlayScreen|TitleScreen|MusicPlayer|App|add_log|signal_type)\\b"
+		+ "|KnownWorld|known_worlds|GalacticMap|MapMarks|struck_worlds|PlayScreen|TitleScreen" \
+		+ "|MusicPlayer|App|add_log|signal_type)\\b"
 
 
 ## The manual in a plain Control in the root. Not opened yet.
@@ -238,7 +248,7 @@ func test_t4_every_text() -> String:
 
 # --- Numbers ---
 
-## The path of the node that shows a template, from its key (the end of R7a).
+## The path of the node that shows a template, from its key (the end of R7b).
 func _node_of(key: String) -> String:
 	if key == "SourceAnalyzerName":
 		return "SourceAnalyzer/SourceName"
@@ -272,7 +282,7 @@ func test_t5_numbers_and_templates() -> String:
 		if not numbers[constant] is int:
 			return "%s is not an int" % constant
 	var templates := FieldManual.templates()
-	if templates.size() != 34:
+	if templates.size() != 40:
 		return "there are %d templates" % templates.size()
 	return await _on_open(func(f: Fixture) -> String:
 		for key: String in templates:
@@ -318,7 +328,7 @@ func test_t7_numbers_are_not_typed_again() -> String:
 			texts.append(found.get_string())
 	var in_scene := RegEx.create_from_string("(?m)^text = (\"[^\"]*\")").search_all(
 			FileAccess.get_file_as_string(SCENE))
-	if texts.size() <= 34 or in_scene.size() != 2:
+	if texts.size() <= 40 or in_scene.size() != 2:
 		return "found %d texts in the script and %d in the scene" % [texts.size(), in_scene.size()]
 	for found in in_scene:
 		texts.append(found.get_string(1))
@@ -372,6 +382,57 @@ func test_t25_no_text_speaks_of_loyalty() -> String:
 			if node.text.containsn("loyal"):
 				return "%s says '%s'" % [node.name, node.text]
 		return "")
+
+
+# --- The section on the map ---
+
+func test_t26_the_section_on_the_map_is_the_last() -> String:
+	var keys := FieldManual.templates().keys()
+	if keys.slice(-6) != MAP_KEYS:
+		return "the last templates are %s" % [keys.slice(-6)]
+	return await _on_open(func(f: Fixture) -> String:
+		var last := _names(f.find("Page").get_children()).slice(-7)
+		if last != ["WorldsReturn"] + MAP_KEYS:
+			return "the page ends with %s" % [last]
+		var names := _names(f.manual.find_children("*", "", true, false))
+		for i in MAP_KEYS.size():
+			var key: String = MAP_KEYS[i]
+			# The six texts end the table of T4, where they are written out.
+			var expected: Array = TEXTS[TEXTS.size() - MAP_KEYS.size() + i]
+			if expected[0] != key:
+				return "the test has %s where %s belongs" % [expected[0], key]
+			if names.count(key) != 1:
+				return "%s is there %d times" % [key, names.count(key)]
+			var holders := f.text_nodes().filter(func(node): return node.text == expected[1])
+			if _names(holders) != [key]:
+				return "the text of %s is in %s" % [key, _names(holders)]
+		return "")
+
+
+func test_t27_the_section_on_the_map_has_no_number() -> String:
+	var wrong := RegEx.create_from_string(NUMBER_OR_DIGIT + "|\\{")
+	for key: String in MAP_KEYS:
+		var found := wrong.search(FieldManual.templates()[key])
+		if found != null:
+			return "%s has '%s'" % [key, found.get_string()]
+	return ""
+
+
+func test_t29_the_section_on_the_map_uses_the_names_on_the_screen() -> String:
+	var screen: Node = load("res://scenes/play.tscn").instantiate()
+	var map: String = screen.find_child("MapButton", true, false).text
+	var manual: String = screen.find_child("FieldManualButton", true, false).text
+	screen.free()
+	if map == "" or manual == "":
+		return "the buttons are called '%s' and '%s'" % [map, manual]
+	var buttons := "the %s button beside %s" % [map, manual]
+	if not FieldManual.templates()["MapOpening"].contains(buttons):
+		return "MapOpening does not have '%s'" % buttons
+	for weapon: StringName in [&"STEALTH_PROBE", &"QUANTUM_SPY"]:
+		var label: String = Ids.WEAPON_LABELS[weapon]
+		if label == "" or not FieldManual.templates()["MapSignal"].contains(label):
+			return "MapSignal does not name '%s'" % label
+	return ""
 
 
 # --- Opening and closing ---
@@ -560,7 +621,7 @@ func test_t22_labels_and_close_in_each_place() -> String:
 	return await _in_each_place(func(manual: FieldManual) -> String:
 		var labels := manual.find_children("*", "Label", true, false)
 		var buttons := manual.find_children("*", "BaseButton", true, false)
-		if labels.size() != 47 or _names(buttons) != ["Close"]:
+		if labels.size() != 53 or _names(buttons) != ["Close"]:
 			return "there are %d labels, and the buttons %s" % [labels.size(), _names(buttons)]
 		for node: Control in labels + buttons:
 			var path := manual.get_path_to(node)
