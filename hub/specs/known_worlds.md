@@ -2,10 +2,11 @@
 
 Which civilizations the post remembers, how the hostile ones develop, broadcast
 and come back to the scope, what a return changes, and which of all this the
-interface may show.
+interface may show. Also what the run records for the galactic map: the distance at which
+each known world was last read, and the civilizations struck on first contact.
 
 Source: `hub/decisions.md`, "Worlds that remember" and "After the Stage 6 playtest",
-and Stages 6 and 6b in `hub/roadmap.md`. The Python prototype has nothing like it, so no rule here is
+and Stages 6 and 6b in `hub/roadmap.md`; for R15 and R16 "The galactic map" and Stage 7. The Python prototype has nothing like it, so no rule here is
 read from `reference/`.
 
 Owned by other specs, and only referred to here:
@@ -13,7 +14,8 @@ Owned by other specs, and only referred to here:
 - `turn_and_endings.md`: the order of a turn, the ending check, New Game, the log, the balance check.
 - `archive.md`: taking no action, its two escalation rolls, the archive and the two counts.
 - `weapons.md`: cost, effectiveness and detection of a strike, the choice after a miss.
-- `signals.md`: the fields of a signal, how its reading and its estimate are rolled, the base readout.
+- `signals.md`: the fields of a signal, its bearing, how its reading and its estimate are rolled, the base readout.
+- `galactic_map.md`: the map, and `MapMarks.entries(state)`, through which it gets what R15 and R16 record.
 - `reconnaissance.md`: the Stealth Probe, the Quantum Spy, their intel, and suppression.
 - `analyzer.md`: the frequency analyzer.
 - `hunters.md`, `anomalies.md`, `internal_security.md`: Hunters, anomalies, the emergency teleport.
@@ -98,10 +100,13 @@ record or changes the order.
 | `stage` | stage id | `EMERGING` | R5 |
 | `seen_stage` | stage id | `EMERGING` | R7 |
 | `destroyed_turn` | int, 0 while it is not destroyed | 0 | R10 |
+| `read_distance` | int, 1 or more | the distance as read (R15) | R15, which names every moment: R7, R10 and R11 |
 
 - The field cannot be called `signal`, which is a keyword of GDScript. `signal_data` is the proposed name; the other names are fixed.
 - **`signal_data` is a copy**, its list of traits included, so that nothing done later to the signal on the scope reaches the record. Its `known_world` (R4) is 0, as it was.
 - The record with number n is at index n − 1 of the list.
+- **`read_distance` is not `signal_data.distance`.** That is the true distance, which the player may never have learned.
+- **The record has no field for a bearing.** It is `signal_data.bearing()` (`signals.md`), the same at every return.
 - **The designation** is `KW-` followed by the number with at least two digits: `KW-01`, `KW-09`, `KW-10`, `KW-99`, `KW-100`. (`"KW-%02d" % number`)
 - A record is part of the game's state, so `GameState.snapshot()` must hold it by value. For that, `KnownWorld` has a `to_dict()` that returns every field by name, as `SignalData` has.
 
@@ -141,7 +146,7 @@ It is added only if **all** of these hold:
 
 Adding makes no roll and logs nothing. `first_turn` and `last_seen_turn` are the
 number of the turn being ended, since the next turn has not started. The signal on
-the scope is not changed by it.
+the scope is not changed by it. The record's `read_distance` is set in the same step (R15).
 
 Whether the world is a threat plays no part: both kinds are added in the same way.
 
@@ -242,7 +247,8 @@ When a world is picked, at once:
 
 1. its `last_seen_turn` becomes the turn, and its `seen_stage` its `stage`
 2. the signal of R8 is made and put on the scope
-3. log: `Known world {designation} has returned to the scope.`
+3. its `read_distance` becomes the distance as read (R15). Step 2 of the turn has just cleared what was verified, so this is always the new signal's `distance + range_error`, at least 1.
+4. log: `Known world {designation} has returned to the scope.`
 
 From then on the world is no longer due. All this stands **even if a Hunter then
 replaces it** in step 9. The world did return and the log has said so.
@@ -304,10 +310,10 @@ and step 3 always puts something on the scope after it.
 
 ### R10. What a strike does
 
-- **A hit** by any strike sets `destroyed_turn` to the turn of the strike. Everything else is `weapons.md` R9, for a hostile civilization: one confirmed strike, salvage, one threat fewer, the detection increase. This adds no roll and no line of its own.
+- **A hit** by any strike sets `destroyed_turn` to the turn of the strike, and `read_distance` to the distance as read (R15). Everything else is `weapons.md` R9, for a hostile civilization: one confirmed strike, salvage, one threat fewer, the detection increase. This adds no roll and no line of its own.
 - A destroyed world stays on the list. It never grows, broadcasts or returns again. As it is marked before the next turn starts, it does not broadcast in that turn.
-- **A miss** follows `weapons.md` R10 to R12 without a change: 20 detection as it is a threat, the choice, and the rolls or losses of the choice. Wait It Out makes its two rolls on a returning world too, since the decision lifts only those of taking no action. The world stays on the list as it was, is not added again (R3), and can return again as R7 says: once it has developed further, or if it is advanced.
-- A strike on a new civilization that hits touches no record: there is none.
+- **A miss** follows `weapons.md` R10 to R12 without a change: 20 detection as it is a threat, the choice, and the rolls or losses of the choice. Wait It Out makes its two rolls on a returning world too, since the decision lifts only those of taking no action. The first miss changes no field of the record. The choice, if the world survives it, sets `read_distance` (R15) and no other field. The world stays on the list, is not added again (R3), and can return again as R7 says: once it has developed further, or if it is advanced.
+- A strike on a new civilization that hits touches no record: there is none, and none is made. It adds an entry to `struck_worlds` (R16).
 
 ### R11. Taking no action on a returning world
 
@@ -317,7 +323,9 @@ the two escalation rolls** of `archive.md` R6 (steps 3 and 4), whether or not th
 signature was in the archive. So it can never add a threat. (`hub/decisions.md`:
 "The world itself is now the consequence.")
 
-It is allowed and refused as in `archive.md` R5. No field of the record changes.
+It is allowed and refused as in `archive.md` R5. Of the record only `read_distance`
+changes: it is set to the distance as read (R15), in the step in which a new civilization
+would be added (`archive.md` R6, step 5a).
 
 ### R12. What a return means for the rest
 
@@ -337,8 +345,10 @@ Adding a world, its growth and its return do not change `threats_remaining`.
 
 ### R13. What the interface gets
 
-The interface reads known worlds through two functions and nothing else. Both use
-no chance and change nothing.
+The readout and the panel read known worlds through two functions and nothing else. Both
+use no chance and change nothing. The galactic map gets its marks through
+`MapMarks.entries(state)`, which `galactic_map.md` owns. Neither function below gives
+`read_distance` or anything of `struck_worlds`.
 
 **`KnownWorlds.readout_values(state)`**, for the readout. An empty dictionary when
 the signal on the scope has `known_world` 0, which covers a new signal, a Hunter
@@ -388,6 +398,7 @@ difference between two entries, or through their order:
 - the result of any growth roll, return roll or pick
 - `is_powerful`, the traits and the modulation of a recorded signal. While the world is on the scope, the usual ways of learning these are the only ones.
 - `known_world`, `number` as a value of its own, and the record or its signal as an object
+- the true distance of a recorded signal. The map gets `read_distance` in its place.
 
 `stage_name` is `""` for a quiet world and not left out or filled in, since a stage
 there would be wrong for some worlds and would tell the threats from the others.
@@ -434,6 +445,89 @@ and both functions of R13 make no draw.
 The lines a turn can log get two new places: the broadcast line comes before all
 others of the turn, a decoy's line included. The line for a return comes where an
 anomaly's would.
+
+What R15 and R16 record makes no draw and logs no line, so this table and the lines are
+the same as before Stage 7.
+
+### R15. The distance as last read
+
+(`hub/decisions.md`, "The galactic map"; `hub/roadmap.md`, Stage 7: a world is placed "at
+the distance as it was last read, not at its true distance".)
+
+**The range of the signal on the scope is verified** once a Stealth Probe has succeeded
+on it (its reconnaissance state is `SUCCEEDED`) or the analyzer has verified it
+(`analyzer_verified`). A failed probe does not verify it, nor does a Quantum Spy, whether
+it succeeds or fails. Step 2 of each turn clears both states, so a range is verified for
+one visit only.
+
+**The distance as read** is `KnownWorlds.read_distance(state)`, an int, for the signal on
+the scope:
+
+- its `distance` if its range is verified
+- otherwise `distance + range_error`, at least 1
+
+There is no upper limit: distance 100 with a range error of 8 reads 108. The function uses
+no chance and changes nothing. It is not called when there is no signal on the scope.
+
+**What is recorded for the galactic map, and when.** The same table is in `weapons.md`
+R16 and `turn_and_endings.md` R5:
+
+| Moment | Step | What is recorded |
+|---|---|---|
+| New Game | `turn_and_endings.md` R3, step 1 | `struck_worlds` is emptied, and so is the list of known worlds |
+| A civilization becomes a known world | taking no action: `archive.md` R6, step 5a. Wait It Out: `weapons.md` R11, step 4a. An emergency collapse that misses: `weapons.md` R12, step 3a. | the new record's `read_distance` is set to the distance as read |
+| A known world returns | `turn_and_endings.md` R4, step 3, once its signal is on the scope and before the line is logged | its `read_distance` is set to the distance as read |
+| A returning world is left alone | the same three steps as for a civilization that becomes a known world | its `read_distance` is set to the distance as read |
+| A strike hits a returning world | `weapons.md` R9, case 2, item 5 | its `read_distance` is set to the distance as read, together with `destroyed_turn` |
+| A strike hits a civilization that is not a known world | `weapons.md` R9, case 2, item 6 | one entry is added at the end of `struck_worlds`: the bearing, the distance as read and the turn |
+
+Nothing is recorded at any other moment. None of this makes a roll or logs a line, and
+no rule reads `read_distance` or `struck_worlds`: they are for the galactic map only.
+
+The functions that do it, all in `known_worlds.gd`. No other file writes either record,
+but for `GameState.reset()`, which empties them:
+
+| Function | Called for | Does |
+|---|---|---|
+| `add_from_scope(state)` | the three ways to leave a signal alone (R3) | a new civilization: adds the record, with `read_distance`. A returning world (`known_world` above 0): sets its `read_distance` and nothing else. Any other signal: nothing. |
+| `maybe_return(state, rng)` | step 3 of the turn (R7) | sets `read_distance` of the world that returns, after its signal is on the scope |
+| `mark_destroyed(state, target)` | a hit on a civilization that is not a Hunter (`weapons.md` R9, case 2) | a returning world: `destroyed_turn` and `read_distance`. A civilization with `known_world` 0: the entry of R16. |
+
+Every way in which a returning world can leave the scope:
+
+| Way | `read_distance` |
+|---|---|
+| taking no action | set again, in `archive.md` R6, step 5a |
+| a miss, then Wait It Out | not by the miss; set again by the choice, before its ending check |
+| a miss, then an emergency collapse that misses | the same |
+| a miss, then an emergency collapse that hits | not by the miss; set again by the hit |
+| a strike that hits | set again by the hit |
+| a Hunter takes its place in step 9 of the turn on which it returned | stays as the return set it. The signal on the scope is then the Hunter's, with `known_world` 0, so nothing done to the Hunter reaches the record. |
+| the game ends while it is on the scope, by a wrong answer on the analyzer | stays as the return set it, also if a probe had verified the range |
+
+- So what was verified during a visit counts from the end of that visit. **While the world is on the scope its record still has the reading of the return**, also after a probe has succeeded.
+- If nothing was verified, setting it again gives the same number, since the signal has not changed.
+- **A later return replaces a verified distance by a new reading**, which may be wrong again (Open question 13).
+- Between visits it does not change, whatever the world does: growth and broadcasts do not touch it.
+
+### R16. Worlds struck on first contact
+
+`GameState.struck_worlds` is an array with one entry for each civilization that a strike
+destroyed without its ever having been a known world, in the order struck. It is empty at
+the start and New Game empties it. Nothing else removes or changes an entry. Each entry is
+a dictionary with exactly these keys:
+
+| Key | Type | Value |
+|---|---|---|
+| `bearing` | int, 0 to 359 | `bearing()` of the signal that was struck (`signals.md`) |
+| `distance` | int, 1 or more | the distance as read at the strike (R15) |
+| `turn` | int | the turn of the strike |
+
+- **An entry is added** in `weapons.md` R9, case 2, item 6: for a hit by a Relativistic Strike, a Dimensional Collapse or an emergency collapse on a civilization that is not a Hunter and has `known_world` 0, whether or not it was a threat.
+- **None is added** for a returning world, whose own record is marked destroyed; for a natural source; for a Hunter, even one that is a civilization; for an anomaly; for a miss or a refused strike.
+- A struck world is not a known world. It has no number and no designation, and `panel_entries` never has it.
+- The entry does not say whether the world was a threat.
+- It is part of the state, and `GameState.snapshot()` holds it by value.
 
 ## Numbers
 
@@ -486,6 +580,12 @@ Texts, all new:
 20. **Two stages without a return.** A world that becomes developing and then advanced before it comes back is due the whole time and returns once for both, as `ADVANCED`. It is never shown as developing.
 21. **A world develops while a Hunter or an anomaly holds the scope.** It is due and stays so. The first turn that gets as far as R7, case 3, has the roll of 0.50.
 22. **A due world and an advanced one already seen.** The roll is 0.50 and only the due world can return. The other has no chance on that turn, also if the roll fails.
+23. **A reading below 1.** Distance 3 with a range error of −5 is read as 1. Once verified it is 3.
+24. **A world verified on one visit and not on the next.** Verified at 50 on turn 14, it has `read_distance` 50 from the end of that turn's action. If it returns on turn 21 with a range error of −5, it has 45 from then on, and keeps it if it is left alone without being verified.
+25. **A quiet world whose range was verified before it was left alone** has its true distance as `read_distance`. Whether it is a threat plays no part, here as in every rule of R15.
+26. **A returning world after an emergency teleport, with a choice still pending** (edge case 7). The return has set `read_distance`. Neither the probe nor the analyzer is open while the choice is pending, so the choice sets the same number again.
+27. **A game that ends on Wait It Out or on a missed emergency collapse.** `read_distance` has been set before the check, of a new record as of an old one.
+28. **Two struck worlds alike in every field** are two entries. So is one that is alike to a known world.
 
 ## How to test
 
@@ -500,6 +600,11 @@ remaining 10, resources 850, universe stability 100, internal stability 100 with
 secret police active, no upgrades, no Hunter, an empty list and an empty archive. So
 each turn started makes one decay draw, `randi_range(0, 1)`, and low stability adds
 nothing to detection.
+
+**A returning world that a test puts on the scope itself** has the `read_distance` that its
+return would have given it: that of its signal, not verified. So where a test below says
+that a record is as it was, `read_distance` is included, unless the range was verified in
+between.
 
 **The signals:**
 
@@ -576,7 +681,7 @@ seed makes them give the same result on every run. On a draft of the rules K25 g
 |---|---|---|---|
 | K1 | R2 | None needed: a new `GameState`; then New Game on it, seeds 1 to 20 | The list is empty both times; the signal's `known_world` is 0 |
 | K2 | R2, edge case 19 | Worlds T advanced, H, and T destroyed on the list and a returning world on the scope; New Game, any seed. Then add T. | List empty after New Game, no broadcast or return line in the log. The added world is number 1, `KW-01`. |
-| K3 | R2, R3 | T on the scope with trait `FRAGILE`; take no action without the next turn, any seed. Then change the signal on the scope: distance 1, `AGGRESSIVE` added to its traits. | One record: number 1, `first_turn` and `last_seen_turn` 12, `stage` and `seen_stage` `EMERGING`, `destroyed_turn` 0. `signal_data` equals the signal as it was before the change, in every field, and is another object. No log line but those of `archive.md`. |
+| K3 | R2, R3 | T on the scope with trait `FRAGILE`; take no action without the next turn, any seed. Then change the signal on the scope: distance 1, `AGGRESSIVE` added to its traits. | One record: number 1, `first_turn` and `last_seen_turn` 12, `stage` and `seen_stage` `EMERGING`, `destroyed_turn` 0, `read_distance` 53. `signal_data` equals the signal as it was before the change, in every field, and is another object. No log line but those of `archive.md`. |
 | K4 | R2, edge case 12 | None needed: records with numbers 1, 9, 10, 99, 100 and 101 | `KW-01`, `KW-09`, `KW-10`, `KW-99`, `KW-100`, `KW-101` |
 | K5 | R3 | For each of T, H, N and a Hunter made from T, all powerful and with `TECHNOLOGICALLY_ADVANCED`, in fresh games: (a) take no action; (b) a choice pending, Wait It Out; (c) a choice pending, the emergency collapse, seed: damage any, hit roll 86 to 100, a miss at 85%. Without the next turn. | For all three ways the length of the list is 1, 1, 0, 0. `rng.state` is that of the same calls without this spec, so adding draws nothing. |
 | K6 | R3 | An anomaly waiting, any seed: (a) take no action; (b) a choice pending as well, Wait It Out | (a) refused, list empty. (b) list empty |
@@ -694,6 +799,41 @@ a world T from turn 5 with the stage given, its record's `last_seen_turn` 12 and
 | K69 | R13 | **The order in play.** Worlds T developing from turn 5; H from 6; H from 8. Read the entries. Seed: STAY, PLAIN, BACK; start turn 13; read. A Relativistic Strike that hits, without the next turn; read. Start turn 14, put H on the scope, take no action without the next turn; read. | KW-03, KW-02, KW-01. Then KW-01, KW-03, KW-02. The same order, KW-01 now `DESTROYED`, 13. Then KW-04, KW-01, KW-03, KW-02. |
 | K55 | R1, R6, R7 | Collect the log lines of K12 to K31 and K58 to K66 | No line contains `<` or `[`; the two texts match "Numbers" word for word |
 
+### The distance as last read
+
+"Verified" and "not verified" mean the settings of the table under K70.
+
+| Test | Rule | How the outcome is fixed | Expect |
+|---|---|---|---|
+| K70 | R15 | **What verifies a range.** T on the scope. First without chance: the settings of the table below, set directly, each in a fresh game. Then by play, a fresh game each: the probe, seed: hit roll 1 to 60, then 61 to 100; the spy, seed: hit roll 1 to 80, then 81 to 100; the right answer `COMPLEX`; the wrong answer `SIMPLE`. Read `KnownWorlds.read_distance(state)`. | The table. By play: 50, 53; 53, 53; 50; 53. Reading changes neither the snapshot nor `rng.state`. |
+| K71 | R15, edge case 23 | **The limits.** No chance: `distance` and `range_error` set to (1, −8), (7, −8), (8, −8), (9, −8), (10, −8), (50, −8), (100, 8); not verified, then `analyzer_verified` true | 1, 1, 1, 1, 2, 42, 108; then the distance: 1, 7, 8, 9, 10, 50, 100 |
+| K72 | R3, R15, edge case 25 | **When a world is added.** T, and in fresh games H, both powerful and with `TECHNOLOGICALLY_ADVANCED`; each setting of the table below; then each of the three ways of K5. Afterwards set the distance of the signal on the scope to 1 and `analyzer_verified` to true. | One record. `read_distance` for T 53 not verified and 50 verified; for H 83 and 80. The same after the last change. `struck_worlds` empty. |
+| K73 | R7, R15 | **When it returns with another reading.** World T, developing, from turn 5, so with `read_distance` 53; the probe's state `SUCCEEDED` and `analyzer_verified` true, left from turn 12. Seed: STAY, PLAIN, BACK, PICK 0 of 1, then the range error `{"randi": [-8, 8], "in": [-5, -5]}`. Start turn 13. In a fresh game the same with distance 3, so with 6 before. | 45; then 1. The `range_error` of the record's `signal_data` is still 3. |
+| K74 | R10, R11, R15 | **After a visit.** World T with `TECHNOLOGICALLY_ADVANCED`, advanced, on the scope as in "Acting on a returning world", with the signal's `range_error` −5 and `read_distance` 45 set directly. Each setting of the table below. Then, a fresh game each: (a) take no action; (b) a choice pending, Wait It Out, any seed; (c) a choice pending, the emergency collapse, seed: damage any, hit roll 86 to 100; (d) a Relativistic Strike, seed: hit roll 1 to 40; (e) the same with a hit roll 41 to 100, then the emergency collapse, seed: damage any, hit roll 1 to 85. | Before the action, and in (e) after the miss, 45 every time. After (a) to (e) 50 if verified, otherwise 45. `destroyed_turn` 12 in (d) and (e), otherwise 0. Still one record, all its other fields as before; `struck_worlds` empty. |
+| K75 | R15, edge case 27 | **When the game ends.** As K74 with the probe's state `SUCCEEDED` and detection 90: Wait It Out, any seed; in a fresh game the wrong answer `SIMPLE` | Over both times. 50; then 45. |
+| K76 | R7, R15, edge case 2 | **A Hunter in its place.** World T, developing, detection 60; seeds 1 to 400; start turn 13. Beside each a second generator with the same seed: `randf()`, `randf()`; and if the return line is there, `randf()`, `randi_range(0, 0)` and `randi_range(-8, 8)`, the range error e. Where a Hunter has arrived, set the probe's state to `SUCCEEDED`, then for odd seeds take no action, for even ones use a Dimensional Collapse, without the next turn. | Without a return line 53. With one 50 + e, also after what was done to the Hunter. `struck_worlds` empty. A Hunter took the place of the world on some seeds (45 on a draft). |
+| K77 | R15, R16 | **Only the map reads them.** No chance: read every `.gd` file under `scripts/`, without comments and the contents of strings | The name `struck_worlds`, and `.read_distance` as a field or as a function, occur in no file but `known_world.gd`, `known_worlds.gd`, `game_state.gd` and the file of the class `MapMarks` |
+
+The settings, and what K70 expects for each:
+
+| Probe's state | Spy's state | `analyzer_verified` | Verified? | K70 |
+|---|---|---|---|---|
+| `UNUSED` | `UNUSED` | false | no | 53 |
+| `FAILED` | `UNUSED` | false | no | 53 |
+| `UNUSED` | `SUCCEEDED` | false | no | 53 |
+| `UNUSED` | `FAILED` | false | no | 53 |
+| `FAILED` | `SUCCEEDED` | false | no | 53 |
+| `SUCCEEDED` | `UNUSED` | false | yes | 50 |
+| `UNUSED` | `UNUSED` | true | yes | 50 |
+| `FAILED` | `FAILED` | true | yes | 50 |
+| `SUCCEEDED` | `SUCCEEDED` | true | yes | 50 |
+
+The entries of `struck_worlds` (R16) are tested in `weapons.md`, T94 to T96. That New Game
+empties the list, and that a game plays the same whatever the two records hold, is tested in
+`turn_and_endings.md`, T95 and T96.
+
+On a draft of these rules, which was not kept, K70 to K76 gave the values above (K72 and K74 with five of the nine settings).
+
 ### Whole runs and numbers
 
 | Test | Rule | How the outcome is fixed | Expect |
@@ -703,7 +843,27 @@ a world T from turn 5 with the stage given, its record's `last_seen_turn` 12 and
 
 ### Existing tests that change
 
-Found by running all 1,086 tests of Stage 6 against a draft of the return rule and of
+**For Stage 7.** Found by running all 1,207 tests against a draft of R15 and R16: 44 fail
+because of it. They compare the whole state, or a whole record, field by field. No test is weakened or
+removed: each gets the new field or the new entry in what it expects. This is the whole
+list; `weapons.md` and `turn_and_endings.md` say more of their own tests.
+
+| File and test | Change |
+|---|---|
+| `test_known_worlds_support.gd` (no tests): `_returned`; `test_archive_known_worlds.gd`: `_returning` | they set `read_distance` of the record to that of the signal they put on the scope ("How to test"). This alone mends `test_a_returning_world_is_not_added_again` (K10) in `test_known_worlds.gd`; `test_a_miss_and_then_waiting` (K42) and `test_sparing_a_returning_world_never_adds_a_threat` (K43) in `test_known_worlds_acting.gd`; `test_a_returning_world_never_escalates_and_is_not_added_again` in `test_archive_known_worlds.gd`; `test_t85_other_signals_left_alone_add_nothing` in `test_turn_known_worlds.gd`; `test_a_listed_world_is_not_added_again` (T89) and `test_a_choice_carried_over_by_the_teleport` (T93) in `test_weapons_known_worlds.gd` |
+| `test_known_worlds.gd`: `test_the_record_of_a_spared_threat` (K3) | `read_distance` 53 in the record |
+| `test_archive_known_worlds.gd`: `test_taking_no_action_after_a_probe` (`archive.md` T36) | a returning world whose probe succeeded ends with `read_distance` 50, its true distance; after a failed probe the record is as before |
+| `test_archive.gd`: `test_costs_nothing_and_leaves_the_rest_alone`; `test_rules_together.gd`: `test_no_action_after_a_probe` | `read_distance` in the record expected |
+| `test_rules_together.gd`: `test_strike_after_a_probe`, `test_intel_is_cleared_however_the_turn_ends`, `test_a_strike_on_the_next_signal_adds_detection_again` | the entry of `struck_worlds`, best in `_destroy_hostile` and in the changes of the third |
+| `test_weapons_known_worlds.gd`: `test_a_hit_marks_the_world_whatever_the_strike` (T84) | besides `_returned`: the second game has an entry in `struck_worlds`, which is left out of "the rest" and checked on its own |
+| `test_strikes.gd`: 21 tests | `weapons.md` |
+| `test_turn_known_worlds.gd`: `test_t78_every_roll_of_a_turn_with_known_worlds`, `test_t85_a_civilization_left_alone_is_added`, `test_t90_a_due_world_beside_one_seen_advanced`; `test_turn.gd`: `test_new_game_resets_everything`; `test_game_state.gd`: three tests; `test_stage_5_replay.gd`: `test_t73_a_game_without_sparing_plays_as_in_stage_5` | `turn_and_endings.md` |
+
+`test_a_snapshot_holds_the_records_by_value` in `test_known_worlds_interface.gd` compares
+the keys of `to_dict()` with the fields of the record in their order, so `read_distance` has
+the same place in both. K70 to K77 are new.
+
+**For Stage 6b.** Done, and kept for the record. Found by running all 1,086 tests of Stage 6 against a draft of the return rule and of
 the order of the entries: 23 fail. The change of the log line makes others fail; see
 below the table. No test is weakened or removed.
 
@@ -730,6 +890,17 @@ K58 to K66 are new in `test_known_worlds_turn.gd`, K67 to K69 in
 `test_known_worlds_interface.gd`.
 
 ## How the roadmap maps to this spec
+
+The acceptance lines of Stage 7 in `hub/roadmap.md` that concern this spec:
+
+| Acceptance line | Rules | Tests, or the spec that owns it |
+|---|---|---|
+| Every signal has a bearing; a known world keeps one for the whole run | R2 | `signals.md` |
+| Worlds struck on first contact are recorded | R16 | `weapons.md` T94 to T96; `turn_and_endings.md` T95 |
+| This record is for the map only and no rule reads it | R15, R16 | K77; `turn_and_endings.md` T96 |
+| A world is placed at the distance as it was last read | R15 | K70 to K76; `galactic_map.md` for the marker |
+| The replay test still passes, and the balance check is unchanged | R14 | `turn_and_endings.md` T73, T36 |
+| Every test of earlier stages still passes | | "Existing tests that change" |
 
 The acceptance lines of Stage 6b in `hub/roadmap.md` that concern this spec:
 
@@ -778,7 +949,7 @@ last column.
 | `internal_security.md` R13, items 1, 3 and 4 | "there is something new on the scope", "the new signal" | it may be a returning world. The pending choice is then about that one (edge case 7). |
 | `analyzer.md`, edge case 12 | the teleport "brings a new signal" | the same |
 | `reconnaissance.md`, edge case 16 | "HOSTILE indicators" implies a civilization, but "no value, block or log line says it" | true of reconnaissance. For a returning world the return line and the readout say it already (Open question 3). |
-| `weapons.md` R12, last paragraph but one | a returning world that a missed collapse leaves "can return once more" | only once it has developed further, or if it is advanced (R7) |
+| `archive.md` R6, step 5a, and the paragraphs after it | step 5a does something only for a signal with `known_world` 0; of a returning world the "record stays as it is" | in the same step `read_distance` of a returning world is set to the distance as read (R15). All its other fields stay. |
 | `reconnaissance.md`, Open question 13 | "powerful" "can only be inferred from the effectiveness on the weapons' buttons" | the stage `advanced` in the readout tells it as well (R8) |
 
 ## Open questions
@@ -797,3 +968,4 @@ Each has a default, which is what this spec says and what gets built.
 10. **Should a return count as seen when a Hunter replaced it at once?** Default: yes. The log and the list have said that it returned, and at which stage. The cost is that the player loses that chance to act, and a developing world then stays away until it is advanced.
 11. **Should a world that went through two stages unseen return twice?** Default: no, once, as advanced. It has only its present stage to show. After that it returns as any advanced world does.
 12. **Should there be a chance to strike a spared world at the usual cost?** With the new rule there is none, since a world comes back only once it has developed. Default: no. It follows from the owner's decision, and the delay is what sparing costs.
+13. **Should a distance that was once verified be kept when the world returns with a new reading?** Default: no. The map shows the distance as last read, so a world verified at 50 may stand at 45 after its next return, until it is verified again. The alternative is that a verified distance is never replaced.

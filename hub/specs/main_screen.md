@@ -3,7 +3,7 @@
 The screen a run is played on: Godot `Control` nodes, text and buttons, an animated
 scope and a frequency analyzer, on which a run can be played from the first
 signal to an ending and started again. It is reached from the title screen
-(`title_screen.md`). The field manual can be opened over it. An ending covers it
+(`title_screen.md`). The field manual and the galactic map can be opened over it. An ending covers it
 with a message that leads into another run or back to the title screen.
 
 Labels are from `reference/darkforest.py` unless marked **new** or **changed**.
@@ -14,7 +14,7 @@ Labels are from `reference/darkforest.py` unless marked **new** or **changed**.
 The rules, and the words of every message, belong to other specs. This one says
 where they appear and which buttons can be pressed:
 
-- `signals.md`: the base readout. `reconnaissance.md`: the probe and spy blocks.
+- `signals.md`: the base readout, and the sector of a signal. `reconnaissance.md`: the probe and spy blocks.
 - `scope.md`: the trace, its themes, its movement, and all drawing inside the scope.
 - `analyzer.md`: the spectrum, the answers, what they do, when the analyzer is closed, and the verified block.
 - `archive.md`: Do Nothing, and the archive counts.
@@ -27,6 +27,7 @@ where they appear and which buttons can be pressed:
 - `turn_report.md`: the panel that sums up a turn that has ended. Here only where its node stands in the tree.
 - `title_screen.md`: the launch scene, the title screen, and the ways between the screens.
 - `field_manual.md`: everything inside the manual, and how it is closed.
+- `galactic_map.md`: everything inside the map, what it marks, and the keys that close it. Here only how it is opened and what happens around it (R18a).
 - `console_theme.md`: the look. The palette, the two fonts, the theme and its type variations: what a color, a font or a variation is stands there, and here only which part has which.
 - `music.md`: the music. This screen knows nothing about it.
 
@@ -44,7 +45,12 @@ the scope stays in view beside it.
 
 At the top right is a **Field Manual** button. The manual covers the whole screen,
 and when it is closed everything is as it was. Reading it costs nothing and takes
-no time in the run.
+no time in the run. Beside it is a **Map** button. It opens the galactic map
+(`galactic_map.md`), which covers the whole screen in the same way and costs nothing
+either. The key M does the same as the button. The map's own Close button, M and Escape
+lead back.
+
+The readout names the sector the signal comes from, one of eight named like a compass.
 
 The scope always has the same size, whatever is on it and whatever the player does; a
 long readout scrolls inside its own box. A click on the scope opens the frequency
@@ -90,9 +96,9 @@ at the top of a panel. Containers used only for spacing may be added.
 ```
 MainScreen                       fills the window
 ├─ Background                    Panel; fills the window, behind everything
-├─ Content                       all regions of a run; hidden while the manual is open
-│  ├─ Header                     one row: the four labels, and FieldManualButton at its right end
-│  │  └─ TurnLabel  ResourcesLabel  ThreatsLabel  ArchiveLabel  FieldManualButton
+├─ Content                       all regions of a run; hidden while the manual or the map is open
+│  ├─ Header                     one row: the four labels, and at its right end MapButton and FieldManualButton
+│  │  └─ TurnLabel  ResourcesLabel  ThreatsLabel  ArchiveLabel  MapButton  FieldManualButton
 │  ├─ Meters                     one row, three equal parts
 │  │  ├─ DetectionMeter          heading, Bar, ValueLabel
 │  │  ├─ UniverseMeter           heading, Bar, ValueLabel
@@ -129,7 +135,8 @@ MainScreen                       fills the window
 │     ├─ GameOverText
 │     ├─ GameOverSummary         SummaryTurn, SummaryDetection, SummaryInternal, SummaryResources
 │     └─ (last row)              NewGameButton, MainMenuButton
-└─ FieldManual                   only in scenes/play.tscn (R18); fills the window; hidden until opened
+├─ FieldManual                   only in scenes/play.tscn (R18); fills the window; hidden until opened
+└─ GalacticMap                   only in scenes/play.tscn (R18a); fills the window; hidden until opened
 ```
 
 - `Readout` is a `RichTextLabel` with BBCode on. `LogText` and `KnownWorldsText` are `RichTextLabel`s with BBCode off. All three scroll.
@@ -137,8 +144,9 @@ MainScreen                       fills the window
 - `Scope` is the view of `scope.md` R9. `Spectrum` is a `Control` that draws the ten bars (R16). `OpenAnalyzer`, `CloseAnalyzer` and the six in `Answers` are `Button`s. An answer's node is named by its id (`analyzer.md` R3), and `Answers` is a grid of two columns, filled row by row in that order.
 - An upgrade's button is named by its two ids (`research_and_upgrades.md` R2), as in `RELATIVISTIC_STRIKE_PRECISION`.
 - `FieldManual` is an instance of `scenes/field_manual.tscn`. What is inside it is in `field_manual.md`.
-- The margin around the regions belongs to `Content` and not to `MainScreen`, so that `Background`, the shade and the open manual reach the edges of the window. For the same reason `GameOver` is beside `Content` and not in it.
-- The children of `MainScreen` stand in this order: `Background`, `Content`, `TurnReport`, `GameOver`, `FieldManual`. Later ones lie over earlier ones.
+- `GalacticMap` is an instance of `scenes/galactic_map.tscn`, added to `scenes/play.tscn` in the same way as `FieldManual`: a child of the root with a unique name. What is inside it is in `galactic_map.md`.
+- The margin around the regions belongs to `Content` and not to `MainScreen`, so that `Background`, the shade, the open manual and the open map reach the edges of the window. For the same reason `GameOver` is beside `Content` and not in it.
+- The children of `MainScreen` stand in this order: `Background`, `Content`, `TurnReport`, `GameOver`, `FieldManual`, `GalacticMap`. Later ones lie over earlier ones. The manual and the map are never open together (R18a), so their order is not seen. It matters for the keys: Godot gives a key that no control took to later nodes first, and to children before their parent, so the map gets M before the play screen.
 
 - **`TurnReport`** is described in `turn_report.md`: what it holds, where it lies, when it is seen and how it looks. For this screen only this counts: it lies over `Content` and **takes no space from any region**, so no rectangle and no least size of the screen depends on it, and **it lets the mouse through**: it and everything in it have the mouse filter `IGNORE`.
 - **`SpecialProjects` is to the right of `Defensive`** and no longer under it (Sizes).
@@ -177,7 +185,7 @@ does the code that makes nodes. "Plain" means the type itself, without a variati
 | **Buttons** | |
 | `DimensionalCollapse` | `DangerButton` (R5) |
 | `NewGameButton` | `PrimaryButton` |
-| All others: `FieldManualButton`, `OpenAnalyzer`, `CloseAnalyzer`, the six answers, the other four actions, the choices, the five security actions, the upgrades, `MainMenuButton` | plain `Button` |
+| All others: `MapButton`, `FieldManualButton`, `OpenAnalyzer`, `CloseAnalyzer`, the six answers, the other four actions, the choices, the five security actions, the upgrades, `MainMenuButton` | plain `Button` |
 | **Bars** | |
 | `Bar` of `DetectionMeter` | `CalmBar`, `AmberBar` or `DangerBar` (R3). `CalmBar` in the scene |
 | `Bar` of `UniverseMeter` and of `InternalMeter` | plain `ProgressBar` |
@@ -190,7 +198,7 @@ does the code that makes nodes. "Plain" means the type itself, without a variati
 ### Sizes
 
 - The window opens at 1280×720, can be resized and maximized, and cannot be made smaller than 1280×720 (`MIN_WINDOW_WIDTH`, `MIN_WINDOW_HEIGHT`). Nothing is scaled: a larger window gives larger regions and the same size of text.
-- At 1280×720 and at every larger size all regions are fully inside the window and none overlaps another, except the three layers that fill the window, `Background`, `GameOver` and the open `FieldManual`, and `TurnReport`, which lies over the play area.
+- At 1280×720 and at every larger size all regions are fully inside the window and none overlaps another, except the layers that fill the window, `Background`, `GameOver`, the open `FieldManual` and the open `GalacticMap`, and `TurnReport`, which lies over the play area.
 - Extra height goes to `Centre`, and in it to `SignalBody` and the log. The known-worlds panel gets none of it. `Scope`, `Readout` and `AnalyzerPanel` are always as high as `SignalBody`, so each gets all of it. Extra width is shared by the left and the right column, about 17 to 5 (source: `create_dashboard`), and in `Bottom` goes to research. The right column is at least **390** wide, so at 1280×720 it is wider than its share. The least width stands on `LogPanel`, and the known-worlds panel is always as wide as the log.
 - **Width of `SignalBody`:** two parts for the scope, three for the readout or the analyzer panel, with 8 between them. The scope is at least 300×100 (`scope.md` R9).
 - **The scope keeps its size.** At one size of the window, the rectangle of `Scope` is the same in every mode, with every readout, with the analyzer panel open or closed, with Special Projects shown or hidden, and after an ending. Four things do it. All of them stand in the scene but the third:
@@ -204,6 +212,25 @@ does the code that makes nodes. "Plain" means the type itself, without a variati
 - **To make room for the third category,** the gap between the three categories is 6 (was 8), between the weapon groups 4 (was 6), and between a security button and its detail 6 (was 8).
 - `TitleRow` is at least 28 high, the height of its button, so that nothing moves when the button comes or goes.
 - `Header` is 28 high, the height of `FieldManualButton`. The right edge of the button is the right edge of `Header`. The button stands there and not in `TitleRow`, because the screen fits with it there.
+- **`MapButton` stands directly to the left of `FieldManualButton`,** 28 high and as wide as its text needs, with the 24 between them that `Header` has between all its parts. The spare width of `Header` is to the left of `MapButton`, so both buttons are at the right end and `FieldManualButton` has not moved.
+- **Measured for Stage 7** in Godot 4.8 on 2026-12-29, in a temporary copy with the button, a stand-in for the map and the sector line, against the game without them:
+
+| | Before | With `MapButton` |
+|---|---|---|
+| Least width of `Header`, with a turn of three digits and resources of `99999.4 (+7)` | 914 | **974**, of the 1264 it has at 1280×720 |
+| Least size of the whole screen, Special Projects shown, panel closed and open | 1271×571, 1271×607 | the same |
+| The same, Special Projects hidden | 1096×571, 1170×607 | the same |
+| `Scope` at 1280×720 | (14, 102), 339×249 | the same |
+| `Scope` at 1920×1080 | (14, 102), 578×609 | the same |
+
+  Where the buttons lie, position and size:
+
+| Window | `MapButton` | `FieldManualButton` | `Close` of the map and of the manual |
+|---|---|---|---|
+| 1280×720 | (1119, 6), 36×28 | (1179, 6), 93×28 | (1168, 16), 96×32 |
+| 1920×1080 | (1759, 6), 36×28 | (1819, 6), 93×28 | (1808, 16), 96×32 |
+
+  So the map's `Close` lies over `FieldManualButton` and begins 13 to the right of `MapButton` (R18a, "A double click").
 - `NewGameButton` and `MainMenuButton` stand side by side in one row, centred in `GameOverPanel`, with 16 between them.
 - **Font sizes.** 14, the default of the theme, everywhere but here:
 
@@ -256,8 +283,9 @@ does the code that makes nodes. "Plain" means the type itself, without a variati
 - The analyzer panel needs 438×136: `AttemptsLabel` is the widest thing in it, `Spectrum` is at least 200×60, an answer button is 25 high, `CloseAnalyzer` too.
 - **Why the scope is beside the readout and not above it.** With the scope above, full width and 100 high, an early trial left the readout less than three lines at 1280×720, and with the analyzer panel open the screen did not fit. Side by side, the scope still starts at the top of the Signal Analysis panel and stays in view next to the spectrum.
 - The labels of R9 put the state on a second line because one line does not fit: with price and state behind the name, the first trial needed 1668 pixels of width. An upgrade button is 42 high, with one line or two.
-- **A line of the readout is 20 high.** The text area keeps 3 above and 3 below its text, so at 1280×720 there are **243 for text**: twelve whole lines. A line has 497 pixels, or 489 beside the scroll bar. The seven lines of an ordinary signal took nine lines in each of 400 signals tried, 180 high: the radial readout and the operator note wrap. All of it is visible.
-- **A returning world has one line more,** the first (R4). At 1280×720 it **takes two lines** when the stage is `developing`, and for the other two stages once the designation or the turn has three digits; it breaks before the name of the stage. The readout is then eleven lines, 220 high, and all of it is visible. At 1920×1080 it is one line.
+- **A line of the readout is 20 high.** The text area keeps 3 above and 3 below its text, so at 1280×720 there are **243 for text**: twelve whole lines. A line has 497 pixels, or 489 beside the scroll bar. The eight lines of an ordinary signal, the sector line included, took ten lines in each of 400 signals tried, **200 high**: the radial readout and the operator note wrap. All of it is visible without scrolling, with 43 to spare. At 1920×1080 it is nine lines, 180 high.
+- **A returning world has one line more,** the first (R4). At 1280×720 it **takes two lines** when the stage is `developing`, and for the other two stages once the designation or the turn has three digits; it breaks before the name of the stage. With the sector line the readout is then twelve lines, **240 high**, and all of it is visible without scrolling, with 3 to spare: it was so for 400 worlds at each stage, with the number 100 and the turn 123. **One line more would no longer fit.** At 1920×1080 the first line takes one line, and the readout is ten, 200 high.
+- **A Hunter** has the banner as one line more, which takes two lines at 1280×720. Its readout is twelve lines too, 240 high, and all of it is visible (400 Hunters tried).
 - **The suppression line of the spy's block** (R4) is about 650 wide, so at 1280×720 it **takes two lines** too. The spy's block is then five lines, 100 high.
 - **The blocks.** The probe's block has two lines once the spy has succeeded (`reconnaissance.md` R10). With an empty line between them the two intel blocks are eight lines, 160 high, and with the verified block above them the three are twelve lines, 240 high. They fit in the 243, with 3 to spare: after the last of the three has come, in any order, the player sees all twelve lines.
 - No text may widen the window. Long lines in the readout and the log wrap. `QueueLabel` is cut with an ellipsis if it is too long; its `text` is still the whole queue.
@@ -283,7 +311,7 @@ and shows what they return. It works out no cost, chance, condition or effect.
 | Meters | detection, universe stability, internal stability |
 | Mode | whether the game is over; whether a failed-strike choice is pending; whether an anomaly is waiting for a choice; whether a Hunter is active, and its turns remaining |
 | Scope | the signal on the scope, and whether the game is over (R17) |
-| Readout | for a returning world, `KnownWorlds.readout_values(state)`: designation, turn first logged, name of the stage; the values of the base readout; the values of the analyzer's verified block and of the probe's and the spy's block; or the three parts of an anomaly's readout |
+| Readout | for a returning world, `KnownWorlds.readout_values(state)`: designation, turn first logged, name of the stage; the values of the base readout, `sector` of `signals.md` R12 among them; the values of the analyzer's verified block and of the probe's and the spy's block; or the three parts of an anomaly's readout |
 | Analyzer | the values of `analyzer.md` R10: whether it is open for answers, the attempts left, the ten bands, the six answers |
 | Actions | for each weapon, its cost and effectiveness against the signal on the scope |
 | Failed-strike choice | the cost and effectiveness of the emergency collapse |
@@ -293,6 +321,7 @@ and shows what they return. It works out no cost, chance, condition or effect.
 | Log | the entries: turn number and message |
 | Known worlds | `KnownWorlds.panel_entries(state)`, the most recently changed world first: for each world the designation, the turn first logged, the status, the turn of the status, and the name of the stage at the last return |
 | Game over | the ending's title, text, and whether it is a victory; for the summary the turn number, detection, internal stability and resources |
+| Map | nothing. The screen hands the state to `GalacticMap.open(state)` (R18a) and reads neither `MapMarks.entries(state)` nor the list of struck worlds |
 | Every button | **whether pressing it would be refused now, and why**, asked without attempting it, logging anything or making a roll |
 
 **What the screen calls**
@@ -301,7 +330,7 @@ New Game; take no action; use one of the four weapons; emergency collapse; wait
 it out; make one of the anomaly's choices; submit an answer to the analyzer;
 queue research; and the five security actions. Nothing else changes the game.
 Opening and closing the analyzer panel is not among them: it calls no action.
-Neither do the Field Manual button (R18) and the Main Menu button (R11). The
+Neither do the Field Manual button (R18), the Map button and the key M (R18a), and the Main Menu button (R11). The
 known-worlds panel has nothing to press.
 
 **The known worlds.** The two functions in the table are all that the screen reads of
@@ -312,20 +341,23 @@ them (`known_worlds.md` R13). It never reads the list in the state, a record, or
 shape of the trace. No other part of the screen reads it, and no part works out
 whether an answer is right.
 
+**The sector.** The readout shows the text it is given under `sector`. The screen calls
+neither `bearing()` nor `sector()` of a signal.
+
 **The rule for every action button:** it is enabled exactly when the rules say
 the action would not be refused, with the exceptions in R5 (a 0% weapon) and R15
 (the analyzer's buttons are off while its panel is closed). The screen never
 compares resources with a cost or a price itself, and never uses a number after
-formatting it for display. The Field Manual, New Game and Main Menu buttons are not
+formatting it for display. The Map, Field Manual, New Game and Main Menu buttons are not
 action buttons: they depend only on whether the game is over (R12).
 
 ### R2. Starting, redrawing and pressing
 
 1. **Starting.** This screen is `scenes/play.tscn`. The game launches into `scenes/app.tscn` (`title_screen.md` R1), which shows a new instance of this screen each time the player presses Begin Monitoring. When the screen enters the scene tree it makes a game with a `RandomNumberGenerator`, calls New Game, and redraws. It does the same when it is loaded by itself, as the tests do. In the shipped game each instance randomizes its generator once, when it enters the tree.
 2. **For tests**, a generator can be handed to the screen before it enters the tree. It then uses that one and does not seed or randomize it. The game object can be read from the screen, and a redraw can be asked for.
-3. **A press** calls one action of the rules and then redraws the whole screen, once, also if the action was refused. There is no pause and no timer (`hub/decisions.md`, "No timers in the rules"), and nothing but the scope moves without a press (R17), with one exception: `TurnReport` fades by itself and asks for no redraw (`turn_report.md` R6). A press on `OpenAnalyzer` or `CloseAnalyzer` calls no action: it opens or closes the panel and redraws. A click on the scope is a press on `OpenAnalyzer` (R17). A press on `FieldManualButton` (R18) or `MainMenuButton` (R11) calls no action and asks for no redraw. **A button that is disabled, or not visible in the tree, does nothing**, also when its `pressed` signal is sent by code. This holds for every button of `Content` and for the two of `GameOver`. So none reacts while the manual is open: `Content` is hidden then, and `GameOver` is hidden because the manual can only be opened during a run.
+3. **A press** calls one action of the rules and then redraws the whole screen, once, also if the action was refused. There is no pause and no timer (`hub/decisions.md`, "No timers in the rules"), and nothing but the scope moves without a press (R17), with one exception: `TurnReport` fades by itself and asks for no redraw (`turn_report.md` R6). A press on `OpenAnalyzer` or `CloseAnalyzer` calls no action: it opens or closes the panel and redraws. A click on the scope is a press on `OpenAnalyzer` (R17). A press on `FieldManualButton` (R18), `MapButton` (R18a) or `MainMenuButton` (R11) calls no action and asks for no redraw, and neither does the key M. **A button that is disabled, or not visible in the tree, does nothing**, also when its `pressed` signal is sent by code. This holds for every button of `Content` and for the two of `GameOver`. So none reacts while the manual or the map is open: `Content` is hidden then, and `GameOver` is hidden because both can only be opened during a run.
 4. **A redraw** makes every region match the present state. It may be repeated any number of times: it never uses the rules' generator, never changes the game, and gives the same screen each time, apart from how far the scope's trace has moved and how far `TurnReport` has faded.
-5. **What the interface keeps** between redraws is only this: whether the analyzer panel is open (R15), how far the scope has scrolled (`scope.md` R6), whether the manual is open (R18), and, as the exception that tells of the turn that has just ended, the two texts of `TurnReport` and its time (`turn_report.md` R1, R6, R7). To know when to close the panel and where to scroll, it also remembers which turn, signal and blocks the last redraw showed. A redraw that finds another turn number or another signal than the last one is a **new signal**: it closes the panel. A New Game is always a new signal, also from turn 1 to turn 1. For the known-worlds panel nothing is kept: whether anything changed is seen from the text it still shows (R19). Apart from `TurnReport`, nothing else on the screen comes from an earlier signal, and nothing at all from an earlier run: the report never outlives a New Game, because the play screen closes it first (`turn_report.md` R7). A redraw neither opens nor closes the manual.
+5. **What the interface keeps** between redraws is only this: whether the analyzer panel is open (R15), how far the scope has scrolled (`scope.md` R6), whether the manual or the map is open (R18, R18a), whether the next press of a mouse button is the first since one of them was opened or closed (R18), and, as the exception that tells of the turn that has just ended, the two texts of `TurnReport` and its time (`turn_report.md` R1, R6, R7). To know when to close the panel and where to scroll, it also remembers which turn, signal and blocks the last redraw showed. A redraw that finds another turn number or another signal than the last one is a **new signal**: it closes the panel. A New Game is always a new signal, also from turn 1 to turn 1. For the known-worlds panel nothing is kept: whether anything changed is seen from the text it still shows (R19). Apart from `TurnReport`, nothing else on the screen comes from an earlier signal, and nothing at all from an earlier run: the report never outlives a New Game, because the play screen closes it first (`turn_report.md` R7). A redraw neither opens nor closes the manual or the map.
 
 ### R3. Header and meters
 
@@ -390,7 +422,7 @@ Internal Stability everywhere, and by no other name.
 is these parts, with one empty line before each block:
 
 1. **for a returning world only,** the line that says which world it is, below. It is directly above the next part, without an empty line;
-2. the lines of `signals.md` R12 in that order, one per line. The modulation line is `Modulation family: unresolved` until the analyzer has verified the signal, and names the modulation from then on. For a Hunter it is always `unresolved`. The screen shows the value it is given and decides nothing here;
+2. the lines of `signals.md` R12 in that order, one per line. For an ordinary signal and a returning world they are eight: archive status, radial readout, origin class, modulation family, range estimate, **sector**, technosignature index, operator note. A Hunter has its banner before them. The sector line is `Sector: {sector}`, directly after `Range estimate`, with the value of the key `sector`, such as `NW`. It is there whether or not the range is verified. The modulation line is `Modulation family: unresolved` until the analyzer has verified the signal, and names the modulation from then on. For a Hunter it is always `unresolved`. The screen shows the value it is given and decides nothing here;
 3. the analyzer's verified block (`analyzer.md` R11), if there is one;
 4. the Stealth Probe's block, if there is one (`reconnaissance.md` R10);
 5. the Quantum Spy's block, if there is one (the same). When the target is suppressed, its last line is `Tech suppression: {suppression}`, that is `Tech suppression: target suppressed — strikes on this signal add no detection`.
@@ -417,7 +449,7 @@ traits. Nothing else on the screen speaks of suppression.
 
 A block whose values are empty is not shown, and neither is its empty line. For
 an anomaly the readout is the two labelled lines, an empty line and the paragraph
-of `anomalies.md` R5, and nothing else.
+of `anomalies.md` R5, and nothing else. It has no sector line.
 
 While the analyzer panel is open the readout is hidden (R15). It is still kept up
 to date by every redraw.
@@ -436,13 +468,15 @@ The interface builds the BBCode; the rules supply values only:
 | `Technosignature` in the verified block | `[color=lime]` when a civilization, `[color=#888]` when not |
 | `Threat profile` in the probe's and in the spy's block | `[color=red]` when a threat, `[color=#8c8]` when not |
 | The text after `Tech suppression:` in the spy's block | plain: it has no colour of its own. The label is bold like every other |
+| The text after `Sector:` | plain, like that of the range. The label is bold like every other |
 | Everything else | plain |
 
-For example, the first and fifth lines of a new signal:
+For example, the first, fifth and sixth lines of a new signal:
 
 ```
 [b]Archive status:[/b] [color=#FFAA44]Uncatalogued — not in mission archive[/color]
 [b]Range estimate:[/b] 40–50 ly (nominal 42 ly)
+[b]Sector:[/b] S
 ```
 
 The first two lines of a returning world:
@@ -766,8 +800,8 @@ without it, Tab went through the disabled buttons behind the shade. No button ha
 focus when the message appears, so an Enter or a Space too many does not start a new
 run unread. The first Tab goes to New Game, the next to Main Menu, and then around.
 
-**Every button of `Content` is disabled as well**, `FieldManualButton` included, which
-stays shown. `ChoiceButtons` is empty.
+**Every button of `Content` is disabled as well**, `MapButton` and `FieldManualButton`
+included, which stay shown. The key M does nothing (R18a). `ChoiceButtons` is empty.
 `OpenAnalyzer` and the analyzer panel are hidden, the readout is back, and the
 scope has stopped (R17). A wrong answer can end the run in the middle of a turn;
 the message then appears in the redraw of that press, on the same turn number.
@@ -821,14 +855,15 @@ means shown and disabled. "—" means not shown.
 | The six answers, Close Analyzer | enabled while the panel is open; otherwise — | — | — | — | — |
 | Upgrade buttons, not hidden | if `AVAILABLE` (R9) | if `AVAILABLE` (R9) | if `AVAILABLE` (R9) | if `AVAILABLE` (R9) | off |
 | New Game | — | — | — | — | enabled |
+| Map, and the key M with it | enabled | enabled | enabled | enabled | off |
 | Field Manual | enabled | enabled | enabled | enabled | off |
 | Main Menu | — | — | — | — | enabled |
 
 **The open analyzer panel is not a mode.** It covers the readout and nothing
 else. Every other control keeps the rule in its row while the panel is open.
 
-**The open manual is not a mode either.** While it is open none of the controls in
-the table is visible (R18). When it is closed the table holds again, for the same
+**The open manual and the open map are not modes either.** While one is open none of the
+controls in the table is visible (R18, R18a). When it is closed the table holds again, for the same
 mode as before.
 
 **A returning world is an ordinary signal** here, with the same controls. **The
@@ -843,7 +878,7 @@ turn, or it is the target of the failed strike.
 (**New.** Source: `hub/roadmap.md`, Stage 1b, "The layout scene".)
 
 `scenes/main_screen.tscn` holds the layout only. `scenes/play.tscn` is the same
-scene with a game and a field manual connected to it, and is the one that is
+scene with a game, a field manual and a galactic map connected to it, and is the one that is
 played. The layout
 scene, run or opened in the editor by itself, must not look like a game in
 progress: **no label, button or text area in it contains a digit.**
@@ -876,8 +911,8 @@ Every label whose text a redraw sets holds a neutral stand-in in the scene:
 - **The look is there.** The root has the shared theme when the scene is loaded alone, and `Background` is shown.
 - The three bars of the meters stand at 0, and that of `DetectionMeter` is a `CalmBar`.
 - `Scope` is on standby (`scope.md` R8) and does not react to the mouse (R17), and `Spectrum` has no bars (R16).
-- The headings, the group titles, `AnalyzerTitle` and the labels of the buttons are fixed and stay as they are. That includes `OpenAnalyzer`, `CloseAnalyzer`, the six answers, `FieldManualButton` (`Field Manual`) and `MainMenuButton` (`Main Menu`).
-- **The manual is not in the layout scene.** `scenes/play.tscn` adds it. `FieldManualButton` is shown and enabled in the layout scene, and does nothing there. `NewGameButton` and `MainMenuButton` are hidden with `GameOver`.
+- The headings, the group titles, `AnalyzerTitle` and the labels of the buttons are fixed and stay as they are. That includes `OpenAnalyzer`, `CloseAnalyzer`, the six answers, `MapButton` (`Map`), `FieldManualButton` (`Field Manual`) and `MainMenuButton` (`Main Menu`).
+- **Neither the manual nor the map is in the layout scene.** `scenes/play.tscn` adds both. `MapButton` and `FieldManualButton` are shown and enabled in the layout scene, and do nothing there; nor does the key M. The scene by itself opens nothing. `NewGameButton` and `MainMenuButton` are hidden with `GameOver`.
 - There are no upgrade buttons and no choice buttons: the connected screen makes them. `ChoiceButtons`, `BuildDecoy` with `DecoyRow`, `EmergencyTeleport` with its detail label, `TurnReport`, `OpenAnalyzer`, `AnalyzerPanel`, `SpecialProjects` and `GameOver` are hidden.
 
 The first redraw of the connected screen, when it starts, replaces every stand-in,
@@ -1014,13 +1049,13 @@ What follows, by `scope.md` R8 and R12:
 | any of these after the game is over | what was there last | no |
 | no game (the layout scene by itself) | standby | no |
 
-- **A left click on the scope opens the analyzer.** It does exactly what a press on `OpenAnalyzer` does, whenever that button is shown and enabled (R15): the panel opens and the screen is redrawn once. Otherwise it does nothing: while the panel is open, on an anomaly or a Hunter, with a failed-strike choice pending, after a right answer or the second wrong one, behind the open manual, and after an ending, where the shade takes the click. A click never closes the panel.
+- **A left click on the scope opens the analyzer.** It does exactly what a press on `OpenAnalyzer` does, whenever that button is shown and enabled (R15): the panel opens and the screen is redrawn once. Otherwise it does nothing: while the panel is open, on an anomaly or a Hunter, with a failed-strike choice pending, after a right answer or the second wrong one, behind the open manual or map, and after an ending, where the shade takes the click. A click never closes the panel.
   - It counts when the left button goes down on the scope. The other buttons and the wheel do nothing, and neither does a second click. The whole rectangle of the scope counts.
   - **Where it is handled:** in `scripts/ui/analyzer_view.gd`, which owns the button. When it is set up, it sets the scope's mouse filter to `STOP` and connects the scope's `gui_input` signal; the handler goes through the same guarded function as the button's `pressed`. `ScopeView` itself does not change: it makes itself with the filter `IGNORE` and knows no click. So **the scopes of the title screen and of the field manual do not react to the mouse**, nor does that of the layout scene by itself.
   - **The pointer** over the scope is the pointing hand exactly while a click would open the analyzer, and the arrow otherwise. Every redraw sets `mouse_default_cursor_shape` from the button's own `visible` and `disabled`, and not from `is_visible_in_tree()`: a redraw behind the open manual would otherwise leave the arrow there after closing. Godot changes the pointer at once, also when the mouse does not move.
   - The scope cannot take the focus and has no tooltip. The keyboard uses the button.
 - The scope is always shown, always at the same size (Sizes), and has no controls. The analyzer panel does not cover it, change it or stop it.
-- **Behind the open manual it stands still.** It is hidden with `Content`, and a scope that is not visible does not move (`scope.md` R12). When the manual is closed the trace goes on from where it was, with no jump. The scopes inside the manual are its own (`field_manual.md` R9).
+- **Behind the open manual and the open map it stands still.** It is hidden with `Content`, and a scope that is not visible does not move (`scope.md` R12). When the manual or the map is closed the trace goes on from where it was, with no jump. The scopes inside the manual are its own (`field_manual.md` R9).
 - **The scope is the only thing in `Content` that moves without a press.** Its movement calls no rule, asks for no redraw of the screen, writes no log line and draws no random number.
 - **A redraw does not disturb it.** The scroll value goes on from where it is, also when the signal is new, by `scope.md` R6. What belongs to the old signal, the shape, the colours and the distance, is replaced at once.
 - **For tests**, everything the scope does in a frame is in one method that takes the frame's length in seconds; `_process` only calls it. A test stops the animation with `set_process(false)` and steps it by calling the method. A redraw never calls `set_process`, so a stopped scope stays stopped. Whether a step moves the trace is decided inside the method, by `scope.md` R12. The scroll value can be read.
@@ -1037,7 +1072,9 @@ music"; `hub/roadmap.md`, Stage 4.)
 
 The screen holds its own `FieldManual` and does not need the launch scene for it.
 
-**Opening,** by a press on `FieldManualButton` and by nothing else, in this order:
+**Opening,** by a press on `FieldManualButton` and by nothing else, in this order. The
+turn report is closed before it (`turn_report.md` R7). While the map is open the button is
+hidden with `Content`, so the manual cannot be opened then.
 
 1. `Content` is hidden. `GameOver` is hidden already, as the button is off after an ending. `Background` stays.
 2. `open()` of the manual is called.
@@ -1070,7 +1107,7 @@ other: the manual would open and vanish at once. Therefore: if the first press o
 mouse button after the manual was opened or closed is marked by Godot as a double
 click (`InputEventMouseButton.double_click`), the screen marks it as handled in
 `_input`, and no control gets it. Every other press goes through. No time is
-measured. The launch scene does the same after a change of screen
+measured. The map shares this rule (R18a). The launch scene does the same after a change of screen
 (`title_screen.md` R2).
 
 **The manual names modulations, and that breaks no rule.** Nothing on this screen
@@ -1078,6 +1115,69 @@ may name the modulation of the signal on the scope before it is verified. The ma
 shows all six alike, is given no signal, and does not know which one is on the scope.
 Until it is first opened it holds no text but `Field Manual` and `Close`
 (`field_manual.md` R2).
+
+### R18a. The Map button, the key M and the open map
+
+(**New.** Source: `hub/decisions.md`, "The galactic map"; `hub/roadmap.md`, Stage 7.)
+
+| Node | Text | Shown | Enabled |
+|---|---|---|---|
+| `MapButton` | `Map` | in every mode, with the rest of `Content` | exactly while the game is not over |
+| `GalacticMap` | in `galactic_map.md` | from its opening until it sends `closed` | – |
+
+The screen holds its own `GalacticMap`, as it holds its own `FieldManual`.
+
+**Opening,** by a press on `MapButton` or by the key M, in this order:
+
+1. The turn report is closed (`turn_report.md` R7), also when the button's signal is sent by code.
+2. `Content` is hidden. `GameOver` is hidden already. `Background` stays.
+3. `open(state)` of the map is called, with the state of the run.
+
+**Closing.** The map closes itself, by its `Close` button, by M or by Escape
+(`galactic_map.md` R11), and sends `closed`. The screen then shows `Content` again and
+gives `MapButton` the focus, also if the map was opened by M while another control had it.
+
+**When it can be opened.** At any time during a run: on every kind of signal, while a
+failed-strike choice or an anomaly's choice waits, and while the analyzer panel is open.
+It cannot be opened
+
+- **after an ending:** `MapButton` is disabled, and M asks the button;
+- **while the manual is open:** `MapButton` is hidden with `Content`. For the same reason the manual cannot be opened while the map is.
+
+**The key M does exactly what a press on `MapButton` does,** through the same guarded
+function (R2). So it does nothing where the button is disabled or not visible in the
+tree, and there is no second list of conditions.
+
+- **Where it is handled:** in `_unhandled_key_input` of `scripts/ui/play_screen.gd`. A press that opens the map is marked as handled.
+- It counts when the key goes down. **A repeated key does nothing** (`echo`), so M held down opens the map once, and M held down to close it leaves it closed.
+- **One press never does both.** The map gets the key first (Layout, order of the children). If it is open it marks the event as handled before it closes, so the play screen never sees that press. If it is closed it ignores the key, and the play screen opens it after the map has had its turn.
+- **Modifier keys.** M counts by `keycode`, the letter on the player's keyboard, with or without Shift and Caps Lock. With Ctrl, Alt or the Windows key (`ctrl_pressed`, `alt_pressed`, `meta_pressed`) it is another key and opens nothing.
+- **It works whichever control has the focus,** and with none.
+- **A press of M closes a turn report,** as every key does (`turn_report.md` R7), also where it opens nothing, as with Ctrl. While the report is shown one press closes it and opens the map.
+- **Escape does nothing on the play screen while the map is closed.** The screen has no code for it. It closes a turn report, as every key does. It does not close the manual (`field_manual.md` R10).
+
+**No control uses M or Escape already.** In a trial in Godot 4.8, with a plain signal and
+the analyzer panel open, each of the 26 controls that can take the focus was given it in
+turn. Every time Escape went through all controls untouched and changed nothing, and M
+opened the map and closed it again.
+
+**While it is open** nothing behind it can be pressed, by mouse, by keyboard or by a
+`pressed` signal sent by code, for the reasons in R18.
+
+**Opening and closing change nothing in the run.** No method of `Game` is called, no turn
+starts, no random draw is made, no log line is written, and neither asks for a redraw.
+After closing, everything in the list of R18 is as it was: texts, bars and buttons, the
+analyzer panel, the scroll positions and the scroll value of the scope. The panel of R19
+is hidden with `Content` and the same afterwards.
+
+**A double click.** The rule of R18 holds for the map too, and the two share it: if the
+first press of a mouse button after the manual **or the map** was opened or closed is
+marked as a double click, the screen marks it as handled. So
+
+- a double click on `MapButton` opens the map, and it stays open;
+- a double click on the map's `Close` closes it, and nothing else happens. **Without the rule the second half would open the field manual,** whose button lies under that `Close` (Sizes). The trial showed it.
+
+It makes no difference whether the button or a key opened or closed the map.
 
 ### R19. The known-worlds panel
 
@@ -1181,6 +1281,14 @@ cannot be scrolled. **New Game** empties it: `No known worlds.`
 46. **A redraw while the pointer is on the scope,** for example after a strike by keyboard that brings an anomaly: the hand becomes an arrow at once.
 47. **Several turns pass in one redraw.** This cannot happen by a press; a test can do it. Each turn with entries has its own heading in the log.
 48. **The run ends on the turn that has just started.** Its entries and the ending's line stand under one heading, that of the new turn.
+49. **The map during a failed-strike choice, an anomaly or a Hunter.** After closing, the choice still waits, with the same costs, and the Hunter's turns are the same number.
+50. **The map with the analyzer panel open.** After closing, the panel is open with the same attempts and bars.
+51. **M is pressed while a mouse button is held down on an action.** The map opens, and the action is not taken when the button is let go, neither over the map nor after it is closed again.
+52. **M, and then Enter or Space.** On the map they press its `Close`. After closing, `MapButton` has the focus, so they open the map again.
+53. **M straight after a press that added a block or a log line,** before the next frame. As edge case 33: after closing, the readout and the log are where R4 and R10 say.
+54. **M is held down while the run ends** or while the manual is closed. The repeats do nothing; the key has to be let go and pressed again.
+55. **M straight after the manual was closed,** in the same frame: the map opens. The two are still never open together, since each opens only while `Content` is shown.
+56. **The sector of a returning world** is the one it had on its first visit (`signals.md` R13).
 
 ## How to test
 
@@ -1207,12 +1315,13 @@ so it proves nothing by itself. Use a helper that fails the test unless the
 button `is_visible_in_tree()` and is not `disabled`, and then emits.
 "Enabled" in the tests below means shown and not disabled. The closed manual's
 `Close` is hidden and never disabled, so a test that walks over hidden buttons too
-leaves out everything inside `FieldManual`. It walks over `Content` **and** `GameOver`:
+leaves out everything inside `FieldManual`, and for the same reason inside `GalacticMap`. It walks over `Content` **and** `GameOver`:
 New Game and Main Menu are not in `Content`.
 
-**Real input** (T67, T80, T81, T84, T99 to T101). Set the root window's size to 1280×720 first, since it is
+**Real input** (T67, T80, T81, T84, T99 to T101, T110 to T115, T117, T118, T120). Set the root window's size to 1280×720 first, since it is
 100×100 when headless, and to the size under test if that is another, and use `push_input` on the root. A key or a click is a press
-and a release. Set the size back.
+and a release. A key event has both `keycode` and `physical_keycode`. A repeat is a press
+with `echo` set. Set the size back.
 
 **Reading.** `Readout.get_parsed_text()` gives the text without BBCode. Text,
 visibility and enabled state are right as soon as the redraw returns. Sizes and
@@ -1261,13 +1370,13 @@ play the turns, with a seed found by result.
 |---|---|---|---|
 | **Start** | | | |
 | T1 | R2 | Load `res://scenes/play.tscn` by itself, with seed 1 | It is this screen; `Turn: 1`; the readout is not empty; `GameOver` hidden; nothing was pressed |
-| T2 | Layout | Load it; look up every name in the tree of regions | All found, with the headings given, `Background`, `GameOverShade`, `GameOverSummary` with its four labels, `TurnReport` and `FieldManual` included, and none of the names that R8 no longer has. The children of `MainScreen` are `Background`, `Content`, `TurnReport`, `GameOver`, `FieldManual`, in that order, and nothing of `GameOver` is inside `Content`; `Readout` has BBCode on, `LogText` off |
+| T2 | Layout | Load it; look up every name in the tree of regions | All found, with the headings given, `Background`, `GameOverShade`, `GameOverSummary` with its four labels, `TurnReport`, `MapButton`, `FieldManual` and `GalacticMap` included, and none of the names that R8 no longer has. The children of `MainScreen` are `Background`, `Content`, `TurnReport`, `GameOver`, `FieldManual`, `GalacticMap`, in that order, and nothing of `GameOver` is inside `Content`; `Readout` has BBCode on, `LogText` off |
 | T3 | Layout | At 1280×720 and 1920×1080, with Advanced Decoys and Emergency Teleport owned, the ghost project revealed and a Hunter on the scope; a list of 12 worlds as in T87, 99 decoys and 12 retrieval teams; redraw, then set the text of each of the 16 upgrade buttons to the longest of its labels in R9, `In progress: 3 turns left` included; again with the failed-strike choice, again after an ending, and again with a plain signal with the panel closed and open | Every visible region, button and label lies inside the screen, the overlay's included; no two of `Header`, `Meters`, `SignalPanel`, `ActionsPanel`, `LogPanel`, `KnownWorldsPanel`, `SecurityPanel`, `ResearchPanel` overlap; the screen's combined minimum size is at most 1280×720. `Scope` is at least 300×100, starts directly under `TitleRow`, and overlaps neither the readout nor the panel; everything in the panel lies inside it. `SecurityPanel` is as wide with the secret police active as without, and at every scrambler level. `Defensive` and `SpecialProjects` start at the same height, side by side |
 | **Header and meters** | | | |
 | T4 | R3 | A new run | The seven texts in the "On turn 1" columns (choose a seed whose first signal is ordinary) |
 | T5 | R3 | Set turn 37, resources 123.44, threats 11, detection 99.95, universe stability −3, internal stability 41; redraw | `Turn: 37`, `Resources: 123.4 (+7)`, `Latent threats: 11`, `99%`, `0%`, `41%`; bars at 99, 0 and 41 |
 | **Signal** | | | |
-| T6 | R4 | A plain signal, uncatalogued, then catalogued; then verified (set `analyzer_verified`); a Hunter | The parsed text is the seven lines of `signals.md` R12 for it, the fourth `Modulation family: unresolved`; the raw text has `#FFAA44`, then `#88AAFF`. Verified, the fourth line is `Modulation family: Complex modulation`, and the other six are the same. The Hunter's says `unresolved` |
+| T6 | R4 | A plain signal, uncatalogued, then catalogued; then verified (set `analyzer_verified`); a Hunter | The parsed text is the eight lines of `signals.md` R12 for it, the sixth the sector line, the fourth `Modulation family: unresolved`; the raw text has `#FFAA44`, then `#88AAFF`. Verified, the fourth line is `Modulation family: Complex modulation`, and the other seven are the same. The Hunter's says `unresolved` |
 | T7 | R4 | The three example targets of `reconnaissance.md` R10, each with no, probe, spy and both intel, and each of these not verified and verified | The parsed text is the base lines, then the verified block of `analyzer.md` R11 if verified, then exactly the probe and spy blocks given there, one empty line before each. In the raw text the threat profile is `red` or `#8c8` in the probe's block and in the spy's, by `is_threat`, and the verified technosignature `lime` or `#888`, by `is_civilization`. In the spy's block the last line is `Tech suppression: target suppressed — strikes on this signal add no detection`, for all three targets; in the raw text its label is bold and it has no colour. The three raw examples of R4 are matched |
 | T8 | R4 | Each anomaly | The parsed text is that of `anomalies.md` R5 and nothing more |
 | T9 | R4 | Hunter with 7 turns; Hunter with 1; failed strike on a plain signal; failed strike on a Hunter; plain signal | The titles of R4, `HUNTER ANALYSIS (1 turns remaining)` included; the banner is the readout's first line for a Hunter only |
@@ -1303,15 +1412,15 @@ play the turns, with a seed found by result.
 | T32 | R11 | Reach each of the five endings, Mission Complete, Detected, Universe Collapse, First Contact and A New Path, through the rules, setting the state where play cannot | The analyzer panel was open before, where the signal allows it. Title and text of `turn_and_endings.md`; `NewGameButton` and `MainMenuButton` are the only enabled buttons on the whole screen (walk the tree), and every button of `Content`, hidden ones included, is disabled; the last log line is the ending's |
 | T33 | R11 | After an ending with every upgrade owned, press New Game | As T4, with `GameOver` hidden, only turn 1 in the log, 15 upgrade buttons, none of them `Owned`, three security buttons. `FieldManualButton` is enabled again and `MainMenuButton` is not visible |
 | **All modes** | | | |
-| T34 | R12 | Put the run in each of the five modes, resources ample; the ordinary signal four times: panel closed, panel open, verified, and with no attempts left | The set of shown buttons and the set of enabled ones match the table's column, Field Manual and Main Menu included. A mode that shows any other button fails. The panel adds exactly the analyzer's seven buttons to those shown, and takes only `OpenAnalyzer` from those enabled |
+| T34 | R12 | Put the run in each of the five modes, resources ample; the ordinary signal four times: panel closed, panel open, verified, and with no attempts left | The set of shown buttons and the set of enabled ones match the table's column, Map, Field Manual and Main Menu included. A mode that shows any other button fails. The panel adds exactly the analyzer's seven buttons to those shown, and takes only `OpenAnalyzer` from those enabled |
 | T35 | R2, R17 | In each mode, and for an ordinary signal also with the panel open, stop the scope and take a snapshot; redraw 20 times, take another; then step the scope 20 times with a redraw after each, and take a third | The snapshots are equal, and so is every text on the screen and every bar. The panel is still open where it was. The 20 redraws alone leave the scope's scroll value as it was |
 | T36 | R2, R15, R17 | Two games with seed 42. On the first, press the policy of T37 up to 30 times. After each press redraw five extra times, step the scope, and, if `OpenAnalyzer` can be pressed, open the panel and close it. On the second, without a scene, call the matching actions of the rules. | Equal snapshots after every action |
 | T37 | R2, R11 | Seed 1; until the game is over, press the first enabled one of Relativistic Strike, Wait It Out, Ignore, Do Nothing; then New Game. The policy never touches the analyzer. Once with the panel left closed, and once opening it whenever that is possible | Each time it ends within 500 presses, with the message shown, the panel closed, and `NewGameButton` and `MainMenuButton` the only enabled buttons; both runs have equal snapshots at the end; after New Game, `Turn: 1`, and the panel is closed |
 | T38 | R1 | Read the source files | No file in `scripts/ui/` calls `randf`, `randi`, `randf_range`, `randi_range`, `randfn`, `rand_weighted`, `pick_random` or `shuffle`; no file in `scripts/sim/` mentions `scripts/ui` |
 | T41 | R14 | Read every `.gd` file under `scripts/` and every `.tscn` file under `scenes/`, with all folders below them, as plain text, comments and strings included. Also run the check on short samples written in the test: at least two for each of the four patterns (a constant's name, a variable, a node name, a text shown, a comment), and all the ordinary words of R14 | No file has a match, and the test fails if it finds no `.gd` or no `.tscn` file to read. The message names the file, the line and the match. Every bad sample is found and no ordinary one is |
 | **The layout scene** | | | |
-| T39 | R13 | Load `scenes/main_screen.tscn` without a game, add it to the tree and wait two frames. Walk every `Label`, `Button` and `RichTextLabel`, hidden ones included | No text contains a digit 0 to 9; the 22 stand-ins are exactly those of R13; the nine empty nodes are empty, the four summary labels and `KnownWorldsText` among them; the three bars stand at 0; the scope is on standby and `Spectrum` has no bars; `OpenAnalyzer` and `AnalyzerPanel` are hidden; no upgrade and no choice buttons. `FieldManualButton` says `Field Manual` and is shown, `MainMenuButton` says `Main Menu` and is not visible, and there is no `FieldManual` in the scene |
-| T40 | R13 | Load `scenes/play.tscn` with seed 1 and add it to the tree; press nothing | Each of the 22 labels, hidden ones included, has a text other than its stand-in. `FieldManual` is there and hidden |
+| T39 | R13 | Load `scenes/main_screen.tscn` without a game, add it to the tree and wait two frames. Walk every `Label`, `Button` and `RichTextLabel`, hidden ones included | No text contains a digit 0 to 9; the 22 stand-ins are exactly those of R13; the nine empty nodes are empty, the four summary labels and `KnownWorldsText` among them; the three bars stand at 0; the scope is on standby and `Spectrum` has no bars; `OpenAnalyzer` and `AnalyzerPanel` are hidden; no upgrade and no choice buttons. `MapButton` says `Map` and `FieldManualButton` says `Field Manual`, and both are shown; `MainMenuButton` says `Main Menu` and is not visible, and there is neither a `FieldManual` nor a `GalacticMap` in the scene |
+| T40 | R13 | Load `scenes/play.tscn` with seed 1 and add it to the tree; press nothing | Each of the 22 labels, hidden ones included, has a text other than its stand-in. `FieldManual` and `GalacticMap` are there and hidden |
 | **The analyzer and the scope** | | | |
 | T43 | R15 | Plain signal, redraw; take a snapshot; open the panel; press `CloseAnalyzer`; open it again | Before: `OpenAnalyzer` shown and enabled, the panel hidden, the readout shown. Open: the panel shown, the readout hidden, `OpenAnalyzer` shown and disabled; title, `Attempts remaining: 2 · Wrong match raises detection`, the six labels in order and equal to those the rules return, all enabled, `Close Analyzer`. Closed: as before. The second time the bars are the same as the first. The snapshot never changes, so no log line was added |
 | T44 | R16 | `layout` at 377×104 with the levels 0.05, 0.08, 0.3, 0.5, 0.51, 0.75, 0.76, 0.9, 1.0, 0.2; then with an empty array. Then a plain signal with the panel open | Heights 6, 6, 24, 40, 40, 60, 60, 72, 80, 16, give or take 1; all 29 wide, the first at x = 12 and the last ending at 356; the colours change between 0.5 and 0.51 and between 0.75 and 0.76. No bars for the empty array. On the screen, the ten levels are the `bands` the rules return |
@@ -1337,7 +1446,7 @@ play the turns, with a seed found by result.
 | T62 | R12, R18 | Each situation of T34, a Hunter with an anomaly waiting included. Read the two new buttons; then, after the game is over, send `pressed` from `FieldManualButton` by code | `FieldManualButton` says `Field Manual`, and is shown and enabled in every situation but game over, where it is shown and disabled. `MainMenuButton` says `Main Menu`, and is visible and enabled after the game is over and not visible in any other. The signal by code opens nothing: `FieldManual` stays hidden and `Content` visible |
 | T63 | R18, edge cases 27 to 30 | In each situation of T34 but game over, at 1280×720: note `state.snapshot()`, the number of log entries, `LogText`, the generator's `state`, every text and bar in `Content`, its shown and its enabled buttons, whether the analyzer panel is open, and the number of redraws. Press `FieldManualButton`; two frames; press the manual's `Close`; two frames; note them again | While open: `FieldManual` is visible and `Content` is not. After closing the reverse, and `FieldManualButton` has the focus. All that was noted is equal, the number of redraws included |
 | T64 | R18, R17, edge case 30 | 1280×720, Special Projects shown, 60 log entries, a plain signal with the probe's and the spy's block. Set the readout's scroll bar to 40 and the log's to 300; step the scope by 1 second. Press `FieldManualButton`; two frames; step the scope by 1 second; close; two frames; step it by 1 second. Again with the analyzer panel open after one wrong answer, the log set to 300 after it; close the panel at the end | After closing the manual the readout is at 40 and the log at 300. The scope's scroll value is the same before opening, after the step behind the manual, and after closing: 0.545455, give or take 0.0001. After the last step it is 1.090909. The second time the panel is still open with `Attempts remaining: 1 · Wrong match raises detection` and the same bars, and the readout is at 40 after the panel is closed |
-| T65 | R2, R18 | In each situation of T34 but game over, resources ample: open the manual. Send `pressed` by code from every button of `Content` and of `GameOver`, hidden ones included: actions, choices, security, upgrades, the analyzer's, New Game, Main Menu and Field Manual. Then ask for a redraw | After each signal the snapshot, the generator's `state` and the number of redraws are as before, `main_menu_requested` was not sent, and the manual is open. The redraw leaves the manual open and `Content` hidden. After closing, the analyzer panel is as it was before |
+| T65 | R2, R18 | In each situation of T34 but game over, resources ample: open the manual. Send `pressed` by code from every button of `Content` and of `GameOver`, hidden ones included: actions, choices, security, upgrades, the analyzer's, New Game, Main Menu, Map and Field Manual. Then ask for a redraw | After each signal the snapshot, the generator's `state` and the number of redraws are as before, `main_menu_requested` was not sent, and the manual is open. The redraw leaves the manual open and `Content` hidden. After closing, the analyzer panel is as it was before |
 | T66 | R18, edge case 33 | 1280×720, Special Projects shown, 60 log entries, plain signal. Press Stealth Probe, with a seed that hits, and in the same frame `FieldManualButton`; close at once, and again after three frames | Both times, two frames after closing, the readout is at its end with the probe's block, and the log is at its end |
 | T67 | R18, edge case 31 | **Real input,** plain signal. Click on the middle of `FieldManualButton`; send a second click there marked as a double click; click there again, unmarked; send one more marked as a double click. Then send Enter, 20 times Tab, and Enter | After the four clicks the manual is open, open, closed, closed. After the first Enter it is open, because `FieldManualButton` had the focus. During the Tabs the focus is never inside `Content` or `GameOver`. After the last Enter it is closed. The snapshot never changes |
 | T68 | R11, edge case 32 | Count `main_menu_requested`. During a run send `pressed` from `MainMenuButton` by code. Bring the run to an ending; note the snapshot, the generator's `state` and every text; press `MainMenuButton`. Then press `NewGameButton` | The count is 0 during the run and 1 after the press. Everything noted is unchanged, the message is still shown, and both buttons are still enabled. New Game then works as in T33, and the count stays 1 |
@@ -1350,7 +1459,7 @@ play the turns, with a seed found by result.
 | **The console look** | | | |
 | T74 | Look, R13 | Load `scenes/main_screen.tscn` alone, and `scenes/play.tscn` with seed 1; add each to the tree | In each the root's `theme` is the same object as `ConsoleTheme.shared()`. `Background` is a `Panel` with the variation `ScreenBackground`, is visible, is the first child and has the rectangle of the screen. Neither scene file contains a `StyleBox` or a font file |
 | T75 | Look, Sizes | `scenes/play.tscn`, plain signal; read fonts and sizes | The console font of `ConsoleTheme.shared()`: `normal_font` of `Readout` and `LogText`, `font` of `TurnLabel`, of the `ValueLabel` of `DetectionMeter` and of `StealthProbeDetail`; the bold console font: `bold_font` of `Readout`. The default font: `font` of the heading `Event Log`, of `DoNothing`, of `SignalTitle` and of the upgrade button `RELATIVISTIC_STRIKE_PRECISION`, whose label has a price. Sizes: 14 for `Readout`, `LogText`, `TurnLabel`, the heading and `DoNothing`; 12 for `StealthProbeDetail`, `DecoyStatus`, `KnownWorldsText`, `CloseAnalyzer`, `SIMPLE` and the upgrade button |
-| T76 | Look | `scenes/play.tscn` in each situation of T34. Walk every `Label`, `RichTextLabel`, `Button`, `ProgressBar`, `Panel` and `PanelContainer` outside `FieldManual`, hidden ones and those made in code included | Each has the variation of the table in "The look of each part", or none where the table says plain. A node that the table does not cover fails the test. In the failed-strike choice and at each anomaly the detail labels are `DetailLabel` at size 12 and the buttons are plain |
+| T76 | Look | `scenes/play.tscn` in each situation of T34. Walk every `Label`, `RichTextLabel`, `Button`, `ProgressBar`, `Panel` and `PanelContainer` outside `FieldManual` and `GalacticMap`, hidden ones and those made in code included | Each has the variation of the table in "The look of each part", or none where the table says plain. A node that the table does not cover fails the test. In the failed-strike choice and at each anomaly the detail labels are `DetailLabel` at size 12 and the buttons are plain |
 | T77 | R3 | Set detection to 0, 49, 49.99, 50, 74, 74.99, 75 and 100, and then back to 49; redraw after each. At 49 set universe and internal stability to 100, 50, 10 and 0. Then detection 80, redraw, start a New Game directly in the rules, and redraw | The variation and the `bg_color` of the bar's `fill`: `CalmBar` and `ConsolePalette.CALM` up to 49.99, `AmberBar` and `AMBER` from 50 to 74.99, `DangerBar` and `DANGER` from 75, and calm again at 49 and after New Game. `ValueLabel` says `0%`, `49%`, `49%`, `50%`, `74%`, `74%`, `75%`, `100%`, `49%`, always in the same color. The other two bars have no variation and the same fill at every value |
 | T78 | R5 | Plain signal with resources 850, then 100, redraw; an ending; a failed-strike choice | `DimensionalCollapse` is enabled, then disabled, then disabled, and each time is a `DangerButton`: its style boxes `normal` and `disabled` are those of that variation in `ConsoleTheme.shared()` and differ from a plain button's. No other button of the screen has that variation, hidden ones and `EmergencyCollapse` included |
 | **The overlay** | | | |
@@ -1389,6 +1498,24 @@ play the turns, with a seed found by result.
 | T107 | R8 | A new run; retrieval teams set to 0, 1, 2; scrambler level 0 to 3; the police inactive and active; Advanced Decoys owned with 0 and with 3 decoys; the same after an ending | `50 res · 0 teams`, `50 res · 1 team`, `50 res · 2 teams`; `75 res · level 0 / 3` to `75 res · level 3 / 3`; `150 res · inactive`, `150 res · active`; `100 res` and beside it, on the same line and to its right, `Decoys: 0`, then `Decoys: 3`. Before the upgrade is owned neither is visible, and the teleport's button is in the column of the buttons, also when it is shown without `BuildDecoy` |
 | **Stage 6b: the turn report's place** | | | |
 | T108 | Layout | With `TurnReport` hidden and shown, at both sizes: read the rectangles of all regions and the least size of the screen | They are equal. `TurnReport` comes after `Content` and before `GameOver`, and it and all its children have the mouse filter `IGNORE`. The rest is in `turn_report.md` |
+| **Stage 7: the map and the sector line** | | | |
+| T109 | R12, R18a | Each situation of T34. Read `MapButton`; then, after the game is over, send `pressed` from it by code | It says `Map`, and is shown and enabled in every situation but game over, where it is shown and disabled. The signal by code opens nothing: `GalacticMap` stays hidden and `Content` visible |
+| T110 | R18a | **Opening and closing, six ways. Real input,** plain signal, and `StealthProbe` given the focus. Open once by a click on the middle of `MapButton` and once by M. Close each time by a click on the map's `Close`, by M, and by Escape | After each opening `GalacticMap` is visible with the rectangle of the screen, `Content` is not visible, and the map's `Close` has the focus. After each closing the reverse, and **`MapButton` has the focus.** `FieldManual` is hidden all the time |
+| T111 | R18a, edge cases 49, 50 | **Nothing changes. Real input,** in each situation of T34 but game over. Note what T63 notes; press M; two frames; press Escape; two frames; note it again. The same with a click on `MapButton` and one on the map's `Close` | The map was open in between. All that was noted is equal: `state.snapshot()`, the log and its number of entries, the generator's `state`, texts, bars, shown and enabled buttons, whether the analyzer panel is open, its attempts and bars, and the number of redraws |
+| T112 | R18a, R12 | **After an ending. Real input,** one victory and one defeat: press M; click on the middle of `MapButton`; send `pressed` from it by code; press Escape | The map is never open, `Content` and `GameOver` are visible, the snapshot is unchanged, and no control has the focus |
+| T113 | R18a, R18 | **Never both. Real input,** plain signal: open the manual; press M, then Escape; send `pressed` from `MapButton` by code; press Enter. Then press M; send `pressed` from `FieldManualButton` by code; press Escape | The manual is open and the map hidden until Enter, which closes the manual. Then the map is open and the manual hidden until Escape. At the end neither is open and `MapButton` has the focus |
+| T114 | R18a, edge case 54 | **A held key. Real input:** M down, five repeats, up. Then again M down, five repeats, up. Then one repeat alone, without a press before it | Open after the first press and after each repeat. Closed after the second press and after each repeat. The last opens nothing |
+| T115 | R18a | **Which key, and the focus. Real input:** M with Ctrl, with Alt, with the Windows key, with Shift. Then, with a plain signal and the analyzer panel open, give the focus in turn to each control in `Content` that can take it (the test fails if there are fewer than 20), and press Escape, M and M. Then once with no focus at all | Only Shift and M opens the map. For each control Escape changes nothing that T63 notes, the first M opens the map and the second closes it |
+| T116 | R18a, R2 | In each situation of T34 but game over, resources ample: open the map and do what T65 does, `MapButton` included, then ask for a redraw | As T65: nothing changes and the map stays open. The redraw leaves the map open and `Content` hidden |
+| T117 | R18a | **Double clicks. Real input,** plain signal: click on the middle of `MapButton`, and a second click there marked as a double click. Click on the middle of the map's `Close`, and a second click there marked as a double click. The middle of that `Close` lies inside `FieldManualButton`; check it | After the four clicks the map is open, open, closed, closed. **The manual is never open.** The snapshot never changes |
+| T118 | R18a, `turn_report.md` R7 | **The turn report. Real input,** its node stopped. End a turn by `DoNothing` with an ordinary signal following, so that a report is shown. Then: M; a click on `MapButton`; `pressed` of `MapButton` sent by code; Ctrl and M; Escape. A new report before each | The report is hidden after each. The first three have opened the map, and after closing it there is still no report. The last two have opened nothing |
+| T119 | R18a, R17, edge case 53 | As T64 and T66, with the map in place of the manual | The same results |
+| T120 | Edge case 51 | **Real input,** plain signal: press the left button down on the middle of `DoNothing`; press M; let the button go there; press M. Then let the button go there once more | The turn is still 1, and the map was open between the two |
+| T121 | R4, `signals.md` R14 | **The sector line.** (a) The plain signal with `threat_level` 57. (b) A returning world, `DEVELOPING`, on turn 14, with `threat_level` 30. (c) The plain signal as a Hunter, with a gas giant as source, a simple pattern and `threat_level` 20. (d) Each anomaly. Then (a) again with the range verified by a successful probe, and by the analyzer | The raw text has, once and directly after the line `[b]Range estimate:[/b] …`, (a) `[b]Sector:[/b] NW`, (b) `[b]Sector:[/b] NE`, (c) `[b]Sector:[/b] S`. The line after it begins with `[b]Technosignature index`. (d) has no `Sector:`. The last two still have `Sector: NW`, once |
+| T122 | Sizes, R4 | 1280×720 and 1920×1080, Special Projects shown and hidden: 100 generated ordinary signals; 100 Hunters; 100 returning worlds at `DEVELOPING` and at `ADVANCED`, with the number 100 and first logged on turn 123, as in T92. Wait for the layout before the first reading | Every line is whole inside the readout and there is nothing to scroll. In the trial 10, 12 and 12 lines on the screen at 1280×720, and 9, 10 and 10 at 1920×1080 |
+| T123 | Sizes | At both sizes, with the widest values of T3 and a turn and resources as in Sizes: read the places of the header's parts, the rectangle of `Scope` and the least size of the screen, with the analyzer panel closed and open. Then T96 with a step more: open the map and close it | `Header` is 28 high. `MapButton` is wholly in it, to the right of `ArchiveLabel` and 24 to the left of `FieldManualButton`, whose right edge is that of `Header`. The least size is at most 1280×720. `Scope` has one rectangle in all situations of a window size; in the trial (14, 102) with 339×249, and with 578×609 |
+| T124 | R13 | Load `scenes/main_screen.tscn` without a game. **Real input:** click on `MapButton`; press M; press Escape | Every text and every `visible` in the scene is as before |
+| T125 | R1 | Read the code of the files in `scripts/ui/`, without comments | `main_screen.gd`, `play_screen.gd`, `signal_view.gd` and `readout_format.gd` name neither `MapMarks` nor `struck_worlds`, and call neither `bearing(` nor `sector(` |
 
 That the screen reads known worlds through the two functions only is checked by K53 of
 `known_worlds.md`, and that neither function gives more than it may by K50 to K52.
@@ -1543,6 +1670,32 @@ The tests that read `No action taken. …` from the rules change with `archive.m
 
 A test that reads texts of two parts changes in each of them.
 
+**These change in Stage 7** with the button, the map and the sector line. A trial with all
+three, the map as a stand-in with its title, `Close` and keys, ran all 1,207 tests. 26 failed:
+these six for the button and the map, and 20 for the sector line.
+
+| Test | Why | With |
+|---|---|---|
+| `test_main_screen_layout.gd`: `test_t2_every_name_on_the_play_screen`; `test_game_over_overlay.gd`: `test_t2_order_of_the_layers` | `GalacticMap` is the sixth child of `MainScreen` | the map |
+| `test_main_screen_layout.gd`: `test_t39_scene_by_itself_shows_no_sample_values` | its list of shown buttons lacks `MapButton` | the map |
+| `test_play_screen.gd`: `test_t34_buttons_in_each_mode`, `test_press_disables_what_cannot_be_paid_for` | their lists of buttons lack `MapButton` | the map |
+| `test_console_play_screen.gd`: `test_main_t76_theme_t18_look_of_every_node` | its table `LOOKS` lacks `MapButton`, a plain `Button` at 14; `_outside_manual` has to leave out the map too (`console_theme.md`) | the map |
+| `test_signal_view.gd`: `test_t6_plain_signal`, `test_t7_intel_blocks`, `test_t9_titles`; `test_readout_format.gd`: the 15 tests that call `signal_bbcode`; `test_signals.gd`: `test_t21_the_example_of_the_spec`; `test_signals_known_worlds.gd`: `test_the_base_readout_does_not_tell_a_returning_world` | one line and one key more in the readout. What each needs is in `signals.md`, "Existing tests that change for the sector" | the sector line |
+| **They passed in the trial, and change all the same** | | |
+| `test_main_screen_layout.gd`: `REGIONS` and `TEXTS`, for `test_every_named_node_is_in_its_region` and `test_texts` | they do not know `MapButton` and its text | the map |
+| `test_play_screen.gd`: `test_t40_first_redraw_replaces_every_stand_in` | the map is there and hidden as well | the map |
+| `test_play_screen_manual.gd`: `test_t65_no_button_works_behind_the_manual` | `MapButton` belongs to the names that must have been tried | the map |
+| `test_main_scope_size.gd`: `test_t96_the_scope_keeps_its_size` | a step that opens and closes the map (T123) | the map |
+
+`test_play_screen_manual.gd`: `test_t69_places_of_the_button_and_the_manual`,
+`test_main_known_worlds_signal.gd`: `test_t92_longest_line_fits`, and the tests of the
+known-worlds panel must go on passing as they are.
+
+**The work of Stage 7 on this screen, in two parts** that do not depend on each other:
+
+1. **The sector line:** R4, with the key of `signals.md` R12. T6, T7, T91, T121, T122.
+2. **The map:** the button, the key and the instance, once `scenes/galactic_map.tscn` is built (`galactic_map.md`, "Splitting the work"). T2, T34, T39, T40, T65, T76, T109 to T120, T123 to T125.
+
 The Stage 2 acceptance lines of `hub/roadmap.md` that concern the screen:
 
 | Acceptance | Tests |
@@ -1628,6 +1781,19 @@ Those of Stage 6b that concern this screen:
 | The log shows the turn once, as a heading | T31, T105 |
 | The screen still fits in 1280×720 | T3, T87 |
 
+Those of Stage 7 that concern this screen:
+
+| Acceptance | Tests |
+|---|---|
+| The readout of a signal names its sector on one line | T6, T121; the sector itself: `signals.md` |
+| The view is opened by a `Map` button beside `Field Manual` and by M | T109, T110, T115, T123 |
+| It is closed by its own button, by M and by Escape | T110, T114; the map by itself: `galactic_map.md` T31, T32 |
+| Opening and closing it changes nothing in the run and makes no random draw; the state and `rng.state` are compared | T111, T116, T119 |
+| It cannot be opened over the game-over overlay | T109, T112 |
+| The view fills the window | T110; its layout: `galactic_map.md` T36 |
+| The Known Worlds panel stays as it is | T85 to T90, T111 |
+| Every test of earlier stages still passes | the whole suite, with the changes in "These change in Stage 7" |
+
 The look of the colors and the window's smallest size are checked by a person.
 
 ### By a person
@@ -1651,6 +1817,8 @@ The look of the colors and the window's smallest size are checked by a person.
 16. Leave a few civilizations alone. Each appears at the top of Known Worlds, under the log, as quiet. Go on until one comes back: the readout begins with its designation, the turn it was first logged and its stage, the log and the list, now with this world at the top, say that it returned, and if it is developing or advanced the strikes cost more than the distance alone would make them. Strike it: the list says `destroyed`. With more than eight worlds scroll the list down, queue some research, and open and close the manual: it stays where it was. No line in the list is broken in the middle.
 17. Watch the frame of the scope through a Hunter, an anomaly with its long text, a ghost signal that is investigated, a failed strike and an ending: it never moves. Point at it on an ordinary signal: the pointer is a hand, and a click opens the analyzer. On an anomaly it is an arrow, and a click does nothing.
 18. Read the header: the number in brackets is what the next turn adds. No figure ends in `.0`.
+19. Press Map, or M: the map covers everything. Close it with its button, with M and with Escape. Do it with the analyzer open, with the log scrolled up, during a Hunter and during a failed strike: everything is as it was. Hold M down: the map opens and stays. Double-click on `Map` and on the map's `Close`: neither opens the field manual. After an ending M does nothing.
+20. Read the sector in the readout and find the signal in that sector of the map.
 
 **For the owner to judge by playing** (`hub/roadmap.md`, Stage 2):
 
@@ -1678,6 +1846,12 @@ And for Stage 6b:
 1. Is the screen quicker to read, and is anything missed that it no longer says?
 2. Is the log easy to follow with the turn as a plain heading?
 3. Is the scope still wide enough at 1280×720? It is 339 wide and was 375.
+
+And for Stage 7:
+
+1. Is the `Map` button found, and is M guessed? Nothing on the screen names the key.
+2. Is the sector line in the right place, under the range?
+3. Is the readout of a returning world and of a Hunter too full at 1280×720? It just fits.
 
 ## Differences from the prototype
 
@@ -1708,6 +1882,8 @@ And for Stage 6b:
 
 22. **A click on the scope opens the analyzer** (R17). The prototype's scope is only looked at.
 
+23. **The galactic map, its button and its key, and the sector line in the readout** (R4, R18a). The prototype has none of them, and no other key of its own is on this screen. (`hub/decisions.md`, "The galactic map".)
+
 ## Open questions
 
 Each has a default, which is what this spec says and what gets built.
@@ -1729,7 +1905,7 @@ Each has a default, which is what this spec says and what gets built.
 15. **Should a new signal set the scope's scroll value back to 0?** Order #60 asked for it, and `scope.md` R6 and its T13 say that the value goes on. Default: as `scope.md` says, as it owns the movement. Either way nothing of the old signal is seen.
 16. **Should the panel say that a right answer moves research on, or that nothing is in progress?** (`analyzer.md`, Open question 4.) Default: no; `Idle` in the research panel shows it.
 17. **Should the manual be open to the player after an ending?** Default: no; its button is shown and disabled, like all others but New Game and Main Menu. The manual can be opened from the title screen.
-18. **Should a key open the manual?** Default: no, as there are no shortcuts anywhere in the game (`title_screen.md` R9).
+18. **Should a key open the manual?** Default: no. Since Stage 7 the map has one, M, by the owner's word (`hub/roadmap.md`); the manual has none.
 19. **Should suppression be seen anywhere but in the readout?** For example on the strike buttons, or by a colour of its own. Default: no; the line in the spy's block is enough. While the analyzer panel is open it is hidden with the rest of the readout.
 20. **Should Emergency Dimensional Collapse carry the danger accent too?** It harms the universe like the other. Default: no. The owner's decision names only Dimensional Collapse, so `EmergencyCollapse` is a plain button.
 21. **Should the readout go to the heading of a new probe or spy block, as it does for the verified block?** Default: no; it goes to its end. Since Stage 6b all three blocks fit together at 1280×720.
@@ -1748,3 +1924,13 @@ Each has a default, which is what this spec says and what gets built.
 34. **Should a press on the scope count when the button goes down or when it is released?** A `Button` counts the release. Default: down; it is simpler and nothing under the pointer moves.
 35. **Should the sub-heading `Actions` stay** now that it is the only one in its panel? Default: yes, as only the other was to go.
 36. **Should the place of Special Projects be kept free while it is hidden?** Default: no; the weapon groups use it, and become narrower when it appears. The scope does not change.
+37. **On which side of `Field Manual` should `Map` stand?** Default: to the left. So `Field Manual` stays where it was, at the right edge.
+38. **Should the button name its key,** as `Map (M)`, or have a tooltip? Default: no. The owner's text is `Map`, and the screen has no tooltips. The field manual can name the key.
+39. **Which modifier keys make M another key?** Default: Ctrl, Alt and the Windows key. Shift does not, so that M also works with Shift or Caps Lock on. The map follows the same rule.
+40. **Should M count by the letter or by the place on the keyboard?** Default: by the letter (`keycode`), as the key is known by its name.
+41. **Where should the focus go when the map was opened by M?** To `MapButton`, or back to the control that had it? Default: to `MapButton`, always, as with the manual.
+42. **Should M lead from the open manual to the map, or the manual be opened from the map?** Default: no. One has to be closed first.
+43. **Should Escape close the manual too,** now that it closes the map? Default: no; that belongs to `field_manual.md` (its Open question 3).
+44. **Should the map be open to the player after an ending?** Default: no, as the roadmap says. The run can then no longer be seen on it.
+45. **Should the sector have a color or the word for its direction,** such as `north-west`? Default: no; plain text, with the name that the map shows.
+46. **Should the readout make room for more?** With the sector line a returning world and a Hunter fill it at 1280×720, with 3 pixels to spare. Default: leave it. A further line would scroll.
