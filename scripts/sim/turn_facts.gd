@@ -22,5 +22,10 @@ var detection_after: float = 0.0
 var threats_before: int = 0
 var threats_after: int = 0
 
+## What a hit paid for the live traces in its sector: the rule's full amount, also if
+## detection was held at the maximum. The sector is an id from Ids.SECTORS.
+var trace_detection: int = 0
+var trace_sector: StringName = &""
+
 ## The number of known worlds that broadcast at the start of the next turn.
 var broadcasting: int = 0

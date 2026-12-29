@@ -332,7 +332,7 @@ func test_harmless_target_costs_no_stability_and_gives_no_salvage() -> String:
 	return _report(problems)
 
 
-# T3
+# T3, with a live trace in the sector of the target
 func test_only_the_allowed_fields_change() -> String:
 	const MAY_CHANGE := ["resources", "archive", "recon_states", "log_entries"]
 	var problems := []
@@ -342,6 +342,8 @@ func test_only_the_allowed_fields_change() -> String:
 				var state := _state(kind, {"decoys": 2, "confirmed_strikes": 3,
 						"universe_stability": 70, "current_estimate": &"LOW"})
 				var target := state.current_signal
+				state.sector_traces.append({"sector": target.sector(), "turn": 5})
+				problems.append(_equal("live traces", SectorTraces.live_count(state, target.sector()), 1))
 				var before := state.snapshot()
 				problems.append(_win(state, weapon) if wins else _lose(state, weapon))
 				var after := state.snapshot()

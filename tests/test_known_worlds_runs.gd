@@ -4,24 +4,26 @@ extends "res://tests/test_known_worlds_support.gd"
 ## The two policies of hub/specs/turn_and_endings.md R10.
 const FullRun := preload("res://tests/test_full_run.gd")
 
-## K34, measured on the build of Stage 5. Not to be changed: if a game differs, a rule is
-## wrong. Policy, seed, turn, ending, resources, detection, threats, universe stability,
-## internal stability, catalogued, confirmed, log entries, rng.state.
-const STAGE_5_GAMES := [
+## K34. Fixed seeds 1 and 11 were measured before there were known worlds and traces, which
+## do not reach them; the others with the traces, which they pay for. Not to be changed: if
+## a game differs, a rule is wrong. Policy, seed, turn, ending, resources, detection,
+## threats, universe stability, internal stability, catalogued, confirmed, log entries,
+## rng.state.
+const GAMES_THAT_SPARE_NOTHING := [
 	[&"fixed", 1, 12, &"DETECTED", 280.8, 100.0, 8, 93, 53, 9, 3, 34, -1210433449768061765],
 	[&"fixed", 11, 27, &"DETECTED", 575.6, 100.0, 3, 93, 25, 17, 7, 74, 8432204524433088288],
-	[&"fixed", 27, 26, &"MISSION_COMPLETE", 684.2, 63.6, 0, 100, 40, 19, 10, 65, -6131431726149805014],
-	[&"sensible", 1, 30, &"DETECTED", 192.6, 100.0, 2, 100, 79, 20, 9, 61, 1148150380745901246],
-	[&"sensible", 5, 64, &"MISSION_COMPLETE", 194.728, 34.3, 0, 100, 53, 36, 13, 151, 2560034869020232619],
-	[&"sensible", 27, 26, &"MISSION_COMPLETE", 283.48, 31.0, 0, 100, 88, 19, 10, 48, -3702151252477562691],
+	[&"fixed", 27, 28, &"DETECTED", 707.8, 100.0, 1, 100, 25, 18, 10, 74, -3664290529151520870],
+	[&"sensible", 1, 16, &"DETECTED", 84.648, 100.0, 5, 100, 89, 11, 6, 37, -7186962123479944615],
+	[&"sensible", 5, 64, &"MISSION_COMPLETE", 194.728, 44.3, 0, 100, 53, 36, 13, 152, 2560034869020232619],
+	[&"sensible", 27, 26, &"MISSION_COMPLETE", 283.48, 51.0, 0, 100, 88, 19, 10, 50, -3702151252477562691],
 ]
 
 
 # K34
-func test_a_game_that_spares_nothing_plays_as_in_stage_5() -> String:
+func test_a_game_that_spares_nothing_plays_as_measured() -> String:
 	var problems := []
 	var full_run := FullRun.new()
-	for row in STAGE_5_GAMES:
+	for row in GAMES_THAT_SPARE_NOTHING:
 		var label := "%s, seed %d" % [row[0], row[1]]
 		var rng := _rng(row[1])
 		var state := GameState.new()
