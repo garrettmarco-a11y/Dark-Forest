@@ -430,6 +430,11 @@ func _struck(state: GameState) -> Array:
 	]
 
 
+## The traces once a strike has hit what is on the scope and has left one.
+func _traced(state: GameState) -> Array:
+	return state.sector_traces + [{"sector": state.current_signal.sector(), "turn": state.turn}]
+
+
 ## A Relativistic Strike that destroys "Hostile". It makes no detection roll if a spy has
 ## suppressed the target.
 func _destroy_hostile(problems: Array, state: GameState, suppressed := false) -> StringName:
@@ -441,6 +446,7 @@ func _destroy_hostile(problems: Array, state: GameState, suppressed := false) ->
 		"threats_remaining": state.threats_remaining - 1,
 		"confirmed_strikes": state.confirmed_strikes + 1, "archive": _catalogued(state),
 		"struck_worlds": _struck(state),
+		"sector_traces": state.sector_traces if suppressed else _traced(state),
 	}, [SALVAGED, NEUTRALIZED])
 
 
@@ -764,7 +770,7 @@ func test_a_strike_on_the_next_signal_adds_detection_again() -> String:
 			var hit := {
 				"detection": 40, "threats_remaining": state.threats_remaining - 1,
 				"confirmed_strikes": state.confirmed_strikes + 1, "archive": _catalogued(state),
-				"struck_worlds": _struck(state),
+				"struck_worlds": _struck(state), "sector_traces": _traced(state),
 			}
 			if way == "teleport":
 				_resolve(problems, way, state, _after_miss(EMERGENCY), [
@@ -1317,7 +1323,8 @@ func test_a_hit_at_detection_100_ends_the_game_on_the_next_turn() -> String:
 				func(state): return _hit_hunter(problems, state, weapon))
 	_ends_on_the_next_turn(problems, "a strike on a natural source", _free_state, func(state):
 		return _resolve(problems, "strike", state, _strike(RELATIVISTIC), [QUIET, _roll(1)], &"NEXT_TURN",
-				{"resources": 4920, "archive": _catalogued(state)}, [NATURAL_SOURCE]))
+				{"resources": 4920, "archive": _catalogued(state), "sector_traces": _traced(state)},
+				[NATURAL_SOURCE]))
 	_ends_on_the_next_turn(problems, "an emergency collapse", func() -> GameState:
 		return _hunted_state({"failure_choice_pending": true, "failed_weapon": RELATIVISTIC}),
 		func(state): return _resolve(problems, "collapse", state, _after_miss(EMERGENCY),

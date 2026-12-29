@@ -23,6 +23,9 @@ var known_worlds: Array
 ## {"bearing": int, "distance": int, "turn": int}. Only for the galactic map: no rule may
 ## read it.
 var struck_worlds: Array
+## The traces that strikes left, in the order made, faded ones included. Each entry is
+## {"sector": an id from Ids.SECTORS, "turn": int}. SectorTraces tells which are live.
+var sector_traces: Array[Dictionary]
 var confirmed_strikes: int
 var failure_choice_pending: bool
 var failed_weapon: StringName  ## A weapon id, not a label.
@@ -79,6 +82,7 @@ func reset() -> void:
 	archive = {}
 	known_worlds = []
 	struck_worlds = []
+	sector_traces = []
 	confirmed_strikes = 0
 	failure_choice_pending = false
 	failed_weapon = &""

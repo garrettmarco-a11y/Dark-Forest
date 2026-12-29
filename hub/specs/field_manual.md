@@ -278,7 +278,7 @@ and `MapSpace` explains the sectors. A heading and four texts, in this order:
 | `TracesLeft` | `A strike that hits leaves a trace in the sector of its target, whatever the target was, except a Hunter. A miss leaves none. How many turns a trace is live, counting the turn of the strike itself: {SECTOR_TRACE_TURNS}.` | `A strike that hits leaves a trace in the sector of its target, whatever the target was, except a Hunter. A miss leaves none. How many turns a trace is live, counting the turn of the strike itself: 5.` |
 | `TracesCost` | `Each live trace adds {SECTOR_TRACE_DETECTION} detection to the next strike that hits in that sector, and to any later strike that hits there while the trace is live. This comes on top of what the strike adds by itself. Every strike weapon counts alike, the emergency collapse included.` | `Each live trace adds 10 detection to the next strike that hits in that sector, and to any later strike that hits there while the trace is live. This comes on top of what the strike adds by itself. Every strike weapon counts alike, the emergency collapse included.` |
 | `TracesNone` | `A strike on a Hunter, or on a target that a Quantum Spy has suppressed, pays nothing for live traces and leaves none of its own.` |  |
-| `TracesSeen` | `When the sector of the signal has live traces, the sector line of the readout tells how many, and what a hit would add for them. The map shades each sector with a live trace. Pointing at a free place in a shaded sector tells how many traces it has and when the next fades.` |  |
+| `TracesSeen` | `When the sector of the signal has live traces, the sector line of the readout tells how many, and what a hit would add for them. For a Hunter it tells neither. The map shades each sector with a live trace. Pointing at a free place in a shaded sector tells how many traces it has and when the next fades.` |  |
 
 The rule is `weapons.md` R17. What the words mean:
 
@@ -290,7 +290,18 @@ The rule is `weapons.md` R17. What the words mean:
 - "On top of" is the amount of the rule. That detection is held at `MAX_DETECTION_LEVEL` is not said.
 - `TracesNone` names both exceptions. For the rest "suppressed" is explained by `SourceSpy`; a hive mind cannot be suppressed, so a strike on it pays and leaves a trace as any other. The traces already in the sector stay.
 - **`TracesSeen` tells what is shown, not how.** The look of the shading, the words of the map's line and those of the readout belong to `console_theme.md`, `galactic_map.md` R14 and `main_screen.md`, and can change without a change here. "A free place" is one with no mark within reach of the pointer, as a mark comes first.
-- "What a hit would add for them" is the part for traces only, `SectorTraces.detection_on_hit`. For a Hunter or a suppressed target that is nothing; how the readout shows this is for `main_screen.md`.
+- "What a hit would add for them" is the part for traces only, `SectorTraces.detection_on_hit`.
+- **"For a Hunter it tells neither":** the sector line of a Hunter names the sector alone, also when the sector has live traces (`main_screen.md` R4). "Neither" is the count and the amount. Without this sentence the player would look for a count that is not there. The sentences on the map have no such exception: the map shades the sector whatever is on the scope.
+- **The first two sentences hold for every kind of signal,** by `main_screen.md` R4:
+
+| On the scope, in a sector with live traces | The sector line | In `TracesSeen` |
+|---|---|---|
+| an ordinary signal | the count and the amount | the first sentence |
+| a world that has returned | the same | the first sentence |
+| a target that a Quantum Spy has suppressed | the count as before, and `+0` | the first sentence: a hit would add nothing, and the line says so. `TracesNone` gives the reason |
+| a Hunter | the sector alone | the second sentence |
+| an anomaly | there is no sector line, and the player is told no sector | neither sentence speaks of it: there is no line to tell anything |
+
 - The texts use neither "warm" nor "cold": the player meets "warm sector" in the legend of the map, which explains it.
 
 **Texts that were there before.** One changes:
@@ -396,7 +407,7 @@ to R7c, in a trial that is not part of the repository. `ManualLayout` needs 980�
 | Window | `Scroll` | `ShapeScope` | Both rows of shapes end at y | Height of `Page` | It scrolls by |
 |---|---|---|---|---|---|
 | 1280×720 | 1248×648, from y 56 | 400×150 | 365 and 624 | 2068 | 1420 |
-| 1920×1080 | 1888×1008 | 614×150 | 319 and 555 | 1715 | 707 |
+| 1920×1080 | 1888×1008 | 614×150 | 319 and 555 | 1738 | 730 |
 | 2560×1440 | 2528×1368 | 827×150 | 319 and 555 | 1623 | 255 |
 
 At 1280×720 `Scroll` ends at y 704, so all six shapes are in view when the manual
@@ -404,11 +415,13 @@ opens. The sections on known worlds, on the map and on traces are below them and
 nothing above them.
 
 **The section on traces,** from the top of its heading to the end of `TracesSeen`, is 207,
-138 and 138 high at the three sizes; with the 8 above it, it adds 215, 146 and 146 to the
+161 and 138 high at the three sizes; with the 8 above it, it adds 215, 169 and 146 to the
 page. Its heading is 26 high. The lines of its four texts, in order: 2, 2, 1 and 2 at
-1280×720; one each at the two larger sizes. The longer `SourceSpy` needs no line more at any
-of them. At 1280×720 this section and the one on the map are both whole in view after End;
-on the way down with Page Down the map's is at the second press and both at the third.
+1280×720; 1, 1, 1 and 2 at 1920×1080; one each at 2560×1440. The longer `SourceSpy` needs no
+line more at any of them. This section and the one on the map are both whole in view after End
+at all three sizes. On the way down with Page Down at 1280×720 the map's is at the second press
+and both at the third, which reaches the end; at the two larger sizes the first press reaches
+the end, with both in view.
 
 **The section on the map,** from the top of its heading to the end of `MapLimits`, is
 281, 212 and 166 high at the three sizes; with the 8 above it, it adds 289, 220 and
@@ -557,7 +570,8 @@ uses them, not in `balance.gd`.
 | A strike on a suppressed target pays nothing for traces and leaves none | `hub/roadmap.md`, Stage 7b, "A suppressed strike is silent here too"; `weapons.md` R17; `reconnaissance.md` R13 |
 | A strike on a Hunter neither pays nor leaves one | `hub/roadmap.md`, Stage 7b, "A trace" and "The cost"; `weapons.md` R17 |
 | **`TracesSeen`** | |
-| The sector line of the readout tells how many live traces the signal's sector has and what a hit would add | `hub/roadmap.md`, Stage 7b, "The readout"; `main_screen.md`, the sector line; `weapons.md` R17, `live_count` and `detection_on_hit` |
+| When the signal's sector has live traces, the sector line of the readout tells how many and what a hit would add | `hub/roadmap.md`, Stage 7b, "The readout"; `main_screen.md` R4, "Live traces in the sector line"; `weapons.md` R17, `live_count` and `detection_on_hit` |
+| For a Hunter it tells neither | `main_screen.md` R4: a Hunter's line is always the sector alone; `weapons.md` R17: a strike on a Hunter neither pays nor leaves a trace |
 | The map shades each sector with a live trace | `hub/roadmap.md`, Stage 7b, "The map shades each sector"; `galactic_map.md` R14 |
 | Pointing at a free place in such a sector tells how many traces it has and when the next fades | the same; `galactic_map.md` R14, the line for a warm sector |
 
@@ -581,7 +595,7 @@ uses them, not in `balance.gd`.
 16. **The owner sets a chance or the multiplier finer than a whole percent.** The manual shows it rounded: 0.125 as 13%, 0.004 as 0%. The rule still uses the exact value.
 17. **The map and the manual.** They are never open together: each hides the content of the play screen with the other's button (`main_screen.md`). The manual shows nothing of the map's present marks, and reading it changes none.
 18. **The rings or the sectors change,** in their number or their distances. The manual stays true as long as the steps are equal and the names are those of a compass.
-19. **During a run with live traces.** The manual names no sector that has one and no count. Reading it takes no turn, so no trace fades meanwhile.
+19. **During a run with live traces.** The manual names no sector that has one and no count. Reading it takes no turn, so no trace fades meanwhile. With a Hunter on the scope from a sector with live traces the readout gives no count and the map shades the sector, as `TracesSeen` says.
 20. **The owner changes the 5 or the 10 of the traces.** Both show the new value by themselves, and the sentences stay right for any whole number from 1 up.
 
 ## How to test
