@@ -192,6 +192,7 @@ Decided by the owner on 2026-12-29 for Stage 7.
 - **The current signal's marker shows the uncertainty of its reading** until a probe or the analyzer verifies it, so reconnaissance can be seen.
 - **The map never tells the player more than the rest of the screen does.** A quiet world looks the same whether or not it is a threat.
 - **Only the owner can judge how it reads.** Tests cover what is on the map and where.
+- **The map's colours are approved** (owner, 2026-12-29), as `console_theme.md` R1a lists them. Two are new: the signal on the scope is `#5cc8e8`, a light cyan, and the Hunter is `#ff5c8a`, a pink-red set apart from the red of an advanced world. The rest reuse the palette. They are no longer proposals.
 - **The version becomes `v0.7.0`.**
 
 ## Not yet decided

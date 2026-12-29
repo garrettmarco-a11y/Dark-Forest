@@ -336,7 +336,7 @@ Acceptance:
 
 Out of scope for Stage 6b: a new layout of the play screen; a map; any other rule of the simulation.
 
-## Stage 7: the galactic map (current)
+## Stage 7: the galactic map (finished 2026-12-29)
 
 **Goal:** the player can see the run laid out in space: the listening post at the
 centre, the worlds it has spared and struck around it, the signal now on the scope,
