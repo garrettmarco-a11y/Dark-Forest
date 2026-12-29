@@ -88,6 +88,18 @@ const TRAIT_NAMES: Dictionary[StringName, String] = {
 	FRAGILE: "Fragile",
 }
 
+const N := &"N"
+const NE := &"NE"
+const E := &"E"
+const SE := &"SE"
+const S := &"S"
+const SW := &"SW"
+const W := &"W"
+const NW := &"NW"
+
+## The eighths of the sky, clockwise from the top of the map. The id is also the name shown.
+const SECTORS: Array[StringName] = [N, NE, E, SE, S, SW, W, NW]
+
 # --- Confidence and the technosignature estimate (signals.md R11, R12) ---
 
 const HIGH := &"HIGH"

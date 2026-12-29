@@ -45,6 +45,37 @@ func signature() -> Array:
 	return [phase, source, signal_type]
 
 
+## Where the signal comes from, in whole degrees from 0 to 359: 0 is the top of the map
+## and it grows clockwise (signals.md R14). Made only from what a known world keeps when
+## it returns. The signal type is left out, since the sector would hint at it. An anomaly
+## has no place, and gives 0.
+func bearing() -> int:
+	if is_event:
+		return 0
+	# An id that is not in its list counts as the first.
+	var n := maxi(Ids.PHASES.find(phase), 0)
+	n = n * Ids.SOURCES.size() + maxi(Ids.SOURCES.find(source), 0)
+	n = n * (Balance.SIGNAL_DISTANCE_MAX - Balance.SIGNAL_DISTANCE_MIN + 1) \
+			+ distance - Balance.SIGNAL_DISTANCE_MIN
+	n = n * (Balance.SIGNAL_THREAT_LEVEL_MAX - Balance.SIGNAL_THREAT_LEVEL_MIN + 1) \
+			+ threat_level - Balance.SIGNAL_THREAT_LEVEL_MIN
+	return posmod(n * n * n % Balance.BEARING_PRIME, Balance.BEARING_DEGREES)
+
+
+## The sector the signal comes from, an id from Ids.SECTORS (signals.md R14).
+func sector() -> StringName:
+	return sector_of_bearing(bearing())
+
+
+## The sector that a bearing from 0 to 359 lies in. The first sector, north, has its
+## middle at 0, so it begins half a sector before it.
+static func sector_of_bearing(degrees: int) -> StringName:
+	@warning_ignore("integer_division")
+	var from_start := (degrees + Balance.SECTOR_DEGREES / 2) % Balance.BEARING_DEGREES
+	@warning_ignore("integer_division")
+	return Ids.SECTORS[from_start / Balance.SECTOR_DEGREES]
+
+
 func has_trait(id: StringName) -> bool:
 	return traits.has(id)
 
