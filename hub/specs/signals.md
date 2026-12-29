@@ -7,7 +7,8 @@ readout the player reads.
 Written from `reference/darkforest.py`. Names in backticks followed by "(proto)"
 or listed under "Prototype source" are found there.
 `hub/decisions.md` overrides the prototype. Known worlds are not in the prototype:
-what concerns them comes from `hub/decisions.md`, "Worlds that remember".
+what concerns them comes from `hub/decisions.md`, "Worlds that remember". Nor are
+bearings and sectors, which come from "The galactic map" there.
 
 Owned by other specs, and only referred to here:
 
@@ -20,11 +21,12 @@ Owned by other specs, and only referred to here:
 - `hunters.md`: when a Hunter appears, how long it stays, what it does.
 - `known_worlds.md`: which civilizations are remembered, when one returns to the scope, its stages, and the values the readout gets for it.
 - `main_screen.md`: where the lines about a returning world are shown, and their words.
+- `galactic_map.md`: how a bearing and a distance become a point on the map, and what is marked there.
 
 ## What the player sees and does
 
 A signal arrives and the player reads it. For an ordinary signal the readout is
-seven lines, in this order:
+eight lines, in this order:
 
 ```
 Archive status: Uncatalogued — not in mission archive
@@ -32,11 +34,12 @@ Radial readout: spectral energy biased toward the observer (closing geometry sus
 Origin class: Habitable planet (confidence: moderate)
 Modulation family: unresolved
 Range estimate: 40–50 ly (nominal 42 ly)
+Sector: S
 Technosignature index (automated): elevated
 Operator note: classify from waveform + Doppler in the scope above. Automated indices are advisory only.
 ```
 
-A Hunter has the same seven lines with a banner line above them:
+A Hunter has the same eight lines with a banner line above them:
 
 ```
 TRACK CLASS: HOSTILE INTERCEPT — respond immediately
@@ -49,14 +52,18 @@ it (`analyzer.md`). From then until the next signal the line names it, for
 example `Modulation family: Mathematical sequences`. A Hunter's stays
 `unresolved`, because the analyzer is closed on a Hunter.
 
+The sector is the eighth of the sky that the signal comes from, named like a compass
+point: N, NE, E, SE, S, SW, W or NW. It says where the signal is on the map and
+nothing about what it is (R14). An anomaly has a readout of its own, without this line.
+
 The base readout never shows whether the signal is a civilization, whether it is
 a threat, whether it is powerful, or its traits. The technosignature index is an
 automated estimate and can be wrong. Reading has no cost and takes no action.
 What the player can do about the signal is in the other specs.
 
 Now and then the signal is not new: a civilization the player left alone is back
-(`known_worlds.md`). The seven lines are made in the same way. The origin, the
-radial readout and the nominal distance are as they were. The archive status is
+(`known_worlds.md`). The eight lines are made in the same way. The origin, the
+radial readout, the nominal distance and the sector are as they were. The archive status is
 looked up as always, and is now almost always "Catalogued" (`archive.md`, edge case
 11). The range, the confidence and the index have been read anew and may differ from
 last time, and the modulation is `unresolved` again. Beside these lines the screen
@@ -96,7 +103,11 @@ Those are not part of the base readout (R12).
 
 `range_error` and `confidence` are not fields in the prototype; see "Differences
 from the prototype". `threat_level` is generated and never read by any prototype
-rule; it plays no part in `is_threat`.
+rule; it plays no part in `is_threat`. Here the analyzer's seed (`analyzer.md` R5) and
+the bearing (R14) are made from it, and no rule of the game reads it.
+
+The bearing and the sector are **not fields**. They are worked out from the fields by two
+methods, `bearing()` and `sector()` (R14), and `to_dict()` does not hold them.
 
 `known_world` is new and has no counterpart in the prototype
 (`known_worlds.md` R4). It is 0 unless R13 sets it, so R4 and R9 have no step for
@@ -149,6 +160,15 @@ names it. (`hub/decisions.md`, "The scope and the frequency analyzer".)
 | `AGGRESSIVE` | Aggressive |
 | `FRAGILE` | Fragile |
 
+The sectors have no counterpart in the prototype. `Ids.SECTORS` holds them in this
+order, clockwise from the top of the map:
+
+| Position | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| Sector id, and the name shown | `N` | `NE` | `E` | `SE` | `S` | `SW` | `W` | `NW` |
+
+The name shown is the id itself, so there is no table of names.
+
 The prototype's enums also hold `ANOMALOUS` (phase), `EMPTY_SPACE`,
 `NEAR_SYSTEM`, `SUBSPACE_ANOMALY` (sources) and `REPEATING_ECHO` (signal type).
 Those are for anomalies only (`anomalies.md`) and are never generated here.
@@ -171,6 +191,8 @@ from `Civilization.get_signal_description`, moved here.)
 11. `confidence`: `HIGH` if `rng.randf() > 0.25`, otherwise `MODERATE`. So 75% high; a roll of exactly 0.25 is moderate. It means nothing: it has no link to any other field.
 
 For a Hunter, the changes in R9 come between steps 9 and 10.
+
+The bearing and the sector have no step and make no roll (R14).
 
 ### R5. Traits
 
@@ -366,6 +388,7 @@ It returns plain values. Suggested names:
 | `origin_confidence` | "high" or "moderate", from `confidence` |
 | `modulation_family` | `unresolved`, or the signal type's display name (R3), below |
 | `range_low`, `range_high`, `range_nominal` | ints, below |
+| `sector` | text: the name of the signal's sector, `N` to `NW` (R3, R14) |
 | `technosignature` | the text of the current turn's estimate (R11) |
 | `operator_note` | text, below |
 
@@ -382,14 +405,18 @@ This differs from the prototype, which always names the type (`hub/decisions.md`
 verification: not as a name, an id, a number or a flag, and not under a further
 key. So the interface cannot show it by mistake. While unverified, two signals
 that differ only in `signal_type` give equal readouts if they are given the same
-archive answer and the same estimate.
+archive answer and the same estimate. This holds for the sector too, because the
+bearing is not made from the signal type (R14).
+
+The bearing in degrees is not among the values. Only the map uses it
+(`galactic_map.md`).
 
 `analyzer_verified` changes `modulation_family` and nothing else here. In
 particular `technosignature` stays the turn's estimate, right or wrong. The
 verified technosignature is in the analyzer's own block (`analyzer.md`), which is
 not part of these values.
 
-**A returning world changes nothing here.** The keys, their values and the eight
+**A returning world changes nothing here.** The keys, their values and the nine
 lines below are the same for any value of `known_world`, and no key is added. What
 the player is told beyond them, the designation, the turn the world was first
 logged and the name of its stage, comes from a function of its own,
@@ -429,8 +456,12 @@ The interface shows the lines in this order, `{}` marking a value:
 4. `Origin class: {origin_class} (confidence: {origin_confidence})`
 5. `Modulation family: {modulation_family}`
 6. `Range estimate: {range_low}–{range_high} ly (nominal {range_nominal} ly)`
-7. `Technosignature index (automated): {technosignature}`
-8. `{operator_note}`
+7. `Sector: {sector}`
+8. `Technosignature index (automated): {technosignature}`
+9. `{operator_note}`
+
+The sector line is there for an ordinary signal, a returning world and a Hunter. It is
+never empty and never left out.
 
 Punctuation is exact: "—" is an em dash (U+2014), and between the two ranges "–"
 is an en dash (U+2013).
@@ -458,6 +489,7 @@ not changed by anything that later happens to the one that is.
 | `range_error` | uniform integer -8 to 8 | **new, first roll** |
 | `confidence` | `HIGH` if `rng.randf() > 0.25`, otherwise `MODERATE` | **new, second roll** |
 | `known_world` | the number of the record, 1 or above | new |
+| the bearing and the sector (R14; not fields) | those of the first visit, as every field they are made from is kept | kept |
 | `is_hunter`, `is_event` and the fields of an anomaly | as for any ordinary signal | |
 
 - **Exactly two rolls, in this order.** They are steps 10 and 11 of R4, with the same ranges and chances, and should be the same code. None of steps 1 to 9 is made, so there is no roll for "powerful".
@@ -472,7 +504,114 @@ not changed by anything that later happens to the one that is.
 
   The stage is the one the world has on the turn it returns. It does not change while the world is on the scope. The trait `TECHNOLOGICALLY_ADVANCED` has nothing to do with the stage `ADVANCED`: neither gives the other.
 - The signature (R10) is the same as before, since its three values are kept.
+- **A known world has one bearing and one sector for the whole run,** however often it returns, whatever its stage, and while it is away: the record's signal gives the same two answers.
 - What the player learned on an earlier visit is not on the signal: `analyzer_verified` is false again and the modulation is `unresolved` (R12, edge case 12).
+
+### R14. The bearing and the sector
+
+(Source: `hub/decisions.md`, "The galactic map"; `hub/roadmap.md`, Stage 7. Not in the
+prototype.)
+
+Two methods of the signal, `SignalData.bearing()` and `SignalData.sector()`. Both work
+their answer out each time they are called. They store nothing, change nothing, draw
+nothing from any generator, and use no hash, object id, clock or turn number.
+
+**`bearing()`** returns a whole number of degrees from 0 to 359. 0 is the top of the
+map, and it grows clockwise, so 90 is to the right.
+
+1. For an anomaly (`is_event`) return 0 and stop. See "Anomalies" below.
+2. Turn four fields into indices that start at 0, as `analyzer.md` R5 does:
+
+   | Field | Index | Values |
+   |---|---|---|
+   | `phase` | `BLUE_SHIFT` 0, `RED_SHIFT` 1, `NEUTRAL` 2 (position in `Ids.PHASES`) | 3 |
+   | `source` | `HABITABLE_PLANET` 0, `GAS_GIANT` 1, `NEUTRON_STAR` 2, `ROGUE_PLANET` 3, `BINARY_SYSTEM` 4 (position in `Ids.SOURCES`) | 5 |
+   | `distance` | `distance` − 1 | 100 |
+   | `threat_level` | `threat_level` − 1 | 100 |
+
+   An id that is not in its list counts as 0.
+3. Put them together into one whole number:
+
+   ```
+   n = phase index
+   n = n * 5   + source index
+   n = n * 100 + distance index
+   n = n * 100 + threat_level index
+   ```
+
+   The same as phase × 50,000 + source × 10,000 + distance × 100 + threat level, all as
+   indices. For a generated signal or a Hunter `n` is from 0 to 149,999, and each
+   combination of the four has its own.
+4. **bearing = ((n × n × n) mod 999983) mod 360.** 999983 is a prime (`BEARING_PRIME`). In GDScript: `posmod(n * n * n % Balance.BEARING_PRIME, Balance.BEARING_DEGREES)`.
+
+The largest cube is below 3.4 × 10^15 and fits in a GDScript `int` without loss. No
+floating-point number is used. `posmod` matters only for a signal set by hand with a
+`distance` or `threat_level` below 1, whose `n` can be negative (edge case 22).
+
+**`sector()`** returns the id from `Ids.SECTORS` at position
+`((bearing + 22) mod 360) ÷ 45`, the division rounded down. Each sector has 45 whole
+degrees, both ends included:
+
+| Sector | N | NE | E | SE | S | SW | W | NW |
+|---|---|---|---|---|---|---|---|---|
+| Degrees | 338 to 359 and 0 to 22 | 23 to 67 | 68 to 112 | 113 to 157 | 158 to 202 | 203 to 247 | 248 to 292 | 293 to 337 |
+
+**Worked example,** the signal at the top of this spec: blue shift, habitable planet,
+distance 42, `threat_level` 57. n = 0 + 0 + 41 × 100 + 56 = 4156. 4156 × 4156 =
+17,272,336, which leaves 272625 when divided by 999983. 272625 × 4156 = 1,133,029,500,
+which leaves 48761. 48761 − 135 × 360 = **161**. (161 + 22) ÷ 45 is 4, so the sector is
+**S**. Taking the remainder after each multiplication gives the same result as taking it
+once from the cube.
+
+**What is not in it, and why:**
+
+- `range_error` and `confidence` are rolled anew at each return, `is_powerful` can be gained by an advanced world, and `known_world` is 0 on the first visit. With any of them a world would move between visits.
+- **`signal_type` is left out on purpose,** although a return keeps it. With it, two unverified signals that differ only in modulation would show different sectors, against R12 and T27. The scope's seed leaves it out for the same reason (`scope.md` R5).
+- `traits`, `is_civilization`, `is_threat`, `is_hunter` and the turn are not in it either.
+
+**What the sector gives away: nothing about the modulation or the threat.**
+
+- The bearing is made from `phase`, `source`, `distance` and `threat_level` only. The readout already shows the first three.
+- The fourth, `threat_level`, is a roll of its own that decides nothing (R2, R7). Despite its name, neither the modulation, nor whether the signal is a civilization, nor whether it is a threat, nor its traits depend on it, and it does not depend on them.
+- So for a player who has read the phase, the origin and the distance, each modulation is exactly as likely after seeing the sector as before, and so is a threat. This holds for someone who knows the formula, and for the exact bearing that the map uses.
+- At most, the bearing narrows down `threat_level`. That is of no use in play, and the number itself is still never shown or logged.
+- Without the origin and the distance in view, the shares below show that no sector has noticeably more civilizations than another.
+
+**The spread.** Neighbouring signals do not lie on a line. When only the distance grows
+by 1, or only the `threat_level`, no single change of bearing occurs in more than 0.33%
+of all cases, and 12.5% of signals one light year apart are in the same sector, which is
+what chance would give.
+
+Measured in Godot 4.8 with `Signals.generate` and a generator with seed 41. Shares in
+percent. "Natural signals" are all that are not civilizations; those of the type
+`NATURAL` alone are given as well.
+
+| Signals | Count | N | NE | E | SE | S | SW | W | NW |
+|---|---|---|---|---|---|---|---|---|---|
+| **20,000 generated:** all | 20,000 | 12.29 | 12.47 | 12.87 | 12.32 | 12.42 | 12.64 | 12.39 | 12.61 |
+| civilizations | 6,008 | 12.57 | 12.45 | 13.02 | 12.37 | 11.70 | 12.18 | 12.73 | 12.98 |
+| natural signals | 13,992 | 12.16 | 12.48 | 12.81 | 12.30 | 12.73 | 12.84 | 12.24 | 12.45 |
+| type `NATURAL` only | 4,020 | 11.79 | 12.44 | 13.23 | 12.39 | 13.33 | 12.11 | 11.97 | 12.74 |
+| **200,000 generated:** all | 200,000 | 12.41 | 12.51 | 12.66 | 12.36 | 12.61 | 12.45 | 12.70 | 12.29 |
+| civilizations | 60,131 | 12.28 | 12.66 | 12.77 | 12.18 | 12.66 | 12.39 | 12.73 | 12.32 |
+| natural signals | 139,869 | 12.47 | 12.44 | 12.62 | 12.44 | 12.59 | 12.48 | 12.68 | 12.28 |
+| **20,000 Hunters** (`generate_hunter`, seed 41 again) | 20,000 | 12.37 | 12.82 | 12.22 | 12.46 | 12.69 | 12.19 | 12.42 | 12.84 |
+
+Counted without chance, over all 150,000 combinations of the four fields with the weights
+of R4, every sector has 12.32 to 12.65% of all signals and 12.21 to 12.79% of those from
+a habitable planet. The latter is also the exact share among civilizations, since a
+civilization's phase, distance and `threat_level` are spread like any other signal's.
+
+**A Hunter** has a bearing and a sector by the same rule, from its own fields and its
+second `threat_level`, the one of R9. It is one object for as long as it stays, so it
+keeps them while it closes in. They are not those of the signal it replaced.
+
+**Anomalies.** The game calls neither method for one: its readout has no sector line, and
+it is not on the map. If one is asked all the same, `bearing()` returns 0 and `sector()`
+so returns `N`. That is not a place and must not be shown.
+
+**What uses them:** the readout (R12) and the map. No rule of the game reads a bearing or
+a sector.
 
 ## Numbers
 
@@ -505,6 +644,13 @@ numbers written inline. All of them belong in `scripts/sim/balance.gd`.
 | `RANGE_ESTIMATE_MIN` | 1 | `Civilization.get_signal_description` |
 | `RANGE_ESTIMATE_MAX` | 120 | `Civilization.get_signal_description` |
 | `CONFIDENCE_MODERATE_CHANCE` | 0.25 (high if the roll is above it) | `Civilization.get_signal_description` |
+| `BEARING_PRIME` | 999983 | none (R14) |
+| `BEARING_DEGREES` | 360 | none (R14) |
+| `SECTOR_DEGREES` | 45 | none (R14) |
+
+The 22 of R14 is `SECTOR_DEGREES` ÷ 2, rounded down. The factors 5, 100 and 100 are the
+size of `Ids.SOURCES` and the number of distances and of threat levels, as in
+`Analyzer.spectrum_seed`.
 
 If the repeated estimate weights are added together, the constants hold the
 merged values from R11.
@@ -537,6 +683,11 @@ R13 has no numbers of its own: it uses `RANGE_ERROR_MAX` and
 16. **A world that became advanced while it was away.** Its signal is powerful although it was not before. Nothing in the base readout says so.
 17. **A returning world can look less clear than before.** The confidence can go from high to moderate and the range can move by up to 16 light years. The world has not moved: the nominal distance is the same.
 18. **Two signals alike in every field but `known_world`,** one new and one returning, have equal base readouts. Only the values of `known_worlds.md` tell them apart.
+19. **Two signals with equal data have equal bearings,** and so the same sector and the same place on the map. It is enough that `phase`, `source`, `distance` and `threat_level` are equal: a civilization and a natural signal from a habitable planet can share a place. For two generated signals the chance is 1 in 96,000 (1/3 × 5/16 × 1/100 × 1/100). Keep it; nothing tells them apart by bearing.
+20. **Different signals can have the same bearing,** as there are 150,000 combinations and 360 degrees. A bearing does not identify a world.
+21. **North has two ranges.** 338 to 359 and 0 to 22 are both N. Compare sectors, or use the formula with the 22; do not test for "from 338 to 22".
+22. **A signal set by hand with values that are never generated,** such as `threat_level` 0 or distance 118, still has a bearing from 0 to 359 by the same formula. Blue shift, habitable planet, distance 1, `threat_level` 0 has n = −1 and the bearing 359.
+23. **The order of `Ids.PHASES` and `Ids.SOURCES` is part of the rule.** Reordering either would move every signal, as it would change every spectrum.
 
 ## How to test
 
@@ -579,7 +730,7 @@ every run. Tolerances are at least about four standard errors.
 | T18 | R11 | Statistical, 20,000 estimates of one set signal that is not a civilization | low 0.7105, moderate 0.2760, elevated 0.0135 ± 0.004 |
 | T19 | R11 | Set `is_hunter`; set `is_event`; compare `rng.state` before and after | The two fixed texts exactly; `rng.state` unchanged |
 | T20 | R11 | Set the turn's estimate to low, then put a Hunter on the scope as `hunters.md` describes for its first turn; then start the next turn | First "low", then "anomalous — priority track" |
-| T21 | R12 | Set: blue shift, habitable planet, mathematical, distance 42, `range_error` 3, `confidence` moderate, not catalogued, not verified, estimate elevated | The seven values that make the example at the top of this spec, word for word, with `modulation_family` `unresolved`; `hunter_banner` empty |
+| T21 | R12 | Set: blue shift, habitable planet, mathematical, distance 42, `range_error` 3, `confidence` moderate, not catalogued, not verified, estimate elevated | The values that make the eight lines of the example at the top of this spec, word for word, with `sector` `S` (set `threat_level` to 57), with `modulation_family` `unresolved`; `hunter_banner` empty |
 | T22 | R12 | As T21, with each other phase, source and signal type, catalogued, confidence high, and `is_hunter` true; still not verified | The texts in R12, and the source names in R3; `modulation_family` is `unresolved` every time; the banner for the Hunter |
 | T23 | R12 | Set `distance` and `range_error`: (50, 0), (3, 0), (1, −8), (100, 8), (118, 0) | 45–55; 1–8; 1–-2; 103–113; 113–120. The last distance is never generated and is set only to reach the clamp. |
 | T24 | R4, R12 | Generate a signal and make its estimate, note `rng.state`, read the readout 100 times not verified, then 100 times verified | Within each hundred all the same; `rng.state` unchanged. This fails on the prototype's behaviour. |
@@ -594,14 +745,74 @@ every run. Tolerances are at least about four standard errors.
 | T33 | R13 | **What is powerful.** W with `is_powerful` false and true, at each of the three stages, with and without the trait `TECHNOLOGICALLY_ADVANCED`; any seed | The table of R13, the same with and without the trait. The record's own `is_powerful` is unchanged. |
 | T34 | R13 | **What is new, and in which order.** W, seeds 1 to 200. On a second generator with the same seed: `randi_range(-8, 8)`, then `randf()` | `range_error` is the first result; `confidence` is `HIGH` exactly when the second is above 0.25; `rng.state` equal on both. Both confidences, and at least 10 values of the range error, occur among the seeds. |
 | T35 | R11, R13 | Statistical, 20,000 times W made anew with its estimate, from one generator | `range_error` each value 1/17 ± 0.01; confidence high 0.75; estimate low 0.1485, moderate 0.2870, elevated 0.5645 |
-| T36 | R12, edge case 18 | A returning signal, and a new one equal to it but for `known_world` 0; catalogued and not, verified and not, with each of the estimates low, moderate and elevated; the world at each stage | The two readouts are equal every time. They have exactly the twelve keys of R12's table (`range_low`, `range_high` and `range_nominal` counted singly). No value contains `KW-`, `emerging`, `developing` or `advanced`. |
+| T36 | R12, edge case 18 | A returning signal, and a new one equal to it but for `known_world` 0; catalogued and not, verified and not, with each of the estimates low, moderate and elevated; the world at each stage | The two readouts are equal every time. They have exactly the thirteen keys of R12's table (`range_low`, `range_high` and `range_nominal` counted singly). No value contains `KW-`, `emerging`, `developing` or `advanced`. |
 | T37 | Edge case 15 | No chance: a signal like W without traits, with (`range_error`, confidence) set to (3, high), (3, moderate) and (4, high); its spectrum for both attempts. Then the first again with `known_world` 1, powerful, and with a trait | The seeds for attempt 1 are 1696576, 1696578 and 1696580, one more for attempt 2; six different spectra. The last three changes leave the seed and the spectrum of (3, high) as they are. |
+| T38 | R14 | **By hand.** Set the four fields of each of the ten rows of the first table below | The bearing and the sector of the row |
+| T39 | R14 | **The borders.** Set the 18 signals of the second table below | The bearing and the sector of each |
+| T40 | R3, R14 | None needed; then 20,000 generated signals from seed 41 | `Ids.SECTORS` is N, NE, E, SE, S, SW, W, NW in this order. `bearing()` is an int from 0 to 359 every time, and `sector()` is always the one that the table of degrees in R14, written out in the test, gives for that bearing. |
+| T41 | R14 | **What does not matter.** The first row of the first table; then change one thing at a time: every `range_error` from −8 to 8, both confidences, `is_powerful`, `known_world` 0 and 3, each of the six signal types, `is_civilization`, `is_threat`, `is_hunter`, each trait, stage 1 | Bearing 164 and sector S every time |
+| T42 | R14 | **What does matter.** Rows 1 to 3 of the first table, and row 4 against row 5 | Different bearings: 164, 10, 233; and 161, 317 |
+| T43 | R13, R14 | **One bearing for the whole run.** `copy()` of each signal of the first table; then the record W made to return with seeds 1 to 50 at each of the three stages | The copy has the same bearing and sector. Every return has bearing 164 and sector S, and so has the record's signal, before and after. |
+| T44 | R4, R14 | **No chance and no change.** A generated signal, a Hunter, a returning world: note `rng.state` and `to_dict()`, call both methods 100 times. Then generate 100 signals twice from one seed, calling both methods after each signal in one of the two runs | The same answers each time; `rng.state` and `to_dict()` unchanged; `to_dict()` has neither the key `bearing` nor `sector`; the two runs are identical in every field |
+| T45 | R14 | **The spread.** 20,000 generated signals from seed 41, and 20,000 Hunters from seed 41 | Each sector has from 11% to 14% of all signals, of the civilizations, of the signals that are not civilizations, and of the Hunters. The first three match the table of R14. |
+| T46 | R12, R14 | **The readout.** The readouts of: the ordinary signal of row 5; W made to return; a Hunter with the fields of row 7. Then the text of each on the signal panel | `sector` is `NW`, `S` and `S`, each a `String`. The text has `Sector: NW` or `Sector: S` once, on the line directly after `Range estimate`. The Hunter's still begins with the banner, and `modulation_family` is `unresolved`. |
+| T47 | R12, R14 | Each anomaly, at each stage: its text on the signal panel; then call both methods on it | No `Sector:` in the text; 0 and `N` |
+| T48 | Edge case 22 | Set blue shift, habitable planet, distance 1, `threat_level` 0; then a new `SignalData` with no field set | 359 and N for the first; for the second an int from 0 to 359, without a script error |
+
+**The hand-written table of T38.** Rows 1 to 3 differ by one step in one field. The two
+columns before the bearing are only there so that a row can be followed: `n²` and `n³`
+are remainders by 999983, and the second is the first × n.
+
+| # | Phase | Source | Distance | `threat_level` | n | n² | n³ | Bearing | Sector |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | blue | habitable planet | 50 | 50 | 4949 | 493009 | 943004 | **164** | S |
+| 2 | blue | habitable planet | 51 | 50 | 5049 | 492826 | 320770 | **10** | N |
+| 3 | blue | habitable planet | 50 | 51 | 4950 | 502908 | 436913 | **233** | SW |
+| 4 | blue | habitable planet | 42 | 57 | 4156 | 272625 | 48761 | **161** | S |
+| 5 | red | gas giant | 42 | 57 | 64156 | 62308 | 499997 | **317** | NW |
+| 6 | neutral | neutron star | 10 | 7 | 120906 | 509342 | 550763 | **323** | NW |
+| 7 | red | rogue planet | 75 | 30 | 87429 | 959972 | 818798 | **158** | S |
+| 8 | neutral | binary system | 100 | 100 | 149999 | 82501 | 277874 | **314** | NW |
+| 9 | neutral | habitable planet | 25 | 85 | 102484 | 148807 | 595838 | **38** | NE |
+| 10 | blue | habitable planet | 1 | 1 | 0 | 0 | 0 | **0** | N |
+
+Row 1 is the record W, and row 8 the largest n.
+
+**The borders of T39.** All are blue shift from a habitable planet:
+
+| Distance, `threat_level` | Bearing | Sector | | Distance, `threat_level` | Bearing | Sector |
+|---|---|---|---|---|---|---|
+| 54, 52 | 337 | NW | | 51, 91 | 338 | N |
+| 51, 15 | 359 | N | | 57, 23 | 0 | N |
+| 50, 43 | 22 | N | | 50, 60 | 23 | NE |
+| 50, 1 | 67 | NE | | 54, 50 | 68 | E |
+| 53, 48 | 112 | E | | 52, 7 | 113 | SE |
+| 68, 82 | 157 | SE | | 50, 100 | 158 | S |
+| 52, 29 | 202 | S | | 59, 9 | 203 | SW |
+| 50, 92 | 247 | SW | | 55, 29 | 248 | W |
+| 52, 95 | 292 | W | | 52, 68 | 293 | NW |
 
 T27 is the test asked for by the first acceptance line of Stage 2 in
 `hub/roadmap.md`: the readout names no modulation before it is verified, checked
 for every modulation.
 
-**Existing tests that change,** all because of the new field:
+**Existing tests that change for the sector (Stage 7),** because the readout has one more
+key and one more line. The list is from a trial build of R14 and the readout line: these
+and no others failed.
+
+| Test | Why |
+|---|---|
+| `test_t21_the_example_of_the_spec` in `tests/test_signals.gd` | It compares the whole readout, which now has `sector`. Its signal needs `threat_level` 57 to give `S`; with the 0 it has now the sector is `N`. |
+| `test_the_base_readout_does_not_tell_a_returning_world` in `tests/test_signals_known_worlds.gd` | It compares the keys with `READOUT_KEYS`, which needs `sector`: thirteen instead of twelve. |
+| `tests/test_readout_format.gd`: every test that calls `signal_bbcode`, 15 in all | The values made by `_readout()` need the key `sector`, or the view has nothing to show. The four base texts and the text in `test_whole_raw_text` need the line `Sector: …`, and `test_no_banner_leaves_no_empty_line` counts 8 lines instead of 7. |
+| `test_t6_plain_signal`, `test_t7_intel_blocks` and `test_t9_titles` in `tests/test_signal_view.gd` | The texts in `BASE` need the sector line, and `test_t6_plain_signal` counts and cuts off 7 lines, now 8. Its signals have `threat_level` 0, which gives `N` for "plain" and "hostile", `NW` for "harmless" and `N` for "natural". |
+| `tests/test_balance.gd` | It allows no constant that it does not list: add the three of R14. This one fails only once they are in `balance.gd`. |
+
+`tests/test_ids.gd` should list `SECTORS` among its ordered sets, although it does not
+fail without it. The tests of `to_dict()` and of the Stage 5 replay do not change, since
+no field is added.
+
+**Existing tests that changed for `known_world` (Stage 6),** all because of the new field:
 
 | Test | Why |
 |---|---|
@@ -621,6 +832,7 @@ no expected value of a generated signal does.
 5. **The analyzer's "DECIPHERED INTELLIGENCE" block**, which `_format_signal_readout` adds to the same text, is not part of the base readout. It is in `analyzer.md`; the probe and spy blocks are in `reconnaissance.md`.
 6. **The modulation is not named until the analyzer has verified it**, and never for a Hunter. `Civilization.get_signal_description` always prints it. (`hub/decisions.md`, "The scope and the frequency analyzer": "The modulation is read, not told.")
 7. **A signal can be a known world that has returned** (R2, R13). In the prototype every signal is generated anew. (`hub/decisions.md`, "Worlds that remember".)
+8. **A signal has a bearing and a sector,** and the readout has a line for the sector (R12, R14). The prototype knows only the distance. (`hub/decisions.md`, "The galactic map".)
 
 ## Open questions
 
@@ -630,7 +842,12 @@ Each has a default, which is what this spec says and what gets built.
 2. **Should a Hunter's first turn show the replaced signal's estimate (R11)?** Default: yes, as in the prototype, although it looks unintended. The banner still marks the Hunter.
 3. **Should the range at distances 1 to 3 be allowed to read backwards, such as "1–-2 ly"?** Default: yes, as in the prototype. Holding the high end at 1 or more would fix it.
 4. **Should the readout give the exact distance as "nominal"?** Default: yes, as in the prototype, although it makes the estimated range beside it pointless.
-5. **`threat_level` is generated but nothing reads it.** Default: keep the field, so the generated signal matches the prototype's.
+5. **`threat_level` is generated but no rule of the game reads it.** Default: keep the field, so the generated signal matches the prototype's. The analyzer's seed and the bearing are made from it (R2).
 6. **Should the archive status be allowed to hint at the modulation?** A signature includes the modulation (R10), so "Catalogued" tells a player who kept notes that it is one met before with this phase and origin. Default: yes, unchanged; it names nothing, and the interface has no list of signatures.
 7. **Should the automated index be more certain for a returning world?** The screen says that it is a known world, so the player knows that it is a civilization, and an index of "low" is plainly wrong. Default: no. The roadmap says that the estimate is rolled anew, and the index is advisory.
 8. **Should a returning world show the same spectrum and trace as before?** Default: no; both follow from the new reading (edge case 15). A player who noted the modulation knows the answer anyway.
+9. **Should the bearing be made from the signal type as well?** Default: no. It may be, since a return keeps it, but then the sector of an unverified signal would depend on its modulation, against R12 and T27. The price is that two signals alike in phase, source, distance and `threat_level` share a place even if their modulations differ (edge case 19).
+10. **Is a cube and a prime the right formula?** Default: yes. It is short, can be followed by hand and spreads evenly. A plain multiplication was tried and left out: neighbouring signals then lie on lines, and about three quarters of those one light year apart share a sector.
+11. **What should `bearing()` return for an anomaly?** Default: 0, and the game never asks. An error or −1 would break the rule that it is a whole number from 0 to 359.
+12. **Should the readout show the bearing in degrees too?** Default: no. The roadmap asks for the sector on one line, and the map shows the rest.
+13. **Should a Hunter come from the direction of the signal it replaced?** Default: no. It has a bearing from its own data, like any signal.
