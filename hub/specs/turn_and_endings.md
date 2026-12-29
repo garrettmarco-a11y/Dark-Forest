@@ -13,7 +13,8 @@ oddities, settled" decides the five endings, what a decoy does, and how stabilit
 decays under the secret police. Its section "Worlds that remember" adds the known
 worlds of Stage 6; only their place in the state, in the turn and among the rolls is
 given here. Its section "After the Stage 6 playtest" changes when a known world
-returns, and Stage 6b of `hub/roadmap.md` changes the wording of three log lines.
+returns, and Stage 6b of `hub/roadmap.md` changes the wording of three log lines. Its
+section "The galactic map" adds two records to the state for Stage 7, which no rule reads.
 
 Owned by other specs, and only given their place in the order here:
 
@@ -25,7 +26,8 @@ Owned by other specs, and only given their place in the order here:
 - `internal_security.md`: internal stability, the detection penalty, scramblers, secret police, retrieval teams, decoys, the emergency teleport.
 - `hunters.md`: arrival, countdown and end of a Hunter, and the decoy it takes.
 - `anomalies.md`: ghost signal, spy probe, tomb world and their choices.
-- `known_worlds.md`: what a known world is, its record and stages, when one is added, how it grows, broadcasts and returns.
+- `known_worlds.md`: what a known world is, its record and stages, when one is added, how it grows, broadcasts and returns; the distance as read and the list of worlds struck on first contact.
+- `galactic_map.md`: the map, which shows them.
 - `analyzer.md`: the frequency analyzer: its spectrum, answers, rewards, refusals and log lines.
 - `scope.md`: the animated scope. It has no state in the rules.
 - `main_screen.md`: layout, buttons, the game-over message.
@@ -112,6 +114,7 @@ player first sees, where it differs.
 | Anomaly waiting for a choice | `active_event` | none | the anomaly, if one came | `anomalies.md` |
 | Archive | `catalogued` | empty | | `archive.md` |
 | Known worlds: `known_worlds`, a list in the order they were added | new | empty | | `known_worlds.md` |
+| Worlds struck on first contact: `struck_worlds`, a list in the order struck | new | empty | | `known_worlds.md` |
 | Confirmed strikes | `confirmed_civs_neutralized` | 0 | | `weapons.md` |
 | Failed-strike choice pending | `pending_failure_resolution` | false | | `weapons.md` |
 | Weapon that failed | `failed_weapon_label` | none | | `weapons.md` |
@@ -145,6 +148,10 @@ Opening or closing it changes nothing here and logs nothing.
 Resources are the only currency in it. The prototype's research economy is
 replaced (`hub/decisions.md`, "One resource").
 
+Each record of `known_worlds` has the field `read_distance`, the distance at which the world
+was last read (`known_worlds.md` R15). It has no row of its own. `struck_worlds` and
+`read_distance` are for the galactic map only: no rule reads them.
+
 All of it can be read at any time, also after an ending. Reading makes no roll
 and changes nothing.
 
@@ -153,7 +160,7 @@ and changes nothing.
 (Source: `start_new_game`, `_init_game_state`; `hub/decisions.md`, "Special
 projects are per game".)
 
-1. Every row of R2 goes back to its "Start" value, whatever the state was. Nothing carries over: not the archive, the known worlds, revealed projects, a pending failed-strike choice, a waiting anomaly, intel, a Hunter, decoys, a used teleport or the log. `analyzer_attempts_left` is 2 and `analyzer_verified` is false again. The list of known worlds is empty.
+1. Every row of R2 goes back to its "Start" value, whatever the state was. Nothing carries over: not the archive, the known worlds, the worlds struck on first contact, revealed projects, a pending failed-strike choice, a waiting anomaly, intel, a Hunter, decoys, a used teleport or the log. `analyzer_attempts_left` is 2 and `analyzer_verified` is false again. The list of known worlds and `struck_worlds` are empty.
 2. Turn 1 starts at once (R4). The player does nothing to start it.
 
 New Game does **not** touch the generator. It neither seeds it nor replaces it, so
@@ -188,7 +195,7 @@ If the game is over, nothing happens. Otherwise:
      - *None is due, but at least one living threat is advanced:* one chance of 0.20 (`KNOWN_WORLD_ADVANCED_RETURN_CHANCE`). If it succeeds, one `rng.randi_range(0, n - 1)` over the n living advanced worlds, in list order, picks the world.
      - *Otherwise* no draw is made and no world returns.
 
-     **At most one return roll is made in a turn.** If the roll for the due worlds fails, an ordinary signal comes; the advanced worlds get no roll of their own. The pick is made also when n is 1. The world's signal is put on the scope with a new range error and a new confidence, rolled in that order (`signals.md`, `known_worlds.md`). Its record notes this turn as the last on which it was seen and its stage as the stage last seen, at once, even if a Hunter replaces it in step 9. So it is no longer due. Message: `Known world {designation} has returned to the scope.`
+     **At most one return roll is made in a turn.** If the roll for the due worlds fails, an ordinary signal comes; the advanced worlds get no roll of their own. The pick is made also when n is 1. The world's signal is put on the scope with a new range error and a new confidence, rolled in that order (`signals.md`, `known_worlds.md`). Its record notes this turn as the last on which it was seen and its stage as the stage last seen, at once, even if a Hunter replaces it in step 9. So it is no longer due. Once its signal is on the scope and before the line is logged, its `read_distance` is set to the distance as read (`known_worlds.md` R15); step 2 has cleared what was verified, so that is the distance with the new range error, at least 1. Message: `Known world {designation} has returned to the scope.`
    - *Otherwise:* an ordinary signal is generated (`signals.md`).
 4. **The technosignature estimate** is made for the signal from step 3 (`signals.md`), for a returning world as for any ordinary signal.
 5. **Income:** +7.0 resources, on every turn without exception.
@@ -345,11 +352,31 @@ this is only when it happens.
 | Wait It Out | adds the signal, before the direct check |
 | Emergency collapse that misses | adds the signal, before the direct check |
 | Strike that hits, or emergency collapse that hits, on a returning world | marks that world destroyed |
+| Take no action, Wait It Out, or emergency collapse that misses, on a returning world | adds nothing; sets that world's `read_distance` again |
 | Every other row of the table above | leaves it as it is |
 
 - "Adds" is said of a civilization that is not on the list yet. A natural source, a Hunter, an anomaly and a returning world add nothing.
 - It is the last thing the action does before the check, or before the next turn. The record has the number of the turn being ended. So a world is on the list also when the direct check then ends the game. No line is logged.
 - A signal that a Hunter replaced on arrival, or that the emergency teleport leaves behind, was not left alone by an action and is not added.
+
+**What is recorded for the galactic map, and when.** The same table is in
+`known_worlds.md` R15 and `weapons.md` R16:
+
+| Moment | Step | What is recorded |
+|---|---|---|
+| New Game | `turn_and_endings.md` R3, step 1 | `struck_worlds` is emptied, and so is the list of known worlds |
+| A civilization becomes a known world | taking no action: `archive.md` R6, step 5a. Wait It Out: `weapons.md` R11, step 4a. An emergency collapse that misses: `weapons.md` R12, step 3a. | the new record's `read_distance` is set to the distance as read |
+| A known world returns | `turn_and_endings.md` R4, step 3, once its signal is on the scope and before the line is logged | its `read_distance` is set to the distance as read |
+| A returning world is left alone | the same three steps as for a civilization that becomes a known world | its `read_distance` is set to the distance as read |
+| A strike hits a returning world | `weapons.md` R9, case 2, item 5 | its `read_distance` is set to the distance as read, together with `destroyed_turn` |
+| A strike hits a civilization that is not a known world | `weapons.md` R9, case 2, item 6 | one entry is added at the end of `struck_worlds`: the bearing, the distance as read and the turn |
+
+Nothing is recorded at any other moment. None of this makes a roll or logs a line, and
+no rule reads `read_distance` or `struck_worlds`: they are for the galactic map only.
+
+So the turn itself records something in step 3 only, when a known world returns. All else is
+recorded by an action, before its direct check or before the next turn starts, and has the
+number of the turn being ended.
 
 An action must be resolvable without the next turn starting, so that its effects
 can be tested alone. `weapons.md` R13 suggests that it reports `PLAYER_ACTS`,
@@ -635,7 +662,11 @@ any, is complete. Each is a dictionary with exactly these keys:
 *Left out of `state`*, wherever they stand in it:
 
 - `known_worlds` of `GameState`, and `known_world` of a signal, because they are new. What the game must keep in them is checked by T73 itself.
+- `struck_worlds` of `GameState`, because it is new in Stage 7. The recording was made before the field existed. T73 checks what the game must keep in it.
 - `log_entries`, because `log` has its content.
+
+`read_distance` needs no name here: it lies inside `known_worlds`, which is left out whole.
+**Stage 7 does not change the recording and does not make it again.**
 
 These names are one list in `stage_5_replay.gd`. They do no harm in the old build, which has
 no such fields. If a later stage adds a field, its name is added to this list. Nothing else may be left out.
@@ -913,6 +944,12 @@ worlds in: adding, growth, broadcasting, returning, and the changes to a strike 
 taking no action. They were filled in for the owner on 2026-12-27, beside order 152,
 because a code order may not change a spec.
 
+**Stage 7 has no rows of its own.** Its two records make no draw and no rule reads them, so
+both blocks stay as in the Stage 6b rows, digit for digit: 5 and 79 wins of 200. A draft of
+the records, which was not kept, printed exactly these rows.
+
+About the Stage 6 and Stage 6b rows:
+
 - **They may differ from Stage 5.** Both policies leave a civilization alone when they are too poor to strike it, when they wait out a miss, and when the emergency collapse misses. From Stage 6 on they can meet it again.
 - **No number is tuned to restore the old counts**, in Stage 6 or in Stage 6b, neither in `balance.gd` nor in the policies. The counts are a result, not a target.
 
@@ -946,7 +983,7 @@ Whoever builds or reviews a code order compares the printed blocks with this tab
 | The build | Compared with |
 |---|---|
 | before the return rule of Stage 6b is in, also with the new wordings, the screen or anything else of Stage 6b in | the Stage 6 rows. A difference is a fault. |
-| with the return rule in | the Stage 6b rows. A difference is a fault. |
+| with the return rule in, also with anything of Stage 7 in | the Stage 6b rows. A difference is a fault. |
 
 For orientation only, from before Stage 6: the fixed policy on the prototype itself, 20,000 games, gave
 98.5% Detected and 1.5% Mission Complete, 23.3 turns on average and 50 at most.
@@ -1087,6 +1124,8 @@ The six seeds of the Stage 5 replay (R9) belong in `tests/stage_5_replay.gd`.
 34. **A world grows twice before it returns.** It is due once, not twice: it returns as advanced, and its stage of developing is never shown.
 35. **A due world is destroyed.** This cannot happen in play, as only a world on the scope can be struck, and that has just been seen. If a test sets it, the world is no living threat any more and so not due.
 36. **Living threats of which none is due and none advanced.** They make their growth rolls and nothing else. The turn is otherwise that of a run without them.
+37. **The last threat is destroyed on first contact.** Its entry in `struck_worlds` is made by the strike, on turn N, so it is there when the run is won on turn N+1. It stays readable after the ending, like the rest of the state, until New Game.
+38. **A Hunter replaces a returning world** (edge case 28). `read_distance` was set in step 3 and stays so. What is done to the Hunter afterwards records nothing.
 
 ## How to test
 
@@ -1118,8 +1157,8 @@ first 20 such turns, so where a test starts fewer, detection is not touched by i
 
 | Test | Rule | How the outcome is fixed | Expect |
 |---|---|---|---|
-| T1 | R2, R3 | A new game object and New Game, for seeds 1 to 50 | Turn 1; the "Turn 1" column of R2 each time, with resources 857.0, no upgrade owned, no known world, internal stability 80, `analyzer_attempts_left` 2, `analyzer_verified` false; a signal on the scope; not over; the line `Income: +7 res.` in the log |
-| T2 | R3 | Make every row of R2 differ from its start value, by setting it: archive, one known world, revealed project, pending choice, waiting anomaly, intel for both weapons, `analyzer_attempts_left` 0, `analyzer_verified` true, Hunter, all research and upgrade state, all internal security state, log. Seed 7, New Game. Beside it, a new game object with seed 7 and New Game. | The two snapshots are equal, `analyzer_attempts_left` 2 and `analyzer_verified` false in both |
+| T1 | R2, R3 | A new game object and New Game, for seeds 1 to 50 | Turn 1; the "Turn 1" column of R2 each time, with resources 857.0, no upgrade owned, no known world, `struck_worlds` empty, internal stability 80, `analyzer_attempts_left` 2, `analyzer_verified` false; a signal on the scope; not over; the line `Income: +7 res.` in the log |
+| T2 | R3 | Make every row of R2 differ from its start value, by setting it: archive, one known world, one entry in `struck_worlds`, revealed project, pending choice, waiting anomaly, intel for both weapons, `analyzer_attempts_left` 0, `analyzer_verified` true, Hunter, all research and upgrade state, all internal security state, log. Seed 7, New Game. Beside it, a new game object with seed 7 and New Game. | The two snapshots are equal, `analyzer_attempts_left` 2 and `analyzer_verified` false in both |
 | T3 | R3 | As T2, starting from a game that has ended, for a victory and a defeat | Equal; not over; ending none, title and body `""`, victory false; actions are accepted again |
 | T4 | R3 | New Game twice on one object with a generator seeded once with 1 | `rng.state` before the second New Game is what the first left, not the state after seeding; the two first signals differ in at least one field (choose another seed if they do not) |
 | T5 | R4 | By result: an anomaly and a Hunter on one turn. Turn 9, detection 99, internal stability 40, no secret police, an upgrade other than Decode Ghost Signal in progress with progress 2. Start the turn. | Turn 10. The log lines, in this order, all of turn 10: anomaly, income, research complete, Hunter warning, `Low internal stability increased detection level by 2!`, `DISASTER! ...`. Internal stability 37 to 39. |
@@ -1250,7 +1289,7 @@ The Stage 4b acceptance lines of `hub/roadmap.md` that concern the turn:
 
 | Test | Rule | How the outcome is fixed | Expect |
 |---|---|---|---|
-| T73 | R4, R9 | **A game without sparing plays as in Stage 5.** The six seeds and the policy of R9, by `stage_5_replay.gd`. | The lines are those of `tests/fixtures/stage_5_replay.jsonl` after the three changed wordings of R9: 163, each equal as text. `known_worlds` is empty after every action, and `known_world` is 0 for every signal that was on the scope. |
+| T73 | R4, R9 | **A game without sparing plays as in Stage 5.** The six seeds and the policy of R9, by `stage_5_replay.gd`. | The lines are those of `tests/fixtures/stage_5_replay.jsonl` after the three changed wordings of R9: 163, each equal as text. `known_worlds` is empty after every action, and `known_world` is 0 for every signal that was on the scope. `struck_worlds` has as many entries as the state has confirmed strikes after every record, since no game strikes a returning world: at the end 4, 7, 4, 12, 9 and 12 in the order of the seeds. |
 | T74 | R9 | **The comparison can fail, and the recording covers enough.** No chance: read the file. (a) Give the comparison of T73 the lines of the file with one digit of one `rng_state` changed; then with the last line missing; then with one line more. (b) Look through the records. | (a) A difference is reported each time, the first with its seed, record and key. (b) There is at least one of each: a line `Anomalous signal detected: ...` for each of the three anomalies; the Hunter's warning; an `EMERGENCY_COLLAPSE` with a line that begins `Strike confirmed technosignature`; a last record with `DETECTED` and one with `MISSION_COMPLETE`. |
 | T89 | R9 | **Only the listed wordings are changed.** No chance: read the file. (a) Put its lines through the changed wordings and count the replacements of each. (b) Put these through them, each as a line of its own: `"message":"Low internal stability increased detection level by 10.0!"`; the same with `1.5`; `"message":"Income: +17.0 res."`; `"message":"No action taken. Signal logged to archive. x"`; `"resources":"7.000000"`. (c) Take the changed lines as the recording and, for each change below, a copy of them with that one change, made in the first line that has the message, as the lines played. Give both to the comparison of T73. (d) Give it the changed lines as the recording and the lines of the file, unchanged, as the lines played. | (a) 74, 24 and 9, in 91 of the 163 lines; no line then has a wording of the left column of the table in R9. (b) Only the first is changed, to `... by 10!`. (c) A difference is reported each time, with the seed, the record and the key given. (d) A difference is reported, at seed 2, record 1. |
 
@@ -1289,22 +1328,34 @@ which a world grows with chance 0.20 instead of 0.10 fails too.
 | T75 | R4, order of 2a and 3 | Turn 19; a Hunter active and on the scope, 1 turn remaining; decoys 1; detection 40; one advanced threat. Start the turn. Seed by draws: `randf()` 0.12 or more, no anomaly; `randf()` 0.20 to 0.50, a return, as the world is due (seed 1). | Turn 20; detection 41; decoys 0; no Hunter. The lines of turn 20 are exactly: `Known worlds broadcasting: 1. Detection increased by 1.`, the decoy's, `Known world KW-01 has returned to the scope.`, the income's. The world is on the scope, last seen on turn 20, not over. |
 | T76 | R4, roll A | **Growth with a Hunter active.** Two emerging threats with an advanced one between them; a Hunter with 5 turns remaining; detection 0; seeds 1 to 200. Beside each a second generator with the same seed: `randf()`, `randf()`, `randi_range(0, 1)`. | `rng.state` equal. The first emerging world is developing if the first draw is below 0.10, the second if the second is; otherwise unchanged; both happen among the seeds. Detection 1. The only line is the broadcasting line. The Hunter is on the scope with 4 turns remaining. |
 | T77 | R4, rolls | **No living threat, no new roll.** Seeds 1 to 100, with detection 0 and then 60: a list of a harmless world and a destroyed, advanced threat. Beside each, a game with the same seed and an empty list. The same with a Hunter active, 5 turns remaining. | `rng.state` equal; the snapshots equal but for `known_worlds`; the two records as they were; no broadcasting line |
-| T78 | R4, rolls | **Every roll of a turn with known worlds.** The three lists below. Each with seeds 1 to 400, with detection 0 and then 60. Replay on a second generator, by the table of rolls: A, one for each living threat that can grow; 1; then 2 for an anomaly. Otherwise work out from the stages after A which of the three cases holds, and make B against its chance, or not at all; then C over the worlds of that case, D, E and 3, with the weights of a civilization; or 2 and 3 for an ordinary signal. Then with detection 60 rolls 4 and 5; then 6. | `rng.state` equal every time. What came is what the replay says: an anomaly, an ordinary signal or a return; on a return the world picked, its range error and its confidence, and its `seen_stage` equal to its stage; the `seen_stage` of every other world as it was; a Hunter or none; the fall of stability. Among the seeds each list gives what the table below asks for. |
+| T78 | R4, rolls | **Every roll of a turn with known worlds.** The three lists below. Each with seeds 1 to 400, with detection 0 and then 60. Replay on a second generator, by the table of rolls: A, one for each living threat that can grow; 1; then 2 for an anomaly. Otherwise work out from the stages after A which of the three cases holds, and make B against its chance, or not at all; then C over the worlds of that case, D, E and 3, with the weights of a civilization; or 2 and 3 for an ordinary signal. Then with detection 60 rolls 4 and 5; then 6. | `rng.state` equal every time. What came is what the replay says: an anomaly, an ordinary signal or a return; on a return the world picked, its range error and its confidence, its `seen_stage` equal to its stage, and its `read_distance` its distance plus the range error of the replay; the `read_distance` of every other world as it was; the `seen_stage` of every other world as it was; a Hunter or none; the fall of stability. Among the seeds each list gives what the table below asks for. |
 | T79 | R4, roll C | **A single world.** One advanced threat. (a) It is due. Seed by draws: `randf()` 0.12 or more, `randf()` 0.20 to 0.50 (seed 1). (b) It has been seen advanced: 0.12 or more, below 0.20 (seed 0). A second generator with the same seed: those two, `randi_range(0, 0)`, `randi_range(-8, 8)`, `randf()`, the estimate (`signals.md`), `randi_range(0, 1)`. | The world is on the scope both times, with the range error and the confidence of the replay, and `rng.state` is equal. (A missing pick would not show, since `randi_range(0, 0)` leaves the generator as it was; any other roll would.) |
 | T80 | R4, edge case 23 | **Broadcasting makes a Hunter possible.** One advanced threat, detection 54; by result: a Hunter arrives (seed 5). Then, for seeds 1 to 200: detection 53.9 with the advanced threat; detection 54 with a harmless world in its place. | The Hunter is there on turn 13 with 10 turns remaining, detection 55; the broadcasting line comes before the warning. In the other two no Hunter ever arrives. |
 | T81 | R4, R6, edge case 24 | Threats remaining 5; any seed; start a turn. (a) One advanced threat, detection 99. (b) One, detection 98.5. (c) Two, detection 98.5. (d) One, detection 100. | (a), (c), (d): over, Detected, turn 13, detection 100, resources 857.0; the first line is the broadcasting line, with `1` and `1`, with `2` and `2`, and with `1` and `1`; the last is `DISASTER! ...`. (b) Not over, detection 99.5. |
 | T82 | R5, R6, edge case 25 | **Victory while a world broadcasts.** The start of T16, with one advanced threat on the list besides the signal struck, and detection 99.5. As T16. | After the strike: threats 0, not over. Then: over, Mission Complete, turn 13, detection 100; the first line of turn 13 is the broadcasting line, the last `VICTORY! ...`. The world on the list is not destroyed. |
 | T83 | R5 | **The delay after a strike that is not the last.** As T82 with threats remaining 5 and detection 99. Seed by draws: the strike's detection roll is 0.3 or more. In a fresh game the same with an empty list. | After the strike: detection 99, threats 4, not over. Then: Detected on turn 13. With the empty list: not over, detection 99. |
 | T84 | R5, edge case 13 | As T38, with one advanced threat on the list and detection set to 99 after the strike | Turn 13, threats 1, over, Detected |
-| T85 | R5, the list | Each action resolved without the next turn, rolls fixed as in its own spec; resources and upgrades set so that it is accepted. On a harmless civilization and on a hostile one: no action; Wait It Out; an emergency collapse that misses; the last two also at detection 90. On the same: a strike that hits, a strike that misses, an emergency collapse that hits, a Stealth Probe. On a natural source, on a Hunter that has the fields of a civilization, and on a returning world: no action and Wait It Out. The emergency teleport; every choice of every anomaly. | The first group: one record, first logged and last seen on turn 12, emerging, also where the direct check ended the game; no line for it. Everything else: no record is added. |
+| T85 | R5, the list | Each action resolved without the next turn, rolls fixed as in its own spec; resources and upgrades set so that it is accepted. On a harmless civilization and on a hostile one: no action; Wait It Out; an emergency collapse that misses; the last two also at detection 90. On the same: a strike that hits, a strike that misses, an emergency collapse that hits, a Stealth Probe. On a natural source, on a Hunter that has the fields of a civilization, and on a returning world: no action and Wait It Out. The emergency teleport; every choice of every anomaly. | The first group: one record, first logged and last seen on turn 12, emerging, with the distance as read as its `read_distance`, also where the direct check ended the game; no line for it. Everything else: no record is added. |
 | T86 | R4, edge case 28 | One advanced threat, detection 60; by result: the world returns and a Hunter arrives (seed 12) | The lines of turn 13: broadcasting, the return, the warning. The Hunter is on the scope; the record says last seen on turn 13, `seen_stage` advanced, and is not destroyed; the list still has one record. The estimate is one of low, moderate and elevated, the one made for the world; on the next turn it is the Hunter's. |
 | T87 | R4, edge case 26 | **Back on the next turn only if it has developed.** A hostile civilization on the scope; take no action, in full; seeds 1 to 1,000 | On some seeds the world returns on turn 13 (54 of them, the first is 29). On each of these: one record, first logged on turn 12, last seen on turn 13, its stage and its `seen_stage` developing; it is on the scope. It never returns emerging. |
 | T88 | R9 | **Same seed, same run, with sparing.** As T33 for seeds 1 to 10, with a policy that takes no action on a signal and ignores an anomaly, until the game is over | Snapshots, known worlds included, and `rng.state` equal after every action. In at least one of the runs a known world returned. |
-| T90 | R4, edge case 33 | **A due world beside one seen advanced.** The list: an advanced threat, seen advanced; an advanced threat, which is due. No growth roll is made. Seed by draws: (a) `randf()` 0.12 or more, `randf()` 0.20 to 0.50 (seed 1); (b) 0.12 or more, 0.50 or more, and the next `randf()` below 0.20, so that a second return roll would succeed (seed 29). | (a) `KW-02` is on the scope, its `seen_stage` advanced, last seen on turn 13; the record of `KW-01` is as it was. (b) An ordinary signal; no line of a return; both records as they were, so `KW-02` is still due. Detection 2 both times. |
+| T90 | R4, edge case 33 | **A due world beside one seen advanced.** The list: an advanced threat, seen advanced; an advanced threat, which is due. No growth roll is made. Seed by draws: (a) `randf()` 0.12 or more, `randf()` 0.20 to 0.50 (seed 1); (b) 0.12 or more, 0.50 or more, and the next `randf()` below 0.20, so that a second return roll would succeed (seed 29). | (a) `KW-02` is on the scope, its `seen_stage` advanced, last seen on turn 13, its `read_distance` that of the signal on the scope; the record of `KW-01` is as it was. (b) An ordinary signal; no line of a return; both records as they were, so `KW-02` is still due. Detection 2 both times. |
 | T91 | R4, rolls B and C | **None due, some advanced.** The list: an advanced threat, seen advanced; a developing threat, seen developing; a harmless world; an advanced threat, seen advanced. Seed by draws: `randf()` 0.10 to 0.20, no growth; `randf()` 0.12 or more; then (a) `randf()` below 0.20 and `randi_range(0, 1)` 0 (seed 58), and in a fresh game 1 (seed 62); (b) `randf()` 0.20 to 0.50 (seed 42). | (a) `KW-01` returns, then `KW-04`: the pick counts the advanced ones only. (b) An ordinary signal: the chance is 0.20, not 0.50. |
 | T92 | R4, edge case 36 | **No return draw while living threats are undeveloped.** The list: an emerging threat; a developing threat, seen developing. (a) Seed by draws: `randf()` 0.10 to 0.20, no growth, twice; 0.12 or more; and the next `randf()` below 0.20, so that a return roll would succeed (seed 1241). (b) Seeds 1 to 400, without those on which one of the first two `randf()` is below 0.10; 322 are left. Beside each, a game with an empty list whose generator has the same seed and has made two `randf()` before the turn. | (a) An ordinary signal, no line of a return, both records as they were. (b) `rng.state` equal, and the snapshots equal but for `known_worlds`: apart from the two growth rolls the turn makes the rolls of a turn without known worlds. |
 | T93 | R4, roll C | **The pick among several due worlds.** The list: a developing threat, due; an advanced threat, seen advanced; an advanced threat, seen developing and so due. Seed by draws: `randf()` 0.10 to 0.20, no growth; 0.12 or more; 0.20 to 0.50; `randi_range(0, 1)` 0 (seed 42), and in a fresh game 1 (seed 103). | `KW-01` returns, then `KW-03`; never `KW-02` |
 | T94 | R4, edge case 31 | **Once for each new stage.** One emerging threat, detection 0. Five turns in a row, 13 to 17, each started with a new generator whose seed is found by draws, as in the table below. | As the table below says; detection 3 at the end, from the broadcasts of turns 15, 16 and 17 |
+
+**The records for the galactic map.** When each is made and what it holds is tested in
+`known_worlds.md` (K70 to K77) and `weapons.md` (T94 to T96).
+
+| Test | Rule | How the outcome is fixed | Expect |
+|---|---|---|---|
+| T95 | R2, R3 | **New Game empties the list.** A new game object; then two entries in `struck_worlds`, made by two strikes that hit as in `weapons.md` T96; take a snapshot; New Game, seed 7 | Empty at first; two entries; empty after New Game, whatever turn 1 brings. The snapshot still has its two entries. |
+| T96 | R2, R4, R5, R9 | **Nothing depends on the records.** Two games as in T33, for seeds 1 to 20. The policy, for both: a pending choice, Wait It Out; a waiting anomaly, Ignore; otherwise on every third action of the game, counted from 1 with all actions, a Relativistic Strike if it is not refused; otherwise take no action. After each action, its next turn included, set in the second game every `read_distance` to 999 and `struck_worlds` to one entry `{"bearing": 0, "distance": 1, "turn": 1}`. Until the game is over. | After every action the snapshots are equal but for `struck_worlds` and the `read_distance` of the records, log included, and `rng.state` is equal. Some games end with both a known world and a struck one, and in some a world returned (16 and 19 of the 20 on a draft, with 502 actions in all). |
+
+T96 shows that no rule reads the records. That making them adds no draw, no line and no
+other change is shown by the tests that compare with fixed values or with a replay of the
+rolls: T73, T76 to T79, the table of `known_worlds.md` K34, and both blocks of T36.
 
 The lists of T78, in order, and what the seeds must bring among them:
 
@@ -1349,6 +1400,29 @@ The Stage 6b acceptance lines of `hub/roadmap.md` that concern this file:
 | Whole numbers without `.0`, here in the log | T1, T5, T9, T89 |
 | `No action taken.`; the log's entries are unchanged for the grouping by turn | T31, T89; the grouping itself in `main_screen.md` |
 | The two constants | T37 |
+
+The Stage 7 acceptance lines of `hub/roadmap.md` that concern this file:
+
+| Acceptance | Tests |
+|---|---|
+| The replay test still passes, and both blocks of the balance check are printed and unchanged | T73; T36, compared with the Stage 6b rows of R10 |
+| Worlds struck on first contact are recorded in the state, and no rule reads the record | T1, T2, T95, T96; `weapons.md` T94 to T96 |
+
+**Existing tests that must change for Stage 7.** Found by running all 1,207 tests on a draft
+of the two records, which was not kept: 44 fail because of it. No test is weakened or removed. Those of this
+spec are below; the others are in `known_worlds.md`, "Existing tests that change", and in
+`weapons.md`.
+
+| File and test | Why | Change |
+|---|---|---|
+| `test_game_state.gd`: `test_snapshot_holds_every_field_and_no_other`, `test_changes_do_not_reach_another_object_or_an_earlier_snapshot`, `test_changing_a_snapshot_does_not_change_the_state` | their list of fields is that of R2 | `START` gets `struck_worlds`, `[]`, and `_change_everything` an entry |
+| `test_turn.gd`: `test_new_game_resets_everything` (T2) | it demands that every field of the state differs from its start | `_used_state` gets one entry |
+| `test_turn.gd`: `test_first_turn` (T1) | it passes either way | `struck_worlds`, `[]`, in its list of fields |
+| `tests/stage_5_replay.gd`: `LEFT_OUT`; `test_stage_5_replay.gd`: T73, `test_plain_form_of_each_value` | the new field is not in the recording | the name `struck_worlds` joins the list; T73 also counts the entries, with the field named as text only; the sample of the plain form gets the field and still gives the same text. `record_stage_5_replay.gd` and the recording stay as they are. |
+| `test_turn_known_worlds.gd`: `test_t78_every_roll_of_a_turn_with_known_worlds`, `test_t85_a_civilization_left_alone_is_added`, `test_t90_a_due_world_beside_one_seen_advanced` | they compare whole records | `read_distance` as in the tables above |
+| `test_turn_known_worlds.gd`: `test_t85_other_signals_left_alone_add_nothing` | its returning world has a `read_distance` that no return would give it | the helper `_returned` (`known_worlds.md`) |
+
+In `test_full_run.gd` nothing changes.
 
 **Existing tests that must change for Stage 6b.** Found by running the tests on a draft of
 the return rule and of the three wordings, which was not kept: 58 of 1,086 fail. With the old
@@ -1430,6 +1504,7 @@ The colours in R8 are appearance only and are checked by looking at the interfac
 17. **A successful Quantum Spy suppresses the signal until the next turn starts.** A strike on it makes no detection roll and adds no detection when it hits, and step 2 of the turn ends it. The prototype has no such rule. The Quantum Spy also costs half as much, 102 at distance 50. (`hub/decisions.md`, "Reconnaissance and the intel readout", changed by the owner on 2026-12-26 for Stage 4b.)
 18. **Known worlds.** The prototype forgets a signal once the player has decided. Now the state holds the civilizations left alone, step 2a lets the threats among them grow and broadcast, and step 3 can bring one back in place of an ordinary signal. The endings are the same. (`hub/decisions.md`, "Worlds that remember" and "After the Stage 6 playtest".)
 19. **Three log lines are worded differently.** After `No action taken.` the prototype has a second sentence about the archive, and it shows the income and the rise from low stability always with one decimal. Now the second sentence is gone, and a whole number has no `.0`. (`hub/roadmap.md`, Stage 6b.)
+20. **Two records for the galactic map**, `struck_worlds` and the `read_distance` of each known world (R2, R5). The prototype has no map. They change nothing in how a run plays. (`hub/decisions.md`, "The galactic map".)
 
 ## Open questions
 

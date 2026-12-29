@@ -11,7 +11,7 @@ remember".
 
 Owned by other specs, and only referred to here:
 
-- `signals.md`: the signal's fields, what is a civilization, a threat, powerful.
+- `signals.md`: the signal's fields, its bearing, what is a civilization, a threat, powerful.
 - `archive.md`: the archive, and taking no action.
 - `reconnaissance.md`: what a Stealth Probe or Quantum Spy does on success or failure, and when a signal is **suppressed** (its R13).
 - `research_and_upgrades.md`: upgrade data, prices, queueing research, and when an upgrade becomes owned.
@@ -20,7 +20,8 @@ Owned by other specs, and only referred to here:
 - `internal_security.md`: internal stability, decoys, the emergency teleport.
 - `turn_and_endings.md`: starting a turn, the ending check and its order.
 - `analyzer.md`: the frequency analyzer, its answers and its refusals.
-- `known_worlds.md`: the record of a civilization left alone, its stages, how it develops, broadcasts and returns.
+- `known_worlds.md`: the record of a civilization left alone, its stages, how it develops, broadcasts and returns; the distance as read; the list of worlds struck on first contact, `struck_worlds`.
+- `galactic_map.md`: the map that shows what R16 records.
 
 ## What the player sees and does
 
@@ -443,7 +444,8 @@ Take the first case that applies:
       Message: `Salvage from confirmed civilization: +{resources} resources.`
    3. If it is a threat (**hostile**): threats remaining falls by 1. Message: `Strike confirmed technosignature. {weapon} neutralized a hostile civilization.`
    4. If it is not (**harmless**): threats remaining does not change. Message: `Strike confirmed technosignature, but post-action review suggests limited strategic value.` Then internal stability falls by 5, held at 0 at least, with the message `Internal stability fell — possible false positive.`
-   5. If it is a returning world: its record is marked destroyed, with the number of the current turn (`destroyed_turn`, `known_worlds.md` R10). This makes no roll and logs nothing. It is done before the next turn starts, so the world no longer grows, broadcasts or returns. Everything else in this case is as for any hostile civilization, which a returning world always is.
+   5. If it is a returning world: its record is marked destroyed, with the number of the current turn (`destroyed_turn`, `known_worlds.md` R10), and its `read_distance` is set to the distance as read (`known_worlds.md` R15). This makes no roll and logs nothing. It is done before the next turn starts, so the world no longer grows, broadcasts or returns. Everything else in this case is as for any hostile civilization, which a returning world always is.
+   6. If it is not a known world (`known_world` 0), hostile or harmless: one entry is added at the end of `struck_worlds`, with the bearing of the signal, the distance as read and the number of the current turn (R16; `known_worlds.md` R16). This makes no roll and logs nothing.
 3. **Anything else (a natural source):** nothing is gained or lost beyond what was paid. Message: `Action completed. No technosignature confirmed — likely natural source.`
 
 Then, in all three cases, detection rises by the increase from R6, which is 0 if
@@ -451,8 +453,9 @@ the signal was suppressed. No message is shown for this, nor for its absence.
 Then the next turn starts (R13).
 
 This holds for a Relativistic Strike, a Dimensional Collapse and an emergency
-collapse alike. A hit on a civilization with `known_world` 0 touches no record: there
-is none, and none is made.
+collapse alike. A hit on a civilization with `known_world` 0 touches no record of a known
+world: there is none, and none is made. Items 5 and 6 exclude each other, and cases 1 and
+3 have neither.
 
 The interface shows the count as `Confirmed strikes: {count}`. It starts at 0
 each game. (Source: `GameState.__init__`, `_update_ui`.)
@@ -473,7 +476,8 @@ The turn does not advance, the signal stays on the scope, and the ending check i
 **not** called (R13). What was paid stays paid.
 
 **No known world is added or changed by a first miss.** The choice decides (R11,
-R12). A returning world is not marked destroyed.
+R12). A returning world is not marked destroyed, its `read_distance` does not change, and
+nothing is added to `struck_worlds`.
 
 ### R11. The pending choice
 
@@ -508,7 +512,7 @@ an advanced world can survive one only if it has `TECHNOLOGICALLY_ADVANCED` too.
 2. Detection rises by 12 (`FAILURE_WAIT_DETECTION_BONUS`), for any signal, suppressed or not.
 3. Only if the signal is a threat: chance 0.55. If true, threats remaining rises by 1, with the message `The threat matrix worsens while you hesitate.`, and step 4 is skipped.
 4. Only if step 3 did not add a threat, and the signal is a civilization: chance 0.35. If true, threats remaining rises by 1, with the message `An uncatalogued technosignature gains strategic momentum.`
-   - **4a.** If the signal is a civilization, is not a Hunter, is not an anomaly and has `known_world` 0, it is added to the known worlds, with the number of the turn being ended (`known_worlds.md` R2, R3). No roll and no message.
+   - **4a.** If the signal is a civilization, is not a Hunter, is not an anomaly and has `known_world` 0, it is added to the known worlds, with the number of the turn being ended (`known_worlds.md` R2, R3), its `read_distance` set to the distance as read. If it is a returning world, its `read_distance` is set to the distance as read instead, and nothing else of its record changes (`known_worlds.md` R15). No roll and no message.
 5. Ending check. If the game is not over, the next turn starts.
 
 **A threat that escapes step 3 still faces step 4** if it is a civilization, as
@@ -516,7 +520,7 @@ every threat except some Hunters is. At most one threat is added.
 
 **A returning world makes the rolls of steps 3 and 4 like any hostile civilization.**
 Only taking no action spares it its rolls (`archive.md` R6). It is on the list
-already, so step 4a does not add it again, and its record does not change.
+already, so step 4a does not add it again. Of its record only `read_distance` changes.
 
 Step 4a does not depend on the rolls: a civilization is added whether or not a
 threat was. It comes before the ending check, so the list is right also when waiting
@@ -536,11 +540,12 @@ ends the game.
 1. Message: `Emergency collapse failed. The target endures — the sector will not forget this energy signature.`
 2. Detection rises by 25, for any signal, suppressed or not. The 20 from R10 is not added again.
 3. If the signal is a threat, threats remaining rises by 1.
-   - **3a.** If the signal is a civilization, is not a Hunter, is not an anomaly and has `known_world` 0, it is added to the known worlds, exactly as in R11, step 4a. No roll and no message.
+   - **3a.** If the signal is a civilization, is not a Hunter, is not an anomaly and has `known_world` 0, it is added to the known worlds, exactly as in R11, step 4a. If it is a returning world, its `read_distance` is set to the distance as read instead, as there. No roll and no message.
 4. Ending check. If the game is not over, the next turn starts.
 
 A returning world is not added again and is not marked destroyed. It stays on the
-list as it was and can return once more.
+list, with only its `read_distance` set again, and can return as `known_worlds.md` R7
+says: once it has developed further, or if it is advanced.
 
 There is no second choice. Resources and universe stability stay paid.
 
@@ -646,6 +651,46 @@ Punctuation in all messages is exact: "—" is an em dash (U+2014), "·" a middl
 | An uncatalogued technosignature gains | orange | |
 
 (Source: `use_weapon`, `handle_failure_choice`, `_grant_strike_civ_bonuses`.)
+
+### R16. What a strike records for the galactic map
+
+(`hub/decisions.md`, "The galactic map": "Worlds struck on first contact are on the map".
+Not in the prototype.)
+
+A strike that hits a civilization which is not a known world adds one entry to
+`struck_worlds` (`known_worlds.md` R16). This holds for the Relativistic Strike, the
+Dimensional Collapse and the emergency collapse, whether or not the civilization was a
+threat. The distance in it is the distance as read, `KnownWorlds.read_distance(state)`
+(`known_worlds.md` R15): the true distance if a Stealth Probe has succeeded on the signal or
+the analyzer has verified it, otherwise `distance + range_error`, at least 1. A strike
+verifies nothing itself.
+
+**What is recorded for the galactic map, and when.** The same table is in
+`known_worlds.md` R15 and `turn_and_endings.md` R5:
+
+| Moment | Step | What is recorded |
+|---|---|---|
+| New Game | `turn_and_endings.md` R3, step 1 | `struck_worlds` is emptied, and so is the list of known worlds |
+| A civilization becomes a known world | taking no action: `archive.md` R6, step 5a. Wait It Out: `weapons.md` R11, step 4a. An emergency collapse that misses: `weapons.md` R12, step 3a. | the new record's `read_distance` is set to the distance as read |
+| A known world returns | `turn_and_endings.md` R4, step 3, once its signal is on the scope and before the line is logged | its `read_distance` is set to the distance as read |
+| A returning world is left alone | the same three steps as for a civilization that becomes a known world | its `read_distance` is set to the distance as read |
+| A strike hits a returning world | `weapons.md` R9, case 2, item 5 | its `read_distance` is set to the distance as read, together with `destroyed_turn` |
+| A strike hits a civilization that is not a known world | `weapons.md` R9, case 2, item 6 | one entry is added at the end of `struck_worlds`: the bearing, the distance as read and the turn |
+
+Nothing is recorded at any other moment. None of this makes a roll or logs a line, and
+no rule reads `read_distance` or `struck_worlds`: they are for the galactic map only.
+
+No entry is added for:
+
+- a returning world: its record is marked destroyed instead (R9, item 5)
+- a natural source
+- a Hunter, even one that is a civilization
+- a miss of any strike, whatever the choice after it
+- a refused strike or a refused choice
+
+The entry is made in R8, step 8, after the hit roll and after the salvage and the messages
+of R9, and before detection rises by the increase of R6. So it is there before the next
+turn starts, whatever ending that turn brings. No draw of the R8 table is added or moved.
 
 ### Worked runs
 
@@ -767,6 +812,8 @@ The upgrade values in R3 are data owned by `research_and_upgrades.md`.
 24. **A suppressed advanced world.** A hit adds no detection. The cost stays × 1.25 and the effectiveness 30 lower.
 25. **A game that ends on Wait It Out or on a missed emergency collapse.** The civilization was added before the check and is on the list after the ending.
 26. **The last threat is a returning world.** With one threat remaining, destroying it is a win at the next check, as in edge case 7. The known worlds play no part in that check.
+27. **The choice after a miss, on another civilization than the one missed** (edge case 16). An emergency collapse that hits a new civilization adds an entry to `struck_worlds`, with the turn on which it hit. The one that was missed has none.
+28. **A signal struck after a failed probe, or after a Quantum Spy.** The entry has the distance with its error. After a probe that succeeded, or a right answer on the analyzer, it has the true distance.
 
 ## How to test
 
@@ -775,10 +822,11 @@ threats, the owned upgrades and the reconnaissance states can be set directly; c
 detection increase can each be called alone; a strike and a choice can be resolved
 without a scene and without the next turn starting (R13).
 
-For T79 to T93 a test can also set and read the known worlds and their records
+For T79 to T96 a test can also set and read the known worlds and their records
 (`known_worlds.md`, "How to test"). "**Returning**" means: a hostile signal at
 distance 50 without traits, `known_world` 1; its record is number 1, first logged on
-turn 5, last seen on turn 12, not destroyed, with the stage named. The signal is
+turn 5, last seen on turn 12, not destroyed, with the stage named and with the
+`read_distance` of the signal on the scope, not verified. The signal is
 powerful if the stage is `ADVANCED`, otherwise not, unless the test says more. The
 turn is 12, resources 850, detection 10, threats 10, universe stability 100, no
 upgrades. In all other tests `known_world` is 0 and the list is empty at the start.
@@ -894,7 +942,7 @@ target the spy has at most 85% against. Then set the seed for the strike.
 | T81 | R4, edge case 22 | No rolls. The list holds a developing world made from a hostile signal; on the scope a signal equal to it in every field with `known_world` 0. Then a Hunter and an anomaly | The usual cost for all four weapons; the Hunter's the usual one; the anomaly's 99999 |
 | T82 | R5, R11 | No rolls. Returning, each stage, first not powerful when first met, then powerful; then `ADVANCED` with the trait `TECHNOLOGICALLY_ADVANCED` | The three rows of the last table of R5, the emergency column included; then 10, 30, 40, 50 and 85 |
 | T83 | R6 | Each strike's increase alone: advanced, any seed; developing, seeds `randf() < 0.3` and `>= 0.3`; advanced and suppressed, any seed. Then an advanced one suppressed by a spy, seed for the strike: hit roll 60, salvage 28 | 30 with `rng.state` unchanged; 10 and 0, one roll each; 0 with `rng.state` unchanged. The whole strike costs 100, hits, leaves detection at 10, resources 850 − 102 − 100 + 28 = 676, and destroys the world. |
-| T84 | R9 | **A hit marks the world, whatever the strike.** Returning, each stage; a Relativistic Strike, a Dimensional Collapse, and with a choice pending the emergency collapse; seeds for a hit. Beside each, from the same seed, the same signal with `known_world` 0 and an empty list | `destroyed_turn` 12; the record otherwise unchanged; still one record. Everything else equals the second game, `rng.state` and log included, except that the resources are lower by a quarter of the usual cost for developing and advanced. The second game's list stays empty. |
+| T84 | R9 | **A hit marks the world, whatever the strike.** Returning, each stage; a Relativistic Strike, a Dimensional Collapse, and with a choice pending the emergency collapse; seeds for a hit. Beside each, from the same seed, the same signal with `known_world` 0 and an empty list | `destroyed_turn` 12; the record otherwise unchanged; still one record. Everything else equals the second game, `rng.state` and log included, except that the resources are lower by a quarter of the usual cost for developing and advanced, and that only the second game has an entry in `struck_worlds`. The second game's list stays empty. |
 | T85 | R10 | **A miss marks nothing.** Returning, advanced; a Relativistic Strike, seed: hit roll 61–100; in a fresh game a Dimensional Collapse, seed: damage any, hit roll 71–100. Then the same with `known_world` 0 and an empty list | Choice pending, detection 30. The record is unchanged in every field, `destroyed_turn` 0. In the second pair the list is empty while the choice is pending. |
 | T86 | R11, step 4a | **Wait It Out records a civilization.** Choice pending, a fresh game for each: hostile and harmless, with each seed of T39 and T40; natural; a Hunter that is a civilization; one that is not; an anomaly | One record each time for hostile and harmless: number 1, `first_turn` and `last_seen_turn` 12, `EMERGING`, not destroyed, its signal equal to the one on the scope, whose `known_world` is still 0. None for the others. Threats, detection, messages and number of rolls as in T39 and T40. |
 | T87 | R12, step 3a | **A missed emergency collapse records a civilization.** Choice pending, powerful and with the trait `TECHNOLOGICALLY_ADVANCED`; seed: damage any, hit roll 86–100: hostile, harmless, natural, a Hunter that is a civilization, one that is not. Then hostile with a hit roll of 1–85 | 1, 1, 0, 0, 0 records, with the values of T86; then none. Messages, detection and threats as in T42 and T43. |
@@ -904,6 +952,30 @@ target the spy has at most 85% against. Then set the seed for the strike.
 | T91 | R4 to R11 | Worked run E; seeds: hit roll 61; then damage 10, any hit roll, salvage 45 | Every value in the run |
 | T92 | R7, R9, R11 | An empty list, hostile, a fresh game for each: a Relativistic Strike that hits; one refused for want of resources; the emergency collapse refused for want of resources; a choice made when none is pending | The list is empty each time |
 | T93 | Edge case 16 | A missed Hunter's choice pending; then put on the scope as the teleport does, on turn 13, a fresh game for each: a harmless signal, Wait It Out; a natural one, Wait It Out; a returning world, developing, Wait It Out; the same, the emergency collapse with a seed for a hit | One record with `first_turn` 13; none; one, unchanged; one, `destroyed_turn` 13, paid 500 |
+
+**The record for the galactic map.** T and H are the signals of `known_worlds.md`, "How to
+test": civilizations, T a threat at distance 50, H harmless at distance 80, both with
+`range_error` 3 and without traits, not powerful. The turn is 12. Actions are resolved
+without the next turn.
+
+| Test | Rule | How the outcome is fixed | Expect |
+|---|---|---|---|
+| T94 | R9, R16 | **A hit on first contact is recorded.** A fresh game for each strike, a Relativistic Strike, a Dimensional Collapse and with a choice pending the emergency collapse; for each of T and H; and for each of: nothing used; the probe's state set to `FAILED`; the spy's to `SUCCEEDED`; the probe's to `SUCCEEDED`; `analyzer_verified` true. Seed: damage any (not for the Relativistic Strike), `randf()` 0.3 or more (not after the spy, which suppresses), hit roll 1–90 | `struck_worlds` is exactly `[{"bearing": b, "distance": d, "turn": 12}]`, all three int, b the `bearing()` of the signal; d is 53 for T and 83 for H in the first three, 50 and 80 in the last two. The list of known worlds is empty. |
+| T95 | R9, R10, R16 | **Nothing else is recorded.** `struck_worlds` empty at the start, a fresh game for each. Each of the three strikes, seed for a hit: on a natural source; on a Hunter that has the fields of T; on a returning world, developing. On T: a Relativistic Strike that misses, seed: hit roll 91–100, and then Wait It Out, any seed; a strike refused for want of resources; an emergency collapse refused for want of resources; taking no action; a Stealth Probe and a Quantum Spy, any seed. On T, powerful and with `TECHNOLOGICALLY_ADVANCED`, a choice pending: the emergency collapse, seed: damage any, hit roll 86–100. The emergency teleport. Every choice of every anomaly, any seed | `struck_worlds` empty after each |
+| T96 | R16, edge case 27, `known_worlds.md` edge case 28 | **The order.** Resources 5,000. T on turn 12, H on turn 13, a second signal equal to T in every field on turn 14, each put on the scope directly and hit by a Relativistic Strike, seed: `randf()` 0.3 or more, hit roll 1–90. In a fresh game a choice carried over to turn 13 as in T93, with T on the scope: the emergency collapse, any seed | Three entries in this order: distances 53, 83 and 53, turns 12, 13 and 14, the first and the third with the same bearing. Then one entry, distance 53, turn 13. |
+
+**Existing tests that change for the record** (Stage 7). Each compares the whole state
+after an action. The values given above for them stay. What is added to what they expect:
+
+| Test in `tests/test_strikes.gd` | Added |
+|---|---|
+| `test_worked_run_a_a_hit` (T25), `test_rolls_of_a_hit_and_a_miss_of_each_strike` (T24), `test_hitting_a_harmless_civilization_costs_stability` (T26), `test_a_kill_changes_no_currency_other_than_resources` (T59), `test_confirmed_strikes_after_a_miss_and_an_emergency_collapse`, `test_an_unaffordable_emergency_collapse_can_be_tried_again`, `test_an_emergency_collapse_hits_at_85` (T37), `test_destroying_the_last_threat_wins_even_at_detection_100` (T46), `test_a_hit_on_a_suppressed_target_leaves_detection_95` (T70), `test_a_strike_on_a_suppressed_target_is_silent` (T71), `test_a_strike_without_a_spy_adds_detection` (T72), `test_a_failed_spy_suppresses_nothing` (T73), `test_a_strike_on_a_hive_mind_adds_detection_after_a_spy` (T77) | the entry of `struck_worlds` for each hit on a civilization |
+| `test_worked_run_b_two_misses` (T42), `test_worked_run_c_a_miss_then_waiting`, `test_wait_it_out_for_each_kind_of_signal` (T39, T40), `test_a_carried_over_choice_is_about_the_new_signal` (T54), `test_detection_100_on_a_first_miss_ends_nothing_until_the_choice` (T44), `test_a_missed_emergency_collapse_can_end_the_game` (T45), `test_a_miss_costs_the_same_on_a_suppressed_target` (T74) | `read_distance` in the record, best in the helper `_added` |
+| `test_every_message_is_plain_and_word_for_word` (T53) | nothing of its own: it runs the ones above |
+
+In `tests/test_weapons_known_worlds.gd`: T84, whose second game now has an entry in
+`struck_worlds`, and T84, T89 and T93 for the `read_distance` of the returning world, by the
+helper `_returned` (`known_worlds.md`, "Existing tests that change").
 
 **Existing tests that changed for known worlds** (Stage 6; done, and kept for the record). Each compares the whole state after a civilization
 was left alone by the choice, and the list of known worlds is part of the state. The
@@ -956,6 +1028,7 @@ files for each acceptance line of Stage 4b in `hub/roadmap.md`.
 14. **A strike on a known world that has developed costs a quarter more** (R4, R11), **and one that is advanced is powerful** (R5, R6). The prototype has no known worlds: every signal is new. (`hub/decisions.md`, "Worlds that remember".)
 15. **A civilization that survives the choice after a miss is remembered** (R11, R12), and a hit on a returning world marks its record destroyed (R9). In the prototype a signal is gone once the player has decided. (The same decision.)
 16. **A cost is shown in `res` and without a trailing `.0`** (R14). The prototype writes the word resources and always one decimal. (`hub/roadmap.md`, Stage 6b.)
+17. **A civilization struck on first contact is recorded for the galactic map** (R9, R16). The prototype only counts it. (`hub/decisions.md`, "The galactic map".)
 
 ## Open questions
 
