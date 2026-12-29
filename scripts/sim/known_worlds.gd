@@ -2,7 +2,8 @@ class_name KnownWorlds
 extends RefCounted
 ## The civilizations the player left alone: adding one, growth, broadcasting, returning
 ## and what the interface may know of them (hub/specs/known_worlds.md). The list is
-## GameState.known_worlds. A returning world is told by the known_world of its signal,
+## GameState.known_worlds. A world struck on first contact is no known world and goes to
+## GameState.struck_worlds instead. A returning world is told by the known_world of its signal,
 ## never by comparing signals. Tests replay the rolls, so their order matters.
 ##
 ## The interface may call only readout_values() and panel_entries(). A quiet threat and a
@@ -112,13 +113,19 @@ static func strike_cost_multiplier(state: GameState, target: SignalData) -> floa
 	return Balance.KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER
 
 
-## Marks the world of the signal on the scope, which a strike has hit. Does nothing for a
-## new signal.
+## Records that a strike has hit the civilization on the scope, which is no Hunter. A known
+## world is marked. Any other gets an entry in struck_worlds (R16). No roll and no log line.
 static func mark_destroyed(state: GameState, target: SignalData) -> void:
 	var world := world_of(state, target)
-	if world != null:
-		world.destroyed_turn = state.turn
-		world.read_distance = read_distance(state)
+	if world == null:
+		state.struck_worlds.append({
+			"bearing": target.bearing(),
+			"distance": read_distance(state),
+			"turn": state.turn,
+		})
+		return
+	world.destroyed_turn = state.turn
+	world.read_distance = read_distance(state)
 
 
 # --- What the interface gets (R13) ---

@@ -9,6 +9,8 @@ extends RefCounted
 const Replay := preload("res://tests/stage_5_replay.gd")
 const RECORDING := "res://tests/fixtures/stage_5_replay.jsonl"
 const RECORDED_LINES := 163
+## T73: the struck worlds at the end of each game, in the order of the seeds.
+const STRUCK_WORLDS: Array[int] = [4, 7, 4, 12, 9, 12]
 ## The messages that Stage 6b words differently (R9, "Changed wordings"): the whole message
 ## as a pattern, its new form, and how often the recording has it. They are put in only for
 ## the lines read from the file, never for those just played, and nothing else is changed.
@@ -125,9 +127,11 @@ static func _short(value: Variant) -> String:
 # --- T73 ---
 
 ## Looks after each record at what the lines leave out. The fields may not exist yet, so
-## they are only named as text. Keeps the first problem.
+## they are only named as text. Keeps the first problem, and how many entries the list of
+## struck worlds has after the last record of each game.
 class KnownWorldsCheck:
 	var problem := ""
+	var struck: Array[int] = []
 	var _state: GameState
 	var _seen: Array[SignalData] = []
 
@@ -137,11 +141,18 @@ class KnownWorldsCheck:
 		if state != _state:
 			_state = state
 			_seen.clear()
+			struck.append(0)
 		for on_scope: SignalData in [state.current_signal, state.active_event, state.hunter_signal]:
 			if on_scope != null and not _seen.has(on_scope):
 				_seen.append(on_scope)
 		if "known_worlds" in state and not state.get("known_worlds").is_empty():
 			problem = "known_worlds is not empty on turn %d" % state.turn
+		# No game strikes a returning world, so each confirmed strike has an entry.
+		if "struck_worlds" in state:
+			struck[-1] = state.get("struck_worlds").size()
+		if struck[-1] != state.confirmed_strikes:
+			problem = "%d entries in struck_worlds on turn %d, but %d confirmed strikes" % [
+				struck[-1], state.turn, state.confirmed_strikes]
 		# Those of earlier turns too: an action may have changed one as it left.
 		for signal_data in _seen:
 			if "known_world" in signal_data and signal_data.get("known_world") != 0:
@@ -156,9 +167,11 @@ func test_t73_a_game_without_sparing_plays_as_in_stage_5() -> String:
 	var known_worlds := KnownWorldsCheck.new()
 	var replay := Replay.new()
 	var played := replay.play(known_worlds.after_record)
+	var count_problem := "" if known_worlds.struck == STRUCK_WORLDS \
+			else "the games end with %s struck worlds, expected %s" % [known_worlds.struck, STRUCK_WORLDS]
 	# The difference comes first: a game that went another way may well spare someone later.
-	return "; ".join([_compare(_reworded(recorded), played), replay.problem, known_worlds.problem].filter(
-			func(problem: String) -> bool: return problem != ""))
+	return "; ".join([_compare(_reworded(recorded), played), replay.problem, known_worlds.problem,
+			count_problem].filter(func(problem: String) -> bool: return problem != ""))
 
 
 # --- T74 ---
@@ -315,6 +328,7 @@ func test_plain_form_of_each_value() -> String:
 		"set": {[&"NEUTRAL", &"HABITABLE_PLANET", &"SIMPLE"]: true},
 		"list": [&"HIVE_MIND", 0.5, {"known_world": 3, "distance": 40}],
 		"known_worlds": [1],
+		"struck_worlds": [{"bearing": 90, "distance": 53, "turn": 12}],
 		"log_entries": [],
 	})
 	var text := JSON.stringify(plain, "", true)
