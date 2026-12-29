@@ -56,6 +56,13 @@ FACTORY_APP_KEY=<path to the app's private key .pem, outside the repository>
 python factory/app_token.py
 ```
 
+**Limits and sign-in.** When Claude's usage limit is reached, the workers wait until the time the message
+names and then carry on; no order is blocked for it. When Claude is signed out, the run stops and says so:
+run `claude auth login` and start it again.
+
+**An order that cannot be done.** A worker who finds an order impossible as written ends its reply with a
+`CANNOT:` line. The order is cancelled without spending an attempt, and the planner is given the reason.
+
 **Temporary files.** Worker sessions copy the project to try things out, and Windows
 never clears its own temp folder. Each worker therefore gets a scratch folder, emptied
 before and after every session: `_scratch/<worker>` beside the worker clones. To put it

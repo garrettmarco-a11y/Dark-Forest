@@ -190,6 +190,7 @@ class Factory:
                      % (", ".join(todo), UNFILLED))
             return 1
         self.c.set_paused(False)
+        self.c.set_halt("")  # a reason left by the last run has been read by now
         self.ensure_slots()
         if not self.start_all():
             self.stop()
@@ -207,6 +208,7 @@ class Factory:
                     reason = auto.step()
                 else:
                     auto.warn_about_missing_workers()
+                    reason = self.c.halt_reason() or None
                 if reason is None:
                     self.sleep(poll_seconds)
         except KeyboardInterrupt:

@@ -2,6 +2,7 @@
 
 Git is real: a bare repository stands in for GitHub and each slot has a clone.
 """
+import datetime
 import json
 import os
 import shutil
@@ -13,7 +14,8 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from coordinator import Coordinator
-from worker import Worker
+from autoplan import Autoplan
+from worker import Worker, cannot_reason, limit_wait
 
 FAKE_CLAUDE = r'''
 import json, os, sys
@@ -222,15 +224,106 @@ class WorkerTest(unittest.TestCase):
         self.assertEqual(self.worker("builder-1", "builder").step(), "queued")
         self.assertEqual(self.order()["stage"], 1)
 
-    def test_a_usage_limit_is_a_retry_with_a_wait_not_a_crash(self):
+    def says(self, text):
+        """A stand-in for Claude that fails with this message."""
         self.cfg["claude"] = [sys.executable, "-c",
-                              "import json; print(json.dumps({'result': 'Claude usage limit reached. Resets at 5pm', 'is_error': True}))"]
+                              "import json; print(json.dumps({'result': %r, 'is_error': True}))" % text]
+
+    def test_a_usage_limit_is_a_retry_with_a_wait_not_a_crash(self):
+        self.says("Claude usage limit reached.")
         self.c.submit("code", "x")
         worker = self.worker("builder-1", "builder")
         self.assertEqual(worker.step(), "queued")
         o = self.order()
         self.assertEqual((o["failures"], o["crashes"]), (0, 0))
         self.assertEqual(worker.wait_seconds, 600)
+
+    def test_the_five_hour_limit_blocks_nothing_however_often_it_is_met(self):
+        # The message that blocked order 210: five quick tries were counted as five crashes.
+        self.says("You've hit your 5-hour limit \u00b7 resets 11:10am (America/Los_Angeles)")
+        self.c.submit("code", "x")
+        worker = self.worker("builder-1", "builder")
+        for _ in range(7):
+            self.assertEqual(worker.step(), "queued")
+        o = self.order()
+        self.assertEqual((o["state"], o["failures"], o["crashes"]), ("queued", 0, 0))
+        self.assertGreater(worker.wait_seconds, 0)
+        self.assertEqual(self.c.halt_reason(), "")
+
+    def test_the_wait_for_a_limit_is_read_from_its_reset_time(self):
+        at = datetime.datetime(2026, 12, 29, 10, 0, 0)
+        self.assertEqual(limit_wait("hit your 5-hour limit, resets 11:10am (America/Los_Angeles)", 600, at), 70 * 60 + 60)
+        self.assertEqual(limit_wait("Usage limit reached. Resets at 5pm", 600, at), 6 * 3600)  # seven hours away, capped
+        self.assertEqual(limit_wait("resets 9am", 600, at), 6 * 3600)  # tomorrow, capped at six hours
+        self.assertEqual(limit_wait("rate limit, try later", 600, at), 600)
+
+    def test_being_signed_out_stops_the_run_and_blocks_nothing(self):
+        # The message that blocked orders 164 and 166.
+        self.says("Failed to authenticate: this login reached its time limit and cannot be renewed. "
+                  "Run `claude auth login` to sign in again")
+        self.c.submit("code", "x")
+        worker = self.worker("builder-1", "builder")
+        for _ in range(6):
+            self.assertEqual(worker.step(), "queued")
+        o = self.order()
+        self.assertEqual((o["state"], o["failures"], o["crashes"]), ("queued", 0, 0))
+        self.assertIn("claude auth login", self.c.halt_reason())
+
+    def test_an_ordinary_failure_is_still_a_crash(self):
+        self.says("something else went wrong")
+        self.c.submit("code", "x")
+        self.worker("builder-1", "builder").step()
+        self.assertEqual(self.order()["crashes"], 1)
+        self.assertEqual(self.c.halt_reason(), "")
+
+    def answers(self, text):
+        """A stand-in for Claude that succeeds with this reply and changes one file."""
+        self.cfg["claude"] = [sys.executable, "-c",
+                              "import json, os, sys; sys.stdin.read(); os.makedirs('scripts', exist_ok=True); "
+                              "open('scripts/half.gd', 'w').write('x'); "
+                              "print(json.dumps({'result': %r, 'total_cost_usd': 0.5}))" % text]
+
+    def test_a_maker_who_says_cannot_ends_the_order_and_tells_the_planner(self):
+        self.answers("I read the order.\nCANNOT: it asks me to fill rows in hub/specs/turn.md, which a code "
+                     "order may not change. A spec order should fill them.")
+        self.c.submit("code", "build the rule and fill the spec rows")
+        worker = self.worker("builder-1", "builder")
+        self.assertEqual(worker.step(), "cancelled")
+        o = self.order()
+        self.assertEqual((o["state"], o["failures"], o["crashes"]), ("cancelled", 0, 0))
+        left = subprocess.run(["git", "status", "--porcelain"], cwd=worker.clone, stdout=subprocess.PIPE, text=True).stdout
+        self.assertEqual(left.strip(), "", "nothing of the attempt is kept")
+        notes = self.c.planner_notes()
+        self.assertEqual(len(notes), 1)
+        self.assertIn("could not be done as it was written", notes[0]["text"])
+        self.assertIn("A spec order should fill them", notes[0]["text"])
+        self.assertIsNone(Autoplan(self.c, log=lambda *_: None).step(), "a cancelled order does not stop the run")
+
+    def test_a_verifier_can_say_the_order_itself_is_at_fault(self):
+        self.c.submit("code", "add feature")
+        self.worker("builder-1", "builder").step()
+        self.answers("The code is right.\nCANNOT: the order demands a file its type may not touch.\nVERDICT: cannot")
+        self.assertEqual(self.worker("verifier-1", "verifier").step(), "cancelled")
+        self.assertEqual(len(self.c.planner_notes()), 1)
+
+    def test_the_word_cannot_in_a_normal_reply_changes_nothing(self):
+        self.c.submit("code", "add feature")
+        self.worker("builder-1", "builder").step()
+        self.assertEqual(self.order()["stage"], 1)  # the usual stand-in says nothing of the kind
+        self.assertEqual(cannot_reason("The player cannot move. CANNOT is a word.\nVERDICT: pass"), "")
+        self.assertEqual(cannot_reason("x\nCANNOT: needs hub/specs\nmore"), "needs hub/specs\nmore")
+
+    def test_the_planner_and_the_makers_are_told_what_each_order_may_change(self):
+        self.c.submit("plan", "plan")
+        planner = self.worker("planner-1", "planner")
+        text = planner.prompt(self.c.claim("planner-1", "planner"))
+        self.assertIn("- code: scenes/, scripts/, tests/, assets/, project.godot", text)
+        self.assertIn("- spec: hub/specs/", text)
+        self.assertIn("Never, whatever the type", text)
+        made = self.worker("builder-1", "builder").prompt(
+            {"id": 9, "type": "code", "title": "t", "body": "b", "note": ""})
+        self.assertIn("You may change only: scenes/, scripts/, tests/, assets/, project.godot", made)
+        self.assertIn("CANNOT:", made)
 
     def test_a_pull_request_merged_by_hand_counts_as_done(self):
         self.c.submit("code", "add feature")
