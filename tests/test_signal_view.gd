@@ -16,9 +16,9 @@ const INDEX_LABEL := "Technosignature index (automated): "
 
 ## The base lines after the archive status, for the three targets of reconnaissance.md R10.
 const BASE := {
-	"hostile": "Radial readout: spectral energy biased toward the observer (closing geometry suspected)\nOrigin class: Habitable planet (confidence: high)\nModulation family: unresolved\nRange estimate: 48–58 ly (nominal 50 ly)",
-	"harmless": "Radial readout: spectral energy biased away from the observer (receding geometry suspected)\nOrigin class: Habitable planet (confidence: high)\nModulation family: unresolved\nRange estimate: 73–83 ly (nominal 75 ly)",
-	"natural": "Radial readout: no decisive radial component in this integration window\nOrigin class: Gas giant (confidence: high)\nModulation family: unresolved\nRange estimate: 48–58 ly (nominal 50 ly)",
+	"hostile": "Radial readout: spectral energy biased toward the observer (closing geometry suspected)\nOrigin class: Habitable planet (confidence: high)\nModulation family: unresolved\nRange estimate: 48–58 ly (nominal 50 ly)\nSector: N",
+	"harmless": "Radial readout: spectral energy biased away from the observer (receding geometry suspected)\nOrigin class: Habitable planet (confidence: high)\nModulation family: unresolved\nRange estimate: 73–83 ly (nominal 75 ly)\nSector: NW",
+	"natural": "Radial readout: no decisive radial component in this integration window\nOrigin class: Gas giant (confidence: high)\nModulation family: unresolved\nRange estimate: 48–58 ly (nominal 50 ly)\nSector: N",
 }
 ## Without the suggestion.
 const PROBE_BLOCKS := {
@@ -216,7 +216,7 @@ func test_t6_plain_signal() -> String:
 		var catalogued := f.text()
 		f.state.analyzer_verified = true
 		f.redraw()
-		var verified := f.text().split("\n").slice(0, 7)
+		var verified := f.text().split("\n").slice(0, 8)
 		_hunter(f.state, 7)
 		f.redraw()
 		return _first_problem([
@@ -225,7 +225,8 @@ func test_t6_plain_signal() -> String:
 			"" if f.text().contains("\nModulation family: unresolved\n") \
 					and not VERIFIED_HEADING in f.text() else "a Hunter's modulation is told",
 			_same("uncatalogued", first, _base("hostile")),
-			_same("lines", first.split("\n").size(), 7),
+			_same("sixth line", first.get_slice("\n", 5), "Sector: N"),
+			_same("lines", first.split("\n").size(), 8),
 			_same("catalogued", catalogued, _base("hostile", CATALOGUED_LINE)),
 			"" if "#FFAA44" in first_raw and not "#88AAFF" in first_raw else "wrong colour when uncatalogued",
 			"" if "#88AAFF" in raw and not "#FFAA44" in raw else "wrong colour when catalogued",

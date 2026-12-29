@@ -108,6 +108,7 @@ static func readout(signal_data: SignalData, catalogued: bool, estimate_id: Stri
 		"range_low": maxi(Balance.RANGE_ESTIMATE_MIN, measured - Balance.RANGE_HALF_WIDTH),
 		"range_high": mini(Balance.RANGE_ESTIMATE_MAX, measured + Balance.RANGE_HALF_WIDTH),
 		"range_nominal": signal_data.distance,
+		"sector": String(signal_data.sector()),
 		"technosignature": Ids.ESTIMATE_NAMES[estimate_id],
 		"operator_note": OPERATOR_NOTE,
 	}
