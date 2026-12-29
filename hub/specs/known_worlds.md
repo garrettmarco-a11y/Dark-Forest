@@ -949,7 +949,6 @@ last column.
 | `internal_security.md` R13, items 1, 3 and 4 | "there is something new on the scope", "the new signal" | it may be a returning world. The pending choice is then about that one (edge case 7). |
 | `analyzer.md`, edge case 12 | the teleport "brings a new signal" | the same |
 | `reconnaissance.md`, edge case 16 | "HOSTILE indicators" implies a civilization, but "no value, block or log line says it" | true of reconnaissance. For a returning world the return line and the readout say it already (Open question 3). |
-| `archive.md` R6, step 5a, and the paragraphs after it | step 5a does something only for a signal with `known_world` 0; of a returning world the "record stays as it is" | in the same step `read_distance` of a returning world is set to the distance as read (R15). All its other fields stay. |
 | `reconnaissance.md`, Open question 13 | "powerful" "can only be inferred from the effectiveness on the weapons' buttons" | the stage `advanced` in the readout tells it as well (R8) |
 
 ## Open questions
