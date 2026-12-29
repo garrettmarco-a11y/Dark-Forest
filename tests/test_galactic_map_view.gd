@@ -2,9 +2,11 @@ extends RefCounted
 ## The galactic map's view: the legend, opening and closing, the keys and the focus. T29 to
 ## T33 of hub/specs/galactic_map.md, whose numbers these are. Input goes through the root
 ## window. Names and texts are copied from the spec.
-## `open` stands for open_with() here, as MapMarks is not called yet.
+## `open` is mostly open_with() here, with entries written by hand. open(state) has tests of
+## its own under T31.
 
 const Support := preload("res://tests/test_galactic_map_support.gd")
+const MarksSupport := preload("res://tests/test_map_marks_support.gd")
 const Fixture := Support.Fixture
 
 const LEGEND := [
@@ -197,6 +199,49 @@ func test_t31_each_opening_shows_its_own_entries() -> String:
 		await Support.frames()
 		f.move_to(place)
 		return "" if f.line() == "" else "a mark of the first opening is still found")
+
+
+## R11: exactly the entries of the state at the opening. The state is not kept.
+func test_t31_open_shows_the_marks_of_the_state() -> String:
+	return await _with_map(func(f: Fixture) -> String:
+		var state: GameState = MarksSupport.new()._all_kinds()
+		var expected := MapMarks.entries(state)
+		if expected.size() < 8:
+			return "the state has only %d marks" % expected.size()
+		f.map.open(state)
+		if not f.map.visible or not f.close_button().has_focus():
+			return "it is not open with the focus on Close"
+		state.struck_worlds.clear()
+		state.hunter_active = false
+		await Support.frames()
+		var drawn := f.chart.drawings[-1].filter(func(step: Array) -> bool: return step[0] == "mark").map(
+				func(step: Array) -> Dictionary: return step[3])
+		if drawn != Array(expected):
+			return "it draws %s" % [drawn]
+		f.map.close()
+		f.map.open(state)
+		return "" if f.chart._entries == MapMarks.entries(state) and f.chart._entries != expected \
+				else "the second opening does not show the marks of its own time")
+
+
+func test_t31_open_while_open_changes_nothing() -> String:
+	return await _with_map(func(f: Fixture) -> String:
+		var state: GameState = MarksSupport.new()._all_kinds()
+		f.map.open(state)
+		await Support.frames()
+		var shown := f.chart._entries
+		var copy := shown.duplicate(true)
+		f.move_to(f.place_of(shown[0]))
+		var line := f.line()
+		var drawings := f.chart.drawings.size()
+		f.map.open(GameState.new())
+		await Support.frames()
+		if not is_same(f.chart._entries, shown) or shown != copy:
+			return "the entries have changed"
+		if line == "" or f.line() != line or f.chart.drawings.size() != drawings:
+			return "the line was '%s' and is '%s', or it was drawn again" % [line, f.line()]
+		return "" if f.map.visible and f.close_button().has_focus() and f.closings.is_empty() \
+				else "it is not open as before")
 
 
 # --- T32 ---

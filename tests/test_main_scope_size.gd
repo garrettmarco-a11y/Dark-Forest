@@ -44,6 +44,8 @@ func _walk_on(f: Fixture, look: Callable) -> String:
 	# Name, what sets the state or "" for nothing, button to press or "", seed for the press.
 	var steps := [
 		["the plain signal", put_plain, "", 1],
+		["the open map", null, "MapButton", 1],
+		["the map closed again", f.screen.galactic_map.close, "", 1],
 		["a Hunter", _play._put_hunter.bind(state), "", 1],
 		["the plain signal after a Hunter", put_plain, "", 1],
 	]
@@ -116,6 +118,10 @@ func _setup_problem(f: Fixture, situation: String) -> String:
 	match situation:
 		"the plain signal":
 			return "Special Projects is shown" if special else ""
+		"the open map", "the map closed again":
+			var open := situation == "the open map"
+			return "" if f.screen.galactic_map.is_visible_in_tree() == open \
+					and f.screen.content.visible != open else "the map is not as wanted"
 		"the signal after GHOST_SIGNAL":
 			return "" if special else "Special Projects is hidden"
 		"a returning world":
