@@ -993,19 +993,21 @@ balance, sensible policy: 200 games, seeds 1-200
 | **Stage 6** | sensible | 79 | 121 | 0 each | 0 | 34.4 | 1 | 80 |
 | **Stage 6b** | fixed | 5 | 195 | 0 each | 0 | 22.6 | 1 | 41 |
 | **Stage 6b** | sensible | 79 | 121 | 0 each | 0 | 34.7 | 1 | 71 |
-| **Stage 7b** | fixed | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule |
-| **Stage 7b** | sensible | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule |
+| **Stage 7b** | fixed | 2 | 198 | 0 each | 0 | 21.5 | 1 | 39 |
+| **Stage 7b** | sensible | 57 | 143 | 0 each | 0 | 32.6 | 1 | 70 |
 
-**The Stage 7b rows are the two blocks that T36 prints** with the trace rule of `weapons.md` in.
-A later spec order fills them in from the printed blocks, because a code order may not change a
-spec. They will differ from the Stage 6b rows: both policies strike everything they can, and
-now pay for a second strike into a warm sector. The policies, the seeds and the limits do not
-change, and **no number is tuned to restore the old counts**, neither in `balance.gd` nor in the
-policies.
+**The Stage 7b rows are the two blocks that T36 prints** with the trace rule of `weapons.md` in,
+which order 214 built (commit `62233cc`). They were filled in on 2026-12-29 by order 221, a spec
+order, from two equal runs of the tests at commit `6fa559a`, because a code order may not change
+a spec. Against the Stage 6b rows, the fixed policy wins 2 games instead of 5 and the sensible one
+57 instead of 79; every game no longer won ends in Detected. The average is 21.5 instead of 22.6
+turns for the fixed policy and 32.6 instead of 34.7 for the sensible one, and the highest turn is
+39 instead of 41 and 70 instead of 71.
 
-*From a draft build, for orientation only,* and not the figures of the rows: it won 2 of 200
-games with the fixed policy and 57 with the sensible one. The simulation in `hub/decisions.md`,
-"Rules for sectors", expects a fall of about this size.
+The rows differ because both policies strike everything they can, and now pay for a second strike
+into a warm sector. The simulation in `hub/decisions.md`, "Rules for sectors", expects a fall of
+about this size. The policies, the seeds and the limits did not change, and **no number is tuned
+to restore the old counts**, neither in `balance.gd` nor in the policies.
 
 **The Stage 6b rows are the two blocks that T36 prints** with the return rule of R4 in,
 which order 169 built. They were filled in on 2026-12-28 by order 177, a spec order, from
@@ -1045,14 +1047,14 @@ About the Stage 6 and Stage 6b rows:
 5. The replay of that time, which compared play with Stage 5, passes.
 6. For the spec order: the rows it fills in equal the printed blocks, digit for digit.
 
-**How a reviewer checks the order that builds the trace rule, and later the Stage 7b rows:**
+**How a reviewer checks the order that builds the trace rule, and the Stage 7b rows:**
 
 1. Two runs of the tests print the same two blocks, and they equal those in the order's report.
 2. In each block the five endings and "not ended" add up to 200, "not ended" is 0, and First Contact and A New Path are 0.
 3. At the commit before the rule was built, the blocks equal the Stage 6b rows. The same holds, in a copy, for the order's own build with `SECTOR_TRACE_DETECTION` set to 0. So the difference comes from the trace detection and from nothing else.
 4. The policies, their constants, the seeds and the limits in `tests/test_full_run.gd` are unchanged. Of the numbers of the rules in `balance.gd` none has a new value, and only `SECTOR_TRACE_TURNS` and `SECTOR_TRACE_DETECTION` are added, with 5 and 10.
 5. The old replay files are gone, and nothing else that compares whole games is: K34 of `known_worlds.md` passes with the rows that this rule cannot change as they were.
-6. For the later spec order: the rows it fills in equal the blocks printed at the merged commit, digit for digit, and no cell marked `PENDING: after order for the trace rule` is left.
+6. For the rows: they equal the blocks printed at commit `6fa559a`, digit for digit.
 
 About the Stage 5 rows:
 
@@ -1068,8 +1070,7 @@ Whoever builds or reviews a code order compares the printed blocks with this tab
 |---|---|
 | before the return rule of Stage 6b is in, also with the new wordings, the screen or anything else of Stage 6b in | the Stage 6 rows. A difference is a fault. |
 | with the return rule in, also with anything of Stage 7 in, but without the trace rule of Stage 7b | the Stage 6b rows. A difference is a fault. |
-| with the trace rule in, while the Stage 7b rows are still `PENDING` | the blocks in the ledger entry of the order that built the rule. A difference is a fault. |
-| with the trace rule in, once the Stage 7b rows are filled in, also with anything else of Stage 7b in | the Stage 7b rows. A difference is a fault. |
+| with the trace rule in, also with anything else of Stage 7b in | the Stage 7b rows. A difference is a fault. |
 
 For orientation only, from before Stage 6: the fixed policy on the prototype itself, 20,000 games, gave
 98.5% Detected and 1.5% Mission Complete, 23.3 turns on average and 50 at most.
@@ -1423,7 +1424,7 @@ The Stage 7b acceptance lines of `hub/roadmap.md` that this spec owns, or has a 
 | The cost: here, when it counts for the endings and for a Hunter | R4 to R6 | T100, T101, T102; the amount: `weapons.md` |
 | The rule makes no random draw, here in the turn; the two numbers | R4, Numbers | T98, T37; in a strike: `weapons.md` |
 | The replay test has a new recording made on this stage, and its name and comments say what it guards | R9 | T73, T74, T103 |
-| The balance check prints both blocks; the rows are `PENDING` until a later spec order; no number is tuned | R10 | T35, T36, compared as the table of builds in R10 says |
+| The balance check prints both blocks; the new counts are in the spec; no number is tuned | R10 | T35, T36, compared with the Stage 7b rows of R10 |
 | Every other test of earlier stages still passes | R9 | "Existing tests that change for Stage 7b" below |
 
 **Existing tests that change for Stage 7b.** Found by running all 1,343 tests on a draft of the
