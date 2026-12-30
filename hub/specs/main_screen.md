@@ -383,7 +383,7 @@ action buttons: they depend only on whether the game is over (R12).
 |---|---|---|
 | `TurnLabel` | `Turn: {turn}` | `Turn: 1` |
 | `ResourcesLabel` | `Resources: {number} (+{income})` | `Resources: 857 (+7)` |
-| `ThreatsLabel` | `Latent threats: {threats remaining}` | `Latent threats: 10` |
+| `ThreatsLabel` | `Latent threats: {threats remaining}` | `Latent threats: 8` |
 | `ArchiveLabel` | `Catalogued: {n} · Confirmed strikes: {n}` | `Catalogued: 0 · Confirmed strikes: 0` |
 
 **`{number}`** means, here and everywhere below: the value with one decimal, as
@@ -1586,7 +1586,7 @@ That the screen reads known worlds through the two functions only is checked by 
 `known_worlds.md`, and that neither function gives more than it may by K50 to K52.
 
 **The state for T59 to T61**, set through the screen's game object after it has started:
-turn 12, detection 60 unless stated, threats remaining 10, resources 850,
+turn 12, detection 60 unless stated, threats remaining 10 (a new run has 8, so the test sets it), resources 850,
 universe stability 100, internal stability 100 with the secret police active,
 scrambler level 0, no research in progress or queued, Advanced Decoys the only
 upgrade owned, no anomaly waiting, no failed-strike choice pending, an empty
@@ -1774,6 +1774,17 @@ and its detection. They are listed in `weapons.md` and `turn_and_endings.md`.
 | `test_readout_format.gd`: the tests that call `signal_bbcode` | they stay as they are, without the new parameter |
 
 T126 to T132 need the rule of `weapons.md` R17 to be built.
+
+**Existing tests that change for Stage 8.** Found by running all 1,416 tests on a trial
+copy with the threat limit 85, the 8 starting threats and the second roll of taking no
+action for threats only. On this screen only the number of starting threats matters
+(`turn_and_endings.md`). No test is weakened or removed.
+
+| File and test | Why | What it becomes |
+|---|---|---|
+| `test_status_view.gd`: `test_t4_header_and_meters_on_turn_1` (T4) | it expects `Latent threats: 10` from a new `GameState` | `Latent threats: 8` |
+| `test_play_screen.gd`: the constant `TURN_1_TEXTS`, read by `test_t4_texts_of_turn_1` (T4), `test_press_security_and_new_game`, `test_t33_new_game_after_an_ending` (T33) and `test_t68_main_menu_only_sends_its_signal` (T68) | the same text after a new run | `Latent threats: 8` in the constant; the tests stay as they are |
+| `test_analyzer_on_screen.gd`: the helper `_put_hunted_run`, for `test_t61_a_strike_spends_no_decoy` (T61) | the state for T59 to T61 has 10 threats, but the helper leaves the number of a new run | the helper sets `threats_remaining` to 10; the test still expects `Latent threats: 10` |
 
 The Stage 2 acceptance lines of `hub/roadmap.md` that concern the screen:
 

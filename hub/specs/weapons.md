@@ -530,6 +530,10 @@ an advanced world can survive one only if it has `TECHNOLOGICALLY_ADVANCED` too.
 **A threat that escapes step 3 still faces step 4** if it is a civilization, as
 every threat except some Hunters is. At most one threat is added.
 
+**Wait It Out keeps its roll for a harmless civilization on purpose, and so differs from
+taking no action,** where since Stage 8 a harmless civilization makes no roll and adds no
+threat (`archive.md` R6): here the player has already fired at it and missed.
+
 **A returning world makes the rolls of steps 3 and 4 like any hostile civilization.**
 Only taking no action spares it its rolls (`archive.md` R6). It is on the list
 already, so step 4a does not add it again. Of its record only `read_distance` changes.
@@ -970,6 +974,9 @@ detection and must miss at 90%: find a seed where `randf() < 0.3`, then
 "Statistical" means a seed fixed in the test, 20,000 samples, and each share
 within ±0.015 of the target.
 
+Where a worked run or a test starts with threats 10, the test sets that number. A new game
+starts with 8 (`turn_and_endings.md`).
+
 Signals are not powerful, have no traits, and there are no upgrades unless stated.
 "Hostile" is a civilization and a threat; "harmless" a civilization and not a
 threat; "natural" neither.
@@ -1037,7 +1044,7 @@ target the spy has at most 85% against. Then set the seed for the strike.
 | T52 | R14 | Missed Relativistic Strike on a powerful, advanced signal at distance 100 | The emergency text with `Relativistic strike`, `Cost: 600 res` and `85%`; the waiting text; the title, and the Hunter title for a Hunter |
 | T53 | R1 | Collect the messages of every test above | Word for word as given; none contains `<` or `[` |
 | T54 | Edge case 16 | Choice pending on a Hunter; put a harmless signal on the scope as the teleport does; Wait It Out | One roll, against 0.35: the new signal is the one judged |
-| T55 | Numbers | None needed | A test reads each constant and compares it with the tables. The two salvage ranges are the only salvage constants. The two constants that "Numbers" says were removed are not defined. |
+| T55 | Numbers | None needed | A test reads each constant and compares it with the tables. `STRIKE_HARMLESS_STABILITY_LOSS` is among them: it is 5, and Stage 8 leaves it at that. The two salvage ranges are the only salvage constants. The two constants that "Numbers" says were removed are not defined. |
 | T56 | R14 | None needed | The four descriptions, word for word, with their line breaks. The Stealth Probe's is `Immediate reconnaissance. Does not raise detection.` The Quantum Spy's has three lines, the last `Does not raise detection.` |
 | T57 | R14 | Relativistic Strike, distance 50: resources 80, then 79.99, then 80 with the game over. Quantum Spy, hive mind, resources 850. Choice pending, distance 100: resources 600, then 599.99. | Available, not, not. Available, at 0%. Emergency button available, then not; Wait It Out available both times. |
 | T58 | R9 | A new game, after one with confirmed strikes | Confirmed strikes 0 |
@@ -1157,6 +1164,20 @@ next turn unless a test says otherwise, and with a fresh `TurnFacts`, "the facts
 
 The lines on the readout, the map, the turn report, the replay test, the balance check and
 the field manual belong to other specs.
+
+**Existing tests that change for Stage 8.** Found by running all 1,416 tests on a trial
+copy with the threat limit 85, the 8 starting threats and the second roll of taking no
+action for threats only. No rule or number of this spec changes. The tests
+below fail only because their set-up leaves the threats of a new `GameState`, which are now
+8, while what they expect starts from 10. So two helpers change and no expected value does.
+
+| File and helper | What it becomes | Tests it mends |
+|---|---|---|
+| `test_strikes.gd`: `_state` | it sets `threats_remaining` to 10 before it applies the test's own fields | `test_worked_run_a_a_hit` (T25, T48), `test_worked_run_b_two_misses` (T42), `test_worked_run_c_a_miss_then_waiting` (worked run C), `test_rolls_of_a_hit_and_a_miss_of_each_strike` (T24), `test_a_kill_changes_no_currency_other_than_resources` (T59), `test_an_unaffordable_emergency_collapse_can_be_tried_again` (T35), `test_an_emergency_collapse_hits_at_85` (T37), `test_wait_it_out_for_each_kind_of_signal` (T39, T40), `test_a_carried_over_choice_is_about_the_new_signal` (T54), `test_a_hit_on_a_suppressed_target_leaves_detection_95` (T70), `test_a_strike_on_a_suppressed_target_is_silent` (T71), `test_a_strike_without_a_spy_adds_detection` (T72), `test_a_failed_spy_suppresses_nothing` (T73), `test_a_miss_costs_the_same_on_a_suppressed_target` (T74), `test_a_strike_on_a_hive_mind_adds_detection_after_a_spy` (T77), `test_every_message_is_plain_and_word_for_word` (T53, which runs others). Of `hunters.md`: `test_missing_a_hunter_then_waiting_keeps_the_decoy` (T26, T27), `test_an_emergency_collapse_on_a_hunter` (T28, T29), `test_after_missing_a_hunter_every_way_leads_to_detection` (T37) |
+| `test_known_worlds_support.gd`: `_state`, the same change as in `known_worlds.md`, "Existing tests that change for Stage 8" | it sets `threats_remaining` to 10 | `test_weapons_known_worlds.gd`: `test_wait_it_out_records_a_civilization` (T86), `test_a_missed_emergency_collapse_records_a_civilization` (T87), `test_a_listed_world_is_not_added_again` (T89), `test_worked_run_e` (T91). `test_sector_traces.gd`: `test_t114_worked_run_f` (T114) |
+
+`test_every_number_has_the_value_in_the_specs` in `test_balance.gd` already expects 5 for
+`STRIKE_HARMLESS_STABILITY_LOSS` (T55). That stays.
 
 **Existing tests that change for the traces** (Stage 7b). Found by searching `tests/` for
 every strike that hits, and checked by running all tests against a trial build of R17. No
