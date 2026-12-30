@@ -414,7 +414,7 @@ Acceptance:
 
 Out of scope for Stage 7b: sectors that are more or less hostile; a survey of a sector; neighbours that react to a strike; invented sector names; any change to which civilizations are threats.
 
-## Stage 8: who is a threat (current)
+## Stage 8: who is a threat (finished 2026-12-30)
 
 **Goal:** mercy is often right, and knowing whom to spare is worth something. About
 half of all civilizations are threats instead of four in five, leaving a harmless one
@@ -444,6 +444,40 @@ Acceptance:
 **For the owner to judge by playing:** whether you now hesitate before striking; whether the clues on the scope and the readout are enough to choose by; whether a probe or a spy is worth its price when you are unsure; whether a game of about 50 turns is the right length.
 
 Out of scope for Stage 8: new clues or new readout lines; any change to the technosignature estimate; a larger penalty for striking the harmless; hostile regions; difficulty levels.
+
+## Stage 8b: a strike that is seen (current)
+
+**Goal:** striking a harmless civilization is dangerous for one plain reason: the
+strike can be seen, and someone else may learn where you are. It may add a latent
+threat, and it no longer costs stability. The balance check gains a player who reads
+the clues, so that its counts say something under the rules of Stage 8. The rule,
+the number and the simulation behind them are in `hub/decisions.md`, "A strike that
+is seen".
+
+Order of work:
+
+1. **Specs.** Revise `weapons.md` (what a confirmed strike on a harmless civilization does), `turn_and_endings.md` (the order of random draws, the constants table, the third policy of the balance check, result rows marked `PENDING`), `field_manual.md` (the entry).
+2. **The rule**, with its tests, the third policy, and a new recording for the replay test. Then a short spec order fills in the `PENDING` rows from the printed blocks.
+3. **The field manual's entry.**
+
+Acceptance:
+
+- **A confirmed strike on a harmless civilization may add a latent threat.** When a strike destroys a civilization that is not a threat, one roll is made: with a chance of `STRIKE_HARMLESS_THREAT_CHANCE` (0.5) the latent threats rise by one. This holds for every weapon, and for an emergency collapse that succeeds. The roll comes after the salvage is paid; `turn_and_endings.md` states its place in the order of draws.
+- **It no longer costs stability.** `STRIKE_HARMLESS_STABILITY_LOSS` and its log line are removed. A test checks that stability is unchanged by such a strike.
+- **A suppressed strike is not seen.** A strike on a target that a Quantum Spy suppresses makes no such roll and adds no threat, as it adds no detection and leaves no trace.
+- **The log says which happened.** The line about limited strategic value stays. When the roll adds a threat, a second line says that the strike was seen and that strategic risk has increased; the analyst words it in the voice of the other log lines. The turn report needs no new line: it already shows the change in latent threats.
+- **Nothing else about a strike changes:** its cost, its chance to hit, its detection, its trace in the sector, the salvage, and everything about a strike on a threat or a Hunter.
+- **Waiting it out after a failed strike is unchanged,** also for a harmless civilization: you fired, and it can add a latent threat.
+- `STRIKE_HARMLESS_THREAT_CHANCE` is a constant in `scripts/sim/balance.gd` with a test of its value. Tests cover: the roll made and a threat added, the roll made and none added, no roll for a threat, no roll for a Hunter, no roll when suppressed, no roll when the strike misses.
+- **The balance check has a third player, the careful policy.** It takes the sensible policy's three steps each turn. It strikes a Hunter and a known world that has returned. It strikes any other signal that looks civilized only when the threat score, worked out from what the readout shows without a probe or a spy (the source, the measured range, the shift, the shape of the signal; no traits), is above `THREAT_SCORE_LIMIT`; otherwise it takes no action. After a miss it does what the sensible policy does. It plays the same 200 seeds, and the test run prints a third block, "balance, careful policy", in the form of the other two. The fixed and the sensible policy are unchanged, so that their counts can still be compared with earlier stages.
+- **The field manual** says, in the section on what marks a threat or beside it, that destroying a harmless civilization can add a latent threat because the strike may be seen, that a suppressed strike cannot, and that it costs no stability. Any number is read from `scripts/sim/balance.gd`.
+- **The replay test** gets a new recording made on this stage, by a tool order.
+- **The balance check** prints three blocks. The spec's rows for this stage are marked `PENDING` and filled in by a spec order after the rule is built. No number is tuned to the counts.
+- Every other test of earlier stages still passes; where one relied on the stability loss, the spec is revised first and the test follows it.
+
+**For the owner to judge by playing:** whether a wrong strike now feels like a mistake with a reason; whether half a chance is the right weight, or it should be certain; whether the log makes clear what happened.
+
+Out of scope for Stage 8b: any change to who is a threat; new clues; a change to waiting it out; hostile regions; difficulty levels.
 
 ## Later stages
 
