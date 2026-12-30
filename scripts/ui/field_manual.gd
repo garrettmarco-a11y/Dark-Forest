@@ -1,11 +1,11 @@
 class_name FieldManual
 extends Control
 ## The field manual: a page that teaches the shapes and colors of the scope, the analyzer,
-## what each source of intelligence reveals, what becomes of a civilization left alone, how
-## to read the galactic map and what traces strikes leave (hub/specs/field_manual.md). It
-## starts hidden, with an empty page that the first open() fills. It knows nothing of a run,
-## so it cannot affect one. The screen that holds it hides its own content before open() and
-## shows it again on `closed`.
+## what each source of intelligence reveals, what marks a threat, what becomes of a
+## civilization left alone, how to read the galactic map and what traces strikes leave
+## (hub/specs/field_manual.md). It starts hidden, with an empty page that the first open()
+## fills. It knows nothing of a run, so it cannot affect one. The screen that holds it hides
+## its own content before open() and shows it again on `closed`.
 
 ## Sent once for each closing, when the manual is already hidden.
 signal closed
@@ -32,7 +32,7 @@ const PHASES: Array[StringName] = [
 	Ids.BLUE_SHIFT, Ids.RED_SHIFT, Ids.NEUTRAL, Ids.ANOMALOUS,
 ]
 
-# --- Texts (R4 to R7c) ---
+# --- Texts (R4 to R7d) ---
 
 ## Numbers stand as {NAME}, see numbers(). No text may contain a digit or a number word.
 const TEMPLATES: Dictionary[String, String] = {
@@ -64,6 +64,11 @@ const TEMPLATES: Dictionary[String, String] = {
 	"SourceProbe": "The threat profile: whether there are hostile indicators.",
 	"SourceSpy": "The threat profile and the traits. It also suppresses the target until the next signal: a strike that succeeds adds no detection and leaves no trace in the sector. It cannot suppress a hive mind.",
 	"SourcesNote": "The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is {QUANTUM_SPY_BASE_COST} resources, and it rises with distance.",
+	"ThreatsHeading": "What marks a threat",
+	"ThreatsSigns": "Each of these makes a civilization more likely to be a threat: a closing source, a broadcast, and a short range. A closing source has a blue trace, labeled BLUE SHIFT, and the Radial readout line speaks of closing geometry. A broadcast has the shape that the answer button of the analyzer calls Broadcast. The range is on the Range estimate line of the readout.",
+	"ThreatsHarmless": "A civilization that is far away and receding, with an orange-red trace labeled RED SHIFT, and that is not a broadcast, is likely harmless.",
+	"ThreatsCertain": "No reading is certain by itself. Some civilizations are threats whatever their signal looks like, and some that show these signs are harmless. A Stealth Probe or a Quantum Spy that succeeds can settle it: the Threat profile line then tells whether the civilization is a threat.",
+	"ThreatsNoAction": "Taking no action on a harmless civilization is safe: it adds no latent threat. Taking no action on a threat is not safe: it can add a latent threat, and the world can develop and come back. Waiting it out after a failed strike is another matter: it can add a latent threat even when the civilization is harmless.",
 	"WorldsHeading": "Known worlds",
 	"WorldsListed": "A civilization you leave alone goes on the list of known worlds. That happens when you take no action, when you wait it out after a failed strike, and when an emergency collapse misses. Natural sources, Hunters and anomalies never go on the list.",
 	"WorldsThreats": "Only a threat develops and returns to the scope. A harmless world stays quiet for the rest of the run. While a world is quiet, the list does not say which kind it is.",
@@ -209,6 +214,10 @@ func _fill_page() -> void:
 	_add_source("SourceProbe", Ids.WEAPON_LABELS[Ids.STEALTH_PROBE], texts)
 	_add_source("SourceSpy", Ids.WEAPON_LABELS[Ids.QUANTUM_SPY], texts)
 	_add_paragraph("SourcesNote", texts)
+
+	_add_heading("ThreatsHeading", texts)
+	for key in ["ThreatsSigns", "ThreatsHarmless", "ThreatsCertain", "ThreatsNoAction"]:
+		_add_paragraph(key, texts)
 
 	_add_heading("WorldsHeading", texts)
 	for key in ["WorldsListed", "WorldsThreats", "WorldsChances", "WorldsStages", "WorldsReturn"]:
