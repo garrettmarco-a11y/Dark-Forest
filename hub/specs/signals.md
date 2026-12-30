@@ -8,12 +8,14 @@ Written from `reference/darkforest.py`. Names in backticks followed by "(proto)"
 or listed under "Prototype source" are found there.
 `hub/decisions.md` overrides the prototype. Known worlds are not in the prototype:
 what concerns them comes from `hub/decisions.md`, "Worlds that remember". Nor are
-bearings and sectors, which come from "The galactic map" there.
+bearings and sectors, which come from "The galactic map" there. The limit of the threat
+rule is no longer the prototype's: it comes from "Who is a threat" there (Stage 8).
 
 Owned by other specs, and only referred to here:
 
 - `weapons.md`: weapon cost and effectiveness, including what traits and "powerful" do to them.
-- `archive.md`: when a signature is catalogued and what that changes.
+- `archive.md`: when a signature is catalogued and what that changes; what taking no action costs, and its second roll.
+- `turn_and_endings.md`: the order of a turn, the latent threats a game starts with, the replay test and the balance check.
 - `scope.md`: the trace and the colours the player reads the modulation and the Doppler phase from.
 - `analyzer.md`: how the modulation is verified, `analyzer_verified`, and the block "DECIPHERED INTELLIGENCE" that comes after the base readout.
 - `reconnaissance.md`: the probe and spy blocks, which come after that one.
@@ -221,7 +223,8 @@ Nothing else matters. Overall 30% of signals are civilizations (1/2 × 3/5).
 
 ### R7. What is a threat
 
-(Source: `Civilization._determine_if_threat`.)
+(Source: `Civilization._determine_if_threat`; the limit from `hub/decisions.md`, "Who is
+a threat".)
 
 Evaluate in this order and stop at the first answer:
 
@@ -233,7 +236,10 @@ Evaluate in this order and stop at the first answer:
    - +30 if `signal_type` is `BROADCAST`
    - +(100 − `distance`) / 2, keeping the half. In GDScript dividing two ints drops it, so divide by `2.0`.
    - Then, if it has `NATURALLY_STEALTHY`, multiply the whole total by 0.7.
-4. A threat if score `> 60`. Exactly 60 is not a threat.
+4. A threat if score `> 85` (`THREAT_SCORE_LIMIT`). Exactly 85 is not a threat.
+
+This differs from `reference/`, whose limit is 60. Only the limit is changed: the score,
+the aggressive trait and the rule for Hunters (R9) are the prototype's.
 
 No other trait affects this, and neither do `threat_level` and `is_powerful`.
 
@@ -241,31 +247,74 @@ Worked examples. The source is a habitable planet unless stated.
 
 | # | Phase | Signal type | Distance | Traits | Score | Threat |
 |---|---|---|---|---|---|---|
-| 1 | neutral | mathematical | 60 | none | 40 + 20 = **60** | **no** (exactly at the limit) |
-| 2 | neutral | mathematical | 59 | none | 40 + 20.5 = 60.5 | yes |
-| 3 | neutral | mathematical | 61 | none | 40 + 19.5 = 59.5 | no |
-| 4 | red | complex | 60 | none | 40 + 20 = 60 | no |
-| 5 | blue | complex | 100 | none | 30 + 40 + 0 = 70 | yes |
-| 6 | neutral | broadcast | 100 | none | 40 + 30 + 0 = 70 | yes |
-| 7 | neutral | complex | 8 | stealthy | (40 + 46) × 0.7 = 60.2 | yes |
-| 8 | neutral | complex | 9 | stealthy | (40 + 45.5) × 0.7 = 59.85 | no |
-| 9 | blue | mathematical | 68 | stealthy | (30 + 40 + 16) × 0.7 = 60.2 | yes |
-| 10 | blue | mathematical | 69 | stealthy | (30 + 40 + 15.5) × 0.7 = 59.85 | no |
-| 11 | blue | broadcast | 100 | stealthy | (30 + 40 + 30 + 0) × 0.7 = 70 | yes |
-| 12 | red | complex | 100 | aggressive | not used (would be 40) | yes |
-| 13 | red | complex | 100 | aggressive, stealthy | not used (would be 28) | yes |
-| 14 | blue | broadcast, from a gas giant | 1 | aggressive | not used | no (not a civilization) |
+| 1 | neutral | mathematical | 10 | none | 40 + 45 = **85** | **no** (exactly at the limit) |
+| 2 | neutral | mathematical | 9 | none | 40 + 45.5 = 85.5 | yes |
+| 3 | neutral | mathematical | 11 | none | 40 + 44.5 = 84.5 | no |
+| 4 | red | complex | 10 | none | 40 + 45 = **85** | **no** (exactly at the limit) |
+| 5 | blue | complex | 70 | none | 30 + 40 + 15 = **85** | **no** (exactly at the limit) |
+| 6 | blue | complex | 69 | none | 30 + 40 + 15.5 = 85.5 | yes |
+| 7 | blue | complex | 71 | none | 30 + 40 + 14.5 = 84.5 | no |
+| 8 | neutral | broadcast | 70 | none | 40 + 30 + 15 = **85** | **no** (exactly at the limit) |
+| 9 | red | broadcast | 69 | none | 40 + 30 + 15.5 = 85.5 | yes |
+| 10 | neutral | broadcast | 71 | none | 40 + 30 + 14.5 = 84.5 | no |
+| 11 | blue | broadcast | 100 | none | 30 + 40 + 30 + 0 = 100 | yes (the lowest score with both) |
+| 12 | blue | broadcast | 57 | stealthy | (30 + 40 + 30 + 21.5) × 0.7 = 85.05 | yes |
+| 13 | blue | broadcast | 58 | stealthy | (30 + 40 + 30 + 21) × 0.7 = 84.7 | no |
+| 14 | neutral | complex | 1 | stealthy | (40 + 49.5) × 0.7 = 62.65 | no (the highest score with neither) |
+| 15 | blue | mathematical | 1 | stealthy | (30 + 40 + 49.5) × 0.7 = 83.65 | no (the highest score with exactly one) |
+| 16 | neutral | broadcast | 1 | stealthy | (40 + 30 + 49.5) × 0.7 = 83.65 | no (the same) |
+| 17 | red | complex | 100 | aggressive | not used (would be 40) | yes |
+| 18 | red | complex | 100 | aggressive, stealthy | not used (would be 28) | yes |
+| 19 | blue | broadcast, from a gas giant | 1 | aggressive | not used | no (not a civilization) |
+
+Some cases do not exist. With both blue shift and broadcast and without stealthy, no
+score is at or below 85. With stealthy, no score is exactly 85: 85 ÷ 0.7 is about 121.43,
+and the total before the multiplication is always a whole or a half number. And a stealthy
+civilization with neither, or with exactly one, never gets above 85.
+
+The half point matters in examples 2, 6, 9 and 12: if the division dropped it, their scores
+would be 85, 85, 85 and 84.7, and none would be a threat.
 
 In short, for a civilization without the aggressive trait:
 
 | | Not stealthy | Stealthy |
 |---|---|---|
-| neither blue shift nor broadcast | threat at distance 59 or less | threat at distance 8 or less |
-| exactly one of the two | always a threat | threat at distance 68 or less |
-| both | always a threat | always a threat |
+| neither blue shift nor broadcast | threat at distance 9 or less | never a threat |
+| exactly one of the two | threat at distance 69 or less | never a threat |
+| both | always a threat | threat at distance 57 or less |
 
-Over all generated signals, 80.28% of civilizations are threats, which is
-24.084% of all signals.
+**The shares.** Over all generated signals, exactly **47.65%** of civilizations are threats
+(953/2000), which is **14.295%** of all signals (2859/20000).
+
+Method: go through every phase, every signal type of a civilization, every distance from 1
+to 100 and every outcome of R5, apply R7 to each, and add up the probabilities of R4 and
+R5 as fractions. By hand it goes like this. 10% of civilizations are aggressive, 9% are
+stealthy and not aggressive, and 81% are neither. Each distance is 1%, so the limits in the
+short table are also percentages:
+
+| | Share of civilizations | Threats among them |
+|---|---|---|
+| neither blue shift nor broadcast | 2/3 × 2/3 = 4/9 | 0.10 + 0.81 × 0.09 + 0.09 × 0 = 0.1729 |
+| exactly one of the two | 2 × 1/3 × 2/3 = 4/9 | 0.10 + 0.81 × 0.69 + 0.09 × 0 = 0.6589 |
+| both | 1/3 × 1/3 = 1/9 | 0.10 + 0.81 × 1 + 0.09 × 0.57 = 0.9613 |
+
+(4 × 0.1729 + 4 × 0.6589 + 0.9613) ÷ 9 = 0.4765, and 0.4765 × 0.3 = 0.14295. The same
+method gives 80.28% for the prototype's limit. `hub/decisions.md` names 48%, which was
+measured in played games.
+
+**No draw is added, removed or moved.** R7 uses no chance, so generating a signal makes the
+same rolls in the same order as with the earlier limit. From the same generator state an
+ordinary signal is the same in every field but `is_threat`, and the generator is left in the
+same state. A Hunter is the same in every field. Whole games do differ from earlier ones,
+because later rules look at `is_threat` before they roll.
+
+**The rest of Stage 8** is not in this spec. For reference, all constants in
+`scripts/sim/balance.gd`:
+
+- `archive.md` owns taking no action. Its second roll (`SPARE_CIV_THREAT_CHANCE`, still 0.45) is made only for a threat that is a civilization, was uncatalogued, is not a returning world, and whose first roll (`INACTION_THREAT_CHANCE`, still 0.35) failed. A harmless civilization gets no roll at all.
+- Wait It Out after a missed strike keeps its rolls (`FAILURE_WAIT_THREAT_CHANCE` 0.55, `FAILURE_WAIT_CIV_CHANCE` 0.35), also for a harmless civilization.
+- `turn_and_endings.md` owns the starting threats: `INITIAL_THREATS` is 8 (was 10).
+- `STRIKE_HARMLESS_STABILITY_LOSS` stays 5. No other number of the rules changes.
 
 ### R8. What is powerful
 
@@ -604,6 +653,9 @@ of R4, every sector has 12.32 to 12.65% of all signals and 12.21 to 12.79% of th
 a habitable planet. The latter is also the exact share among civilizations, since a
 civilization's phase, distance and `threat_level` are spread like any other signal's.
 
+None of these figures depends on the limit of R7: they count civilizations, not threats,
+and the same seeds still give the same signals.
+
 **A Hunter** has a bearing and a sector by the same rule, from its own fields and its
 second `threat_level`, the one of R9. It is one object for as long as it stays, so it
 keeps them while it closes in. They are not those of the signal it replaced.
@@ -618,7 +670,8 @@ a sector.
 ## Numbers
 
 Names in the first table are the prototype's. All others are proposed names for
-numbers written inline. All of them belong in `scripts/sim/balance.gd`.
+numbers written inline. Where the source is `hub/decisions.md`, the value is not the
+prototype's. All of them belong in `scripts/sim/balance.gd`.
 
 | Name | Value | Prototype source |
 |---|---|---|
@@ -638,7 +691,7 @@ numbers written inline. All of them belong in `scripts/sim/balance.gd`.
 | `THREAT_DISTANCE_BASE` | 100 | `Civilization._determine_if_threat` |
 | `THREAT_DISTANCE_DIVISOR` | 2.0 | `Civilization._determine_if_threat` |
 | `THREAT_STEALTHY_MULTIPLIER` | 0.7 | `Civilization._determine_if_threat` |
-| `THREAT_SCORE_LIMIT` | 60 | `Civilization._determine_if_threat` |
+| `THREAT_SCORE_LIMIT` | 85 | `hub/decisions.md`, "Who is a threat". The prototype has 60 in `Civilization._determine_if_threat`. |
 | `ASSESSMENT_CIV_WEIGHTS` | elevated 0.45, moderate 0.35, elevated 0.2 | `assess_technosignature` |
 | `ASSESSMENT_NON_CIV_WEIGHTS` | low 0.5, low 0.25, moderate 0.15, low 0.1 | `assess_technosignature` |
 | `RANGE_ERROR_MAX` | 8 (rolled from −8 to 8) | `Civilization.get_signal_description` |
@@ -663,8 +716,8 @@ R13 has no numbers of its own: it uses `RANGE_ERROR_MAX` and
 
 ## Edge cases
 
-1. **Score of exactly 60.** Not a threat (examples 1 and 4). Only a civilization at distance 60, without stealthy, blue shift or broadcast, gets there.
-2. **Odd distances.** The half point counts: example 2 is a threat only if the division keeps it.
+1. **Score of exactly 85.** Not a threat (examples 1, 4, 5 and 8), unless it is aggressive. Only two kinds of civilization get there, both without stealthy: at distance 10 with neither blue shift nor broadcast, and at distance 70 with exactly one of them.
+2. **Odd distances.** The half point counts: examples 2, 6, 9 and 12 are threats only if the division keeps it.
 3. **Aggressive but not a civilization.** Not a threat, except a Hunter.
 4. **A Hunter that is not a civilization.** Still a threat. Do not work out `is_threat` again after R9.
 5. **A Hunter that rolled Aggressive or Technologically Advanced itself.** The trait is held once.
@@ -691,6 +744,10 @@ R13 has no numbers of its own: it uses `RANGE_ERROR_MAX` and
 22. **A signal set by hand with values that are never generated,** such as `threat_level` 0 or distance 118, still has a bearing from 0 to 359 by the same formula. Blue shift, habitable planet, distance 1, `threat_level` 0 has n = −1 and the bearing 359.
 23. **The order of `Ids.PHASES` and `Ids.SOURCES` is part of the rule.** Reordering either would move every signal, as it would change every spectrum.
 
+24. **A near civilization that is stealthy.** Even at distance 1 it is not a threat, unless it is aggressive or has both blue shift and broadcast (examples 14 to 16). The base readout does not show the trait, so such a signal can look dangerous and be harmless.
+25. **A far, quiet civilization that is aggressive.** A threat at any distance (example 17). Nothing in the base readout says so.
+26. **A record whose `is_threat` does not agree with R7.** Play makes none, but a test can set one, such as the record W below. A return keeps the record's value (R13); R7 is not applied to it.
+
 ## How to test
 
 Requirements this puts on the build: a signal's fields can be set directly;
@@ -703,7 +760,10 @@ signal from it with a given generator, without a whole turn (`known_worlds.md`,
 complex, distance 50, `threat_level` 50, traits `FRAGILE` and
 `NATURALLY_STEALTHY` in this order, a civilization, a threat, not powerful,
 `range_error` 3, confidence high, `known_world` 0, stage `EMERGING`, first logged on
-turn 5.
+turn 5. That it is a threat is set by hand: by R7 it would score (30 + 40 + 25) × 0.7 =
+66.5 and not be one. With the earlier limit it was one by the rule too. It stays as it is,
+since the tables below are made from it, and it now also shows that a return does not work
+out R7 again (edge case 26).
 
 "Statistical" means: a `RandomNumberGenerator` with a seed fixed in the test,
 20,000 samples, and each measured share within ±0.015 of the target unless
@@ -721,10 +781,10 @@ every run. Tolerances are at least about four standard errors.
 | T7 | R5 | Same samples | Trait counts: 0 in 0.6, 1 in 0.3, 2 in 0.1 ± 0.01; never more than 2; no repeats in any signal. (If repeats were drawn and discarded, 2 would be 0.08.) |
 | T8 | R5 | Same samples | Each trait on 0.1 ± 0.01 of signals; every one of the 10 pairs seen; some signals that are not civilizations have traits |
 | T9 | R6 | Set each of the 25 pairs of source and signal type | Civilization for exactly 3: habitable planet with complex, mathematical, broadcast |
-| T10 | R7 | Set the fields of each of the 14 worked examples | The table's answer for each; example 1 is exactly 60 and not a threat |
-| T11 | R7 | Set fields: every distance 1 to 100, for each cell of the short table | The limits in that table (59, 8, 68, or always) |
+| T10 | R7 | Set the fields of each of the 19 worked examples | The table's answer for each, and its score where the rule uses one; examples 1, 4, 5 and 8 score exactly 85 and are not threats |
+| T11 | R7 | Set fields: every distance 1 to 100, for each cell of the short table | The limits in that table: not stealthy 9, 69 and always; stealthy never, never and 57. "Neither" is tried with red and with neutral, each with complex and mathematical; "exactly one" with blue and each of these two types, and with red and neutral broadcasts. |
 | T12 | R7 | Take examples 1 and 2; set `threat_level` to 1 and 100, `is_powerful` to both, and add each of technologically advanced, hive mind, fragile | The answer does not change |
-| T13 | R6, R7 | Statistical, over generated signals | Civilizations 0.3 of all; threats 0.8028 ± 0.025 of civilizations; no threat that is not a civilization |
+| T13 | R6, R7 | Statistical, over generated signals | Civilizations 0.3 of all; threats 0.4765 ± 0.025 of civilizations; no threat that is not a civilization |
 | T14 | R8 | Same samples | Powerful 0.1 ± 0.01; some powerful signals are not civilizations |
 | T15 | R9 | Statistical, 20,000 Hunters | Always threat, powerful, aggressive and advanced; `threat_level` 70 to 100 with both ends seen; civilizations 0.3; trait counts 2, 3, 4 in 0.73, 0.24, 0.03 ± 0.008 (last one only); no repeats |
 | T16 | R10 | Set fields: two signals equal in phase, source and type but with different distance and traits; then change each of the three in turn | Same signature; then a different one each time |
@@ -737,7 +797,7 @@ every run. Tolerances are at least about four standard errors.
 | T23 | R12 | Set `distance` and `range_error`: (50, 0), (3, 0), (1, −8), (100, 8), (118, 0) | 45–55; 1–8; 1–-2; 103–113; 113–120. The last distance is never generated and is set only to reach the clamp. |
 | T24 | R4, R12 | Generate a signal and make its estimate, note `rng.state`, read the readout 100 times not verified, then 100 times verified | Within each hundred all the same; `rng.state` unchanged. This fails on the prototype's behaviour. |
 | T25 | R12 | Read an uncatalogued, unverified signal, add its signature to the archive, read again | `catalogued` and `archive_status` change to the catalogued values; nothing else changes, and `modulation_family` is `unresolved` both times |
-| T26 | Numbers | None needed | A test reads each constant and compares it with the table |
+| T26 | Numbers | None needed | A test reads each constant and compares it with the table. In particular `THREAT_SCORE_LIMIT` is 85. |
 | T27 | R3, R12 | Not verified. Set a signal of each of the six types: the five of R3, and `REPEATING_ECHO`, which is never generated here and is set only to cover every type. Read each one catalogued and not, with each of the estimates low, moderate and elevated | `modulation_family` is exactly `unresolved`. Every value of the readout, turned into text and compared without regard to case, contains none of the six display names ("Repeating Echo" is the sixth) and none of the six ids. For the same archive answer and estimate, the six readouts are equal. |
 | T28 | R3, R12 | Set a signal of each of the five types of R3; read it with `analyzer_verified` false, then true | Verified, `modulation_family` is that type's display name in R3; every other value is the same as before, and none contains a display name or id of a type |
 | T29 | R12 | Set a Hunter of each of the five types; read it with `analyzer_verified` false, then true (set by hand; play cannot reach it), with the estimates low and `HUNTER` | `modulation_family` is `unresolved` every time, and no value contains a display name or id of a type |
@@ -760,6 +820,8 @@ every run. Tolerances are at least about four standard errors.
 | T46 | R12, R14 | **The readout.** The readouts of: the ordinary signal of row 5; W made to return; a Hunter with the fields of row 7. Then the text of each on the signal panel | `sector` is `NW`, `S` and `S`, each a `String`. The text has `Sector: NW` or `Sector: S` once, on the line directly after `Range estimate`. The Hunter's still begins with the banner, and `modulation_family` is `unresolved`. |
 | T47 | R12, R14 | Each anomaly, at each stage: its text on the signal panel; then call both methods on it | No `Sector:` in the text; 0 and `N` |
 | T48 | Edge case 22 | Set blue shift, habitable planet, distance 1, `threat_level` 0; then a new `SignalData` with no field set | 359 and N for the first; for the second an int from 0 to 359, without a script error |
+| T49 | R7 | **The share of threats.** One generator with seed 85; 100,000 signals from `Signals.generate`. Count the civilizations, and those of them with `is_threat` | Threats ÷ civilizations is at least 0.43 and at most 0.53. (A trial in Godot 4.8 gave 14,182 of 29,911, which is 0.4741, in under a second. The test checks only the bounds.) |
+| T50 | R4, R7, R9 | **The limit moves no draw.** Seeds 0 to 399, for a signal and for a Hunter. On a second generator with the same seed, make the calls of R4, R5 and R9 by hand | Every rolled field is as by hand, and `rng.state` is equal on both. For the ordinary signal `is_threat` is what R7 gives; for the Hunter it is true. |
 
 **The hand-written table of T38.** Rows 1 to 3 differ by one step in one field. The two
 columns before the bearing are only there so that a row can be followed: `n²` and `n³`
@@ -798,6 +860,49 @@ T27 is the test asked for by the first acceptance line of Stage 2 in
 `hub/roadmap.md`: the readout names no modulation before it is verified, checked
 for every modulation.
 
+**The acceptance line "The limit" of Stage 8** in `hub/roadmap.md`:
+
+| What it asks | Rule | Tests |
+|---|---|---|
+| `THREAT_SCORE_LIMIT` is 85, a constant in `scripts/sim/balance.gd` with a test of its value | R7, Numbers | T26 |
+| A score above 85 is a threat, 85 is not | R7 step 4 | T10, T11 |
+| An aggressive civilization is a threat whatever its score | R7 step 2 | T10 (examples 17 and 18) |
+| A Hunter is always a threat | R9 | T15, T50 |
+| The score is computed as before | R7 step 3 | T10, T11, T12 |
+| Between 43% and 53% of civilizations are threats, over a large fixed number of seeded signals | R7, "The shares" | T49; T13 checks the exact share more closely |
+| Nothing else in the rule changes | R7 | T12, T13, T50 |
+
+**Existing tests that change for Stage 8,** as far as they rest on the limit. In a trial
+build with only the limit changed these seven failed and no others. The changes that come
+from the other rules of the stage are in `archive.md` and `turn_and_endings.md`.
+
+| Test | Why | What it becomes |
+|---|---|---|
+| `test_t10_worked_examples` in `tests/test_signals.gd` | `WORKED_EXAMPLES` holds the 14 examples of the earlier limit | the 19 examples of R7, and the count 19; examples 1, 4, 5 and 8 score exactly 85 |
+| `test_t11_threat_limits` in the same file | its cells hold the earlier distances 59, 8 and 68 | the cells of T11: 9, 69 and 100 without stealthy; 0, 0 and 57 with it, where 0 stands for never and 100 for always |
+| `test_t12_what_does_not_matter_for_a_threat` in the same file | it reads the first two worked examples | no change of its own: examples 1 and 2 are again one at the limit and one just above |
+| `test_t13_shares_of_civilizations_and_threats` in the same file | it expects the earlier share 0.8028 | 0.4765, with the same seed, samples and tolerance (the trial gave 2,935 of 6,140, which is 0.4780) |
+| `test_every_number_has_the_value_in_the_specs` in `tests/test_balance.gd` | it expects 60 | 85 |
+| `test_t73_play_has_not_changed_since_the_recording` in `tests/test_play_replay.gd` | the recorded signals hold `is_threat`, and games go differently after it | the test stays; it gets a new recording, once all rules of Stage 8 are built (`turn_and_endings.md`) |
+| `test_a_game_that_spares_nothing_plays_as_measured` in `tests/test_known_worlds_runs.gd` | its six whole games meet signals whose threat comes from the rule | the test stays; its rows are measured again, once all rules of Stage 8 are built. The same figures in the table of K34 in `known_worlds.md` are added by a later spec order. |
+
+New in `tests/test_signals.gd`: T49. T50 is already there as
+`test_signal_makes_the_rolls_of_the_spec` and `test_hunter_makes_the_rolls_of_the_spec`,
+which passed unchanged in the trial; that `is_threat` follows R7 is checked in T13.
+
+Tests whose `is_threat` comes from the rule and that need no change, because they expect no
+share and no fixed result:
+
+| Test | What it takes from the rule |
+|---|---|
+| `test_t122_every_line_fits` in `tests/test_main_sector_line.gd` | `_put_generated` generates signals until one is a threat. It now takes about 1.7 times as many on average. |
+| `test_a_player_who_spares_everything` in `tests/test_known_worlds_runs.gd` | whole games; it reads each world's own `is_threat` |
+| the whole games in `tests/test_full_run.gd` | they compare runs with each other. The counts that the balance check prints do change (`turn_and_endings.md`). |
+| `test_t88_same_seed_same_run_with_sparing` in `tests/test_turn_known_worlds.gd`, `test_t37_run_to_an_ending_and_again` in `tests/test_play_screen.gd` | whole games, without a fixed result |
+
+The other tests that need a threat or a harmless civilization set `is_threat` by hand, and
+the limit does not touch them.
+
 **Existing tests that change for the sector (Stage 7),** because the readout has one more
 key and one more line. The list is from a trial build of R14 and the readout line: these
 and no others failed.
@@ -835,6 +940,7 @@ no expected value of a generated signal does.
 6. **The modulation is not named until the analyzer has verified it**, and never for a Hunter. `Civilization.get_signal_description` always prints it. (`hub/decisions.md`, "The scope and the frequency analyzer": "The modulation is read, not told.")
 7. **A signal can be a known world that has returned** (R2, R13). In the prototype every signal is generated anew. (`hub/decisions.md`, "Worlds that remember".)
 8. **A signal has a bearing and a sector,** and the readout has a line for the sector (R12, R14). The prototype knows only the distance. (`hub/decisions.md`, "The galactic map".)
+9. **The threat limit is 85 instead of 60** (R7). About half of all civilizations are threats, where the prototype has four in five. (`hub/decisions.md`, "Who is a threat".)
 
 ## Open questions
 
@@ -853,3 +959,6 @@ Each has a default, which is what this spec says and what gets built.
 11. **What should `bearing()` return for an anomaly?** Default: 0, and the game never asks. An error or −1 would break the rule that it is a whole number from 0 to 359.
 12. **Should the readout show the bearing in degrees too?** Default: no. The roadmap asks for the sector on one line, and the map shows the rest.
 13. **Should a Hunter come from the direction of the signal it replaced?** Default: no. It has a bearing from its own data, like any signal.
+14. **Should a stealthy civilization with at most one of blue shift and broadcast never be a threat by its score?** Default: yes. It follows from the limit, as the multiplier 0.7 keeps such a score at 83.65 or less, and the decision changes no number of the score.
+15. **Should the exact share be tested as well as the owner's bounds?** Default: yes, in two tests. T49 has the bounds 43% and 53% of the roadmap. T13 has the exact share with a narrower tolerance, and so also notices a small mistake in the score.
+16. **Should the record W be changed so that it is a threat by R7 as well?** Default: no. Its bearing, sector and spectrum seeds are used in many tests, and a record's `is_threat` is never worked out again.
