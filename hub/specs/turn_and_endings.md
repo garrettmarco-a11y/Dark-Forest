@@ -803,54 +803,57 @@ which the file cannot show. Rows 11 and 12 are new in Stage 8:
 | 11 | **a harmless civilization left alone by taking no action**, uncatalogued, so that before Stage 8 it would have made the second roll | a `NO_ACTION`. In the record before it, `current_signal` has `is_civilization` true, `is_threat` and `is_hunter` false and `known_world` 0, and its phase, source and signal type joined with `/` are not a key of `archive` |
 | 12 | **an uncatalogued threat left alone by taking no action whose first roll fails**, so that the second is made | as row 11 with `is_threat` true; and no line `Inaction has allowed a latent threat to escalate!` among the new log lines. Whether the second roll succeeds does not matter. |
 
-*Where the recording shows them:*
+*Where the recording shows them.* **Every turn in this table is that of the record after the action**, which is
+the `turn` in its `state`. Its number in the game stands behind it, counted from 1 as T73 counts. But for
+the last records of seeds 8, 108 and 1045 (row 4), where the game ended before another turn, each of these
+records started a new turn: its action was taken on the turn before, and a trace that it made has that turn.
+Where more places show a row than are named, the row says so.
 
 | # | Seeds and turns |
 |---|---|
-| 1 | PENDING: after the tool order for the Stage 8 recording |
-| 2 | PENDING: after the tool order for the Stage 8 recording |
-| 3 | PENDING: after the tool order for the Stage 8 recording |
-| 4 | PENDING: after the tool order for the Stage 8 recording |
-| 5 | PENDING: after the tool order for the Stage 8 recording |
-| 6 | PENDING: after the tool order for the Stage 8 recording |
-| 7 | PENDING: after the tool order for the Stage 8 recording |
-| 8 | PENDING: after the tool order for the Stage 8 recording |
-| 9 | PENDING: after the tool order for the Stage 8 recording |
-| 10 | PENDING: after the tool order for the Stage 8 recording |
-| 11 | PENDING: after the tool order for the Stage 8 recording |
-| 12 | PENDING: after the tool order for the Stage 8 recording |
+| 1 | Spy Probe: seed 8, turn 4 (record 5). Ghost Signal: seed 8, turn 18 (record 20). Tomb World: seed 43, turn 14 (record 15), the only one. The other two come in more places. |
+| 2 | seed 8, turn 19 (record 21); seed 43, turn 25 (record 27), and a second Hunter on turn 26 (record 28); seed 108, turn 15 (record 16); seed 131, turn 9 (record 11); seed 1045, turn 22 (record 23); seed 9603, turn 29 (record 31) |
+| 3 | seed 8, turn 2 (record 3); seed 43, turns 10 and 19 (records 11 and 21); seed 108, turn 3 (record 4); seed 131, turn 4 (record 5); seed 1045, turn 4 (record 5); seed 9603, turn 10 (record 11) |
+| 4 | `MISSION_COMPLETE`: seed 9603, turn 29 (record 31). `DETECTED`: seed 8, turn 19 (record 23); seed 43, turn 26 (record 28); seed 108, turn 15 (record 18); seed 131, turn 18 (record 20); seed 1045, turn 26 (record 29). |
+| 5 | seed 43, turn 19 (record 21), sector N; seed 108, turn 11 (record 12), sector W |
+| 6 | seed 108, turn 12 (record 13), sector W, 20 for two traces; the only one |
+| 7 | seed 1045, turn 10 (record 11), sector E, the older trace made 8 turns before the new one; seed 9603, turn 17 (record 18), sector SE, 5 turns before. More in the same two games. |
+| 8 | Pays at 4 turns: seed 108, turn 12 (record 13), sector W, where the strike of turn 11 pays for the traces of turns 7 and 10. Pays nothing at 5 turns: seed 9603, turn 17 (record 18), sector SE, where the strike of turn 16 meets the trace of turn 11. |
+| 9 | Broadcasts: seed 8, turns 16 to 19 (records 18 to 21). Returns: seed 8, turns 16 and 17 (records 18 and 19); seed 131, turn 8 (record 10). Struck when it has returned: seed 131, turn 9 (record 11), where KW-01 has `destroyed_turn` 8. |
+| 10 | seed 43, turn 25 (record 27); seed 108, turn 15 (record 16); seed 9603, turn 29 (record 31). The file shows only that a Hunter arrives there. That it takes the place of a civilization was printed by a temporary line in `Hunters.maybe_arrive`, in a copy outside the repository that still played all lines of the recording. |
+| 11 | seed 1045, turn 19 (record 20); the only one |
+| 12 | seed 1045, turn 22 (record 23); the only one |
 
-*How the seeds were chosen.* On a draft of the rules, not kept, the policy played seeds 1 to 20,000.
+*How the seeds were chosen.* This rests on a draft of the rules, not kept, and so do all counts in this paragraph.
+On it the policy played seeds 1 to 20,000.
 No game stopped with a fault. The six seeds of Stage 7b no longer do: rows 4 (no game ends in
 `MISSION_COMPLETE`), 11 and 12 are missing. Row 11 is in 75 of the 20,000 games and row 12 in 25. 74 games are won,
 11 of them with a Hunter, which row 2 asks for. No single new seed closes the gap, so two are replaced.
 Of all pairs that do, 1045 and 9603 in place of 152 and 271 have the smallest sum.
 
-*For orientation, from the draft; the tables above and below hold only what the recording shows.* Seed 1045
-gives row 11 on turn 18 and row 12 on turn 21, and seed 9603 the victory, on turn 29. The tomb
-world is in seed 43, the trace made 4 turns before and the payment of 20 in seed 108, the one made 5 turns before in
-seed 9603, the broadcasts in seed 8, the returned world that is struck in seed 131, and row 10 in
-seeds 43, 108 and 9603.
-
-If the merged rule does not give all twelve rows with these seeds, first look for a difference
-between the rule and `signals.md` R7, `archive.md` R6 and `weapons.md`. If there is none, replace as few seeds
-as possible, by the lowest seeds that close the gap, and report which and why.
+The merged rule gives all twelve rows with these seeds, so none was replaced. For the case that it did
+not, the tool order was to look first for a difference between the rule and `signals.md` R7,
+`archive.md` R6 and `weapons.md`, and if there was none, to replace as few seeds as possible, by the lowest
+seeds that close the gap, and to report which and why.
 
 *The recording, in figures.* Read from `tests/fixtures/play_replay.jsonl`. Last turn, ending,
 threats and resources are those of the last record of each seed; the last column counts the log
-lines that begin `Strike traced:`. The tool order gives the figures in its report, and a later spec
-order puts them here.
+lines that begin `Strike traced:`. The figures of this table and the places in the table above were read
+from that file, as order 236 made it (commit `9c6e69c`), on 2026-12-30 by order 240, a spec order.
+The file writes resources with six decimals.
 
 | Seed | Lines | Last turn | Ending | Threats remaining | Resources | Strikes that paid for traces |
 |---|---|---|---|---|---|---|
-| 8 | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording |
-| 43 | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording |
-| 108 | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording |
-| 131 | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording |
-| 1045 | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording |
-| 9603 | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording | PENDING: after the tool order for the Stage 8 recording |
+| 8 | 23 | 19 | `DETECTED` | 7 | 186.2 | 0 |
+| 43 | 28 | 26 | `DETECTED` | 6 | 699.4 | 1 |
+| 108 | 18 | 15 | `DETECTED` | 6 | 291.4 | 2 |
+| 131 | 20 | 18 | `DETECTED` | 7 | 574.8 | 0 |
+| 1045 | 29 | 26 | `DETECTED` | 6 | 6.0 | 0 |
+| 9603 | 31 | 29 | `MISSION_COMPLETE` | 0 | 273.6 | 0 |
 
-Lines in all: PENDING: after the tool order for the Stage 8 recording. Commit the recording was made from: PENDING: after the tool order for the Stage 8 recording.
+Lines in all: 149. Commit the recording was made from: `e0248d144c795de3ffbe2ed24aadd2ec3d38eb4d`. Its rules
+are those of order 233, commit `5dbd87cad3889029a25a5a287b1a0575d474db10`: nothing under `scripts/` differs
+between the two.
 
 *The replay.* T73 calls the same function with the present rules and compares the lines
 it returns with those of the file, as text, one by one. No number is read back from the file,
@@ -1522,7 +1525,7 @@ The Stage 4b acceptance lines of `hub/roadmap.md` that concern the turn:
 
 **The replay.** It is described in R9. T73 and T74 keep their numbers from the replay of Stage 5,
 which they tested until Stage 7b. Between the two orders of Stage 8 (R9, "The order of building") the three tests below
-do not exist; the second order brings them back. T89 tested the changed wordings of that recording and is
+did not exist; the second, order 236, brought them back. T89 tested the changed wordings of that recording and is
 gone with them; its number is not used again.
 
 | Test | Rule | How the outcome is fixed | Expect |
@@ -1576,7 +1579,7 @@ The Stage 8 acceptance lines of `hub/roadmap.md` that this spec owns, or has a p
 **Existing tests that change for Stage 8.** Found by running all 1,416 tests on a draft of the rule, which was
 not kept: 92 fail. With only the limit changed 7 fail, with only the starting threats 76, and with only
 the second roll changed 14; five of them fail for two reasons. None is weakened, and none is
-removed but the replay test, which comes back (R9). An order that builds the rule differently from the draft may find a few fewer or more
+removed but the replay test, which order 236 brought back (R9). An order that builds the rule differently from the draft may find a few fewer or more
 in the same groups.
 
 *For the starting threats: they look at the value of New Game or of a new state.* 8 is expected instead of 10.
@@ -1624,7 +1627,7 @@ remaining to 10, and what they expect stays.** With that they pass on the draft,
 |---|---|---|
 | `test_signals.gd`: `test_t10_worked_examples`, `test_t11_threat_limits`, `test_t12_what_does_not_matter_for_a_threat`, `test_t13_shares_of_civilizations_and_threats` | the limit | as `signals.md` says |
 | `test_known_worlds_runs.gd`: `test_a_game_that_spares_nothing_plays_as_measured` (`known_worlds.md` K34) | whole games with fixed values | the same six games, with the values of the build that has all three changes; order 233 put them into the test, and the table of K34 gives them. All six still spare nothing. |
-| `test_play_replay.gd`: `test_t73_play_has_not_changed_since_the_recording` | play has changed | the file goes and comes back (R9) |
+| `test_play_replay.gd`: `test_t73_play_has_not_changed_since_the_recording` | play has changed | the file went with order 233 and came back with order 236 (R9) |
 
 In `test_full_run.gd` nothing changes: T33, T35, T36 and T60 hold as they are, and only what T36
 prints is different.
