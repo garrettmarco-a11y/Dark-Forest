@@ -1,8 +1,8 @@
 extends RefCounted
 ## Tests of scenes/field_manual.tscn and scripts/ui/field_manual.gd: what the manual shows,
-## its numbers, opening and closing, its code and its look. T1 to T11, T18 to T27 and
-## T29 of hub/specs/field_manual.md, whose numbers these are. T12 to T16 and T28 are in
-## test_field_manual_window.gd and T17 is in test_field_manual_in_play.gd.
+## its numbers, opening and closing, its code and its look. T1 to T11, T18 to T27,
+## T29 to T31, T33 and T34 of hub/specs/field_manual.md, whose numbers these are. T12 to
+## T16, T28 and T32 are in test_field_manual_window.gd and T17 is in test_field_manual_in_play.gd.
 ## Names and texts are written out here on purpose.
 
 const Helpers := preload("res://tests/helpers.gd")
@@ -61,7 +61,7 @@ const TEXTS := [
 	["SourceProbe/SourceName", "Stealth Probe"],
 	["SourceProbe/SourceReveals", "The threat profile: whether there are hostile indicators."],
 	["SourceSpy/SourceName", "Quantum Spy"],
-	["SourceSpy/SourceReveals", "The threat profile and the traits. It also suppresses the target until the next signal: a strike that succeeds adds no detection. It cannot suppress a hive mind."],
+	["SourceSpy/SourceReveals", "The threat profile and the traits. It also suppresses the target until the next signal: a strike that succeeds adds no detection and leaves no trace in the sector. It cannot suppress a hive mind."],
 	["SourcesNote", "The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is %d resources, and it rises with distance." % Balance.QUANTUM_SPY_BASE_COST],
 	["WorldsHeading", "Known worlds"],
 	["WorldsListed", "A civilization you leave alone goes on the list of known worlds. That happens when you take no action, when you wait it out after a failed strike, and when an emergency collapse misses. Natural sources, Hunters and anomalies never go on the list."],
@@ -75,18 +75,26 @@ const TEXTS := [
 	["MapWorlds", "The map shows whether a known world is quiet, has returned or is destroyed. A world that has returned is marked by the stage it last showed. A civilization you destroy before it is ever on the list of known worlds has a mark too. A world stands at the distance at which it was last read, which may be a little off."],
 	["MapSignal", "The signal on the scope has a mark of its own, also when it is a known world that has returned. The mark is stretched over the estimated range until a Stealth Probe that succeeds, or a right answer on the analyzer, verifies the range. Then it is sharp. A Quantum Spy does not verify the range. A Hunter comes closer to the center each turn, and its mark shows the turns left."],
 	["MapLimits", "The legend shows what each mark means, and pointing at a mark shows a line about it. A quiet world looks the same whether or not it is a threat. A natural source is on the map only while it is on the scope, and an anomaly never is."],
+	["TracesHeading", "Traces of your strikes"],
+	["TracesLeft", "A strike that hits leaves a trace in the sector of its target, whatever the target was, except a Hunter. A miss leaves none. How many turns a trace is live, counting the turn of the strike itself: 5."],
+	["TracesCost", "Each live trace adds 10 detection to the next strike that hits in that sector, and to any later strike that hits there while the trace is live. This comes on top of what the strike adds by itself. Every strike weapon counts alike, the emergency collapse included."],
+	["TracesNone", "A strike on a Hunter, or on a target that a Quantum Spy has suppressed, pays nothing for live traces and leaves none of its own."],
+	["TracesSeen", "When the sector of the signal has live traces, the sector line of the readout tells how many, and what a hit would add for them. For a Hunter it tells neither. The map shades each sector with a live trace. Pointing at a free place in a shaded sector tells how many traces it has and when the next fades."],
 ]
 
 ## The section on the galactic map, from top to bottom.
 const MAP_KEYS := ["MapHeading", "MapOpening", "MapSpace", "MapWorlds", "MapSignal", "MapLimits"]
+
+## The section on the traces of strikes, from top to bottom.
+const TRACES_KEYS := ["TracesHeading", "TracesLeft", "TracesCost", "TracesNone", "TracesSeen"]
 
 const NUMBER_OR_DIGIT := "(?i)\\d|\\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten" \
 		+ "|hundred|once|twice|first|second|both|double|half|third|quarter|twenty)\\b"
 
 const FORBIDDEN := "\\b(?:randf|randi|randf_range|randi_range|randfn|rand_weighted|rand_from_seed" \
 		+ "|seed|pick_random|shuffle|randomize|RandomNumberGenerator|Game|GameState|KnownWorlds" \
-		+ "|KnownWorld|known_worlds|GalacticMap|MapMarks|struck_worlds|PlayScreen|TitleScreen" \
-		+ "|MusicPlayer|App|add_log|signal_type)\\b"
+		+ "|KnownWorld|known_worlds|GalacticMap|MapMarks|struck_worlds|SectorTraces|sector_traces" \
+		+ "|warm_sectors|PlayScreen|TitleScreen|MusicPlayer|App|add_log|signal_type)\\b"
 
 
 ## The manual in a plain Control in the root. Not opened yet.
@@ -248,7 +256,7 @@ func test_t4_every_text() -> String:
 
 # --- Numbers ---
 
-## The path of the node that shows a template, from its key (the end of R7b).
+## The path of the node that shows a template, from its key (the end of R7c).
 func _node_of(key: String) -> String:
 	if key == "SourceAnalyzerName":
 		return "SourceAnalyzer/SourceName"
@@ -276,13 +284,15 @@ func test_t5_numbers_and_templates() -> String:
 		"KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER":
 				roundi(100 * (Balance.KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER - 1)),
 		"KNOWN_WORLD_SHOUT_DETECTION": Balance.KNOWN_WORLD_SHOUT_DETECTION,
+		"SECTOR_TRACE_TURNS": Balance.SECTOR_TRACE_TURNS,
+		"SECTOR_TRACE_DETECTION": Balance.SECTOR_TRACE_DETECTION,
 	}:
 		return "the numbers are %s" % numbers
 	for constant in numbers:
 		if not numbers[constant] is int:
 			return "%s is not an int" % constant
 	var templates := FieldManual.templates()
-	if templates.size() != 40:
+	if templates.size() != 45:
 		return "there are %d templates" % templates.size()
 	return await _on_open(func(f: Fixture) -> String:
 		for key: String in templates:
@@ -304,6 +314,7 @@ func test_t6_other_numbers() -> String:
 		"QUANTUM_SPY_BASE_COST": 68, "KNOWN_WORLD_GROWTH_CHANCE": 3,
 		"KNOWN_WORLD_RETURN_CHANCE": 44, "KNOWN_WORLD_ADVANCED_RETURN_CHANCE": 12,
 		"KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER": 66, "KNOWN_WORLD_SHOUT_DETECTION": 5,
+		"SECTOR_TRACE_TURNS": 9, "SECTOR_TRACE_DETECTION": 21,
 	}
 	var expected := {
 		"AnalyzerAttempts": "Attempts on each signal: 7. Each attempt shows the bars with fresh noise. When the attempts are used up, the analyzer stays closed for that signal.",
@@ -311,6 +322,8 @@ func test_t6_other_numbers() -> String:
 		"SourcesNote": "The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is 68 resources, and it rises with distance.",
 		"WorldsChances": "A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 3%, until it is advanced. It comes back to show each new stage, and then stays away until the next. Only an advanced world keeps coming back. On a turn that would bring an ordinary signal, the chance that a threat with a new stage to show returns instead is 44%. If there is none, the chance that an advanced world returns is 12%.",
 		"WorldsStages": "A world that comes back is developing or advanced, and every strike on it costs 66% more than usual. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 5 to detection every turn, whether it is on the scope or not.",
+		"TracesLeft": "A strike that hits leaves a trace in the sector of its target, whatever the target was, except a Hunter. A miss leaves none. How many turns a trace is live, counting the turn of the strike itself: 9.",
+		"TracesCost": "Each live trace adds 21 detection to the next strike that hits in that sector, and to any later strike that hits there while the trace is live. This comes on top of what the strike adds by itself. Every strike weapon counts alike, the emergency collapse included.",
 	}
 	for key in expected:
 		var text := FieldManual.fill(FieldManual.templates()[key], values)
@@ -328,7 +341,7 @@ func test_t7_numbers_are_not_typed_again() -> String:
 			texts.append(found.get_string())
 	var in_scene := RegEx.create_from_string("(?m)^text = (\"[^\"]*\")").search_all(
 			FileAccess.get_file_as_string(SCENE))
-	if texts.size() <= 40 or in_scene.size() != 2:
+	if texts.size() <= 45 or in_scene.size() != 2:
 		return "found %d texts in the script and %d in the scene" % [texts.size(), in_scene.size()]
 	for found in in_scene:
 		texts.append(found.get_string(1))
@@ -339,7 +352,7 @@ func test_t7_numbers_are_not_typed_again() -> String:
 	for constant in ["DECIPHER_ATTEMPTS_PER_SIGNAL", "DECIPHER_FAIL_DETECTION", "MAX_DETECTION_LEVEL",
 			"QUANTUM_SPY_BASE_COST", "KNOWN_WORLD_GROWTH_CHANCE", "KNOWN_WORLD_RETURN_CHANCE",
 			"KNOWN_WORLD_ADVANCED_RETURN_CHANCE", "KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER",
-			"KNOWN_WORLD_SHOUT_DETECTION"]:
+			"KNOWN_WORLD_SHOUT_DETECTION", "SECTOR_TRACE_TURNS", "SECTOR_TRACE_DETECTION"]:
 		if RegEx.create_from_string("\\bBalance\\.%s\\b" % constant).search(_code()) == null:
 			return "Balance.%s is not read" % constant
 	return ""
@@ -386,27 +399,32 @@ func test_t25_no_text_speaks_of_loyalty() -> String:
 
 # --- The section on the map ---
 
-func test_t26_the_section_on_the_map_is_the_last() -> String:
+func test_t26_the_section_on_the_map() -> String:
 	var keys := FieldManual.templates().keys()
-	if keys.slice(-6) != MAP_KEYS:
-		return "the last templates are %s" % [keys.slice(-6)]
+	if keys.slice(-11, -5) != MAP_KEYS:
+		return "the templates before the last five are %s" % [keys.slice(-11, -5)]
 	return await _on_open(func(f: Fixture) -> String:
-		var last := _names(f.find("Page").get_children()).slice(-7)
-		if last != ["WorldsReturn"] + MAP_KEYS:
-			return "the page ends with %s" % [last]
-		var names := _names(f.manual.find_children("*", "", true, false))
-		for i in MAP_KEYS.size():
-			var key: String = MAP_KEYS[i]
-			# The six texts end the table of T4, where they are written out.
-			var expected: Array = TEXTS[TEXTS.size() - MAP_KEYS.size() + i]
-			if expected[0] != key:
-				return "the test has %s where %s belongs" % [expected[0], key]
-			if names.count(key) != 1:
-				return "%s is there %d times" % [key, names.count(key)]
-			var holders := f.text_nodes().filter(func(node): return node.text == expected[1])
-			if _names(holders) != [key]:
-				return "the text of %s is in %s" % [key, _names(holders)]
-		return "")
+		var page := _names(f.find("Page").get_children())
+		var start := page.find("WorldsReturn")
+		var section := page.slice(start, start + 7)
+		if section != ["WorldsReturn"] + MAP_KEYS:
+			return "the page goes on with %s" % [section]
+		return _section_problem(f, MAP_KEYS))
+
+
+## Whether each key is the name of one node, and its text in TEXTS that of this node only.
+func _section_problem(f: Fixture, keys: Array) -> String:
+	var names := _names(f.manual.find_children("*", "", true, false))
+	for key: String in keys:
+		if names.count(key) != 1:
+			return "%s is there %d times" % [key, names.count(key)]
+		var rows := TEXTS.filter(func(row): return row[0] == key)
+		if rows.size() != 1:
+			return "the test has %d texts for %s" % [rows.size(), key]
+		var holders := f.text_nodes().filter(func(node): return node.text == rows[0][1])
+		if _names(holders) != [key]:
+			return "the text of %s is in %s" % [key, _names(holders)]
+	return ""
 
 
 func test_t27_the_section_on_the_map_has_no_number() -> String:
@@ -433,6 +451,59 @@ func test_t29_the_section_on_the_map_uses_the_names_on_the_screen() -> String:
 		if label == "" or not FieldManual.templates()["MapSignal"].contains(label):
 			return "MapSignal does not name '%s'" % label
 	return ""
+
+
+# --- The section on traces ---
+
+func test_t30_the_section_on_traces_is_the_last() -> String:
+	var keys := FieldManual.templates().keys()
+	if keys.slice(-5) != TRACES_KEYS:
+		return "the last templates are %s" % [keys.slice(-5)]
+	return await _on_open(func(f: Fixture) -> String:
+		var last := _names(f.find("Page").get_children()).slice(-6)
+		if last != ["MapLimits"] + TRACES_KEYS:
+			return "the page ends with %s" % [last]
+		return _section_problem(f, TRACES_KEYS))
+
+
+func test_t31_the_section_on_traces_has_two_numbers() -> String:
+	var found := []
+	for key: String in TRACES_KEYS:
+		for placeholder in RegEx.create_from_string("\\{[^}]*\\}").search_all(FieldManual.templates()[key]):
+			found.append([key, placeholder.get_string()])
+	return "" if found == [["TracesLeft", "{SECTOR_TRACE_TURNS}"], ["TracesCost", "{SECTOR_TRACE_DETECTION}"]] \
+			else "the placeholders are %s" % [found]
+
+
+func test_t33_the_numbers_of_traces_mean_what_the_rule_does() -> String:
+	var target := SignalData.new()
+	target.phase = &"BLUE_SHIFT"
+	target.source = &"HABITABLE_PLANET"
+	target.signal_type = &"COMPLEX"
+	target.distance = 50
+	target.threat_level = 50
+	var state := GameState.new()
+	state.current_signal = target
+	state.sector_traces.assign([{"sector": target.sector(), "turn": 3}])
+	var turns: int = FieldManual.numbers()["SECTOR_TRACE_TURNS"]
+	var detection: int = FieldManual.numbers()["SECTOR_TRACE_DETECTION"]
+	if turns < 1 or detection < 1:
+		return "the numbers are %d and %d" % [turns, detection]
+	for turn in range(3, 3 + turns + 1):
+		state.turn = turn
+		var got := [SectorTraces.live_count(state, target.sector()), SectorTraces.detection_on_hit(state)]
+		var expected := [1, detection] if turn < 3 + turns else [0, 0]
+		if got != expected:
+			return "on turn %d the count and the detection are %s, not %s" % [turn, got, expected]
+	return ""
+
+
+func test_t34_the_spy_and_the_traces() -> String:
+	var spy: String = Ids.WEAPON_LABELS[&"QUANTUM_SPY"]
+	if spy == "" or not FieldManual.templates()["TracesNone"].contains(spy):
+		return "TracesNone does not name '%s'" % spy
+	return "" if FieldManual.templates()["SourceSpy"].contains("leaves no trace in the sector") \
+			else "SourceSpy does not say that no trace is left"
 
 
 # --- Opening and closing ---
@@ -621,7 +692,7 @@ func test_t22_labels_and_close_in_each_place() -> String:
 	return await _in_each_place(func(manual: FieldManual) -> String:
 		var labels := manual.find_children("*", "Label", true, false)
 		var buttons := manual.find_children("*", "BaseButton", true, false)
-		if labels.size() != 53 or _names(buttons) != ["Close"]:
+		if labels.size() != 58 or _names(buttons) != ["Close"]:
 			return "there are %d labels, and the buttons %s" % [labels.size(), _names(buttons)]
 		for node: Control in labels + buttons:
 			var path := manual.get_path_to(node)

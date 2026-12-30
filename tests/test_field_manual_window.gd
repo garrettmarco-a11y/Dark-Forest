@@ -1,7 +1,7 @@
 extends RefCounted
-## Tests of the field manual's keyboard, mouse and layout: T12 to T16 and T28 of
-## hub/specs/field_manual.md, whose numbers these are. T12 to T14 and T28 send real input
-## through the root window.
+## Tests of the field manual's keyboard, mouse and layout: T12 to T16, T28 and T32
+## of hub/specs/field_manual.md, whose numbers these are. T12 to T14, T28 and T32 send real
+## input through the root window.
 
 const ManualTests := preload("res://tests/test_field_manual.gd")
 const Fixture := ManualTests.Fixture
@@ -16,7 +16,8 @@ const NAMES := ["Background", "ManualLayout", "ManualTitleRow", "ManualTitle", "
 	"AnalyzerNoise", "AnalyzerClosed", "SourcesHeading", "SourcesIntro", "SourceAnalyzer",
 	"SourceProbe", "SourceSpy", "SourcesNote", "WorldsHeading", "WorldsListed", "WorldsThreats",
 	"WorldsChances", "WorldsStages", "WorldsReturn", "MapHeading", "MapOpening", "MapSpace",
-	"MapWorlds", "MapSignal", "MapLimits"]
+	"MapWorlds", "MapSignal", "MapLimits", "TracesHeading", "TracesLeft", "TracesCost",
+	"TracesNone", "TracesSeen"]
 const IN_A_SHAPE := ["ShapeScope", "ShapeName", "ShapeLine"]
 const IN_A_PHASE := ["PhaseSample", "PhaseSample/PhaseLabel", "PhaseMeaning"]
 const IN_A_SOURCE := ["SourceName", "SourceReveals"]
@@ -187,6 +188,37 @@ func _map_nodes_in_view(f: Fixture) -> Array:
 			func(key): return _whole_inside(f.scroll(), f.find(key)))
 
 
+func test_t32_the_section_on_traces_can_be_reached() -> String:
+	return await _with_input(func(f: Fixture) -> String:
+		f.manual.open()
+		await ManualTests.frames()
+		_key(KEY_END)
+		await ManualTests.frames()
+		var missing := _traces_nodes_not_in_view(f)
+		if not missing.is_empty():
+			return "after End %s are not in view" % [missing]
+		_key(KEY_HOME)
+		await ManualTests.frames()
+		missing = _traces_nodes_not_in_view(f)
+		if f.scroll().scroll_vertical != 0 or missing != ManualTests.TRACES_KEYS:
+			return "after Home it is at %d, and %s are out of view" % [
+					f.scroll().scroll_vertical, missing]
+		var before := -1
+		while f.scroll().scroll_vertical != before:
+			before = f.scroll().scroll_vertical
+			_key(KEY_PAGEDOWN)
+			await ManualTests.frames()
+			var hidden := _traces_nodes_not_in_view(f)
+			missing = missing.filter(func(key): return key in hidden)
+		return "" if missing.is_empty() else "%s are never whole in view on the way down" % [missing])
+
+
+## Those of the section on traces that do not lie whole inside Scroll, from top to bottom.
+func _traces_nodes_not_in_view(f: Fixture) -> Array:
+	return ManualTests.TRACES_KEYS.filter(
+			func(key): return not _whole_inside(f.scroll(), f.find(key)))
+
+
 # --- Layout ---
 
 func test_t15_layout_at_three_sizes() -> String:
@@ -205,9 +237,10 @@ func test_t15_layout_at_three_sizes() -> String:
 func _print_measures(f: Fixture, size: Vector2) -> void:
 	var ends := ["Shape_COMPLEX", "Shape_REPEATING_ECHO"].map(
 			func(wanted): return f.find(wanted).get_global_rect().end.y)
-	print("  field manual at %s: Scroll %s from y %d, ShapeScope %s, rows end at %s, page %d, scrolls by %d, least size %s" % [
+	var traces := f.find("TracesSeen").get_global_rect().end.y - f.find("TracesHeading").global_position.y
+	print("  field manual at %s: Scroll %s from y %d, ShapeScope %s, rows end at %s, page %d, scrolls by %d, traces %d, least size %s" % [
 			size, f.scroll().size, f.scroll().global_position.y, f.scope(&"NATURAL").size, ends,
-			f.find("Page").size.y, _end(f), f.find("ManualLayout").get_combined_minimum_size()])
+			f.find("Page").size.y, _end(f), traces, f.find("ManualLayout").get_combined_minimum_size()])
 
 
 func _layout_problem(f: Fixture, size: Vector2) -> String:
@@ -300,8 +333,8 @@ func test_t16_what_is_in_view() -> String:
 		problem = "Close is not inside the window"
 	f.scroll().scroll_vertical = _end(f)
 	await ManualTests.frames()
-	if problem == "" and not _whole_inside(f.scroll(), f.find("MapLimits")):
-		problem = "MapLimits is not in view at the end"
+	if problem == "" and not _whole_inside(f.scroll(), f.find("TracesSeen")):
+		problem = "TracesSeen is not in view at the end"
 	if problem == "" and f.close_button().get_global_rect() != place:
 		problem = "Close moved"
 	f.free_all()
