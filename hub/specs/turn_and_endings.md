@@ -639,14 +639,14 @@ old recording is kept.
 | `tests/fixtures/play_replay.jsonl` | the recording |
 | `tests/test_play_replay.gd` | T73, T74 and T103 |
 
-*The order of building.* Two orders, one after the other:
+*The order of building.* Done, and kept for the record. Two orders, one after the other:
 
-1. **The code order for the trace rule removes the old replay:** `tests/stage_5_replay.gd`, `tests/record_stage_5_replay.gd`, `tests/test_stage_5_replay.gd` (the three with their `.uid` files) and `tests/fixtures/stage_5_replay.jsonl`. With the rule in, their comparison can no longer hold. It makes no new recording.
-2. **The tool order for the new replay recording** adds the four files of the table, with `.uid` files for the scripts, once the rule is merged. It makes the recording from the merged rules, on its own branch, and changes nothing under `scripts/`.
+1. **The code order for the trace rule** (order 214) removed the old replay: `tests/stage_5_replay.gd`, `tests/record_stage_5_replay.gd`, `tests/test_stage_5_replay.gd` (the three with their `.uid` files) and `tests/fixtures/stage_5_replay.jsonl`. With the rule in, their comparison could no longer hold. It made no new recording.
+2. **The tool order for the recording** (order 220, commit `cb59d69`) added the four files of the table, with `.uid` files for the scripts, once the rule was merged. It made the recording from the merged rules and changed nothing under `scripts/`.
 
-Between the two there is no replay. What stands in for it is T36, whose two printed blocks
-the reviewer compares with a second run and with the build before the rule (R10), T97 to T102,
-the tests of the trace rule in `weapons.md`, and the whole games of `known_worlds.md` K34.
+Between the two there was no replay. What stood in for it was T36 with its two printed blocks
+(R10), T97 to T102, the tests of the trace rule in `weapons.md`, and the whole games of
+`known_worlds.md` K34.
 
 *Making the recording:*
 
@@ -743,48 +743,56 @@ which the file cannot show:
 | 7 | a strike into a sector whose trace has faded | a record that adds a trace on turn t to a sector that had one or more, all of them made on turn t − 5 or before; no `Strike traced` line in it |
 | 8 | both ends of the 5 turns | a strike that pays for a trace made exactly 4 turns before it; one that pays nothing with a trace made exactly 5 turns before it |
 | 9 | a known world that broadcasts, one that returns, and one that is struck when it has returned | the two lines of `known_worlds.md`; a `destroyed_turn` above 0 in `known_worlds` |
-| 10 | in at least two games, a Hunter that takes the place of a civilization on the turn it arrives | not in the file: the signal replaced leaves no mark. The maker shows it with a temporary line in a copy, and names the seeds and turns in the report. |
+| 10 | in at least two games, a Hunter that takes the place of a civilization on the turn it arrives | not in the file: the signal replaced leaves no mark. A temporary line in a copy shows it; the seeds and turns are below. |
 
-The seeds were found by playing seeds 1 to 2,000 on a draft of the rule. If the merged rule
-does not give all ten, first look for a difference between the rule and `weapons.md`. If there
-is none, replace as few seeds as possible, by the lowest seeds that close the gap, and
-report which and why.
+*Where the recording shows them:*
 
-*The recording, in figures.* They come from the recording made with the merged rule. A later
-spec order fills them in from the tool order's report:
+| # | Seeds and turns |
+|---|---|
+| 1 | the tomb world in seed 43 on turn 14; the ghost signal and the spy probe in every game |
+| 2 | the Hunter arrives on turn 19, 20, 15, 9, 32 and 28, in the order of the seeds |
+| 3 | seed 8 on turn 1, 43 on turns 9 and 18, 108 on turn 2, 131 on turn 3, 271 on turn 4 |
+| 4 | seed 152 ends in `MISSION_COMPLETE`, the five others in `DETECTED` |
+| 5 | seed 43 on turn 18 (the emergency collapse), 108 on turn 10, 152 on turns 11, 17 and 20 |
+| 6 | seed 108 on turn 11: 20, for traces made 4 turns and 1 turn before |
+| 7 | seed 152 on turns 27 and 31, 271 on turns 12, 17 and 23 |
+| 8 | 4 turns: seed 108 on turn 11. 5 turns: seed 271 on turns 12 and 23 |
+| 9 | in seed 8 KW-01 broadcasts on turns 16 to 19 and returns on turns 16 and 17; in seed 131 it returns on turn 8 and is struck on that turn |
+| 10 | **seed 108 on turn 15 and seed 271 on turn 28.** Found with a temporary line in a copy, which printed what was on the scope when a Hunter arrived. In seeds 8, 131 and 152 that was a natural source, and in seed 43 an anomaly. |
+
+The seeds were chosen on a draft of the rule, from seeds 1 to 2,000. The merged rule gives all
+ten rows with them, so none was replaced. If it had not, or if a later recording does not, first
+look for a difference between the rule and `weapons.md`. If there is none, replace as few seeds
+as possible, by the lowest seeds that close the gap, and report which and why.
+
+*The recording, in figures.* Read from `tests/fixtures/play_replay.jsonl`. Last turn, ending,
+threats and resources are those of the last record of each seed; the last column counts the log
+lines that begin `Strike traced:`.
 
 | Seed | Lines | Last turn | Ending | Threats remaining | Resources | Strikes that paid for traces |
 |---|---|---|---|---|---|---|
-| 8 | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording |
-| 43 | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording |
-| 108 | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording |
-| 131 | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording |
-| 152 | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording |
-| 271 | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording | PENDING: after order for the new replay recording |
+| 8 | 23 | 19 | `DETECTED` | 8 | 186.2 | 0 |
+| 43 | 25 | 22 | `DETECTED` | 7 | 436.6 | 1 |
+| 108 | 18 | 15 | `DETECTED` | 5 | 291.4 | 2 |
+| 131 | 20 | 18 | `DETECTED` | 9 | 574.8 | 0 |
+| 152 | 32 | 32 | `MISSION_COMPLETE` | 0 | 1481.2 | 3 |
+| 271 | 31 | 28 | `DETECTED` | 5 | 676.6 | 0 |
 
-Lines in all: PENDING: after order for the new replay recording. Commit the recording was made
-from: PENDING: after order for the new replay recording.
-
-*From a draft build, for orientation only.* The draft was not kept, and these are not the
-figures of the table: 149 lines, about 320 kB; the last turns were 19, 22, 15, 18, 32 and 28, in
-the order of the seeds; seed 152 ended in Mission Complete and the others in Detected. The tomb
-world was in seed 43. Strikes paid 10 in seeds 43, 108 and 152 and 20 in seed 108, there for
-traces made 4 turns and 1 turn before. In seed 271 two strikes came exactly 5 turns after a
-trace and paid nothing. KW-01 broadcast and returned in seed 8 and was struck in seed 131. A
-Hunter took the place of a civilization in seed 108 on turn 15 and in seed 271 on turn 28.
-With `SECTOR_TRACE_TURNS` at 4 or at 6, or `SECTOR_TRACE_DETECTION` at 9, the lines differed.
+Lines in all: 149. Commit the recording was made from:
+`89593bbf82e150e04359d235c6c4664671089f26`. Confirmed in a copy of the project at that commit
+with the files of order 220 added: the recorder makes the same file there, byte for byte.
 
 *The replay.* T73 calls the same function with the present rules and compares the lines
 it returns with those of the file, as text, one by one. No number is read back from the file,
 so nothing depends on how JSON reads numbers. At the first difference it fails and
 names the seed, the number of the record in that game, and the first key that differs with both values.
 
-*How a reviewer checks the tool order:*
+*How the recording was checked,* in copies outside the repository, at the commit above:
 
-1. In a copy outside the repository, delete the recording and make it again: the new file is the same, byte for byte. Without deleting it, the recorder refuses and the file stays as it was.
-2. The order changes nothing under `scripts/`, and no file or comment of the replay speaks of Stage 5 as what play is compared with.
-3. T74 passes, and the report gives every figure of the table above, the number of lines, the commit, and the seeds and turns of row 10.
-4. In the copy, `SECTOR_TRACE_TURNS` set to 4, then to 6, makes T73 fail.
+1. With the recording deleted and made again, the new file is the same, byte for byte. Without deleting it, the recorder refuses and the file stays as it was.
+2. Order 220 changed nothing under `scripts/`, and no file or comment of the replay speaks of Stage 5 as what play is compared with.
+3. T74 passes.
+4. T73 fails with other values of the constants. The first difference is in seed 108, record 13, with `SECTOR_TRACE_TURNS` at 4; in seed 152, record 21, with it at 6; and in seed 43, record 21, with `SECTOR_TRACE_DETECTION` at 9.
 
 **The source check** in `tests/test_sources.gd` reads every `.gd` file under
 `scripts/sim/`, without its comments and the contents of its strings, and fails on
