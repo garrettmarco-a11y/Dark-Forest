@@ -25,6 +25,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import update  # noqa: E402
 from autoplan import Autoplan  # noqa: E402
 from coordinator import Coordinator, DEFAULT_DB  # noqa: E402
 from worker import load_config  # noqa: E402
@@ -229,6 +230,9 @@ def main(argv=None):
     p.add_argument("--config", default=None)
     a = p.parse_args(argv)
     factory = Factory(load_config(a.config), a.db, a.slots, a.config, a.hidden_checks)
+    behind = update.behind_line(REPO)  # one short fetch of the template; silent when it cannot be reached
+    if behind:
+        factory.log(behind)
     return factory.run(a.rounds, a.budget, a.hours)
 
 
