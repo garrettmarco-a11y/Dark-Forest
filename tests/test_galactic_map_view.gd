@@ -20,6 +20,7 @@ const LEGEND := [
 	["LegendStretched", "Current signal, range not verified: the mark covers the estimated range"],
 	["LegendSharp", "Current signal, range verified"],
 	["LegendHunter", "Hunter closing in, with the turns left"],
+	["LegendWarm", "Warm sector, stronger for more live traces"],
 ]
 
 
@@ -34,7 +35,7 @@ func _with_map(body: Callable) -> String:
 
 # --- T29 ---
 
-func test_t29_the_ten_rows_of_the_legend() -> String:
+func test_t29_the_eleven_rows_of_the_legend() -> String:
 	return await _with_map(func(f: Fixture) -> String:
 		f.map.open_with(Support.entries())
 		var rows := f.find("Legend").get_children()
@@ -66,6 +67,8 @@ func test_t29_the_samples_show_every_mark() -> String:
 			"LegendSharp": [Support.entry(&"SIGNAL", &"N", {}), 0.0],
 			# At bearing 0 the post is below, so the dart points down.
 			"LegendHunter": [Support.entry(&"HUNTER", &"N", {}), 0.0],
+			# The strength for 4 traces, 28 from its point to its rim.
+			"LegendWarm": [{"kind": MapShapes.WARM, "sector": &"E", "count": 4}, 28.0],
 		}
 		for name: String in expected:
 			var sample := f.find(name).get_node("LegendSample") as MapSample
@@ -92,7 +95,7 @@ func test_t29_the_legend_does_not_depend_on_the_marks() -> String:
 		f.map.open_with(entries)
 		legends.append(Support.texts(f.find("Legend")))
 		f.free_all()
-	return "" if legends[0] == legends[1] and legends[0].size() == 10 else "they are %s" % [legends]
+	return "" if legends[0] == legends[1] and legends[0].size() == 11 else "they are %s" % [legends]
 
 
 # --- T30 ---
@@ -150,7 +153,7 @@ func test_t31_opens_and_closes() -> String:
 			if way in ["M", "Escape", "M with Shift"] and not f.closings[-1]["handled"]:
 				return "%s was not handled before the closing" % way
 			var rows := f.find("Legend").get_child_count()
-			if rows != 10:
+			if rows != 11:
 				return "after opening number %d the legend has %d rows" % [expected, rows]
 		return "" if f.presses == 0 else "the button behind was pressed")
 

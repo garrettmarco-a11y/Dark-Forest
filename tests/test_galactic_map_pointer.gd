@@ -186,7 +186,7 @@ func test_r7_side_of_the_hunters_number() -> String:
 func test_r7_the_chart_draws_through_map_shapes() -> String:
 	var sources = load("res://tests/test_sources.gd").new()
 	var code: String = sources._code_only(FileAccess.get_file_as_string("res://scripts/ui/map_canvas.gd"))
-	if sources._matches("\\bMapShapes\\.draw_mark\\(self,", code).size() != 3:
-		return "the post and the two forms of a mark are not drawn by MapShapes.draw_mark()"
+	if sources._matches("\\bMapShapes\\.draw_mark\\(self,", code).size() != 4:
+		return "the shading, the post and the two forms of a mark are not drawn by MapShapes.draw_mark()"
 	var own: Array = sources._matches("(?<!\\w)(?:sin|cos|deg_to_rad|draw_polyline|draw_colored_polygon)\\(", code)
 	return "" if own.is_empty() else "it works out by itself: %s" % "; ".join(own)
