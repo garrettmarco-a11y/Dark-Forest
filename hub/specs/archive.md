@@ -6,7 +6,8 @@ The archive of signatures the player has dealt with, what adds to it, and the
 Written from `reference/darkforest.py`. `hub/decisions.md` overrides the
 prototype. What concerns known worlds is not in the prototype: its source is
 `hub/decisions.md`, "Worlds that remember", and for the distance at which a world was
-last read "The galactic map".
+last read "The galactic map". That a harmless civilization costs nothing to leave alone is
+"Who is a threat" there (Stage 8).
 
 Owned by other specs, and only referred to here:
 
@@ -35,8 +36,9 @@ available for an ordinary signal or a Hunter. Its description is:
 > Log the signature to the archive and advance without firing.
 > Uncatalogued technosignatures may escalate if left alone.
 
-Pressing it catalogues the signature, may add one to the latent threats, and brings
-the next signal. The log shows the turn once, as a heading over that turn's lines
+Pressing it catalogues the signature and brings the next signal. If the signal was a
+threat, it may also add one to the latent threats. Leaving a natural source or a harmless
+civilization alone costs nothing, now or later. The log shows the turn once, as a heading over that turn's lines
 (`main_screen.md` R10). A run of it might read:
 
 ```
@@ -45,9 +47,10 @@ No action taken.
 An uncatalogued technosignature was left intact — strategic risk increased.
 ```
 
-The player is told that a threat was added, but not which signals were safe:
-when nothing is added there is no second line, whether the signal was natural or
-the player was lucky.
+So a rise in latent threats after taking no action tells the player that the signal was
+a threat. This is accepted: the log line and the figure existed before, and by then the
+signal is gone. No rise tells nothing: there is no second line, whether the signal was
+natural, a harmless civilization, or a threat and the player was lucky.
 
 A civilization that is left alone also goes on the list of known worlds
 (`known_worlds.md`). The log does not say so. If it was a threat it may come back
@@ -149,13 +152,14 @@ reconnaissance on the same signal (`hub/decisions.md`).
 
 (Source: `use_weapon`, `WeaponType.NONE` branch. Step 5a and the case of a
 returning world: `hub/decisions.md`, "Worlds that remember"; `read_distance` in step 5a:
-"The galactic map" there, and `known_worlds.md` R15. They differ from `reference/`.)
+"The galactic map" there, and `known_worlds.md` R15. That step 4 is for a threat only:
+"Who is a threat" there. They differ from `reference/`.)
 
 1. Log: `No action taken.` This is logged whether or not the signature was already in the archive. The line does not mention the archive, but the signature is catalogued all the same, in step 5.
 2. Note whether the signature is **uncatalogued** at this moment, before this action adds it.
    **If the signal is a returning world (`known_world` above 0), go to step 5**, and from there through step 5a and the rest like any signal. Neither step 3 nor step 4 is reached, whatever the archive says.
 3. If the signal is a threat, make a roll of `INACTION_THREAT_CHANCE` (0.35). If it succeeds, add 1 to the threats remaining, log `Inaction has allowed a latent threat to escalate!`, and go to step 5.
-4. If the signal is a civilization **and** was uncatalogued in step 2, make a roll of `SPARE_CIV_THREAT_CHANCE` (0.45). If it succeeds, add 1 to the threats remaining and log `An uncatalogued technosignature was left intact — strategic risk increased.`
+4. If the signal is a threat (whose roll in step 3 has then failed) **and** a civilization **and** was uncatalogued in step 2, make a roll of `SPARE_CIV_THREAT_CHANCE` (0.45). If it succeeds, add 1 to the threats remaining and log `An uncatalogued technosignature was left intact — strategic risk increased.`
 5. Add the signature to the archive.
    - **5a.** If the signal is a civilization, is not a Hunter, is not an anomaly and has `known_world` 0, add it to the known worlds, with the number of the turn being ended (`known_worlds.md` R2, R3), its `read_distance` set to the distance as read. If it is a returning world, its `read_distance` is set to the distance as read instead (`known_worlds.md` R15), and nothing else of its record changes. This makes no roll and logs nothing.
 6. If a Hunter is active, log `You cannot ignore a Hunter! It continues its approach.`
@@ -163,10 +167,10 @@ returning world: `hub/decisions.md`, "Worlds that remember"; `read_distance` in 
 
 What follows from this order:
 
-- A signal that is not a threat goes straight from step 2 to step 4.
-- **Step 4 is still reached by a threat whose first roll failed.** In the prototype it is an `elif` after `civ.is_threat and roll`, so it is skipped only when the first roll was made and succeeded, not whenever the signal is a threat.
+- **A signal that is not a threat goes straight from step 2 to step 5.** No roll is made for a harmless civilization, whether or not it was catalogued, so `rng` is where it was when the next turn starts. In the prototype, and here until Stage 8, an uncatalogued one made the roll of step 4.
+- **Step 4 is made only by a threat whose first roll failed,** as the second of its two rolls. That much is as in the prototype, where it is an `elif` after `civ.is_threat and roll`.
 - At most one threat is added per action, and at most one of the two threat lines is logged.
-- A roll is made only when its step is reached: none for a natural source, none for a catalogued harmless civilization, and none for a returning world.
+- A roll is made only when its step is reached and its condition holds: none for a natural source, none for a harmless civilization, and none for a returning world.
 - The lines logged in steps 1 to 6 belong to the turn being ended, not the one step 7 starts. (`log_message` stamps each line with the turn number at that moment.)
 - **A world is added whatever the rolls gave.** A threat whose escalation succeeded in step 3 or 4 becomes a known world like one whose rolls failed. So does a civilization whose signature was catalogued already.
 - A returning world never adds a threat, and is not added to the list again. Step 5a only sets its `read_distance`.
@@ -178,7 +182,7 @@ The number of rolls, complete:
 | The signal is | Uncatalogued | Catalogued |
 |---|---|---|
 | a natural source | 0 | 0 |
-| a harmless civilization | 1 | 0 |
+| a harmless civilization | **0** | 0 |
 | a threat that is a civilization | 1 if step 3 succeeds, otherwise 2 | 1 |
 | a Hunter that is not a civilization | 1 | 1 |
 | a returning world | 0 | 0 |
@@ -208,7 +212,7 @@ The prototype's colours, for the interface only: step 1 gray; the lines in steps
 | The signal is | Uncatalogued | Catalogued |
 |---|---|---|
 | a natural source (not a civilization, not a threat) | 0 | 0 |
-| a harmless civilization (a civilization, not a threat) | **0.45** | 0 |
+| a harmless civilization (a civilization, not a threat) | **0** | **0** |
 | a threat that is a civilization | 0.35 + (1 − 0.35) × 0.45 = **0.6425** | **0.35** |
 | a returning world (always a civilization and a threat) | **0** | **0** |
 
@@ -216,7 +220,13 @@ For an uncatalogued threat the 0.6425 is made of 0.35 from the first roll and
 0.65 × 0.45 = 0.2925 from the second. Nothing happens the other 0.3575 of the
 time.
 
-The first three rows are for signals with `known_world` 0 and are unchanged.
+The first three rows are for signals with `known_world` 0. The harmless civilization's 0
+differs from `reference/`, where it is 0.45 for an uncatalogued one (`hub/decisions.md`,
+"Who is a threat"). The other two rows are the prototype's.
+
+**What a rise tells.** Only a threat can add a threat here. So when the latent threats rise
+after taking no action, by either line, the signal was a threat. This is accepted, since
+the log line and the figure existed before; nothing is added to hide it.
 
 "Catalogued" means before the action. An ordinary signal is never a threat
 without being a civilization (`signals.md`), so these are all the ordinary cases.
@@ -257,17 +267,22 @@ the prototype, where reconnaissance ends the turn.)
 
 Reconnaissance catalogues the signal and leaves it on the scope. If the player
 then takes no action, the signature is already in the archive in step 2, so the
-uncatalogued roll in step 4 is not made. **Probing or spying on a signal, even
-without success, removes the 0.45 roll for leaving it alone:**
+roll in step 4 is not made. **Probing or spying on a threat, even without success,
+removes the 0.45 roll for leaving it alone.** A harmless civilization makes no roll with or
+without reconnaissance:
 
 | The signal is | No action at once (uncatalogued) | No action after reconnaissance |
 |---|---|---|
 | a natural source | 0 | 0 |
-| a harmless civilization | 0.45 | 0 |
+| a harmless civilization | 0 | 0 |
 | a threat | 0.6425 | 0.35 |
 | a returning world | 0 | 0 |
 
 A refused probe or spy catalogues nothing and changes none of this.
+
+**What the archive still does for the player:** a threat whose signature is in it, by
+reconnaissance or from an earlier signal, adds a latent threat with a chance of 0.35 instead
+of 0.6425 when it is left alone. It plays no part for any other signal.
 
 A civilization that was probed or spied on and is then left alone becomes a known
 world like any other (R6, step 5a). Reconnaissance alone adds nothing to the list.
@@ -312,9 +327,11 @@ Proposed names for numbers written inline:
 | `NO_ACTION_COST` | 0 | `Civilization.get_weapon_cost`, `_compute_weapon_cost` |
 | `INACTION_THREATS_ADDED` | 1, for either roll | `use_weapon`, `WeaponType.NONE` branch |
 
+Stage 8 changes neither chance, only which signals `SPARE_CIV_THREAT_CHANCE` is rolled for.
+
 The combined chances in R7 are worked out from the first two and are not
-constants of their own. The 0 of a returning world is not a number either: the
-rolls are not made.
+constants of their own. The 0 of a harmless civilization and of a returning world is not a
+number either: the rolls are not made.
 
 The four constants of known worlds are in `known_worlds.md`. None is used here.
 
@@ -334,10 +351,10 @@ Player-facing text. Known worlds change none of it and add none here:
 
 ## Edge cases
 
-1. **A catalogued threat is still dangerous.** The archive removes only the second roll. The description mentions only uncatalogued signatures; keep its words.
-2. **A new signal with an old signature.** If the player catalogued a harmless civilization, a different civilization with the same three values counts as catalogued, even if it is a threat.
+1. **A catalogued threat is still dangerous.** The archive removes only the second roll. The description mentions only uncatalogued signatures and does not say that only threats escalate; keep its words.
+2. **A new signal with an old signature.** If the player catalogued a harmless civilization, a different civilization with the same three values counts as catalogued, even if it is a threat, and then makes one roll instead of up to two. So leaving a harmless civilization alone can help with a later threat, and never harms.
 3. **Hunters and ordinary signals share signatures.** Ignoring a Hunter catalogues that signature for later ordinary signals, and the other way round.
-4. **The first encounter.** The action's own cataloguing (step 5) must not cancel its own second roll. Check before adding.
+4. **The first encounter.** The action's own cataloguing (step 5) must not cancel its own second roll. Check before adding. This matters for a threat only.
 5. **A roll of exactly 0.35 or 0.45** is not a success.
 6. **No upper limit on threats remaining.** It can pass the starting number.
 7. **An ending on the next turn.** Taking no action checks for no ending itself. The next turn does, and may end the game (`turn_and_endings.md`). The signature and any added threat stand.
@@ -349,6 +366,7 @@ Player-facing text. Known worlds change none of it and add none here:
 13. **A threat that escalates and is recorded.** With step 3 or 4 successful, the threats remaining go up by 1 and the world is on the list as well. Both consequences stand. Being on the list does not itself change the threats remaining.
 14. **An ending on the next turn** leaves the world on the list, as it leaves the signature and the threat (edge case 7).
 15. **A returning world replaced by a Hunter on arrival.** The signal on the scope is the Hunter, with `known_world` 0, so taking no action is R8. The world was not left alone by the player and its record is not touched here: step 5a does nothing for a Hunter, and `read_distance` stays as the return set it.
+16. **A harmless civilization that shares its signature with a threat** met before or after makes no roll either way. Whether step 4 applies depends on the signal's own `is_threat`, never on its signature.
 
 ## How to test
 
@@ -386,13 +404,13 @@ action's rolls are the first draws. The windows used below:
 |---|---|---|
 | LOW | 0.0 to 0.35 | any |
 | MID | 0.35 to 0.45 | any |
-| HIGH | 0.45 to 1.0 | any |
 | MID-MID | 0.35 to 0.45 | 0.35 to 0.45 |
 | MID-HIGH | 0.35 to 0.45 | 0.45 to 1.0 |
 | LOW-LOW | 0.0 to 0.35 | 0.0 to 0.35 |
 
 MID passes a roll of 0.45 and fails one of 0.35, so it also catches the two
-constants being swapped.
+constants being swapped. LOW-LOW makes both rolls succeed if they are made, so with it a
+signal that adds nothing has made no roll that counts.
 
 The next turn starts inside the action and may add log lines and draws of its
 own. Check the lines stamped with the ended turn's number, the threats remaining,
@@ -420,33 +438,34 @@ test uses a probe. The turn is 6 in T30 to T37.
 | T8 | R5 | None needed: take no action when (a) the game is over, (b) a failed-strike choice is pending, (c) an anomaly is waiting, (d) there is no signal | Each time: log, threats, archive, turn number and `rng.state` unchanged |
 | T9 | R5, R6 | Resources set to 0, detection 5, internal stability 80, natural signal, any seed | Accepted; turn number up by 1; resources equal to one turn's income; detection still 5 |
 | T10 | R6, R7 | Natural, uncatalogued, then again catalogued; LOW | No threat added; the only line is `No action taken.`, both times; catalogued |
-| T11 | R6, R7 | Harmless, uncatalogued; MID, then in a fresh game HIGH | MID: one threat added, step 1 line then step 4 line. HIGH: none, step 1 line only. Catalogued both times. |
-| T12 | R6, R7 | Harmless, catalogued; LOW | No threat added |
+| T11 | R6, R7 | Harmless, uncatalogued; LOW-LOW | No threat added; step 1 line only; `rng.state` unchanged; catalogued |
+| T12 | R6, R7 | Harmless, catalogued; LOW-LOW | The same |
 | T13 | R6, R7 | Threat, uncatalogued; LOW | One threat added, not two; step 1 line then step 3 line; no step 4 line |
 | T14 | R6, R7 | Threat, uncatalogued; MID-MID | One threat added; step 1 line then step 4 line; no step 3 line |
 | T15 | R6, R7 | Threat, uncatalogued; MID-HIGH | None added; step 1 line only |
 | T16 | R6, R7 | Threat, catalogued; LOW, then in a fresh game MID-MID | LOW: one added, step 3 line. MID-MID: none added, since there is no second roll. |
-| T17 | R7 | Statistical: 20,000 fresh uncatalogued threats, one `rng` with a fixed seed, threats added by each | Share 0.6425 ± 0.015. Same for a catalogued threat 0.35 and an uncatalogued harmless one 0.45. The fixed seed makes the result repeat. |
-| T18 | R6 | Two games with the same state and the same seed. In one, take no action; in the other, call `rng.randf()` the given number of times, add the signal to the known worlds if it is a civilization, then start the next turn directly | `rng.state` equal at the end. Number of draws: natural 0; catalogued harmless 0; uncatalogued harmless 1; threat with LOW 1; uncatalogued threat with MID-MID 2; catalogued threat with MID 1 |
+| T17 | R7 | Statistical: 20,000 fresh uncatalogued threats, one `rng` with a fixed seed, threats added by each | Share 0.6425 ± 0.015. Same for a catalogued threat 0.35. For an uncatalogued harmless one exactly 0 of 20,000. The fixed seed makes the result repeat. |
+| T18 | R6 | Two games with the same state and the same seed. In one, take no action; in the other, call `rng.randf()` the given number of times, add the signal to the known worlds if it is a civilization, then start the next turn directly | `rng.state` equal at the end. Number of draws: natural 0; catalogued harmless 0; uncatalogued harmless 0; threat with LOW 1; uncatalogued threat with MID-MID 2; catalogued threat with MID 1 |
 | T19 | R6 | Turn number 6, threat, LOW | Step 1 and step 3 lines carry turn 6; the turn number is then 7 |
 | T20 | R8 | Active Hunter set as not a civilization, uncatalogued, 5 turns left; MID-MID | None added; lines are step 1 then step 6; the Hunter still on the scope; the turn number up by 1 |
 | T21 | R8 | The same Hunter; LOW | One added; lines are step 1, step 3, step 6 in that order |
 | T22 | R8 | Active Hunter set as a civilization, uncatalogued, 5 turns left; MID-MID, then set the seed to MID-MID again and take no action again | First time one added (step 4 line, then step 6 line); second time none, because it is now catalogued |
-| T23 | R9 | Harmless, uncatalogued. Use the Stealth Probe (success or failure fixed as in `reconnaissance.md`; do both), then set the seed to LOW and take no action | No threat added. Without the probe the same seed adds one. |
+| T23 | R9 | Harmless, uncatalogued. Use the Stealth Probe (success or failure fixed as in `reconnaissance.md`; do both), then set the seed to LOW-LOW and take no action. In a fresh game the same without the probe. | No threat added and `rng.state` unchanged by the action, all three times: the probe makes no difference |
 | T24 | R9 | Threat, uncatalogued. Stealth Probe, then set the seed to MID-MID and take no action | No threat added. Without the probe the same seed adds one. |
-| T25 | R9 | Harmless, resources 0: the probe is refused; then the seed to LOW and take no action | One threat added |
+| T25 | R9 | Threat, uncatalogued, resources 0: the probe is refused; then the seed to MID-MID and take no action | One threat added, by the second roll: a refused probe has catalogued nothing |
 | T26 | R10 | Success fixed as in `weapons.md`. Successful strikes on a threat, a harmless civilization, a natural source, and a Hunter set as a civilization, one after another | Confirmed strikes 1, 2, 2, 2 |
 | T27 | R10 | Fixed as in `weapons.md` and `reconnaissance.md`: a failed strike; a successful probe and spy on a threat; no action on a threat; a successful emergency collapse on a harmless civilization | Confirmed strikes unchanged by all but the last, which adds 1 |
 | T28 | R1 | Collect the log lines from T20 to T22 | No line contains `<` or `[`; the texts match the table in "Numbers" exactly, so the first of each action is `No action taken.` |
 | T29 | Numbers | None needed | A test reads each constant and compares it with the tables |
 | T30 | R6, R7, edge case 11 | **No escalation on a returning world.** Returning, each of the three stages, its signature not in the archive and then in it; LOW-LOW, with which both rolls would succeed if they were made. Beside each, the same signal with `known_world` 0 | Returning, all six times: no threat added; only the step 1 line; `NEXT_TURN`; catalogued; `rng.state` unchanged. With `known_world` 0: one threat added every time. |
 | T31 | R6, step 5a | **No second record.** The six games of T30 | One record, equal in every field to what it was before. That includes `read_distance`: nothing was verified, so step 5a sets the same number again. |
-| T32 | R6, step 5a | **A civilization is added.** Threat, uncatalogued: LOW, MID-MID, MID-HIGH; threat, catalogued: MID; harmless, uncatalogued: MID, HIGH; harmless, catalogued: any seed. A fresh game each | Every time one record: number 1, `first_turn` and `last_seen_turn` 6, `EMERGING`, not destroyed, `read_distance` the signal's `distance + range_error`, at least 1, its signal equal to the one on the scope, whose `known_world` is still 0. Threats added 1, 1, 0, 0, 1, 0, 0. The lines are those of T11 to T16 and no more. |
+| T32 | R6, step 5a | **A civilization is added.** Threat, uncatalogued: LOW, MID-MID, MID-HIGH; threat, catalogued: MID; harmless, uncatalogued and catalogued: LOW-LOW. A fresh game each | Every time one record: number 1, `first_turn` and `last_seen_turn` 6, `EMERGING`, not destroyed, `read_distance` the signal's `distance + range_error`, at least 1, its signal equal to the one on the scope, whose `known_world` is still 0. Threats added 1, 1, 0, 0, 0, 0. The lines are those of T11 to T16 and no more. |
 | T33 | R6, R8 | **Nothing else is added.** Natural, uncatalogued and catalogued; an active Hunter that is a civilization, ignored twice; an active Hunter that is not; any seed | The list is empty each time |
 | T34 | R5 | None needed: each case of T8 with a threat on the scope where there is a signal; then (a) and (b) of T8 with a returning world | Refused. The list is empty; for the returning world its one record is unchanged, as step 5a is not reached. |
 | T35 | R6, edge case 12 | On the list a known world, living and then in a fresh game destroyed, made from a threat; its signature in the archive. On the scope a threat equal to it in every field, `known_world` 0; LOW | One threat added; step 1 and step 3 lines; two records, numbers 1 and 2 |
-| T36 | R9, R10 | Harmless, then threat, with a Stealth Probe before (success or failure fixed as in `reconnaissance.md`; do both); then no action, seed MID. Then returning, the signature in the archive, confirmed strikes 2: a Stealth Probe, then no action, LOW-LOW | After the probe the list is empty, after the action it has one record; no threat added. For the returning world no threat added, Catalogued still 1, confirmed strikes still 2, one record. **`read_distance` after the action,** for the new record and for that of the returning world: after a successful probe the true distance, 50 for a returning world at distance 50; after a failed probe the reading, which for the returning world is that of its return, so its record is as before. After the probe and before the action the returning world still has the reading of its return. Its other fields are as before every time. |
+| T36 | R9, R10 | Harmless, then threat, with a Stealth Probe before (success or failure fixed as in `reconnaissance.md`; do both); then no action, seed MID-MID. Then returning, the signature in the archive, confirmed strikes 2: a Stealth Probe, then no action, LOW-LOW | After the probe the list is empty, after the action it has one record; no threat added. The action makes no draw for the harmless one and one for the threat, whose second roll, which would succeed, is not made. For the returning world no threat added, Catalogued still 1, confirmed strikes still 2, one record. **`read_distance` after the action,** for the new record and for that of the returning world: after a successful probe the true distance, 50 for a returning world at distance 50; after a failed probe the reading, which for the returning world is that of its return, so its record is as before. After the probe and before the action the returning world still has the reading of its return. Its other fields are as before every time. |
 | T37 | R6, step 5a | Threat, turn 6, the whole action with the next turn. By result: seeds 1, 2, 3 and so on until the next turn brings an ordinary signal with `known_world` 0; fail after 1,000 | The turn is 7 and the record's `first_turn` and `last_seen_turn` are 6. Every line of the action carries turn 6. |
+| T38 | R6, R7 | **Sparing a harmless civilization costs nothing.** Seeds 1 to 1000. For each seed the nine harmless civilizations (three phases, habitable planet, complex, mathematical and broadcast), each uncatalogued in a fresh game: set the seed, take no action without the next turn. Beside each, the same signal as a threat. | Harmless, all 9,000 times: `rng.state` as it was before the action, the threats remaining as they were, the step 1 line only, `NEXT_TURN`, catalogued, one known world. Threat: `rng.state` has changed every time. What follows with the next turn is T18. |
 
 **Existing tests that changed for known worlds** (Stage 6; done, and kept for the record):
 
@@ -482,6 +501,37 @@ The recording of the replay is made in Stage 7b and has the present text
 (`turn_and_endings.md` R9). Tests of the interface are
 named in `main_screen.md`.
 
+### Existing tests that change for Stage 8
+
+Found by running all tests against a draft in which only step 4 of R6 was changed. No test is
+weakened or removed. Tests that change for the limit of a threat or for the starting threats
+belong to `signals.md` and `turn_and_endings.md`; those of known worlds are in
+`known_worlds.md`.
+
+| File and test | Why | Change |
+|---|---|---|
+| `test_archive.gd`: `test_harmless` (T11, T12) | an uncatalogued harmless civilization added a threat with MID | T11 and T12 above. The constant `HIGH` is no longer needed; `LOW_LOW` is new. |
+| `test_archive.gd`: `test_share_of_threats_added` (T17) | the share 0.45 of a harmless one | exactly 0 |
+| `test_archive.gd`: `test_number_of_draws` (T18) | 1 draw for an uncatalogued harmless one | 0 |
+| `test_archive_known_worlds.gd`: `test_a_civilization_left_alone_is_added_whatever_the_rolls_give` (T32) | the harmless rows with MID and HIGH | one uncatalogued and one catalogued, both LOW-LOW, no threat added, the step 1 line only |
+| `test_archive_known_worlds.gd`: `test_taking_no_action_after_a_probe` (T36) | it passes, but its MID leaves the second draw open and so does not show that no second roll is made | MID-MID, and the number of draws |
+| `test_reconnaissance.gd`: `test_no_action_after_reconnaissance` (T23 to T25) | a harmless one added a threat without the probe, and after a refusal | T23 and T25 above |
+| `test_turn.gd`: `test_rolls_of_taking_no_action` (T18) | 1 draw for an uncatalogued harmless one | 0 |
+| `test_turn_facts.gd` and `test_turn_report.gd`: `test_t6_a_spared_signal_is_not_told` in each (`turn_report.md` T6) | the pair "a rise" has a harmless civilization that adds a threat, which cannot happen now | without a rise the harmless one has no draw before those of the next turn, and the two reports are still equal. With a rise only the threat is left, with its own expected report. |
+| `test_turn_facts.gd` and `test_turn_report.gd`: `test_t9_worlds_that_broadcast` in each; `test_turn_report_in_play.gd`: `test_t9_a_broadcast` (`turn_report.md` T9) | they spare a harmless civilization, and the first entry of their draws was its roll | that entry is left out. What they expect stays. |
+| `test_turn_facts.gd`, `test_turn_report.gd`, `test_turn_report_in_play.gd`, `test_turn_report_panel.gd`: any other test that puts a draw against escalation (`NOTHING_ESCALATES`) first for an uncatalogued harmless one | it passes, but its first draw is now one of the next turn | the entry is left out |
+| `test_app.gd`: `test_t19_main_menu_and_another_run`, `test_t24_without_a_track_list` (`title_screen.md` T19, T24) | the second run goes on with the generator of the first, which now makes other draws. It then opened with an anomaly, whose line the expected log does not have. | the expected log of turn 1 may have the line of an anomaly before `Income: +7 res.`; the heading and the income line are still required, and nothing else is allowed |
+
+T38 is new in `test_archive.gd`.
+
+### Stage 8 in the roadmap
+
+| Acceptance line | Rules | Tests |
+|---|---|---|
+| Sparing a harmless civilization costs nothing: the second roll is made only for a threat that is a civilization, was uncatalogued, and whose first roll failed | R6, step 4; R7; R9 | T11, T12, T17, T23, T32, T38 for the harmless one; T13 to T16, T24, T25 for the threat |
+| For a signal that is not a threat no roll is made at all | R6, the table of rolls | T10, T11, T12, T18, T38; the order of the draws of a turn: `turn_and_endings.md` |
+| The log line of that roll is unchanged | R6, step 4; Numbers | T14, T28 |
+
 ## Differences from the prototype
 
 1. **Reconnaissance no longer ends the turn**, so the player can take no action on a signal already catalogued by a probe or spy (R9). (`hub/decisions.md`, "Reconnaissance and the intel readout".)
@@ -492,14 +542,15 @@ named in `main_screen.md`.
 6. **A civilization left alone is recorded as a known world** (R6, step 5a). In the prototype it is gone for good. (`hub/decisions.md`, "Worlds that remember".)
 7. **A known world can be on the scope again, and leaving it alone then makes no escalation roll** (R6, R7). The prototype has no such signal. (The same decision: "Sparing a returning world does not repeat the escalation rolls.") Of its record only `read_distance` is set again, for the galactic map (R6, step 5a). (`hub/decisions.md`, "The galactic map".)
 8. **The line of taking no action is shorter** (R6, step 1). After `No action taken.` the prototype has a second sentence, about the archive. What is catalogued, and when, is the same. (`hub/roadmap.md`, Stage 6b.)
+9. **A harmless civilization left alone makes no roll and adds no threat** (R6, step 4; R7). In the prototype an uncatalogued one adds a threat with a chance of 0.45. (`hub/decisions.md`, "Who is a threat".)
 
 ## Open questions
 
 Each has a default, which is what this spec says and what gets built.
 
-1. **Is it intended that a probe or spy, even a failed one, makes a harmless civilization entirely safe to leave alone?** Default: yes. It follows from the decision that reconnaissance catalogues. It gives the probe a second use, as a way to pay to avoid the 0.45 roll.
+1. *No longer applies since Stage 8.* It asked whether a probe should make a harmless civilization safe to leave alone. It is safe without one. For a threat, a probe or spy still removes the second roll (R9), as reconnaissance catalogues.
 2. **After reconnaissance the readout of the same signal says "Catalogued — prior encounter on record"**, although the encounter is the present one. Default: keep it; the status is looked up at each reading (`signals.md`).
-3. **Should a catalogued signature protect the player from a different civilization that shares it?** Default: yes, as in the prototype. Only nine signatures belong to civilizations (three phases, one origin, three modulations), so in a long game the 0.45 roll stops mattering.
+3. **Should a catalogued signature protect the player from a different civilization that shares it?** Default: yes, as in the prototype. Only nine signatures belong to civilizations (three phases, one origin, three modulations), so in a long game the second roll of a threat stops mattering.
 4. **Should the description say that threats can escalate even when catalogued?** Default: no; keep the prototype's words.
 5. **"Confirmed strikes" counts harmless civilizations as well as threats**, so it is not the number of threats removed. Default: keep it, as in the prototype.
 6. **Should the button's description mention known worlds?** It says that uncatalogued technosignatures may escalate if left alone. A spared threat can now also return, catalogued or not, and a returning world does not escalate in this way. Default: no; keep the words. The field manual explains known worlds (`field_manual.md`).
