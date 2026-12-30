@@ -301,6 +301,25 @@ func test_line_of_a_returning_world() -> String:
 	return _report(problems)
 
 
+## The forms of the sector line (main_screen.md R4). Only that line differs.
+func test_live_traces_in_the_sector_line() -> String:
+	var problems := []
+	var plain := ReadoutFormatScript.signal_bbcode(_readout(), {}, {}, {})
+	for case: Array in [
+		[{}, "S"],
+		[{"live_traces": 0, "detection_on_hit": 0}, "S"],
+		[{"live_traces": 1, "detection_on_hit": 10}, "S · 1 live trace (+10 detection on a hit)"],
+		[{"live_traces": 1, "detection_on_hit": 0}, "S · 1 live trace (+0 detection on a hit)"],
+		[{"live_traces": 2, "detection_on_hit": 20}, "S · 2 live traces (+20 detection on a hit)"],
+		# The amount is the one it is given.
+		[{"live_traces": 3, "detection_on_hit": 7}, "S · 3 live traces (+7 detection on a hit)"],
+	]:
+		problems.append(_equal("%s" % case[0],
+				ReadoutFormatScript.signal_bbcode(_readout(), {}, {}, {}, {}, case[0]),
+				plain.replace("[b]Sector:[/b] S\n", "[b]Sector:[/b] %s\n" % case[1])))
+	return _report(problems)
+
+
 # The intel blocks.
 
 func test_hostile_target() -> String:

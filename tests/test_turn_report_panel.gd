@@ -19,9 +19,10 @@ const OTHER_BUTTONS := [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XB
 
 const PANEL_WIDTH := 351.0
 const TEXT_WIDTH_MAX := 339.0
-## The longest text: two lines, the second the widest of R2, and all four changes.
+## The longest text: two lines, the second the widest of R2, and all five changes.
 const LONGEST := "Relativistic Strike missed.\nDimensional Collapse hit: the Hunter is destroyed."
-const ALL_CHANGES := "Resources: −1000.5 res\nDetection: +100%\nLatent threats: +10\n" \
+const ALL_CHANGES := "Resources: −1000.5 res\nDetection: +100%\n" \
+		+ "of which sector traces (NW): +40%\nLatent threats: +10\n" \
 		+ "Known worlds broadcasting: 100"
 
 ## Its helpers put signals on the scope.
@@ -407,7 +408,7 @@ func _check_place(f: Fixture, size: Vector2i, special: String) -> String:
 		if place.intersects(f.find(other).get_global_rect()):
 			return "the panel at %s overlaps %s at %s" % [
 					place, other, f.find(other).get_global_rect()]
-	for case: Array in [["ReportOutcome", 2], ["ReportChanges", 4]]:
+	for case: Array in [["ReportOutcome", 2], ["ReportChanges", 5]]:
 		var label: Label = f.find(case[0])
 		if label.get_line_count() != case[1] or not place.encloses(label.get_global_rect()):
 			return "%s has %d lines and is at %s" % [
@@ -432,6 +433,26 @@ func test_t17_no_text_is_too_wide() -> String:
 				if _panel(f).size.x != PANEL_WIDTH:
 					return "with '%s' the panel is %s wide" % [text, _panel(f).size.x]
 		print("  turn report, widest outcome: %s, '%s'" % [widest, widest_text])
+		return "" if widest > 0.0 and widest <= TEXT_WIDTH_MAX else "it is %s wide" % widest)
+
+
+## Prints the widest line of the traces, for any of the eight sectors.
+func test_t17_no_line_of_the_traces_is_too_wide() -> String:
+	return await _on_plain(func(f: Fixture) -> String:
+		var label: Label = f.find("ReportChanges")
+		var facts := TextTests.new()._plain_facts()
+		facts.trace_detection = 40
+		var widest := 0.0
+		for sector: StringName in [&"N", &"NE", &"E", &"SE", &"S", &"SW", &"W", &"NW"]:
+			facts.trace_sector = sector
+			var text := TurnReportFormat.changes(facts)
+			if text != "of which sector traces (%s): +40%%" % sector:
+				return "for %s it is '%s'" % [sector, text]
+			f.screen.turn_report.show_report("No action taken.", text)
+			widest = maxf(widest, label.get_minimum_size().x)
+			if _panel(f).size.x != PANEL_WIDTH:
+				return "with '%s' the panel is %s wide" % [text, _panel(f).size.x]
+		print("  turn report, widest line of the traces: %s" % widest)
 		return "" if widest > 0.0 and widest <= TEXT_WIDTH_MAX else "it is %s wide" % widest)
 
 
