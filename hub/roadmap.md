@@ -380,7 +380,7 @@ Acceptance:
 
 Out of scope for Stage 7: any rule that reads a bearing or a sector; actions taken from the map; zooming or panning; invented sector names; natural signals on the map.
 
-## Stage 7b: triangulation (current)
+## Stage 7b: triangulation (finished 2026-12-30)
 
 **Goal:** where the player strikes begins to matter. Two strikes into the same part
 of the sky within a few turns are easier to trace back to the post, and the map
@@ -414,7 +414,37 @@ Acceptance:
 
 Out of scope for Stage 7b: sectors that are more or less hostile; a survey of a sector; neighbours that react to a strike; invented sector names; any change to which civilizations are threats.
 
+## Stage 8: who is a threat (current)
+
+**Goal:** mercy is often right, and knowing whom to spare is worth something. About
+half of all civilizations are threats instead of four in five, leaving a harmless one
+alone costs nothing, and a game starts with fewer latent threats so that it does not
+grow too long. The three numbers, the one rule and the simulation behind them are in
+`hub/decisions.md`, "Who is a threat".
+
+Order of work:
+
+1. **Specs.** Revise `signals.md` (the limit, and its tables of shares), `archive.md` (the second roll of taking no action), `turn_and_endings.md` (the starting threats, the constants table, result rows marked `PENDING`), `field_manual.md` (what marks a threat).
+2. **The rule and the numbers**, with their tests, and a new recording for the replay test. Then a short spec order fills in the `PENDING` result rows from the printed blocks.
+3. **The field manual's entry.**
+
+Acceptance:
+
+- **The limit.** `THREAT_SCORE_LIMIT` is 85. Nothing else in the rule of `signals.md` R7 changes: an aggressive civilization is a threat whatever its score, a Hunter is always one, and the score is computed as before. A test checks, over a large fixed number of seeded signals, that the share of civilizations that are threats lies between 43% and 53%.
+- **Sparing a harmless civilization costs nothing.** In taking no action, the roll of `SPARE_CIV_THREAT_CHANCE` is made only for a signal that is a threat (and, as before, a civilization that was uncatalogued, and whose first roll did not succeed). For a signal that is not a threat no roll is made at all, so the order of random draws changes; `turn_and_endings.md` states the new order. The log line of that roll is unchanged.
+- **A game starts with 8 latent threats.** `INITIAL_THREATS` is 8.
+- **Striking a harmless civilization costs what it did:** `STRIKE_HARMLESS_STABILITY_LOSS` stays 5.
+- The three numbers are constants in `scripts/sim/balance.gd`, each with a test of its value. No other number of the rules changes.
+- **Known worlds** follow from this without a change to their rules: a spared harmless civilization is still recorded and never develops. A test spares one and plays 50 turns on.
+- **The field manual says what marks a threat,** in words and without the formula: a source that is closing, a broadcast, and a short range each make a civilization more likely to be one; a far, receding, quiet one is likely harmless; no reading is certain, and a probe or a spy can settle it. It also says that leaving a harmless civilization alone is safe and that leaving a threat alone is not. Any number it gives is read from `scripts/sim/balance.gd`.
+- **The replay test** gets a new recording made on this stage, by a tool order, since both the signals' threats and the order of draws change.
+- **The balance check** prints both blocks. The counts will move a good deal. The spec's rows for this stage are marked `PENDING` and are filled in by a spec order after the rule is built. No number is tuned to restore the old counts.
+- Every other test of earlier stages still passes; where one relied on a signal being a threat at the old limit, or on the roll that is no longer made, the spec is revised first and the test follows it.
+
+**For the owner to judge by playing:** whether you now hesitate before striking; whether the clues on the scope and the readout are enough to choose by; whether a probe or a spy is worth its price when you are unsure; whether a game of about 50 turns is the right length.
+
+Out of scope for Stage 8: new clues or new readout lines; any change to the technosignature estimate; a larger penalty for striking the harmless; hostile regions; difficulty levels.
+
 ## Later stages
 
-- **Stage 8: how many civilizations are threats.** Today about four in five are, so mercy is rarely right and nothing that hints at who is dangerous can be worth much. A rebalance of the threat share together with the number of threats needed to win, simulated first. See `hub/decisions.md`, "Rules for sectors".
 - **After that:** hostile regions and a sector survey; worlds that go quiet or die out, and that react to the player; more technologies; diplomacy; crisis events; lore and endings.
