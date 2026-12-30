@@ -1096,15 +1096,21 @@ balance, sensible policy: 200 games, seeds 1-200
 | **Stage 6b** | sensible | 79 | 121 | 0 each | 0 | 34.7 | 1 | 71 |
 | **Stage 7b** | fixed | 2 | 198 | 0 each | 0 | 21.5 | 1 | 39 |
 | **Stage 7b** | sensible | 57 | 143 | 0 each | 0 | 32.6 | 1 | 70 |
-| **Stage 8** | fixed | PENDING: after the code order for the Stage 8 rule | PENDING: after the code order for the Stage 8 rule | PENDING: after the code order for the Stage 8 rule | PENDING: after the code order for the Stage 8 rule | PENDING: after the code order for the Stage 8 rule | PENDING: after the code order for the Stage 8 rule | PENDING: after the code order for the Stage 8 rule |
-| **Stage 8** | sensible | PENDING: after the code order for the Stage 8 rule | PENDING: after the code order for the Stage 8 rule | PENDING: after the code order for the Stage 8 rule | PENDING: after the code order for the Stage 8 rule | PENDING: after the code order for the Stage 8 rule | PENDING: after the code order for the Stage 8 rule | PENDING: after the code order for the Stage 8 rule |
+| **Stage 8** | fixed | 0 | 200 | 0 each | 0 | 21.5 | 1 | 38 |
+| **Stage 8** | sensible | 26 | 174 | 0 each | 0 | 34.8 | 1 | 77 |
 
-**The Stage 8 rows are filled in by a later spec order**, from the two blocks that T36 prints once the
-rule is merged, because a code order may not change a spec. They will differ a good deal from the
-Stage 7b rows: both policies strike everything they can, about half of what they strike
-is now harmless, and each such hit costs 5 stability and brings victory no closer. Even so, **no number is tuned
-to restore the old counts**, neither in `balance.gd` nor in the policies. The policies, the seeds and the
-limits do not change.
+**The Stage 8 rows are the two blocks that T36 prints** with the three changes of Stage 8 in, which
+order 233 built (commit `5dbd87c`). They were filled in on 2026-12-30 by order 238, a spec order, from
+two equal runs of the tests at commit `e0248d1`, because a code order may not change a spec. Against the
+Stage 7b rows, the fixed policy wins no game instead of 2 and the sensible one 26 instead of 57; every
+other game ends in Detected. The average is 21.5 turns for the fixed policy, as before, and 34.8 instead
+of 32.6 for the sensible one, and the highest turn is 38 instead of 39 and 77 instead of 70.
+
+The rows differ because of the three changes and nothing else: with the old values, as in point 4 of the
+reviewer's list below, the same build prints the Stage 7b rows. Both policies strike everything they can,
+about half of what they strike is now harmless, and each such hit costs 5 stability and brings victory no
+closer. Even so, **no number is tuned to restore the old counts**, neither in `balance.gd` nor in the
+policies. The policies, the seeds and the limits did not change.
 
 **The Stage 7b rows are the two blocks that T36 prints** with the trace rule of `weapons.md` in,
 which order 214 built (commit `62233cc`). They were filled in on 2026-12-29 by order 221, a spec
@@ -1168,17 +1174,17 @@ About the Stage 6 and Stage 6b rows:
 
 **How a reviewer checks the code order that builds the rule of Stage 8:**
 
-1. Two runs of the tests print the same two blocks, and they equal those in the order's report.
+1. Two runs of the tests print the same two blocks, and they equal the Stage 8 rows.
 2. In each block the five endings and "not ended" add up to 200, "not ended" is 0, and First Contact and A New Path are 0.
 3. At the commit before the rule was built, the blocks equal the Stage 7b rows.
 4. **The same holds for the order's own build with the old values.** In a copy, set `THREAT_SCORE_LIMIT` to 60 and `INITIAL_THREATS` to 10, and let the second roll of taking no action be made again for every uncatalogued civilization that is not a returning world. The blocks then equal the Stage 7b rows, digit for digit. So the difference comes from these three changes and from nothing else. The copy is not committed.
 5. The policies, their constants, the seeds and the limits in `tests/test_full_run.gd` are unchanged. In `balance.gd` only `THREAT_SCORE_LIMIT` and `INITIAL_THREATS` have new values, 85 and 8, and no constant is added or gone.
 6. The three files of step 1 of "The order of building" (R9) are gone, the two that stay are unchanged, and no test fails.
 
-**How a reviewer checks the spec order that fills in the Stage 8 rows:**
+**How a reviewer checks the Stage 8 rows:**
 
-1. The rows equal the blocks printed at the commit the order names, digit for digit, in two runs.
-2. No cell with `PENDING` is left in the table of results, and the rows of the stages before are unchanged.
+1. They equal the blocks printed at commit `e0248d1`, digit for digit, in two runs.
+2. In each row the five endings and "not ended" add up to 200, and the rows of the stages before are unchanged.
 3. The text names the commit and the date, and compares the rows with those of Stage 7b.
 
 About the Stage 5 rows:
@@ -1196,8 +1202,7 @@ Whoever builds or reviews a code order compares the printed blocks with this tab
 | before the return rule of Stage 6b is in, also with the new wordings, the screen or anything else of Stage 6b in | the Stage 6 rows. A difference is a fault. |
 | with the return rule in, also with anything of Stage 7 in, but without the trace rule of Stage 7b | the Stage 6b rows. A difference is a fault. |
 | with the trace rule in, also with anything else of Stage 7b in, but without the rule of Stage 8 | the Stage 7b rows. A difference is a fault. |
-| with the rule of Stage 8 in, while the Stage 8 rows are still `PENDING` | the blocks in the report of the code order for the rule. A difference is a fault. In a copy with the old values, as in point 4 above, the Stage 7b rows. |
-| with the rule of Stage 8 in, once the rows are filled in | the Stage 8 rows. A difference is a fault. |
+| with the rule of Stage 8 in | the Stage 8 rows. A difference is a fault. In a copy with the old values, as in point 4 above, the Stage 7b rows. |
 
 For orientation only, from before Stage 6: the fixed policy on the prototype itself, 20,000 games, gave
 98.5% Detected and 1.5% Mission Complete, 23.3 turns on average and 50 at most.
@@ -1565,7 +1570,7 @@ The Stage 8 acceptance lines of `hub/roadmap.md` that this spec owns, or has a p
 | No roll for a harmless civilization; the new order of draws | R4 | T107; the rule itself: `archive.md` |
 | Striking a harmless civilization costs what it did | R10 | T106; the strike: `weapons.md` |
 | The replay test gets a new recording, by a tool order | R9 | T73, T74, T103 |
-| The balance check prints both blocks; the rows are filled in later; no number is tuned | R10 | T35, T36, compared as the table of builds in R10 says |
+| The balance check prints both blocks; the new counts are in the spec; no number is tuned | R10 | T35, T36, compared with the Stage 8 rows of R10 |
 | Every other test of earlier stages still passes | R9 | "Existing tests that change for Stage 8" below |
 
 **Existing tests that change for Stage 8.** Found by running all 1,416 tests on a draft of the rule, which was
@@ -1618,7 +1623,7 @@ remaining to 10, and what they expect stays.** With that they pass on the draft,
 | File and test | Why | Change |
 |---|---|---|
 | `test_signals.gd`: `test_t10_worked_examples`, `test_t11_threat_limits`, `test_t12_what_does_not_matter_for_a_threat`, `test_t13_shares_of_civilizations_and_threats` | the limit | as `signals.md` says |
-| `test_known_worlds_runs.gd`: `test_a_game_that_spares_nothing_plays_as_measured` (`known_worlds.md` K34) | whole games with fixed values | the same six games, with the values of the build that has all three changes; the code order for the rule puts them into the test (`known_worlds.md`). On the draft all six still spare nothing. |
+| `test_known_worlds_runs.gd`: `test_a_game_that_spares_nothing_plays_as_measured` (`known_worlds.md` K34) | whole games with fixed values | the same six games, with the values of the build that has all three changes; order 233 put them into the test, and the table of K34 gives them. All six still spare nothing. |
 | `test_play_replay.gd`: `test_t73_play_has_not_changed_since_the_recording` | play has changed | the file goes and comes back (R9) |
 
 In `test_full_run.gd` nothing changes: T33, T35, T36 and T60 hold as they are, and only what T36
