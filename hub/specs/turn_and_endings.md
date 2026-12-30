@@ -1582,9 +1582,10 @@ in the same groups.
 | `test_game.gd`: `test_new_game` | 8 |
 | `test_game_state.gd`: `test_start_values`, `test_snapshot_holds_every_field_and_no_other`, `test_changes_do_not_reach_another_object_or_an_earlier_snapshot`, `test_changing_a_snapshot_does_not_change_the_state` | 8 in `START` |
 | `test_balance.gd`: `test_every_number_has_the_value_in_the_specs` | `INITIAL_THREATS` 8 and `THREAT_SCORE_LIMIT` 85 |
-| `test_research.gd`: `test_new_game_hides_the_ghost_project_again`, `test_a_right_answer_without_a_project_is_not_kept`, `test_a_right_answer_moves_the_ghost_project` | 8, and 9 where the ghost project has added its threat |
+| `test_research.gd`: `test_new_game_hides_the_ghost_project_again` (`research_and_upgrades.md` T32) | 8 |
+| `test_research.gd`: `test_the_ghost_project_adds_its_threat_on_finishing` (`research_and_upgrades.md` T31) | 8 when queued, 8 on turn 3 and 9 on turn 4. It starts from New Game, so no helper that sets 10 mends it. |
 | `test_turn_facts.gd`: `test_t12_nothing_before_and_right_after_new_game` | 8 before and after |
-| `test_play_screen.gd`: `test_t4_texts_of_turn_1`, `test_press_security_and_new_game`, `test_t33_new_game_after_an_ending`, `test_t68_main_menu_only_sends_its_signal`; `test_status_view.gd`: `test_t4_header_and_meters_on_turn_1`; `test_analyzer_on_screen.gd`: `test_t61_a_strike_spends_no_decoy` | `Latent threats: 8` |
+| `test_play_screen.gd`: `test_t4_texts_of_turn_1`, `test_press_security_and_new_game`, `test_t33_new_game_after_an_ending`, `test_t68_main_menu_only_sends_its_signal`; `test_status_view.gd`: `test_t4_header_and_meters_on_turn_1` | `Latent threats: 8` |
 
 *For the starting threats: they relied on the start value without looking at it.* Their state is not made by New Game, and
 they expect 10, or a number counted from it. **The function in the file that makes the state sets threats
@@ -1597,7 +1598,8 @@ remaining to 10, and what they expect stays.** With that they pass on the draft,
 | `test_strikes.gd` | 19, among them `test_worked_run_a_a_hit` and `test_wait_it_out_for_each_kind_of_signal` |
 | `test_rules_together.gd` | 11, among them `test_strike_after_a_probe` and `test_no_action_after_a_probe` |
 | `test_turn_facts.gd` | the other 11: T1 to T9 and the two named `test_edge_...` |
-| `test_research.gd` | `test_a_project_has_no_effect_before_it_is_finished`, `test_a_finished_project_is_owned_at_once`, `test_the_ghost_project_adds_its_threat_on_finishing`, `test_the_ghost_project_adds_one_threat_once` |
+| `test_research.gd` | `test_a_project_has_no_effect_before_it_is_finished`, `test_a_finished_project_is_owned_at_once`, `test_the_ghost_project_adds_one_threat_once`: the function is `_game`. `test_a_right_answer_without_a_project_is_not_kept`, `test_a_right_answer_moves_the_ghost_project` (`research_and_upgrades.md` T45, T46): the function is `_analyzer_game`; they still expect 10, and 11 after the ghost project |
+| `test_analyzer_on_screen.gd` | `test_t61_a_strike_spends_no_decoy` (`main_screen.md` T61): the function is `_put_hunted_run`; the test still expects `Latent threats: 10` |
 | `test_hunters.gd` | `test_a_decoy_saves_the_player_when_time_runs_out`, `test_taking_no_action` |
 | `test_known_worlds_acting.gd`, `test_weapons_known_worlds.gd`, `test_sector_traces.gd`: the function is in `test_known_worlds_support.gd` | 4: `test_a_hit_destroys_a_developing_world`, `test_an_emergency_collapse_on_an_advanced_world`, `test_a_miss_and_then_waiting`, `test_sparing_a_returning_world_never_adds_a_threat`. 4: `test_wait_it_out_records_a_civilization`, `test_a_missed_emergency_collapse_records_a_civilization`, `test_a_listed_world_is_not_added_again`, `test_worked_run_e`. 1: `test_t114_worked_run_f` |
 
@@ -1606,17 +1608,17 @@ remaining to 10, and what they expect stays.** With that they pass on the draft,
 | File and test | Why | Change |
 |---|---|---|
 | `test_turn.gd`: `test_rolls_of_taking_no_action` (`archive.md` T18) | it expects one draw for an uncatalogued harmless civilization | none |
-| `test_archive.gd`: `test_harmless`, `test_share_of_threats_added`, `test_number_of_draws`; `test_archive_known_worlds.gd`: `test_a_civilization_left_alone_is_added_whatever_the_rolls_give`; `test_known_worlds.gd`: `test_the_three_ways_add_civilizations_only`; `test_reconnaissance.gd`: `test_no_action_after_reconnaissance` | the same, or the threat that the roll may add | no roll, no threat and no second line for a harmless civilization, as `archive.md` says |
+| `test_archive.gd`: `test_harmless`, `test_share_of_threats_added`, `test_number_of_draws`; `test_archive_known_worlds.gd`: `test_a_civilization_left_alone_is_added_whatever_the_rolls_give`; `test_known_worlds.gd`: `test_the_three_ways_add_civilizations_only`; `test_reconnaissance.gd`: `test_no_action_after_reconnaissance` | the same, or the threat that the roll may add | no roll, no threat and no second line for a harmless civilization left alone by taking no action, as `archive.md` says. Wait It Out, which `test_the_three_ways_add_civilizations_only` also tries, keeps its roll (`known_worlds.md`). |
 | `test_turn_facts.gd` and `test_turn_report.gd`: `test_t6_a_spared_signal_is_not_told` | its rise of the threats comes from a harmless civilization, which can no longer bring one | the case "a rise" is kept for the threat only; for the harmless civilization there is never a rise |
 | `test_turn_facts.gd` and `test_turn_report.gd`: `test_t9_worlds_that_broadcast`; `test_turn_report_in_play.gd`: `test_t9_a_broadcast` | they leave a harmless civilization alone and fix its roll before those of the turn | that first draw is left out of the draws they search a seed for |
-| `test_app.gd`: `test_t19_main_menu_and_another_run`, `test_t24_without_a_track_list` | with the generator's seed 1 the second run now opens with an anomaly, as the first run made one draw fewer | the log of the second run is `Turn 1`, `Anomalous signal detected: Spy Probe` and `Income: +7 res.`; or another seed that opens it with an ordinary signal |
+| `test_app.gd`: `test_t19_main_menu_and_another_run`, `test_t24_without_a_track_list` | with the generator's seed 1 the second run now opens with an anomaly, as the first run made one draw fewer | the log of the second run is exactly `Turn 1`, `Anomalous signal detected: Spy Probe` and `Income: +7 res.` This was found with all three changes of the stage in. It takes precedence over the row in `archive.md`, which came from a draft with only the second roll changed and allows the line of the anomaly without requiring it. |
 
 *For the limit, and for all three.*
 
 | File and test | Why | Change |
 |---|---|---|
 | `test_signals.gd`: `test_t10_worked_examples`, `test_t11_threat_limits`, `test_t12_what_does_not_matter_for_a_threat`, `test_t13_shares_of_civilizations_and_threats` | the limit | as `signals.md` says |
-| `test_known_worlds_runs.gd`: `test_a_game_that_spares_nothing_plays_as_measured` (`known_worlds.md` K34) | whole games with fixed values | the same six games, with values measured on the merged build. On the draft all six still spare nothing. |
+| `test_known_worlds_runs.gd`: `test_a_game_that_spares_nothing_plays_as_measured` (`known_worlds.md` K34) | whole games with fixed values | the same six games, with the values of the build that has all three changes; the code order for the rule puts them into the test (`known_worlds.md`). On the draft all six still spare nothing. |
 | `test_play_replay.gd`: `test_t73_play_has_not_changed_since_the_recording` | play has changed | the file goes and comes back (R9) |
 
 In `test_full_run.gd` nothing changes: T33, T35, T36 and T60 hold as they are, and only what T36
