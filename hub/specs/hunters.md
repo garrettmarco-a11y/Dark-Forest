@@ -468,7 +468,7 @@ be called alone. No scene is needed.
 - *By draws*, for steps called alone and for strikes: search for a seed whose first draws are the ones wanted, with the helper in `weapons.md`, "How to test". Step 6 alone draws `rng.randf()` first: below 0.2 a Hunter arrives, otherwise not. A Relativistic Strike on a Hunter draws only `randi_range(1, 100)`; a Dimensional Collapse draws `randi_range(5, 15)` first.
 - *By result*, for whole turns, where the number of draws varies: for seed 1, 2, 3 and so on, set up a fresh game, start the turn, and stop at the first seed that gives the wanted arrival (for example "a spy probe and a Hunter"). Then check everything else. Fail if none is found below 100,000.
 
-Unless stated, a test starts from: turn 12, detection 60, threats remaining 10,
+Unless stated, a test starts from: turn 12, detection 60, threats remaining 10 (a new game has 8, so the test sets it),
 resources 5000, no decoys, no upgrades owned, universe stability 100, internal
 stability 100 with the secret police active, no research, an empty archive.
 
@@ -550,6 +550,20 @@ a hit roll of 58 or more.
 The colours in R14 are appearance only and are checked by looking at the
 interface. The scope is tested in `scope.md`: a Hunter's theme (T9), a Hunter on
 an anomaly's turn (T17), and the same trace on every turn (T18).
+
+### Existing tests that change for Stage 8
+
+Found by running all 1,416 tests on a trial
+copy with the threat limit 85, the 8 starting threats and the second roll of taking no
+action for threats only. No rule of this spec changes. A Hunter is always a
+threat, so taking no action against one keeps its rolls. The tests fail only because their
+set-up leaves the threats of a new `GameState`. No expected value changes.
+
+| File and helper | What it becomes | Tests it mends |
+|---|---|---|
+| `test_hunters.gd`: `_state` | it sets `threats_remaining` to 10 | `test_a_decoy_saves_the_player_when_time_runs_out` (T43), `test_taking_no_action` (T30) |
+| `test_rules_together.gd`: `_free_state`, which `_hunted_state` uses | it sets `threats_remaining` to 10 before it applies the test's own fields | `test_a_destroyed_hunter_is_replaced_by_a_new_signal` (T21, T22), `test_a_hit_destroys_a_hunter_although_there_is_a_decoy` (T23), `test_waiting_after_missing_a_hunter_costs_one_turn` (T26, T27), `test_a_missed_emergency_collapse_costs_one_turn` (T29), `test_after_one_miss_on_a_hunter_every_way_ends_in_detection` (T37) |
+| `test_strikes.gd`: `_state` | the same (`weapons.md`, "Existing tests that change for Stage 8") | `test_missing_a_hunter_then_waiting_keeps_the_decoy` (T26, T27), `test_an_emergency_collapse_on_a_hunter` (T28, T29), `test_after_missing_a_hunter_every_way_leads_to_detection` (T37) |
 
 ## Differences from the prototype
 

@@ -468,7 +468,7 @@ To fix the distance too, add `probe.randi_range(80, 150)` or
 means a seed fixed in the test and 20,000 samples. "Alone" means resolved without
 the next turn; "in play" means with it, and then the lines of the choice are those
 stamped with the ended turn's number. In-play tests keep detection at 0, internal
-stability at 80 or more and threats at 10 unless stated, so that no Hunter arrives
+stability at 80 or more and threats at 10 (a new game has 8, so the test sets it) unless stated, so that no Hunter arrives
 and no other ending interferes.
 
 "Nothing else changes" covers resources, detection, threats, both stabilities,
@@ -531,6 +531,16 @@ T27 passes on the prototype's behaviour and T28 does not. Both are needed: a bui
 that moved on only when there was no disaster would pass T28 alone. R12 is
 appearance only. The scope's standby is tested in `scope.md` (T9), and the
 analyzer with both an anomaly and a Hunter in `hunters.md` (T42).
+
+### Existing tests that change for Stage 8
+
+Found by running all 1,416 tests on a trial
+copy with the threat limit 85, the 8 starting threats and the second roll of taking no
+action for threats only. No rule of this spec changes, and no test of it failed.
+
+| File and helper | Why | What it becomes |
+|---|---|---|
+| `test_anomalies.gd`: `_state` | its tests pass, but it leaves the threats of a new `GameState`, and the start above has 10 | it sets `threats_remaining` to 10 |
 
 ## Differences from the prototype
 

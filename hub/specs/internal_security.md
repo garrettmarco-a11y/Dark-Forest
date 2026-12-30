@@ -605,7 +605,7 @@ the new turn must bring something in particular, try seeds 1, 2, 3, … in fresh
 copies of the same state until one does, and fail after 5,000.
 
 Unless stated, a test starts from: turn 6, resources 850, detection 10,
-stability 80, scramblers 0, no secret police, no decoys, no Hunter, an ordinary
+threats remaining 10 (a new game has 8, so the test sets it), stability 80, scramblers 0, no secret police, no decoys, no Hunter, an ordinary
 signal that is not a civilization, both upgrades **not** owned. "HUNTER state"
 means: both upgrades owned (set directly), a Hunter active with 5 turns left,
 and the secret police active.
@@ -698,6 +698,17 @@ R14 are not in the code. These tests in `tests/` change, only in the text they e
 The recording of the replay is made in Stage 7b and has the present texts
 (`turn_and_endings.md` R9). Tests of the interface are
 named in `main_screen.md`.
+
+### Existing tests that change for Stage 8
+
+Found by running all 1,416 tests on a trial
+copy with the threat limit 85, the 8 starting threats and the second roll of taking no
+action for threats only. No rule of this spec changes.
+
+| File and helper | Why | What it becomes |
+|---|---|---|
+| `test_rules_together.gd`: `_security_state`, for `test_the_choice_after_a_miss_outlives_the_teleport` (T33), `test_a_pending_choice_comes_before_an_anomalys` (T34), `test_a_collapse_with_an_anomaly_and_a_new_hunter` (T41) and `test_waiting_with_an_anomaly_and_a_new_hunter` (T42) | it leaves the threats of a new `GameState`, and the tests start from 10 | it sets `threats_remaining` to 10 before it applies the test's own fields; the tests stay as they are |
+| `test_internal_security.gd`: `_state` | its tests pass, but the start above has 10 threats | it sets `threats_remaining` to 10 |
 
 ## Differences from the prototype
 
