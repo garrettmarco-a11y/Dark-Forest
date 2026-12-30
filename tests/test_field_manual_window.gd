@@ -1,7 +1,7 @@
 extends RefCounted
-## Tests of the field manual's keyboard, mouse and layout: T12 to T16, T28 and T32
-## of hub/specs/field_manual.md, whose numbers these are. T12 to T14, T28 and T32 send real
-## input through the root window.
+## Tests of the field manual's keyboard, mouse and layout: T12 to T16, T28, T32 and
+## T42 of hub/specs/field_manual.md, whose numbers these are. T12 to T14, T28, T32 and T42
+## send real input through the root window.
 
 const ManualTests := preload("res://tests/test_field_manual.gd")
 const Fixture := ManualTests.Fixture
@@ -14,7 +14,9 @@ const NAMES := ["Background", "ManualLayout", "ManualTitleRow", "ManualTitle", "
 	"Scroll", "Page", "ShapesHeading", "ShapesIntro", "Shapes", "PhasesHeading", "PhasesIntro",
 	"AnalyzerHeading", "AnalyzerUse", "AnalyzerAttempts", "AnalyzerWrong", "AnalyzerRight",
 	"AnalyzerNoise", "AnalyzerClosed", "SourcesHeading", "SourcesIntro", "SourceAnalyzer",
-	"SourceProbe", "SourceSpy", "SourcesNote", "WorldsHeading", "WorldsListed", "WorldsThreats",
+	"SourceProbe", "SourceSpy", "SourcesNote", "ThreatsHeading", "ThreatsSigns",
+	"ThreatsHarmless", "ThreatsCertain", "ThreatsNoAction",
+	"WorldsHeading", "WorldsListed", "WorldsThreats",
 	"WorldsChances", "WorldsStages", "WorldsReturn", "MapHeading", "MapOpening", "MapSpace",
 	"MapWorlds", "MapSignal", "MapLimits", "TracesHeading", "TracesLeft", "TracesCost",
 	"TracesNone", "TracesSeen"]
@@ -217,6 +219,23 @@ func test_t32_the_section_on_traces_can_be_reached() -> String:
 func _traces_nodes_not_in_view(f: Fixture) -> Array:
 	return ManualTests.TRACES_KEYS.filter(
 			func(key): return not _whole_inside(f.scroll(), f.find(key)))
+
+
+func test_t42_the_section_on_threats_can_be_reached() -> String:
+	return await _with_input(func(f: Fixture) -> String:
+		f.manual.open()
+		await ManualTests.frames()
+		var missing := ManualTests.THREATS_KEYS.duplicate()
+		var before := -1
+		while f.scroll().scroll_vertical != before:
+			before = f.scroll().scroll_vertical
+			_key(KEY_PAGEDOWN)
+			await ManualTests.frames()
+			missing = missing.filter(
+					func(key): return not _whole_inside(f.scroll(), f.find(key)))
+		if before <= 0:
+			return "Page Down does not move the page"
+		return "" if missing.is_empty() else "%s are never whole in view on the way down" % [missing])
 
 
 # --- Layout ---
