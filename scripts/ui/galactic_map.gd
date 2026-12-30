@@ -1,10 +1,11 @@
 class_name GalacticMap
 extends Control
-## The galactic map (hub/specs/galactic_map.md R8, R10 to R12): a view over the whole window
-## with the chart, the legend and one line on the mark under the pointer. It only shows, and
-## keeps of the run no more than the entries of its marks. It starts hidden, with an empty
-## legend that the first opening fills. The screen that holds it hides its own content before
-## the opening and shows it again on `closed`.
+## The galactic map (hub/specs/galactic_map.md R8, R10 to R12, R14): a view over the whole
+## window with the chart, the legend and one line on the mark or the warm sector under the
+## pointer. It only shows, and keeps of the run no more than the entries of its marks and its
+## warm sectors. It starts hidden, with an empty legend that the first opening fills. The
+## screen that holds it hides its own content before the opening and shows it again on
+## `closed`.
 
 ## Sent once for each closing, when the map is already hidden.
 signal closed
@@ -29,6 +30,9 @@ const LEGEND: Array[Array] = [
 	# At bearing 0 the post is below the Hunter.
 	["LegendHunter", {"kind": Ids.HUNTER, "bearing": 0, "turns_left": Balance.HUNTER_DURATION_TURNS},
 			0.0, "Hunter closing in, with the turns left"],
+	# The strongest shade: the sample is small.
+	["LegendWarm", {"kind": MapShapes.WARM, "sector": Ids.E, "count": 4}, 28.0,
+			"Warm sector, stronger for more live traces"],
 ]
 
 @onready var _close_button: Button = %Close
@@ -46,22 +50,23 @@ func _ready() -> void:
 	_chart.pointed.connect(_on_chart_pointed)
 
 
-## Shows the marks of this run, as they are now. The state is only read, and not kept. Does
-## nothing while open. Must be in the tree with nothing above it hidden, or Close cannot take
-## the focus.
+## Shows the marks and the warm sectors of this run, as they are now. The state is only read,
+## and not kept. Does nothing while open. Must be in the tree with nothing above it hidden,
+## or Close cannot take the focus.
 func open(state: GameState) -> void:
 	if not visible:
-		open_with(MapMarks.entries(state))
+		open_with(MapMarks.entries(state), SectorTraces.warm_sectors(state))
 
 
-## The same with entries that are already made (R1), which nobody changes while it is open.
-func open_with(entries: Array[Dictionary]) -> void:
+## The same with entries (R1) and warm sectors (R14) that are already made, which nobody
+## changes while it is open.
+func open_with(entries: Array[Dictionary], warm_sectors: Array[Dictionary] = []) -> void:
 	if visible:
 		return
 	if _legend.get_child_count() == 0:
 		_fill_legend()
 	_hover_line.text = ""
-	_chart.show_entries(entries)
+	_chart.show_entries(entries, warm_sectors)
 	show()
 	_close_button.grab_focus()
 
@@ -102,6 +107,14 @@ static func hover_text(entry: Dictionary) -> String:
 			return "%s · %s" % [StatusView.known_world_line(entry["world"]), sector]
 
 
+## The line for a warm sector (R14).
+static func warm_text(warm: Dictionary) -> String:
+	var count: int = warm["count"]
+	var turns: int = warm["turns_left"]
+	return "Sector %s · %d live %s · next fades in %d %s" % [warm["sector"],
+			count, "trace" if count == 1 else "traces", turns, "turn" if turns == 1 else "turns"]
+
+
 static func _signal_name(entry: Dictionary) -> String:
 	var designation: String = entry["designation"]
 	return "Current signal" if designation.is_empty() else "Current signal, " + designation
@@ -114,8 +127,13 @@ static func _signal_range(entry: Dictionary) -> String:
 	return "%d–%d" % [entry["low"], entry["high"]]
 
 
-func _on_chart_pointed(entry: Dictionary) -> void:
-	_hover_line.text = "" if entry.is_empty() else hover_text(entry)
+func _on_chart_pointed(entry: Dictionary, warm: Dictionary) -> void:
+	if not entry.is_empty():
+		_hover_line.text = hover_text(entry)
+	elif not warm.is_empty():
+		_hover_line.text = warm_text(warm)
+	else:
+		_hover_line.text = ""
 
 
 # --- Filling the legend ---

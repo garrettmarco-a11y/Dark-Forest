@@ -434,7 +434,7 @@ the full table.
 
 **With no living threat none of 1, 4, 5, 6 and 7 is made.** A list that is empty, or
 holds only harmless and destroyed worlds, leaves every roll of the game where it
-was. So a game in which nothing is spared plays exactly as it did in Stage 5.
+was. So in a game in which nothing is spared the rules of this spec make no difference.
 
 **If no world is due and no living threat is advanced, 4 to 7 are not made,** though 1
 is, for every emerging or developing threat. Whether a world is due is decided after all rolls of 1.
@@ -741,21 +741,29 @@ seed makes them give the same result on every run. On a draft of the rules K25 g
 |---|---|---|---|
 | K32 | R14 | Seeds 1 to 200, start turn 13, beside each a second generator that replays R14 from the lists: (a) one T emerging; (b) one T advanced, seen; (c) T emerging, H, T developing, T advanced; (d) as (c) with a Hunter active, 5 turns left; (e) as (c) with detection 60; (f) T emerging, T developing, T advanced, T advanced, all seen | `rng.state` equal on every seed, and the return line names the world of the replay. In (a), (b), (c), (e) and (f) an anomaly, a return and a new signal all occur among the seeds; the returns are 6, 40, 80, 80 and 48. |
 | K33 | R14, edge case 18 | Seeds 1 to 200, start turns 13 to 15 without an action between: a list of H, H and T destroyed; beside it an empty list | `rng.state` equal, and the two snapshots equal but for `known_worlds` |
-| K34 | R14 | **A game that spares nothing plays as in Stage 5.** The two policies of `turn_and_endings.md` R10, played to the end with the seeds of the table below. | The list is empty at the end of each. Every value as in the table. |
+| K34 | R14 | **A game that spares nothing is not touched by the known worlds.** The two policies of `turn_and_endings.md` R10, played to the end with the seeds of the table below. | The list is empty at the end of each. Every value as in the table. |
 | K35 | R10, R11, R13, R14 | `rng.state` before and after: `readout_values`, `panel_entries` and the cost of each weapon, with a returning world on the scope; and taking no action on it, without the next turn | Unchanged |
 
-The values for K34 were measured on the build of Stage 5, before any rule of this
-spec existed (Godot 4.8). Each row is one game. Resources and detection are
-compared with a tolerance of 0.001, all others exactly.
+Each row for K34 is one game (Godot 4.8). Resources and detection are compared with a
+tolerance of 0.001, all others exactly. The rows for fixed seeds 1 and 11 were measured before
+any rule of this spec existed. The trace rule of Stage 7b (`weapons.md`) does not reach those
+games, as no strike in them hits a warm sector, so they must stay as they are. The other four
+games strike into a warm sector and pay for it, so their rows were measured with that rule in.
 
 | Policy | Seed | Turn | Ending | Resources | Detection | Threats | Universe | Internal | Catalogued | Confirmed | Log entries | `rng.state` |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | fixed | 1 | 12 | `DETECTED` | 280.8 | 100 | 8 | 93 | 53 | 9 | 3 | 34 | -1210433449768061765 |
 | fixed | 11 | 27 | `DETECTED` | 575.6 | 100 | 3 | 93 | 25 | 17 | 7 | 74 | 8432204524433088288 |
-| fixed | 27 | 26 | `MISSION_COMPLETE` | 684.2 | 63.6 | 0 | 100 | 40 | 19 | 10 | 65 | -6131431726149805014 |
-| sensible | 1 | 30 | `DETECTED` | 192.6 | 100 | 2 | 100 | 79 | 20 | 9 | 61 | 1148150380745901246 |
-| sensible | 5 | 64 | `MISSION_COMPLETE` | 194.728 | 34.3 | 0 | 100 | 53 | 36 | 13 | 151 | 2560034869020232619 |
-| sensible | 27 | 26 | `MISSION_COMPLETE` | 283.48 | 31 | 0 | 100 | 88 | 19 | 10 | 48 | -3702151252477562691 |
+| fixed | 27 | 28 | `DETECTED` | 707.8 | 100 | 1 | 100 | 25 | 18 | 10 | 74 | -3664290529151520870 |
+| sensible | 1 | 16 | `DETECTED` | 84.648 | 100 | 5 | 100 | 89 | 11 | 6 | 37 | -7186962123479944615 |
+| sensible | 5 | 64 | `MISSION_COMPLETE` | 194.728 | 44.3 | 0 | 100 | 53 | 36 | 13 | 152 | 2560034869020232619 |
+| sensible | 27 | 26 | `MISSION_COMPLETE` | 283.48 | 51 | 0 | 100 | 88 | 19 | 10 | 50 | -3702151252477562691 |
+
+The rows of these four games were filled in on 2026-12-29 by order 221, a spec order. They are the
+values that order 214, which built the trace rule (commit `62233cc`), put into the test, and
+playing the four games at commit `6fa559a` gave the same. The log has two lines
+`Strike traced: ...` for fixed seed 27, one each for sensible seeds 1 and 5, and two for sensible
+seed 27. The list of known worlds is empty at the end of each.
 
 If the owner later changes a number of another rule, this table is measured again.
 
@@ -843,7 +851,7 @@ On a draft of these rules, which was not kept, K70 to K76 gave the values above 
 
 ### Existing tests that change
 
-**For Stage 7.** Found by running all 1,207 tests against a draft of R15 and R16: 44 fail
+**For Stage 7.** Done, and kept for the record; `test_stage_5_replay.gd` is gone since Stage 7b. Found by running all 1,207 tests against a draft of R15 and R16: 44 fail
 because of it. They compare the whole state, or a whole record, field by field. No test is weakened or
 removed: each gets the new field or the new entry in what it expects. This is the whole
 list; `weapons.md` and `turn_and_endings.md` say more of their own tests.
@@ -899,7 +907,7 @@ The acceptance lines of Stage 7 in `hub/roadmap.md` that concern this spec:
 | Worlds struck on first contact are recorded | R16 | `weapons.md` T94 to T96; `turn_and_endings.md` T95 |
 | This record is for the map only and no rule reads it | R15, R16 | K77; `turn_and_endings.md` T96 |
 | A world is placed at the distance as it was last read | R15 | K70 to K76; `galactic_map.md` for the marker |
-| The replay test still passes, and the balance check is unchanged | R14 | `turn_and_endings.md` T73, T36 |
+| The replay test still passes, and the balance check is unchanged | R14 | `turn_and_endings.md` T36, and T73 as it was until Stage 7b |
 | Every test of earlier stages still passes | | "Existing tests that change" |
 
 The acceptance lines of Stage 6b in `hub/roadmap.md` that concern this spec:
@@ -908,7 +916,7 @@ The acceptance lines of Stage 6b in `hub/roadmap.md` that concern this spec:
 |---|---|---|
 | A known world returns only when there is something new to see | R2, R7, R14 | K22 to K25, K30, K32, K58 to K66; K57 for the two chances |
 | Everything else about a return is as in Stage 6 | R8 to R12 | K26 to K29, K31, K36 to K47 |
-| A game in which nothing is spared plays as in Stage 5 | R14 | K33, K34; `turn_and_endings.md` for the replay test |
+| A game in which nothing is spared plays as in Stage 5 | R14 | K33, K34. The replay test compared play with Stage 5 until Stage 7b; since then it has a recording of its own (`turn_and_endings.md` R9) |
 | The balance check | none here | `turn_and_endings.md` |
 | The known-worlds panel: the most recent change at the top | R13 | K49, K67, K68, K69; `main_screen.md` for the lines and the size |
 | The known-worlds panel: only spared worlds are listed | R3 | K5, K7 |
@@ -932,7 +940,7 @@ The acceptance lines of Stage 6 in `hub/roadmap.md`:
 | The known-worlds panel | R13 for the values and their order | K49 to K53, K67 to K69; `main_screen.md` for the panel, `console_theme.md` for its look |
 | The field manual | the numbers | `field_manual.md` |
 | Victory and the other endings unchanged | R12 | K18, K19; `turn_and_endings.md` R6 |
-| The order of random draws; no draw without a living threat; the replay of Stage 5 | R14 | K32, K33, K34; `turn_and_endings.md` R4 |
+| The order of random draws; no draw without a living threat; the replay of Stage 5, which ended with Stage 7b | R14 | K32, K33, K34; `turn_and_endings.md` R4, R9 |
 | The balance check | none here | `turn_and_endings.md` R10 |
 | The four numbers, with the fifth of Stage 6b | Numbers | K57 |
 

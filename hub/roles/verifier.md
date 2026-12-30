@@ -15,3 +15,5 @@ Try to prove one order's result wrong. You did not make it and you do not fix it
 - During Stage 1, compare the work with the Python prototype in `reference/` as well as the spec. A difference in behaviour that neither the spec nor `hub/decisions.md` calls for is a fault.
 
 - **Do not fail an order for not changing a file its type may not touch** (`allowed_paths` in `factory/config.json`), even if its text or a spec asks for it. Say so under `## For the planner`, with the figures or the text that should go there.
+
+- **When the order itself is at fault,** so that no attempt could pass it, do not fail it three times over. Write a line starting `CANNOT:` with the reason and what the order should have said, and end with `VERDICT: cannot`. The order is cancelled and the planner is told. Use it only when the order is impossible, not when the work is wrong.

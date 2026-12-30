@@ -1,7 +1,7 @@
 class_name Strikes
 extends RefCounted
 ## The Relativistic Strike, the Dimensional Collapse and the choice that follows a
-## miss (hub/specs/weapons.md R7 to R13, hunters.md R8 and R9).
+## miss (hub/specs/weapons.md R7 to R13 and R17, hunters.md R8 and R9).
 ## Each action has a query that gives the reason it would be refused now, or &""
 ## if it is allowed. An action returns what comes next, an id from Ids.OUTCOMES;
 ## the caller starts the next turn. What an action did is put into its facts. Tests
@@ -163,6 +163,9 @@ static func _fire(state: GameState, weapon: StringName, effectiveness: int,
 	if rng.randi_range(Balance.HIT_ROLL_MIN, Balance.HIT_ROLL_MAX) > effectiveness:
 		return false
 
+	# Counted first, so that a strike never pays for its own trace.
+	var leaves_trace := SectorTraces.counts(state, target)
+	var trace_detection := SectorTraces.detection_on_hit(state)
 	if target.is_hunter:
 		facts.result = Ids.HIT_HUNTER
 		_hit_hunter(state)
@@ -173,7 +176,20 @@ static func _fire(state: GameState, weapon: StringName, effectiveness: int,
 		facts.result = Ids.HIT_NATURAL
 		state.add_log("Action completed. No technosignature confirmed — likely natural source.")
 	state.raise_detection(increase)
+	if trace_detection > 0:
+		_pay_for_traces(state, target.sector(), trace_detection, facts)
+	if leaves_trace:
+		state.sector_traces.append({"sector": target.sector(), "turn": state.turn})
 	return true
+
+
+## Step 4 of a hit in R17. The amount told is the full one, also if less was added.
+static func _pay_for_traces(state: GameState, sector: StringName, amount: int,
+		facts: TurnFacts) -> void:
+	state.raise_detection(amount)
+	state.add_log("Strike traced: sector %s was still warm. Detection +%d." % [sector, amount])
+	facts.trace_detection = amount
+	facts.trace_sector = sector
 
 
 ## hunters.md R8. Decoys play no part in it.

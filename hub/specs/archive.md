@@ -478,8 +478,8 @@ All other tests above stayed as they were.
 | `test_rules_together.gd`, `test_hunters.gd`, `test_turn.gd`, `test_full_run.gd` | the constant `NO_ACTION` in each |
 | `test_game.gd` | the text itself, in one test |
 
-The recording of the Stage 5 replay has the former text and is not changed.
-`turn_and_endings.md` R9 says how its test handles that. Tests of the interface are
+The recording of the replay is made in Stage 7b and has the present text
+(`turn_and_endings.md` R9). Tests of the interface are
 named in `main_screen.md`.
 
 ## Differences from the prototype

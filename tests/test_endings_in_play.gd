@@ -42,6 +42,7 @@ const ENDINGS := {
 		"The tomb world's data core is yours. A fallen empire's knowledge redirects your civilization — the old mission ends here.",
 		"A NEW PATH... Your teams retrieve the data core."],
 }
+const TRACED := "Strike traced: sector %s was still warm. Detection +%d."
 const PENALTY_2 := "Low internal stability increased detection level by 2!"
 
 
@@ -429,6 +430,80 @@ func test_emergency_collapse_on_the_last_threat_at_detection_100_is_a_victory() 
 	_same(problems, "threats after the collapse", state.threats_remaining, 0)
 	_next_turn(problems, "collapse", state, outcome, rng)
 	_ended(problems, "collapse", state, &"MISSION_COMPLETE", 13, rng)
+	return _result(problems)
+
+
+## The entries of sector_traces for a sector that was struck on these turns.
+func _traces(sector: StringName, turns: Array) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for turn: int in turns:
+		result.append({"sector": sector, "turn": turn})
+	return result
+
+
+# T100. The T100 of weapons.md is another test, in test_sector_traces.gd.
+func test_trace_detection_ends_nothing_before_the_next_turn() -> String:
+	var problems := []
+	for case in [
+		# Detection and threats before the strike, detection after it, the ending.
+		[80.0, 5, 100.0, &"DETECTED"], [80.0, 1, 100.0, &"MISSION_COMPLETE"], [79.9, 5, 99.9, &""],
+	]:
+		var label := "detection %s, threats %d" % [case[0], case[1]]
+		# The strike itself raises no detection.
+		var rng := Helpers.rng_for([{"randf": [0.3, 1.0]}])
+		if rng == null:
+			return NO_SEED
+		var target := _hostile(false, [&"FRAGILE"])
+		var state := _state(target, {
+			"detection": case[0], "threats_remaining": case[1],
+			"sector_traces": _traces(target.sector(), [10, 11]),
+		})
+		var outcome := StrikesScript.strike(state, RELATIVISTIC, rng)
+		_not_over(problems, label, state)
+		_same(problems, label + ": traces", state.sector_traces,
+				_traces(target.sector(), [10, 11, 12]))
+		_same(problems, label + ": last line", state.log_entries.back(),
+				{"turn": 12, "message": TRACED % [target.sector(), 20]})
+		_between(problems, label + ": detection", state.detection, case[2] - 0.001, case[2] + 0.001)
+		_same(problems, label + ": threats", state.threats_remaining, case[1] - 1)
+		_next_turn(problems, label, state, outcome, rng)
+		if case[3] == &"":
+			_same(problems, label + ": game over", state.game_over, false)
+		else:
+			_ended(problems, label, state, case[3], 13, rng)
+			_same(problems, label + ": detection at the end", state.detection, 100.0)
+	return _result(problems)
+
+
+# T102. The T102 of weapons.md is another test, in test_sector_traces.gd.
+func test_an_emergency_collapse_in_a_warm_sector_at_detection_100() -> String:
+	var problems := []
+	for case in [[1, &"MISSION_COMPLETE"], [5, &"DETECTED"]]:
+		var label := "threats %d" % case[0]
+		# The miss at 60%, then the collapse, which hits at 100%.
+		var rng := Helpers.rng_for([_hit_roll(61, 100), _damage_roll(), _hit_roll(1, 100)])
+		if rng == null:
+			return NO_SEED
+		var target := _hostile(true)
+		var state := _state(target, {
+			"detection": 85.0, "threats_remaining": case[0],
+			"sector_traces": _traces(target.sector(), [8]),
+		})
+		var outcome := StrikesScript.strike(state, RELATIVISTIC, rng)
+		_no_turn(problems, label + ", miss", state, outcome, &"CHOICE_PENDING", rng)
+		_same(problems, label + ": detection after the miss", state.detection, 100.0)
+		_same(problems, label + ": traces after the miss", state.sector_traces,
+				_traces(target.sector(), [8]))
+
+		outcome = StrikesScript.choose_after_failure(state, &"EMERGENCY_COLLAPSE", rng)
+		_not_over(problems, label, state)
+		_same(problems, label + ": detection after the collapse", state.detection, 100.0)
+		_same(problems, label + ": traces after the collapse", state.sector_traces,
+				_traces(target.sector(), [8, 12]))
+		_same(problems, label + ": last line", state.log_entries.back(),
+				{"turn": 12, "message": TRACED % [target.sector(), 10]})
+		_next_turn(problems, label, state, outcome, rng)
+		_ended(problems, label, state, case[1], 13, rng)
 	return _result(problems)
 
 

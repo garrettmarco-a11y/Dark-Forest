@@ -1,6 +1,6 @@
 extends RefCounted
-## The marks of the galactic map and the legend's sample: T23, T24 and T25 of
-## hub/specs/galactic_map.md (R7, R10).
+## The marks of the galactic map, the shading of a warm sector and the legend's sample:
+## T23, T24, T25 and T41 of hub/specs/galactic_map.md (R7, R10, R14).
 ## Each method starting with "test_" returns "" to pass, or a message to fail.
 ## The entries are written by hand. Sizes and colors are copied from the spec.
 
@@ -53,7 +53,12 @@ func _marks() -> Dictionary:
 	}
 
 
-## The ten samples of R10 by the name of their row: the entry and the length.
+## What the shading of a sector is drawn from.
+func _warm(sector: StringName, count: int) -> Dictionary:
+	return {"kind": &"WARM", "sector": sector, "count": count}
+
+
+## The eleven samples of R10 by the name of their row: the entry and the length.
 func _samples() -> Dictionary:
 	return {
 		"LegendPost": [_entry(MapShapes.POST), 0.0],
@@ -66,6 +71,7 @@ func _samples() -> Dictionary:
 		"LegendStretched": [_entry(&"SIGNAL", {"sharp": false, "bearing": 90}), LENGTH],
 		"LegendSharp": [_entry(&"SIGNAL"), 0.0],
 		"LegendHunter": [_entry(&"HUNTER", {"turns_left": Balance.HUNTER_DURATION_TURNS}), 0.0],
+		"LegendWarm": [_warm(&"E", 4), LENGTH],
 	}
 
 
@@ -106,6 +112,7 @@ func _contrast(one: Color, other: Color) -> float:
 func test_t23_no_two_marks_have_the_same_shape() -> String:
 	var marks := _marks()
 	marks["the post"] = _entry(MapShapes.POST)
+	marks["the shading"] = _warm(&"E", 4)
 	var names := marks.keys()
 	for i in names.size():
 		for j in i:
@@ -212,6 +219,8 @@ func test_t23_a_changed_look_changes_no_shape() -> String:
 # --- T24 ---
 
 func test_t24_colors_are_the_constants_of_r7() -> String:
+	var strongest := ConsolePalette.MAP_WARM
+	strongest.a = 0.28
 	var expected := {
 		"LegendPost": ConsolePalette.MAP_POST,
 		"LegendQuiet": ConsolePalette.MAP_QUIET,
@@ -223,6 +232,7 @@ func test_t24_colors_are_the_constants_of_r7() -> String:
 		"LegendStretched": ConsolePalette.MAP_SIGNAL,
 		"LegendSharp": ConsolePalette.MAP_SIGNAL,
 		"LegendHunter": ConsolePalette.MAP_HUNTER,
+		"LegendWarm": strongest,
 	}
 	var samples := _samples()
 	for name: String in expected:
@@ -288,6 +298,30 @@ func test_t25_the_dart_points_at_the_centre() -> String:
 		for i in 4:
 			if points[i].distance_to(expected[i]) > 0.001:
 				return "at %d point %d is %s, expected %s" % [bearing, i, points[i], expected[i]]
+	return ""
+
+
+# --- T41 ---
+
+func test_t41_the_shading_is_the_wedge_in_the_strength_of_the_count() -> String:
+	if MapShapes.WARM != &"WARM":
+		return "the kind is %s" % MapShapes.WARM
+	var opacities := {1: 0.10, 2: 0.16, 3: 0.22, 4: 0.28, 5: 0.28, 12: 0.28}
+	var wedge := MapChart.wedge(&"NE", Vector2(400, 300), 200)
+	for count: int in opacities:
+		var look := MapShapes.look(_warm(&"NE", count), 200)
+		if look["parts"].size() != 1 or not look["filled"]:
+			return "for %d it has %d parts, filled is %s" % [count, look["parts"].size(), look["filled"]]
+		var points: PackedVector2Array = look["parts"][0]
+		if points.size() != wedge.size():
+			return "for %d it has %d points" % [count, points.size()]
+		for i in points.size():
+			if points[i].distance_to(wedge[i] - Vector2(400, 300)) > 0.001:
+				return "for %d point %d is %s" % [count, i, points[i]]
+		var expected := ConsolePalette.MAP_WARM
+		expected.a = opacities[count]
+		if look["color"] != expected:
+			return "for %d the color is %s, expected %s" % [count, look["color"], expected]
 	return ""
 
 

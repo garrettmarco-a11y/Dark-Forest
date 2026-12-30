@@ -18,7 +18,7 @@ where they appear and which buttons can be pressed:
 - `scope.md`: the trace, its themes, its movement, and all drawing inside the scope.
 - `analyzer.md`: the spectrum, the answers, what they do, when the analyzer is closed, and the verified block.
 - `archive.md`: Do Nothing, and the archive counts.
-- `weapons.md`: cost, effectiveness, strikes, the failed-strike choice.
+- `weapons.md`: cost, effectiveness, strikes, the failed-strike choice, and the traces a strike leaves in its sector (its R17), with the class `SectorTraces`.
 - `research_and_upgrades.md`: upgrade ids, states, prices, turns left, and when queueing is refused. The labels are here (R9).
 - `internal_security.md`: the five security actions and their status texts.
 - `hunters.md`: Hunters and the signal panel's title. `anomalies.md`: anomalies and their choices.
@@ -50,7 +50,9 @@ no time in the run. Beside it is a **Map** button. It opens the galactic map
 either. The key M does the same as the button. The map's own Close button, M and Escape
 lead back.
 
-The readout names the sector the signal comes from, one of eight named like a compass.
+The readout names the sector the signal comes from, one of eight named like a compass. If
+earlier strikes have left live traces there, the same line says how many, and how much
+detection they would add to a hit.
 
 The scope always has the same size, whatever is on it and whatever the player does; a
 long readout scrolls inside its own box. A click on the scope opens the frequency
@@ -284,6 +286,7 @@ does the code that makes nodes. "Plain" means the type itself, without a variati
 - **Why the scope is beside the readout and not above it.** With the scope above, full width and 100 high, an early trial left the readout less than three lines at 1280×720, and with the analyzer panel open the screen did not fit. Side by side, the scope still starts at the top of the Signal Analysis panel and stays in view next to the spectrum.
 - The labels of R9 put the state on a second line because one line does not fit: with price and state behind the name, the first trial needed 1668 pixels of width. An upgrade button is 42 high, with one line or two.
 - **A line of the readout is 20 high.** The text area keeps 3 above and 3 below its text, so at 1280×720 there are **243 for text**: twelve whole lines. A line has 497 pixels, or 489 beside the scroll bar. The eight lines of an ordinary signal, the sector line included, took ten lines in each of 400 signals tried, **200 high**: the radial readout and the operator note wrap. All of it is visible without scrolling, with 43 to spare. At 1920×1080 it is nine lines, 180 high.
+- **The sector line stays on one line with live traces too** (R4). Its longest text, `Sector: NW · 4 live traces (+40 detection on a hit)`, is **429 wide**, against the 489 beside the scroll bar at 1280×720, so 60 are to spare. With `NE`, `SE` or `SW` it is as wide. With `1 live trace (+10 …)`, or with `+0`, it is 421. So no figure of this list changes. Measured in Godot 4.8, headless, on 2026-12-29, in a temporary copy with a draft of the rule and of this line and with the shared theme: the width from the readout's own fonts, and the lines on the screen from the readout itself, with four live traces in every sector. At both sizes of the window 50 ordinary signals, 50 Hunters and 50 returning worlds at each of `DEVELOPING` and `ADVANCED` took the lines given here, all visible without scrolling; and with all three blocks and the scroll bar shown the sector line was still one line.
 - **A returning world has one line more,** the first (R4). At 1280×720 it **takes two lines** when the stage is `developing`, and for the other two stages once the designation or the turn has three digits; it breaks before the name of the stage. With the sector line the readout is then twelve lines, **240 high**, and all of it is visible without scrolling, with 3 to spare: it was so for 400 worlds at each stage, with the number 100 and the turn 123. **One line more would no longer fit.** At 1920×1080 the first line takes one line, and the readout is ten, 200 high.
 - **A Hunter** has the banner as one line more, which takes two lines at 1280×720. Its readout is twelve lines too, 240 high, and all of it is visible (400 Hunters tried).
 - **The suppression line of the spy's block** (R4) is about 650 wide, so at 1280×720 it **takes two lines** too. The spy's block is then five lines, 100 high.
@@ -311,7 +314,7 @@ and shows what they return. It works out no cost, chance, condition or effect.
 | Meters | detection, universe stability, internal stability |
 | Mode | whether the game is over; whether a failed-strike choice is pending; whether an anomaly is waiting for a choice; whether a Hunter is active, and its turns remaining |
 | Scope | the signal on the scope, and whether the game is over (R17) |
-| Readout | for a returning world, `KnownWorlds.readout_values(state)`: designation, turn first logged, name of the stage; the values of the base readout, `sector` of `signals.md` R12 among them; the values of the analyzer's verified block and of the probe's and the spy's block; or the three parts of an anomaly's readout |
+| Readout | for a returning world, `KnownWorlds.readout_values(state)`: designation, turn first logged, name of the stage; the values of the base readout, `sector` of `signals.md` R12 among them; for the sector line, `SectorTraces.live_count(state, sector)` and `SectorTraces.detection_on_hit(state)` (`weapons.md` R17); the values of the analyzer's verified block and of the probe's and the spy's block; or the three parts of an anomaly's readout |
 | Analyzer | the values of `analyzer.md` R10: whether it is open for answers, the attempts left, the ten bands, the six answers |
 | Actions | for each weapon, its cost and effectiveness against the signal on the scope |
 | Failed-strike choice | the cost and effectiveness of the emergency collapse |
@@ -343,6 +346,19 @@ whether an answer is right.
 
 **The sector.** The readout shows the text it is given under `sector`. The screen calls
 neither `bearing()` nor `sector()` of a signal.
+
+**The traces in it.** `signal_view.gd` asks the rules for the two values, at each redraw. Its
+function `_trace_values(state, readout)`, new, returns a dictionary with these keys:
+
+| Key | Value |
+|---|---|
+| `live_traces` | int: `SectorTraces.live_count(state, sector)`. The sector is the value of `sector` in the base readout, as a `StringName`: the id and the name shown are the same (`signals.md` R3). |
+| `detection_on_hit` | int: `SectorTraces.detection_on_hit(state)` |
+
+For a Hunter it returns `{}`. `ReadoutFormat.signal_bbcode` gets the dictionary as one more
+parameter, the last, `trace_values := {}`, and only puts the two numbers into the text of R4.
+Neither file multiplies a count, compares a turn, asks whether the target is suppressed, or
+reads `sector_traces` or a constant of the rule. `warm_sectors` is not used on this screen.
 
 **The rule for every action button:** it is enabled exactly when the rules say
 the action would not be refused, with the exceptions in R5 (a 0% weapon) and R15
@@ -422,7 +438,7 @@ Internal Stability everywhere, and by no other name.
 is these parts, with one empty line before each block:
 
 1. **for a returning world only,** the line that says which world it is, below. It is directly above the next part, without an empty line;
-2. the lines of `signals.md` R12 in that order, one per line. For an ordinary signal and a returning world they are eight: archive status, radial readout, origin class, modulation family, range estimate, **sector**, technosignature index, operator note. A Hunter has its banner before them. The sector line is `Sector: {sector}`, directly after `Range estimate`, with the value of the key `sector`, such as `NW`. It is there whether or not the range is verified. The modulation line is `Modulation family: unresolved` until the analyzer has verified the signal, and names the modulation from then on. For a Hunter it is always `unresolved`. The screen shows the value it is given and decides nothing here;
+2. the lines of `signals.md` R12 in that order, one per line. For an ordinary signal and a returning world they are eight: archive status, radial readout, origin class, modulation family, range estimate, **sector**, technosignature index, operator note. A Hunter has its banner before them. The sector line is `Sector: {sector}`, directly after `Range estimate`, with the value of the key `sector`, such as `NW`, and with live traces in that sector it goes on as said below. It is there whether or not the range is verified. The modulation line is `Modulation family: unresolved` until the analyzer has verified the signal, and names the modulation from then on. For a Hunter it is always `unresolved`. The screen shows the value it is given and decides nothing here;
 3. the analyzer's verified block (`analyzer.md` R11), if there is one;
 4. the Stealth Probe's block, if there is one (`reconnaissance.md` R10);
 5. the Quantum Spy's block, if there is one (the same). When the target is suppressed, its last line is `Tech suppression: {suppression}`, that is `Tech suppression: target suppressed — strikes on this signal add no detection`.
@@ -440,12 +456,31 @@ worlds. That holds also for a Hunter that has replaced a returning world on the 
 it returned. `SignalTitle` follows the table above as for any signal, and nothing else
 in the readout is different for a returning world.
 
+**Live traces in the sector line** (**new**; `hub/decisions.md`, "Rules for sectors"). What a
+trace is, when it is live and what it costs is in `weapons.md` R17. The line has one of these
+forms, by the values of `_trace_values` (R1):
+
+| When | The line |
+|---|---|
+| no values, or `live_traces` is 0 | `Sector: {sector}` |
+| `live_traces` is 1 | `Sector: {sector} · 1 live trace (+{detection_on_hit} detection on a hit)` |
+| `live_traces` is 2 or more | `Sector: {sector} · {live_traces} live traces (+{detection_on_hit} detection on a hit)` |
+
+- For example `Sector: NE · 2 live traces (+20 detection on a hit)`. The dot is `·` (U+00B7) with a space at each side, the plus is always there, and both numbers are whole.
+- **Only traces in the signal's own sector count.** Other warm sectors are on the map.
+- **On a suppressed target the count stays and the amount is 0:** `Sector: NE · 2 live traces (+0 detection on a hit)`. So the player sees what the Quantum Spy has done. The line changes in the redraw of the press with which the spy succeeds. A spy that fails, a Stealth Probe, and a spy that succeeds on a hive mind, which is never suppressed, leave it as it is.
+- **It does not change after a miss,** which leaves no trace, and says the same while the failed-strike choice is pending.
+- **A Hunter's line is always `Sector: {sector}`,** also in a warm sector, since a strike on it neither pays for traces nor leaves one.
+- A returning world has the line like any other signal. An anomaly has none.
+- The amount is what the traces add, and not what the strike adds by itself (`weapons.md` R6). It is the full amount of the rule, also when detection is so high that less would fit under 100.
+
 **The suppression line** is shown exactly when the spy's values have a `suppression`
 that is not `""`. The screen does not work out whether a target is suppressed. So
 the line is there from a successful Quantum Spy until the next signal, also while a
 failed-strike choice is pending on that signal. It is not there before a spy, after
 a failed one, on the next signal, or for a hive mind, whose block then ends with the
-traits. Nothing else on the screen speaks of suppression.
+traits. Nothing else on the screen speaks of suppression, but for the `+0` in the sector
+line of a sector with live traces.
 
 A block whose values are empty is not shown, and neither is its empty line. For
 an anomaly the readout is the two labelled lines, an empty line and the paragraph
@@ -468,7 +503,7 @@ The interface builds the BBCode; the rules supply values only:
 | `Technosignature` in the verified block | `[color=lime]` when a civilization, `[color=#888]` when not |
 | `Threat profile` in the probe's and in the spy's block | `[color=red]` when a threat, `[color=#8c8]` when not |
 | The text after `Tech suppression:` in the spy's block | plain: it has no colour of its own. The label is bold like every other |
-| The text after `Sector:` | plain, like that of the range. The label is bold like every other |
+| The text after `Sector:` | plain, like that of the range, live traces included. The label is bold like every other |
 | Everything else | plain |
 
 For example, the first, fifth and sixth lines of a new signal:
@@ -477,6 +512,12 @@ For example, the first, fifth and sixth lines of a new signal:
 [b]Archive status:[/b] [color=#FFAA44]Uncatalogued — not in mission archive[/color]
 [b]Range estimate:[/b] 40–50 ly (nominal 42 ly)
 [b]Sector:[/b] S
+```
+
+The sixth line of a signal whose sector has two live traces:
+
+```
+[b]Sector:[/b] NE · 2 live traces (+20 detection on a hit)
 ```
 
 The first two lines of a returning world:
@@ -751,6 +792,11 @@ The two lines about known worlds, `Known worlds broadcasting: {count}. Detection
 increased by {amount}.` and `Known world {designation} has returned to the scope.`,
 come from the rules (`known_worlds.md` R6, R7) and are shown like any other. The
 screen adds no line of its own.
+
+So does the line of a strike that paid for traces,
+`Strike traced: sector {sector} was still warm. Detection +{amount}.` (`weapons.md` R17). The strike's rule logs it, on the turn of the
+strike, and it needs nothing of the screen: it stands under the heading of that turn, plain
+like the rest.
 
 The text is plain, in one colour, the headings too. In Godot, `scroll_following` alone is not
 enough: it stops following once the player has scrolled up. Scroll to the last
@@ -1289,6 +1335,13 @@ cannot be scrolled. **New Game** empties it: `No known worlds.`
 54. **M is held down while the run ends** or while the manual is closed. The repeats do nothing; the key has to be let go and pressed again.
 55. **M straight after the manual was closed,** in the same frame: the map opens. The two are still never open together, since each opens only while `Content` is shown.
 56. **The sector of a returning world** is the one it had on its first visit (`signals.md` R13).
+57. **The next signal comes from the sector just struck.** The turn after the hit its line already counts the new trace. This is the soonest a trace is seen in the readout: the hit that leaves it takes its signal away.
+58. **The most traces there can be.** A hit ends its turn, so a signal finds at most four live traces, from the four turns before it, and `+40`. A test can put more; the words are the same.
+59. **A trace fades as a turn starts.** The line of the new signal no longer counts it. While a signal other than a Hunter stays on the scope the turn number does not change, so its count never does.
+60. **The teleport while a failed-strike choice is pending.** The line is that of the new signal: its sector, on the new turn. The emergency collapse is counted in the same way (`weapons.md`, edge case 32), so it adds what the line says.
+61. **A Hunter arrives in a warm sector.** Its line is `Sector: {sector}` alone. The traces are still live, and the map shows them. The signal after the Hunter has its count again, if they have not faded.
+62. **A spy succeeds with the analyzer panel open.** The line changes in the hidden readout, and is right when the panel is closed.
+63. **The run ends by a strike into a warm sector.** The next turn has already started (edge case 8), so the readout behind the shade is that of a new signal, with its own count. The line `Strike traced: …` is in the log.
 
 ## How to test
 
@@ -1355,6 +1408,10 @@ In the texts of upgrade buttons "/" stands for the line break.
 **The log.** "Under the heading `Turn 13`" means: after the line `Turn 13` of `LogText`
 and before the next line that is a heading, or the end. The tests of rules read
 `log_entries`, which does not change.
+
+**Traces.** `sector_traces` is empty unless a test says otherwise, and is set directly in the
+state. `NW10` means the entry `{"sector": &"NW", "turn": 10}`. The plain signal with
+`threat_level` 57 is in sector `NW`.
 
 **Known worlds.** No test of this screen waits for chance to fill the list. "A list
 of" means that the test puts `KnownWorld` records with these fields directly into
@@ -1516,6 +1573,14 @@ play the turns, with a seed found by result.
 | T123 | Sizes | At both sizes, with the widest values of T3 and a turn and resources as in Sizes: read the places of the header's parts, the rectangle of `Scope` and the least size of the screen, with the analyzer panel closed and open. Then T96 with a step more: open the map and close it | `Header` is 28 high. `MapButton` is wholly in it, to the right of `ArchiveLabel` and 24 to the left of `FieldManualButton`, whose right edge is that of `Header`. The least size is at most 1280×720. `Scope` has one rectangle in all situations of a window size; in the trial (14, 102) with 339×249, and with 578×609 |
 | T124 | R13 | Load `scenes/main_screen.tscn` without a game. **Real input:** click on `MapButton`; press M; press Escape | Every text and every `visible` in the scene is as before |
 | T125 | R1 | Read the code of the files in `scripts/ui/`, without comments | `main_screen.gd`, `play_screen.gd`, `signal_view.gd` and `readout_format.gd` name neither `MapMarks` nor `struck_worlds`, and call neither `bearing(` nor `sector(` |
+| **Stage 7b: live traces** | | | |
+| T126 | R4 | **The count and the amount.** Turn 12, the plain signal with `threat_level` 57. Redraw with each of: no traces; NW11; NW10, NW11; NW9 to NW11; NW8 to NW11; NW7 and NE11. No chance | The raw text has once, directly after the line of the range: `[b]Sector:[/b] NW`; then `[b]Sector:[/b] NW · 1 live trace (+10 detection on a hit)`; `… NW · 2 live traces (+20 detection on a hit)`; `… 3 live traces (+30 …)`; `… 4 live traces (+40 …)`; and for the last `[b]Sector:[/b] NW` alone, as one has faded and one is elsewhere. The other seven lines are the same each time |
+| T127 | R4 | **A spy and a probe.** As T126 with NW10, NW11. In a fresh game each, press `QuantumSpy`, seed: 1 to 100, 1–50, a success; and 91–100, a failure. Press `StealthProbe`, the same two seeds. Then set the spy's state directly to `SUCCEEDED` on the signal with the trait `HIVE_MIND`, and redraw | Before each press `NW · 2 live traces (+20 detection on a hit)`. After the spy's success, in the same redraw, `NW · 2 live traces (+0 detection on a hit)`, and the spy's block ends with the suppression line. After the other three presses, and for the hive mind, `+20` as before. `sector_traces` is unchanged |
+| T128 | R4, edge case 61 | **Who has the line.** Turn 14. (a) The returning world of T121 (b), in `NE`, with NE12. (b) The Hunter of T121 (c), in `S`, with S12, S13. (c) Each anomaly, with one trace of turn 13 in every sector. No chance | (a) `[b]Sector:[/b] NE · 1 live trace (+10 detection on a hit)`. (b) `[b]Sector:[/b] S`, and no `live trace` anywhere. (c) No `Sector:` and no `live trace` |
+| T129 | R4, edge case 57 | **A miss, then a hit.** Turn 12, as T126 with NW10, NW11. Seed: `randf()` 0.3 or more, 1 to 100 as 91–100, damage 10, `randf()` 0.3 or more, 1 to 100 any. Press `RelativisticStrike`, then `EmergencyCollapse`. Then put the same signal on the scope again, whatever the new turn brought, and redraw | After the miss the choice is shown and the line still says `NW · 2 live traces (+20 detection on a hit)`. After the hit the turn is 13, and with the same signal the line says `NW · 3 live traces (+30 detection on a hit)` |
+| T130 | R10 | **The line in the log.** T129, up to the hit. Then in fresh games on turn 12, `RelativisticStrike`, seed for a hit (`randf()` 0.3 or more, 1 to 100 as 1–90): without traces; and with NW10, NW11 and the spy's state set to `SUCCEEDED` (seed: 1 to 100 as 1–90, since a suppressed strike has no detection roll) | `LogText` has `Strike traced: sector NW was still warm. Detection +20.` once, as the last line under `Turn 12`. In the two other games no line begins with `Strike traced` |
+| T131 | Sizes, R4 | **It fits.** T122 again, with four live traces in every sector: turns T−1 to T−4, T being the turn of the run. Then at 1280×720 a returning world at `DEVELOPING` with all three blocks, so that the scroll bar is shown. Wait for the layout before the first reading | The same as T122, lines on the screen included. In the second part the first and the last letter of the sector line are on the same line of the screen (`get_character_line`). In the trial its longest text was 429 wide, of 489 |
+| T132 | R1 | Read the code of `main_screen.gd`, `play_screen.gd`, `signal_view.gd` and `readout_format.gd`, without comments | None names `sector_traces`, `SECTOR_TRACE_TURNS`, `SECTOR_TRACE_DETECTION` or `warm_sectors`. `SectorTraces` is named in `signal_view.gd` only. T125 still holds |
 
 That the screen reads known worlds through the two functions only is checked by K53 of
 `known_worlds.md`, and that neither function gives more than it may by K50 to K52.
@@ -1696,6 +1761,20 @@ known-worlds panel must go on passing as they are.
 1. **The sector line:** R4, with the key of `signals.md` R12. T6, T7, T91, T121, T122.
 2. **The map:** the button, the key and the instance, once `scenes/galactic_map.tscn` is built (`galactic_map.md`, "Splitting the work"). T2, T34, T39, T40, T65, T76, T109 to T120, T123 to T125.
 
+**These change in Stage 7b** with the sector line. A trial with a draft of the trace rule, of
+the sector line and of the turn report's line ran all 1,343 tests, and 32 failed. **None failed
+because of the sector line.** Without live traces the text is what it was, and the last
+parameter of `signal_bbcode` may be left out. The 32 come from the rule: its state, its constants
+and its detection. They are listed in `weapons.md` and `turn_and_endings.md`.
+
+| Test | Change |
+|---|---|
+| `test_main_sector_line.gd`: T121, T122 | they stay as they are, without traces. T126 to T129 and T131 go beside them |
+| `test_play_screen_map_places.gd`: T125 | it stays as it is; T132 can use its way of reading the code |
+| `test_readout_format.gd`: the tests that call `signal_bbcode` | they stay as they are, without the new parameter |
+
+T126 to T132 need the rule of `weapons.md` R17 to be built.
+
 The Stage 2 acceptance lines of `hub/roadmap.md` that concern the screen:
 
 | Acceptance | Tests |
@@ -1794,6 +1873,16 @@ Those of Stage 7 that concern this screen:
 | The Known Worlds panel stays as it is | T85 to T90, T111 |
 | Every test of earlier stages still passes | the whole suite, with the changes in "These change in Stage 7" |
 
+Those of Stage 7b that concern this screen:
+
+| Acceptance | Rule | Tests |
+|---|---|---|
+| The readout names the sector as now | R4 | T121, T126 (no live trace), T128 |
+| With live traces it says how many, and what a successful strike there would add | R4, R1 | T126, T127, T128, T129; that it fits: T131; that the rules supply the values: T132 |
+| The log gives the trace detection its own line when it is more than 0 | R10 | T130; the rule: `weapons.md` T101 |
+| The turn report does so too | – | `turn_report.md`, "Stage 7b acceptance" |
+| Every other test of earlier stages still passes | – | the whole suite, with the changes in "These change in Stage 7b" |
+
 The look of the colors and the window's smallest size are checked by a person.
 
 ### By a person
@@ -1819,6 +1908,7 @@ The look of the colors and the window's smallest size are checked by a person.
 18. Read the header: the number in brackets is what the next turn adds. No figure ends in `.0`.
 19. Press Map, or M: the map covers everything. Close it with its button, with M and with Escape. Do it with the analyzer open, with the log scrolled up, during a Hunter and during a failed strike: everything is as it was. Hold M down: the map opens and stays. Double-click on `Map` and on the map's `Close`: neither opens the field manual. After an ending M does nothing.
 20. Read the sector in the readout and find the signal in that sector of the map.
+21. Strike with success, and go on until a signal comes from the same sector within four turns. Its sector line names the live trace and `+10`. Use the Quantum Spy: when it succeeds, the line says `+0`. On another such signal strike without a spy: the log has the line `Strike traced: …` with the amount that the readout gave.
 
 **For the owner to judge by playing** (`hub/roadmap.md`, Stage 2):
 
@@ -1853,6 +1943,11 @@ And for Stage 7:
 2. Is the sector line in the right place, under the range?
 3. Is the readout of a returning world and of a Hunter too full at 1280×720? It just fits.
 
+And for Stage 7b:
+
+1. Are the live traces noticed before the strike, in plain text in the middle of the readout?
+2. Is `+0` understood as the work of the Quantum Spy?
+
 ## Differences from the prototype
 
 1. **The look is the prototype's palette, simplified.** Buttons are plain but for New Game and Dimensional Collapse, where the prototype gives most of them a color of their own and a gradient (`_style_colored_button`). What is read as data has a monospace font. (`hub/decisions.md`, "The console look".) There is **no trace key**. The title screen, the music and the Main Menu button are there since Stage 4, the first two in `title_screen.md` and `music.md`. The line under the header ("Protocol: read waveform + Doppler …") is left out too. The prototype's key explains the trace by colours that no longer mean the modulation. The field manual, which the prototype does not have, teaches the shapes in its place (R18, Open question 11).
@@ -1883,6 +1978,8 @@ And for Stage 7:
 22. **A click on the scope opens the analyzer** (R17). The prototype's scope is only looked at.
 
 23. **The galactic map, its button and its key, and the sector line in the readout** (R4, R18a). The prototype has none of them, and no other key of its own is on this screen. (`hub/decisions.md`, "The galactic map".)
+
+24. **The sector line names live traces** and what they would add (R4), and the log has a line for a strike that paid for them. The prototype has neither sectors nor traces. (`hub/decisions.md`, "Rules for sectors".)
 
 ## Open questions
 
@@ -1934,3 +2031,7 @@ Each has a default, which is what this spec says and what gets built.
 44. **Should the map be open to the player after an ending?** Default: no, as the roadmap says. The run can then no longer be seen on it.
 45. **Should the sector have a color or the word for its direction,** such as `north-west`? Default: no; plain text, with the name that the map shows.
 46. **Should the readout make room for more?** With the sector line a returning world and a Hunter fill it at 1280×720, with 3 pixels to spare. Default: leave it. A further line would scroll.
+47. **Should live traces stand out by a color,** such as the amber of the map's warm sectors? Default: no; plain text, like the rest of the line.
+48. **Should the line say why the amount is `+0`?** Default: no. The suppression line of the spy's block says that strikes on this signal add no detection.
+49. **Should the line say when the next trace fades?** Default: no; the map tells it, and the line would be longer.
+50. **Should the strike buttons say what a hit would add?** Default: no. They give cost and effectiveness only, and the readout stands above them.

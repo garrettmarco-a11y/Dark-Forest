@@ -20,6 +20,17 @@ Resources: −33 res
 Latent threats: −1
 ```
 
+If earlier strikes had left live traces in the sector (`weapons.md` R17), the report names
+their part of the rise in detection on a line of its own:
+
+```
+Relativistic Strike hit: a threat was destroyed.
+Resources: −33 res
+Detection: +30%
+of which sector traces (NE): +20%
+Latent threats: −1
+```
+
 After four seconds it fades. Any click or key closes it sooner, and still does what it
 would have done without it. The event log keeps the history.
 
@@ -90,12 +101,13 @@ Emergency collapse hit: a threat was destroyed.
 
 The screen does not read the outcome out of log lines, and works out no rule.
 
-- **`TurnFacts`** (`RefCounted`) holds: `result`, an id of R2 from `Ids`; `weapon`, the weapon that hit, or `EMERGENCY_COLLAPSE`; `missed_weapon`; `designation`, for `NO_ACTION_RETURNED` only; resources, detection and threats, each `_before` and `_after`, not rounded; and `broadcasting`, a count. What does not apply is `&""`, `""` or 0. It holds nothing else, so for a spared signal it does not say what the signal was.
+- **`TurnFacts`** (`RefCounted`) holds: `result`, an id of R2 from `Ids`; `weapon`, the weapon that hit, or `EMERGENCY_COLLAPSE`; `missed_weapon`; `designation`, for `NO_ACTION_RETURNED` only; resources, detection and threats, each `_before` and `_after`, not rounded; `broadcasting`, a count; and `trace_detection` and `trace_sector`, below. What does not apply is `&""`, `""` or 0. It holds nothing else, so for a spared signal it does not say what the signal was.
 - **The rule that carries out the action sets `result`, `weapon` and `designation`,** at the place where it knows them. `Archive.take_no_action`, `Strikes.strike`, `Strikes.choose_after_failure`, `Anomalies.choose` and `InternalSecurity.emergency_teleport` get one more parameter, the last, `facts := TurnFacts.new()`. Their return value stays as it is, and so do all calls without the parameter.
+- **`trace_detection`** (int) and **`trace_sector`** (an id from `Ids.SECTORS`) say what a hit paid for the live traces in its sector, and in which. **The strike rule sets both,** on a hit that paid, when it raises detection for the traces (`weapons.md` R17, step 4): for the Relativistic Strike, the Dimensional Collapse and the emergency collapse alike. `trace_detection` is the rule's full amount, also if detection was held at 100. For every other outcome they stay 0 and `&""`: a hit in a sector without live traces, on a suppressed target or on a Hunter, a miss, Wait It Out, no action, every anomaly choice and the teleport. `Game` does not touch them.
 - **`Game` does the rest.** `Game.turn_facts` is the finished `TurnFacts` if the last call of a method of `Game` meets R1, and `null` after every other call. `missed_weapon` is `state.failed_weapon` as it was before the action.
 - `Game.mark_turn_start()` takes the three `_before` figures from the state. `Game` calls it at the end of `new_game()` and after each turn that has started. Tests call it after they have changed the state by hand.
 - `broadcasting` is `KnownWorlds.broadcasting_count(state)`, new: the number of living threats that are `ADVANCED`. No world changes its stage after step 2a of the turn (`turn_and_endings.md` R4), so once the turn has started this is the count of its log line.
-- **Nothing of this is in `GameState`**, as every field there is in `snapshot()` and would break the Stage 5 replay. No random draw and no log line is added.
+- **Nothing of this is in `GameState`**, as every field there is in `snapshot()`, and so in the records of the replay test (`turn_and_endings.md` R9), which would then no longer match. The report makes no random draw and adds no log line; the line `Strike traced: …` belongs to the strike rule.
 
 ### R4. The changes
 
@@ -105,6 +117,7 @@ One line for each of these, in this order, and only if it applies:
 |---|---|---|
 | `Resources: {±n} res` | `Resources: −42.2 res` | the change is not 0 |
 | `Detection: {±n}%` | `Detection: +12%` | the change is not 0 |
+| `of which sector traces ({sector}): +{n}%` | `of which sector traces (NE): +20%` | `trace_detection` is above 0 |
 | `Latent threats: {±n}` | `Latent threats: +1` | the change is not 0 |
 | `Known worlds broadcasting: {count}` | `Known worlds broadcasting: 2` | the count is above 0 |
 
@@ -116,6 +129,9 @@ One line for each of these, in this order, and only if it applies:
   - *Resources:* the difference of the two texts of the header, worked out in whole tenths. For each value, `tenths = roundi(NumberFormat.text(value).to_float() * 10.0)`, an `int`. The difference is `tenths` after minus `tenths` before. If it is 0 there is no line; otherwise the number is `NumberFormat.text(absi(difference) / 10.0)`, behind its sign. Take the tenths from the text and never from the value: a value that ends in a half tenth is then rounded once only, by the header's own function, and no `−58.599999` appears. So 850.75 and then 807.04, in the header `850.8` and `807`, give `−43.8`, although the values differ by 43.71.
   - *Detection:* both values lose their fraction and are held to 0 to 100, as in the meter (`main_screen.md` R3), and are then subtracted. From 49.9 to 50.4 is `+1%`. From 0 to 0.15 is no change and no line, although the log has one.
   - *Latent threats:* the number in the header.
+- **The line of the traces** gives `trace_detection` and `trace_sector` as they are: the amount through `NumberFormat.text`, always with `+`, and the id of the sector, which is also its name. It stands directly under `Detection`. It begins with a small letter, as it goes on from the line above.
+  - **`Detection` stays the whole change** between the two numbers the player has seen. The new line names the traces' part of it, apart from the strike's own. With `Detection: +30%` and `of which sector traces (NE): +20%`, the other 10 are the strike's own. A miss before an emergency collapse, a broadcast or the stability penalty is in the whole too, and not in the part.
+  - **The part is never larger than the whole.** In play nothing lowers detection: every rule that touches it raises it, and only New Game sets it back. The part is a whole number, so dropping the fractions of both values takes nothing from it. Only the limit of 100 could cut the whole. But then detection is 100 when the next turn starts, and the run ends without a report, as "Detected", or as a victory if no threat is left (`turn_and_endings.md` R6). So whenever the line is shown, `Detection` is shown above it with at least the same number.
 - If nothing applies, only the outcome is shown.
 - Other events of the new turn are not told: an arriving Hunter, a spent decoy, finished research, a return. They are in the log.
 
@@ -133,19 +149,22 @@ TurnReport                 Control, fills the window, hidden at the start
 - `TurnReport` is a plain `Control` with no least size, so it takes no space from any region and `Centre` keeps its size. It is not the panel itself, because `MainScreen` is a container and would stretch it over the window.
 - **The panel is 351 wide**, as high as its text, and **centred on `Scope`**, with both coordinates of its upper left corner rounded down to a whole pixel. It is placed when it is shown and again in each step of R6, so it follows a change of the window's size.
 - **Why there:** the eye is near the actions, and the readout, the log, the meters and every button stay free. The trace is covered for the time of the report.
-- No text wraps. The widest line, `Dimensional Collapse hit: the Hunter is destroyed.`, is 339 wide, and with 6 at each side this gives the 351. A longer text would need a new measurement: at 1280×720 the panel ends 2 pixels before the readout, so it can be at most 5 wider.
+- No text wraps. The widest line of the outcome, `Dimensional Collapse hit: the Hunter is destroyed.`, is 339 wide, and with 6 at each side this gives the 351. The widest line of the changes, `of which sector traces (NW): +40%`, is 278 wide; the widest before it, `Known worlds broadcasting: 100`, is 253. A longer text would need a new measurement: at 1280×720 the panel ends 2 pixels before the readout, so it can be at most 5 wider.
 
-Measured in Godot 4.8, headless, with the longest text, two lines and all four changes,
-and with `Scope` as `main_screen.md`, "Sizes", has it for Stage 6b. There the scope has
+Measured in Godot 4.8, headless, with the longest text, two lines and all five changes,
+on 2026-12-29 in a temporary copy with a draft of the new line, and with `Scope` as `main_screen.md`, "Sizes", has it for Stage 6b. There the scope has
 the same rectangle in every mode, with Special Projects shown or hidden, and so has the
 panel:
 
 | Window | `Scope`, position and size | The panel | `Readout` begins at | Top of `ActionButtons` |
 |---|---|---|---|---|
-| 1280×720 | 14, 102; 339×249 | 8, 153; 351×**146** | 361 | 391 |
-| 1920×1080 | 14, 102; 578×609 | 127, 333; 351×146 | 600 | 751 |
+| 1280×720 | 14, 102; 339×249 | 8, 142; 351×**169** | 361 | 391 |
+| 1920×1080 | 14, 102; 578×609 | 127, 322; 351×169 | 600 | 751 |
 
-With one line and two changes it is 77 high. At 1280×720 the panel is wider than the
+At 1280×720 it ends at 359 to the right and at 311 below, so it still overlaps neither the
+readout nor the actions, which begin at 361 and, with their panel, at 363. With two lines and
+four changes, so without the line of the traces, it is 146 high, as before Stage 7b. With one line
+and two changes it is 77 high. At 1280×720 the panel is wider than the
 scope by 6 pixels at each side. They lie over the margin of the signal panel and the gap
 before the readout, where there is nothing to read or to press.
 
@@ -171,6 +190,9 @@ before the readout, where there is nothing to read or to press.
 3. **The Hunter was left alone and a decoy sent it away** on the new turn: the text is still `NO_ACTION_HUNTER`. The log has the decoy.
 4. **Decode Ghost Signal is finished** on the turn a threat was destroyed: latent threats fell by 1 and rose by 1, so there is no line for them.
 5. **A purchase while the report is shown** closes it. Its cost is in the next report.
+6. **All of the rise comes from traces.** Both lines have the same number, such as `Detection: +10%` and `of which sector traces (NE): +10%`. Both are shown.
+7. **An emergency collapse after a teleport** hits the signal that came with it. The sector in the line is that signal's, and not that of the target missed before.
+8. **Facts made by hand in which the part is larger than the whole,** such as detection from 95 to 100 with a part of 20. Play cannot bring this (R4). Each line shows its own value, `Detection: +5%` and `of which sector traces (NE): +20%`, and nothing is cut to fit. If the whole is 0, the line of the traces stands alone.
 
 ## How to test
 
@@ -185,6 +207,14 @@ stability 80, latent threats 10, no upgrades, no known worlds. Then call
 named, found as in `tests/helpers.gd`; "no anomaly" is a `randf()` of 0.12 or more.
 A strike draws `randf()` for detection (0.3 or more: no rise), then 1 to 100 for the hit.
 `−` in the texts is U+2212, and `/` below stands for a new line.
+
+**The warm signal,** for T20 to T27, is the plain signal with `BLUE_SHIFT`,
+`HABITABLE_PLANET`, `COMPLEX` and `threat_level` 23, which puts it in sector `NE`
+(`signals.md` R14). With it the start is the same, but on turn 12. `NE10` means the entry
+`{"sector": &"NE", "turn": 10}` of `sector_traces`, set by hand before `mark_turn_start()`;
+there are none unless a test names them. "Facts" are `trace_detection` and `trace_sector` of
+`turn_facts`. "A quiet hit" is a Relativistic Strike with these draws: `randf()` 0.3 or more,
+1 to 100 as 1–90, salvage 40, no anomaly.
 
 | # | Rule | Do | Expect |
 |---|---|---|---|
@@ -204,9 +234,17 @@ A strike draws `randf()` for detection (0.3 or more: no rise), then 1 to 100 for
 | T14 | R7 | With real input at 1280×720 and a report shown, move the panel over `DoNothing` and send there: a movement, a turn of the wheel, a press, the release | The first two leave it open. The press closes it and the turn is the same. The release ends the turn, and the new report is shown. Then the same with the report at 4.25 seconds |
 | T15 | R7 | `DoNothing` has the focus and a report is shown: Enter; then the key A; then a repeat (`echo`) with a report shown | Enter ends the turn and shows the new report. A closes it and does nothing else. The repeat leaves it open |
 | T16 | R7 | With a report shown: a click on `FieldManualButton`, then close the manual; the same by code; New Game by code | No report behind any of them |
-| T17 | R5 | At 1280×720 and 1920×1080, Special Projects shown and hidden, the longest text of R5 | The panel is 351 wide, placed on `Scope` as in R5, inside the window, and overlaps neither `ActionsPanel` nor `Readout`. Every text of R2, with `KW-100`, is at most 339 wide. The rectangles of all regions and the least size of the screen are the same with and without it |
-| T18 | R3, R7 | Play one seed to its end twice by a fixed policy: on the screen, and with `Game` alone. After every action compare `snapshot()`, the log and `rng.state` | Equal at every step. `tests/test_stage_5_replay.gd` passes unchanged |
-| T19 | R3, R4 | Search `turn_report.gd` and `turn_report_format.gd` for `log_entries` and `add_log`, `turn_report_format.gd` for `%.1f`, and `scripts/sim/` for `TurnReport` | Nothing |
+| T17 | R5 | At 1280×720 and 1920×1080, Special Projects shown and hidden, the longest text of R5 with all five changes, the line of the traces as `of which sector traces (NW): +40%` | The panel is 351 wide, placed on `Scope` as in R5, inside the window, and overlaps neither `ActionsPanel` nor `Readout`. Every text of R2, with `KW-100`, is at most 339 wide, and so is the line of the traces for each of the eight sectors with `+40`. `ReportChanges` has five lines, all inside the panel. The rectangles of all regions and the least size of the screen are the same with and without it |
+| T18 | R3, R7 | Play one seed to its end twice by a fixed policy: on the screen, and with `Game` alone. After every action compare `snapshot()`, the log and `rng.state` | Equal at every step. The replay test of `turn_and_endings.md` R9 passes unchanged |
+| T19 | R3, R4 | Search `turn_report.gd` and `turn_report_format.gd` for `log_entries`, `add_log`, `SectorTraces`, `sector_traces` and `SECTOR_TRACE`, `turn_report_format.gd` for `%.1f`, and `scripts/sim/` for `TurnReport` | Nothing |
+| T20 | R3, R4 | **A cold sector.** Threat, a quiet hit: without traces; then with NE7, which has faded, and S11, which is elsewhere | Both times `Resources: −33 res / Latent threats: −1`, as T1. Facts 0 and `&""` |
+| T21 | R3, R4, edge case 6 | **One live trace.** Threat, a quiet hit: with NE11; then with NE8, on its last turn | Both times `Resources: −33 res / Detection: +10% / of which sector traces (NE): +10% / Latent threats: −1`. Facts 10 and `&"NE"` |
+| T22 | R3, R4 | **Two live traces, and the strike's own.** Threat, NE10 and NE11; a Relativistic Strike, `randf()` below 0.3 (+10), then as a quiet hit. Then a quiet hit on a harmless one | `Resources: −33 res / Detection: +30% / of which sector traces (NE): +20% / Latent threats: −1`. Then `Resources: −33 res / Detection: +20% / of which sector traces (NE): +20%`. Facts 20 and `&"NE"` both times |
+| T23 | R3, R4 | **Suppressed.** Threat, NE10 and NE11, the spy's state set to `SUCCEEDED`; a Relativistic Strike, 1 to 100 as 1–90, salvage 40, no anomaly (no detection roll) | `Resources: −33 res / Latent threats: −1`. Facts 0 and `&""` |
+| T24 | R1, R3, R4 | **The emergency collapse after a miss.** Threat, NE10 and NE11; a Relativistic Strike, `randf()` 0.3 or more, 1 to 100 as 91–100; Emergency Collapse, damage any, `randf()` 0.3 or more, 1 to 100 any, salvage 60, no anomaly. Then the same with two living threats on the list that are `ADVANCED`, and an anomaly comes | After the miss no report. Then `Relativistic Strike missed. / Emergency collapse hit: a threat was destroyed.` and `Resources: −413 res / Detection: +40% / of which sector traces (NE): +20% / Latent threats: −1`. The second time all five lines: `Resources: −413 res / Detection: +42% / of which sector traces (NE): +20% / Latent threats: −1 / Known worlds broadcasting: 2`. Facts 20 and `&"NE"` |
+| T25 | R3, R4 | **What does not hit.** Threat, NE10 and NE11: T3 again; then, powerful and Technologically Advanced, T4 again | The changes of T3, `Resources: −73 res / Detection: +32% / Latent threats: +1`, and of T4, `Resources: −473 res / Detection: +45% / Latent threats: +1`. Facts 0 and `&""` |
+| T26 | R1, R4 | **The part and the whole.** Threat, NE10 and NE11, a quiet hit: from detection 79.9; from 49.9 with stability 70; from 80; from 85 | `Detection: +20%`, then `Detection: +21%`, each with `of which sector traces (NE): +20%` under it. From 80 and from 85 detection is 100, the run has ended, `turn_facts` is `null` and there is no report |
+| T27 | R4, edge case 8 | Give `TurnReportFormat` facts with resources and threats equal and no broadcast: `trace_detection` 20, `trace_sector` `&"NE"`, detection from 95 to 100; the same from 100 to 100; `trace_detection` 0, detection from 10 to 20 | `Detection: +5% / of which sector traces (NE): +20%`; the second line alone; `Detection: +10%` alone |
 
 **Tests that exist already.** In a trial build these failed, only because of the new nodes
 and constants, and follow this spec:
@@ -218,6 +256,18 @@ and constants, and follow this spec:
 | `test_game_over_overlay.gd`: `test_t2_order_of_the_layers` | `TurnReport` between `Content` and `GameOver` |
 | `test_console_play_screen.gd`: `test_main_t76_theme_t18_look_of_every_node` | the three rows of `console_theme.md` R4 |
 | `test_main_known_worlds_signal.gd`: `test_t95_a_broadcast` | `ReportChanges` may say `broadcasting` too |
+
+**Tests that exist already and change in Stage 7b.** In a trial build of the trace rule and of
+the new line, `test_turn_facts.gd` was the only one of the four files about the report with a failure:
+
+| Test | Change |
+|---|---|
+| `test_turn_facts.gd`: `test_the_fields_and_what_is_empty` | the two new fields, in the order that builds the trace rule (`weapons.md`, "Existing tests that change for the traces") |
+| `test_turn_report_panel.gd`: `ALL_CHANGES`, and the number of lines in `_check_place`, for T17 | they pass as they are, but the longest text now has five changes |
+| `test_turn_report.gd`: `test_t19_what_the_files_do_not_name` | it passes as it is, and gets the words that T19 adds |
+
+The two fields come with the trace rule, which fills them. The line of R4 comes with the order
+for the play screen, and T20 to T27 with it.
 
 **Stage 6b acceptance**
 
@@ -232,6 +282,17 @@ and constants, and follow this spec:
 | A click through it presses the button under it | T14 |
 | Earlier tests pass | T18, the whole suite |
 
+**Stage 7b acceptance**
+
+| Part of Stage 7b in `hub/roadmap.md` | Rule | Tests |
+|---|---|---|
+| The turn report gives the trace detection its own line when it is more than 0 | R3, R4 | T21, T22, T24, T27 |
+| … apart from the strike's own detection | R4 | T22, T24, T26 |
+| No such line when it is 0: a cold sector, a suppressed target, a miss | R3, R4 | T20, T23, T25 |
+| The log does so too | – | `main_screen.md` T130; the rule: `weapons.md` T101 |
+| The panel still fits | R5 | T17 |
+| Earlier tests pass | R3 | T1 to T19, the whole suite |
+
 **For a person to look at:** does it help or get in the way; are four seconds right; is it
 seen at once over the scope, and does it matter that it hides the trace?
 
@@ -243,3 +304,5 @@ Each has a default, which is what this spec says and what gets built.
 2. **Is over the scope the right place?** A click on the panel then also opens the analyzer (edge case 2). Default: yes. Over the known-worlds panel a click would do nothing, but the report would be as easy to miss as the log.
 3. **Should it tell of a Hunter's arrival, a spent decoy or finished research?** Default: no, since the roadmap names only the outcome and the changes.
 4. **Should it show the change in the two stabilities?** Default: no, for the same reason.
+5. **Should the line of the traces be indented or dimmer than `Detection`?** Default: no. It is one label in one look, and the words `of which` tie it to the line above.
+6. **Should the report say that the strike has left a trace?** Default: no; the roadmap asks only for the detection. The map shows it.

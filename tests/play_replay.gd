@@ -1,17 +1,15 @@
 extends RefCounted
-## Plays the six games of the Stage 5 replay and returns them as the lines of
-## tests/fixtures/stage_5_replay.jsonl (hub/specs/turn_and_endings.md R9, "The Stage 5
-## replay"). record_stage_5_replay.gd and test_stage_5_replay.gd both use it.
-##
-## It must run with the rules of commit c6e3af9 as well as with the present ones, so it
-## names no class and no field that only one of them has, except as text.
+## Plays six games by a fixed policy and returns them as the lines of
+## tests/fixtures/play_replay.jsonl (hub/specs/turn_and_endings.md R9, "The replay").
+## They guard that a later stage does not change play by accident.
+## record_play_replay.gd and test_play_replay.gd both use it.
 
-const SEEDS: Array[int] = [2, 3, 5, 11, 12, 24]
+## Together these games hold everything that R9 lists under "What the recording must hold".
+const SEEDS: Array[int] = [8, 43, 108, 131, 152, 271]
 
-## Not recorded, wherever they stand in the state. The first two are new in Stage 6, the
-## third in Stage 7, and the log is recorded on its own. If a later stage adds a field, its name goes here.
-## Nothing else may be left out.
-const LEFT_OUT: Array[String] = ["known_worlds", "known_world", "struck_worlds", "log_entries"]
+## Not recorded, wherever they stand in the state: the log is recorded on its own. Nothing
+## else may be left out, unless R9 says so first.
+const LEFT_OUT: Array[String] = ["log_entries"]
 
 ## The actions, as they are recorded.
 const NEW_GAME := "NEW_GAME"
@@ -22,27 +20,26 @@ const WAIT_IT_OUT := "WAIT_IT_OUT"
 const INVESTIGATE := "INVESTIGATE"
 const IGNORE := "IGNORE"
 
-## Only so that a fault in the rules cannot make a game endless. The longest has 33.
+## Only so that a fault in the rules cannot make a game endless.
 const TURN_LIMIT := 100
 
 ## Why play() stopped early, with the seed and the turn, or "".
 var problem := ""
 
 
-## Plays all games. Returns one line for each record, without its line feed. Calls
-## after_record, if given, with the state after each record. Stops at the first record
-## that shows a fault, and says in problem what it was.
-func play(after_record := Callable()) -> PackedStringArray:
+## Plays all games. Returns one line for each record, without its line feed. Stops at the
+## first record that shows a fault, and says in problem what it was.
+func play() -> PackedStringArray:
 	problem = ""
 	var lines := PackedStringArray()
 	for seed_value in SEEDS:
-		_play_game(seed_value, lines, after_record)
+		_play_game(seed_value, lines)
 		if problem != "":
 			break
 	return lines
 
 
-func _play_game(seed_value: int, lines: PackedStringArray, after_record: Callable) -> void:
+func _play_game(seed_value: int, lines: PackedStringArray) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var state := GameState.new()
@@ -58,20 +55,14 @@ func _play_game(seed_value: int, lines: PackedStringArray, after_record: Callabl
 			"log": state.log_entries.slice(logged),
 		}))
 		logged = state.log_entries.size()
-		if after_record.is_valid():
-			after_record.call(state)
 		if problem != "" or state.game_over:
 			return
 
 		var turn := state.turn
-		var target: SignalData = state.current_signal
-		var strikes_before := state.confirmed_strikes
 		action = choose_action(state)
 		# The record of a faulty action is still made, so that a comparison can show it.
 		if not _act(state, action, rng):
 			problem = "seed %d, turn %d: the game refused %s" % [seed_value, turn, action]
-		elif is_spared(target, action, state.confirmed_strikes > strikes_before):
-			problem = "seed %d, turn %d: %s spared a civilization" % [seed_value, turn, action]
 		elif state.turn > TURN_LIMIT:
 			problem = "seed %d, turn %d: the game does not end" % [seed_value, state.turn]
 
@@ -91,14 +82,6 @@ static func choose_action(state: GameState) -> String:
 			and state.resources >= WeaponMath.cost(state, Ids.RELATIVISTIC_STRIKE, target):
 		return RELATIVISTIC_STRIKE
 	return NO_ACTION
-
-
-## Whether the action left a civilization alone. A strike that misses does not: the choice
-## after it decides. A Hunter is never spared.
-static func is_spared(target: SignalData, action: String, was_hit: bool) -> bool:
-	if not target.is_civilization or target.is_hunter:
-		return false
-	return action in [NO_ACTION, WAIT_IT_OUT] or (action == EMERGENCY_COLLAPSE and not was_hit)
 
 
 ## Carries out the action, and starts the next turn if the outcome asks for it. Returns

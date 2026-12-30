@@ -242,7 +242,8 @@ func test_first_turn() -> String:
 		_fields(problems, "seed %d" % seed_value, state, {
 			"turn": 1, "resources": 857.0,
 			"detection": 0.0, "threats_remaining": 10, "universe_stability": 100,
-			"archive": {}, "known_worlds": [], "struck_worlds": [], "confirmed_strikes": 0,
+			"archive": {}, "known_worlds": [], "struck_worlds": [], "sector_traces": [],
+			"confirmed_strikes": 0,
 			"failure_choice_pending": false, "failed_weapon": &"",
 			"recon_states": {&"STEALTH_PROBE": &"UNUSED", &"QUANTUM_SPY": &"UNUSED"},
 			"analyzer_attempts_left": 2, "analyzer_verified": false,
@@ -286,6 +287,7 @@ func _used_state() -> GameState:
 	state.archive = {[&"NEUTRAL", &"GAS_GIANT", &"SIMPLE"]: true}
 	state.known_worlds = [KnownWorld.new()]
 	state.struck_worlds = [{"bearing": 90, "distance": 53, "turn": 12}]
+	state.sector_traces = [{"sector": &"E", "turn": 12}]
 	state.confirmed_strikes = 6
 	state.failure_choice_pending = true
 	state.failed_weapon = &"RELATIVISTIC_STRIKE"

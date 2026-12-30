@@ -1,10 +1,10 @@
 class_name MapChart
 extends RefCounted
-## The maths of the galactic map's chart (hub/specs/galactic_map.md R5, R6, R9): where a
+## The maths of the galactic map's chart (hub/specs/galactic_map.md R5, R6, R9, R14): where a
 ## bearing and a distance lie, the rings, the lines and the names with their places, the
-## ends of the stretched mark, and the mark under the pointer. Nothing is shown or kept
-## here and nothing given is changed. Bearings are in degrees, clockwise from the top;
-## distances in light-years; places in pixels.
+## ends of the stretched mark, the wedge of a sector, and the mark and the sector under
+## the pointer. Nothing is shown or kept here and nothing given is changed. Bearings are
+## in degrees, clockwise from the top; distances in light-years; places in pixels.
 ##
 ## An entry is a dictionary with the keys of R1.
 
@@ -27,6 +27,13 @@ const STRETCH_MIN_LENGTH := 20.0
 const HIT_RADIUS := 12.0
 ## Places are rounded, so lengths that differ by less than this count as equal.
 const ROUNDING := 0.001
+
+# --- The sectors (R14) ---
+
+## The steps on the rim from one side of a wedge to the other.
+const WEDGE_STEPS := 32
+## A bearing less than this many degrees before a sector line counts as on it.
+const LINE_ROUNDING := 0.001
 
 
 # --- The chart (R5) ---
@@ -102,6 +109,34 @@ static func mark_at(entries: Array[Dictionary], pointer: Vector2, centre: Vector
 	var sharp := _nearest(entries, true, pointer, centre, radius)
 	return sharp if sharp != -1 else _nearest(entries, false, pointer, centre, radius)
 
+
+# --- The sectors (R14) ---
+
+## The points of a sector's wedge: the centre, then those on the rim, clockwise from the
+## sector line before the sector's middle to the one after it.
+static func wedge(sector: StringName, centre: Vector2, radius: float) -> PackedVector2Array:
+	var step := float(Balance.SECTOR_DEGREES) / WEDGE_STEPS
+	var first := sector_bearings()[sector] - Balance.SECTOR_DEGREES / 2.0
+	var points := PackedVector2Array([centre])
+	for i in WEDGE_STEPS + 1:
+		# Below 360, so that two neighbours work out the same points on their line.
+		var bearing := fposmod(first + i * step, Balance.BEARING_DEGREES)
+		points.append(point(bearing, RIM_DISTANCE, centre, radius))
+	return points
+
+
+## The sector under the pointer. On a sector line it is the next one clockwise. Empty
+## outside the rim and exactly at the centre, where all sectors meet.
+static func sector_at(pointer: Vector2, centre: Vector2, radius: float) -> StringName:
+	var offset := pointer - centre
+	if offset == Vector2.ZERO or offset.length() > radius + ROUNDING:
+		return &""
+	var bearing := fposmod(rad_to_deg(atan2(offset.x, -offset.y)), Balance.BEARING_DEGREES)
+	var from_first_line := bearing + Balance.SECTOR_DEGREES / 2.0 + LINE_ROUNDING
+	return Ids.SECTORS[int(from_first_line / Balance.SECTOR_DEGREES) % Ids.SECTORS.size()]
+
+
+# --- Helpers ---
 
 ## The nearest mark within reach among the sharp or among the stretched ones, or -1.
 static func _nearest(entries: Array[Dictionary], sharp: bool, pointer: Vector2,

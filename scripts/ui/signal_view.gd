@@ -52,8 +52,8 @@ func redraw(state: GameState) -> void:
 		verified_block = Analyzer.verified_block(state)
 		var readout := Signals.readout(target, Archive.is_catalogued(state, target),
 				state.current_estimate, state.analyzer_verified)
-		bbcode = ReadoutFormat.signal_bbcode(
-				readout, verified_block, probe, spy, KnownWorlds.readout_values(state))
+		bbcode = ReadoutFormat.signal_bbcode(readout, verified_block, probe, spy,
+				KnownWorlds.readout_values(state), _trace_values(state, readout))
 
 	var is_new := state.turn != _turn or target != _signal
 	var verified_added := not verified_block.is_empty() and not _verified_shown
@@ -74,6 +74,17 @@ func redraw(state: GameState) -> void:
 		_go_to(Place.VERIFIED_BLOCK)
 	elif intel_added:
 		_go_to(Place.END)
+
+
+## What the sector line says of live traces, for a signal on the scope whose base readout
+## this is. Empty for a Hunter: a strike on it neither pays for traces nor leaves one.
+func _trace_values(state: GameState, readout: Dictionary) -> Dictionary:
+	if state.current_signal.is_hunter:
+		return {}
+	return {
+		"live_traces": SectorTraces.live_count(state, StringName(readout["sector"])),
+		"detection_on_hit": SectorTraces.detection_on_hit(state),
+	}
 
 
 func _show_title(state: GameState) -> void:

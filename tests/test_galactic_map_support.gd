@@ -26,6 +26,10 @@ class SpyCanvas extends MapCanvas:
 		drawings.append([])
 		super()
 
+	func _draw_warm_sector(warm: Dictionary, centre: Vector2, radius: float) -> void:
+		drawings[-1].append(["warm", centre, radius, warm])
+		super(warm, centre, radius)
+
 	func _draw_rings(centre: Vector2, radius: float) -> void:
 		drawings[-1].append(["rings", centre, radius])
 		super(centre, radius)
@@ -100,9 +104,15 @@ class Fixture:
 	## The rings in the last drawing of the chart, as [centre, radius], or
 	## nothing if there was no drawing or an empty one.
 	func drawn_rings() -> Array:
-		if chart.drawings.is_empty() or chart.drawings[-1].is_empty():
+		for step in last_steps("rings"):
+			return step.slice(1)
+		return []
+
+	## The steps with this name in the last drawing of the chart.
+	func last_steps(name: String) -> Array:
+		if chart.drawings.is_empty():
 			return []
-		return chart.drawings[-1][0].slice(1)
+		return chart.drawings[-1].filter(func(step: Array) -> bool: return step[0] == name)
 
 	func line() -> String:
 		return (find("HoverLine") as Label).text

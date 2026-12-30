@@ -461,7 +461,9 @@ The interface shows the lines in this order, `{}` marking a value:
 9. `{operator_note}`
 
 The sector line is there for an ordinary signal, a returning world and a Hunter. It is
-never empty and never left out.
+never empty and never left out. When the sector has live traces, the play screen adds to
+this line how many, and what a hit would add to detection (`main_screen.md` R4); the keys
+and values here do not change for it.
 
 Punctuation is exact: "—" is an em dash (U+2014), and between the two ranges "–"
 is an en dash (U+2013).
@@ -809,7 +811,7 @@ and no others failed.
 | `tests/test_balance.gd` | It allows no constant that it does not list: add the three of R14. This one fails only once they are in `balance.gd`. |
 
 `tests/test_ids.gd` should list `SECTORS` among its ordered sets, although it does not
-fail without it. The tests of `to_dict()` and of the Stage 5 replay do not change, since
+fail without it. The tests of `to_dict()` do not change, since
 no field is added.
 
 **Existing tests that changed for `known_world` (Stage 6),** all because of the new field:
