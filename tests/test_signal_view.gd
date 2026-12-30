@@ -244,6 +244,25 @@ func test_estimate_is_that_of_the_state() -> String:
 		return "")
 
 
+## The two values that the rules give for the sector line (R1), and none for a Hunter.
+func test_trace_values() -> String:
+	return await _with_screen(func(f: Fixture) -> String:
+		f.state.current_signal = _target("harmless")
+		f.state.sector_traces.assign([{"sector": &"NW", "turn": 4}, {"sector": &"NW", "turn": 5},
+				{"sector": &"N", "turn": 5}])
+		var problem := _same("harmless", f.view._trace_values(f.state, {"sector": "NW"}),
+				{"live_traces": 2, "detection_on_hit": 20})
+		if problem != "":
+			return problem
+		f.state.recon_states[SPY] = &"SUCCEEDED"
+		problem = _same("suppressed", f.view._trace_values(f.state, {"sector": "NW"}),
+				{"live_traces": 2, "detection_on_hit": 0})
+		if problem != "":
+			return problem
+		_hunter(f.state, 5)
+		return _same("a Hunter", f.view._trace_values(f.state, {"sector": "NW"}), {}))
+
+
 func test_t7_intel_blocks() -> String:
 	return await _with_screen(func(f: Fixture) -> String:
 		for kind: String in BASE:

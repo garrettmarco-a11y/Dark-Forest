@@ -1,7 +1,7 @@
 extends RefCounted
 ## Tests of the two texts of the turn report: T1 to T11 and T19 of hub/specs/turn_report.md,
 ## whose numbers these are. No scene is opened here; the panel is in
-## test_turn_report_panel.gd. The texts are literals copied from the spec, "−" is U+2212.
+## test_turn_report_panel.gd, and T20 to T27 in test_turn_report_traces.gd. The texts are literals copied from the spec, "−" is U+2212.
 
 const FactsTests := preload("res://tests/test_turn_facts.gd")
 
@@ -315,8 +315,10 @@ func test_t11_nothing_changed() -> String:
 func test_t19_what_the_files_do_not_name() -> String:
 	var ui := "res://scripts/ui/"
 	for case: Array in [
-		[ui + "turn_report.gd", ["log_entries", "add_log", "Game", "TurnFacts"]],
-		[ui + "turn_report_format.gd", ["log_entries", "add_log", "%.1f"]],
+		[ui + "turn_report.gd", ["log_entries", "add_log", "Game", "TurnFacts",
+				"SectorTraces", "sector_traces", "SECTOR_TRACE"]],
+		[ui + "turn_report_format.gd", ["log_entries", "add_log", "%.1f",
+				"SectorTraces", "sector_traces", "SECTOR_TRACE"]],
 	]:
 		var text := FileAccess.get_file_as_string(case[0])
 		if text == "":
