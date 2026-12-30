@@ -9,6 +9,10 @@ extends SceneTree
 
 const Replay := preload("res://tests/play_replay.gd")
 const RECORDING := "res://tests/fixtures/play_replay.jsonl"
+# The numbers of the rules to record. They are written here, since the constants of
+# Balance are what is checked.
+const THREAT_SCORE_LIMIT := 85
+const INITIAL_THREATS := 8
 
 
 func _initialize() -> void:
@@ -22,6 +26,9 @@ func _initialize() -> void:
 func _record() -> String:
 	if not "sector_traces" in GameState.new():
 		return "GameState has no field sector_traces, so these are not the rules to record"
+	var difference := _difference_from_stage_8()
+	if difference != "":
+		return "%s, so these are not the rules to record" % difference
 	if FileAccess.file_exists(RECORDING):
 		return "%s is there already" % RECORDING
 	var replay := Replay.new()
@@ -35,3 +42,36 @@ func _record() -> String:
 	file.close()
 	print("%d lines written to %s" % [lines.size(), RECORDING])
 	return ""
+
+
+## Returns "" if this build has the rules of Stage 8, or the first that it does not have
+## (R9, "How the recorder knows the rules of Stage 8").
+func _difference_from_stage_8() -> String:
+	if Balance.THREAT_SCORE_LIMIT != THREAT_SCORE_LIMIT:
+		return "THREAT_SCORE_LIMIT is %d, not %d" % [Balance.THREAT_SCORE_LIMIT, THREAT_SCORE_LIMIT]
+	if Balance.INITIAL_THREATS != INITIAL_THREATS:
+		return "INITIAL_THREATS is %d, not %d" % [Balance.INITIAL_THREATS, INITIAL_THREATS]
+	# No constant shows the third rule, so it is tried.
+	var state := GameState.new()
+	state.turn = 1
+	state.current_signal = _harmless_civilization()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var rng_state := rng.state
+	if Archive.take_no_action(state, rng) != Ids.NEXT_TURN:
+		return "taking no action on a harmless civilization is refused"
+	if rng.state != rng_state:
+		return "taking no action on a harmless civilization makes a roll"
+	return ""
+
+
+## A signal that is not in the archive of a new state.
+func _harmless_civilization() -> SignalData:
+	var result := SignalData.new()
+	result.phase = Ids.RED_SHIFT
+	result.source = Ids.HABITABLE_PLANET
+	result.signal_type = Ids.COMPLEX
+	result.distance = 80
+	result.is_civilization = true
+	result.is_threat = false
+	return result
