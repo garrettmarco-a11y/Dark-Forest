@@ -22,8 +22,10 @@ const HUNTER_TITLE_COLOR := Color.RED
 ## signals.md R12, the verified block those of analyzer.md R11, and the probe's and the
 ## spy's those of reconnaissance.md R10. A block that is not shown is empty. So is
 ## `known_world`, the values of known_worlds.md R13, unless a known world has returned.
+## `trace_values` has `live_traces` and `detection_on_hit` (main_screen.md R1), or nothing.
 static func signal_bbcode(readout: Dictionary, verified_block: Dictionary,
-		probe_block: Dictionary, spy_block: Dictionary, known_world := {}) -> String:
+		probe_block: Dictionary, spy_block: Dictionary, known_world := {},
+		trace_values := {}) -> String:
 	var lines := PackedStringArray()
 	if not known_world.is_empty():
 		lines.append(_line("Known world", "%s · first logged turn %s · stage: %s" % [
@@ -40,7 +42,7 @@ static func signal_bbcode(readout: Dictionary, verified_block: Dictionary,
 	lines.append(_line("Range estimate", "%s–%s ly (nominal %s ly)" % [
 			_escape(readout["range_low"]), _escape(readout["range_high"]),
 			_escape(readout["range_nominal"])]))
-	lines.append(_line("Sector", _escape(readout["sector"])))
+	lines.append(_line("Sector", _escape(readout["sector"]) + _live_traces(trace_values)))
 	lines.append(_line("Technosignature index (automated)",
 			_colored(readout["technosignature"], TECHNOSIGNATURE_INDEX_COLOR)))
 	lines.append("[i]%s[/i]" % _escape(readout["operator_note"]))
@@ -85,6 +87,15 @@ static func panel_title(choice_pending: bool, hunter_active: bool, hunter_turns:
 	if hunter_active:
 		return {"text": "HUNTER ANALYSIS (%d turns remaining)" % hunter_turns, "color": HUNTER_TITLE_COLOR}
 	return {"text": "Signal Analysis", "color": null}
+
+
+## What follows the sector on its line. "" without live traces.
+static func _live_traces(trace_values: Dictionary) -> String:
+	var count: int = trace_values.get("live_traces", 0)
+	if count == 0:
+		return ""
+	return " · %d live %s (+%d detection on a hit)" % [
+			count, "trace" if count == 1 else "traces", trace_values["detection_on_hit"]]
 
 
 ## The lines that the probe's and the spy's blocks begin with.

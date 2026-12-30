@@ -45,8 +45,8 @@ static func outcome(facts: TurnFacts) -> String:
 	return "\n".join(lines)
 
 
-## One line for each figure that changed, and one for the worlds that broadcast. Empty if
-## there is nothing to tell.
+## One line for each figure that changed, one for the part of detection that a hit paid for
+## live traces, and one for the worlds that broadcast. Empty if there is nothing to tell.
 static func changes(facts: TurnFacts) -> String:
 	var lines := PackedStringArray()
 	# Between what the header showed, not between the exact values.
@@ -56,6 +56,10 @@ static func changes(facts: TurnFacts) -> String:
 	var detection := _shown_percent(facts.detection_after) - _shown_percent(facts.detection_before)
 	if detection != 0:
 		lines.append("Detection: %s%%" % _signed(detection))
+	# A part of the line above, which stays the whole change.
+	if facts.trace_detection > 0:
+		lines.append("of which sector traces (%s): %s%%" % [
+				facts.trace_sector, _signed(facts.trace_detection)])
 	var threats := facts.threats_after - facts.threats_before
 	if threats != 0:
 		lines.append("Latent threats: %s" % _signed(threats))
