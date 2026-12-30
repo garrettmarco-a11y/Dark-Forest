@@ -1,13 +1,15 @@
 class_name MapCanvas
 extends Control
-## The chart of the galactic map (hub/specs/galactic_map.md R5, R7, R9): draws the rings,
-## the lines, the texts, the listening post and over them the marks, and finds the mark
-## under the pointer. Every place comes from MapChart and is worked out when it is needed,
-## so a new size makes nothing wrong. A click does nothing here.
+## The chart of the galactic map (hub/specs/galactic_map.md R5, R7, R9, R14): draws the
+## shading of the warm sectors, the rings, the lines, the texts, the listening post and over
+## them the marks, and finds the mark or the warm sector under the pointer. Every place comes
+## from MapChart and is worked out when it is needed, so a new size makes nothing wrong. A
+## click does nothing here.
 
-## Sent at each move of the pointer over the chart, with the entry of the mark under it,
-## or an empty dictionary where there is none. Empty also when the pointer leaves.
-signal pointed(entry: Dictionary)
+## Sent at each move of the pointer over the chart, with the entry of the mark under it, or
+## if there is none with the warm sector it is in. What does not apply is an empty
+## dictionary, so never are both filled. Both are empty when the pointer leaves.
+signal pointed(entry: Dictionary, warm: Dictionary)
 
 const GRID_WIDTH := 1.0
 const SECTOR_NAME_FONT_SIZE := 14
@@ -17,14 +19,17 @@ const DISTANCE_BOX_MARGIN := 2.0
 
 ## The marks from the bottom to the top. Only read here.
 var _entries: Array[Dictionary] = []
+## One {"sector", "count", "turns_left"} for each warm sector. Only read here.
+var _warm_sectors: Array[Dictionary] = []
 
 
 func _ready() -> void:
-	mouse_exited.connect(func() -> void: pointed.emit({}))
+	mouse_exited.connect(func() -> void: pointed.emit({}, {}))
 
 
-func show_entries(entries: Array[Dictionary]) -> void:
+func show_entries(entries: Array[Dictionary], warm_sectors: Array[Dictionary] = []) -> void:
 	_entries = entries
+	_warm_sectors = warm_sectors
 	queue_redraw()
 
 
@@ -42,9 +47,22 @@ static func number_at_right(place: Vector2, centre: Vector2) -> bool:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		var found := MapChart.mark_at(_entries, event.position,
-				MapChart.centre_of(size), MapChart.radius_of(size))
-		pointed.emit({} if found == -1 else _entries[found])
+		var centre := MapChart.centre_of(size)
+		var radius := MapChart.radius_of(size)
+		var found := MapChart.mark_at(_entries, event.position, centre, radius)
+		if found != -1:
+			pointed.emit(_entries[found], {})
+		else:
+			pointed.emit({}, _warm_sector_at(event.position, centre, radius))
+
+
+## Empty in a cold sector and outside the circle.
+func _warm_sector_at(pointer: Vector2, centre: Vector2, radius: float) -> Dictionary:
+	var sector := MapChart.sector_at(pointer, centre, radius)
+	for warm in _warm_sectors:
+		if warm["sector"] == sector:
+			return warm
+	return {}
 
 
 # --- Drawing ---
@@ -53,6 +71,8 @@ func _gui_input(event: InputEvent) -> void:
 func _draw() -> void:
 	var centre := MapChart.centre_of(size)
 	var radius := MapChart.radius_of(size)
+	for warm in _warm_sectors:
+		_draw_warm_sector(warm, centre, radius)
 	_draw_rings(centre, radius)
 	_draw_sector_lines(centre, radius)
 	_draw_sector_names(centre, radius)
@@ -60,6 +80,11 @@ func _draw() -> void:
 	_draw_post(centre)
 	for entry in _entries:
 		_draw_mark(entry, centre, radius)
+
+
+func _draw_warm_sector(warm: Dictionary, centre: Vector2, radius: float) -> void:
+	MapShapes.draw_mark(self, centre,
+			{"kind": MapShapes.WARM, "sector": warm["sector"], "count": warm["count"]}, radius)
 
 
 func _draw_rings(centre: Vector2, radius: float) -> void:

@@ -14,6 +14,7 @@ const SOURCES: Array[String] = [
 const ROWS: Array[String] = [
 	"LegendPost", "LegendQuiet", "LegendEmerging", "LegendDeveloping", "LegendAdvanced",
 	"LegendDestroyed", "LegendStruck", "LegendStretched", "LegendSharp", "LegendHunter",
+	"LegendWarm",
 ]
 ## Each named node of R12 but the rows, and the named node it is in.
 const PARENTS := {
@@ -128,7 +129,7 @@ func _overlap_problem(f: Fixture) -> String:
 		if node is Label or node is Button or node is MapSample or node is MapCanvas \
 				or node is PanelContainer:
 			parts.append(node)
-	if parts.size() != 25:
+	if parts.size() != 27:
 		return "%d parts are visible" % parts.size()
 	for i in parts.size():
 		var least := parts[i].get_combined_minimum_size()
