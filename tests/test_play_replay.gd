@@ -172,7 +172,7 @@ static func _index_of(lines: PackedStringArray, seed_value: int, number: int) ->
 	return -1
 
 
-## Rows 1 to 9 of "What the recording must hold". Row 10 is not to be seen in the file.
+## All rows of "What the recording must hold" but row 10, which is not to be seen in the file.
 func test_t74b_the_recording_covers_enough() -> String:
 	var needed := [
 		"1: Ghost Signal", "1: Spy Probe", "1: Tomb World",
@@ -184,6 +184,8 @@ func test_t74b_the_recording_covers_enough() -> String:
 		"8: a strike that pays for a trace of 4 turns before",
 		"8: a strike that does not pay for a trace of 5 turns before",
 		"9: a broadcast", "9: a return", "9: a returned world that is struck",
+		"11: a harmless civilization left alone",
+		"12: a threat left alone whose first roll fails",
 	]
 	for seed_value in Replay.SEEDS:
 		needed.append("2: a Hunter with seed %d" % seed_value)
@@ -200,6 +202,7 @@ func test_t74b_the_recording_covers_enough() -> String:
 			before = {}
 		_note_messages(record, found)
 		_note_strike(before, record, found)
+		_note_left_alone(before, record, found)
 		for world in record["state"]["known_worlds"]:
 			if world["destroyed_turn"] > 0 and world["last_seen_turn"] > world["first_turn"]:
 				found["9: a returned world that is struck"] = true
@@ -251,6 +254,22 @@ static func _note_strike(before: Dictionary, record: Dictionary, found: Dictiona
 		found["7: a strike into a sector that has faded"] = true
 	if paid == 0 and ages.has(5):
 		found["8: a strike that does not pay for a trace of 5 turns before"] = true
+
+
+## Rows 11 and 12, for a record whose action left an uncatalogued civilization alone.
+static func _note_left_alone(before: Dictionary, record: Dictionary, found: Dictionary) -> void:
+	if before.is_empty() or record["action"] != "NO_ACTION":
+		return
+	var target: Dictionary = before["state"]["current_signal"]
+	var signature := "/".join([target["phase"], target["source"], target["signal_type"]])
+	if not target["is_civilization"] or target["is_hunter"] or target["known_world"] != 0 \
+			or before["state"]["archive"].has(signature):
+		return
+	if not target["is_threat"]:
+		found["11: a harmless civilization left alone"] = true
+	elif not record["log"].any(func(entry: Dictionary) -> bool:
+			return entry["message"] == "Inaction has allowed a latent threat to escalate!"):
+		found["12: a threat left alone whose first roll fails"] = true
 
 
 # --- T103 ---

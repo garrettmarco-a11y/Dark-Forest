@@ -1048,6 +1048,7 @@ const HUNTER_SEED_LIMIT := 1000
 func _put_hunted_run(state: GameState, remaining: int, decoys: int, detection: float) -> void:
 	state.reset()
 	state.turn = 12
+	state.threats_remaining = 10
 	state.detection = detection
 	state.internal_stability = 100
 	state.secret_police_active = true

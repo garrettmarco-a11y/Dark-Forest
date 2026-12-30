@@ -44,6 +44,7 @@ const HUNTER_SUCCESS := "FAILURE! The Hunter tracked you down!"
 func _game(turn := 1, resources := 10000.0) -> GameState:
 	var state := GameState.new()
 	state.turn = turn
+	state.threats_remaining = 10
 	state.resources = resources
 	return state
 
@@ -872,14 +873,14 @@ func test_the_ghost_project_adds_its_threat_on_finishing() -> String:  # T31
 		_state_is(state, GHOST, &"AVAILABLE"),
 		_accepted(state, GHOST),
 		_same("resources", state.resources, 807.0),
-		_same("threats when queued", state.threats_remaining, 10),
+		_same("threats when queued", state.threats_remaining, 8),
 	])
 	_start_turns_until(state, 3, rng)
-	problems.append(_same("threats on turn 3", state.threats_remaining, 10))
+	problems.append(_same("threats on turn 3", state.threats_remaining, 8))
 	problems.append(_state_is(state, GHOST, &"IN_PROGRESS"))
 	_start_turn(state, rng)
 	problems.append(_state_is(state, GHOST, &"OWNED"))
-	problems.append(_same("threats on turn 4", state.threats_remaining, 11))
+	problems.append(_same("threats on turn 4", state.threats_remaining, 9))
 	return _first(problems)
 
 
@@ -898,7 +899,7 @@ func test_new_game_hides_the_ghost_project_again() -> String:  # T32
 			_state_is(state, GHOST, &"HIDDEN"),
 			_refused(state, GHOST, &"HIDDEN"),
 			_same("owned", Research.is_owned(state, GHOST), false),
-			_same("threats", state.threats_remaining, 10),
+			_same("threats", state.threats_remaining, 8),
 			_same("hidden in the tree", Research.upgrade_data(GHOST)["hidden"], true),
 		])
 		if problem != "":
@@ -1123,6 +1124,7 @@ func _put_m_on_scope(state: GameState) -> void:
 func _analyzer_game(turn := 6, resources := 500.0) -> Game:
 	var game := Game.new(_rng())
 	game.state.turn = turn
+	game.state.threats_remaining = 10
 	game.state.resources = resources
 	game.state.detection = 20.0
 	_put_m_on_scope(game.state)

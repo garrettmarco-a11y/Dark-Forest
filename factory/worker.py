@@ -218,7 +218,10 @@ class Worker:
             return f.read()
 
     def prompt(self, order):
+        # hub/roles/local/ holds the rules of this one game; an update of the factory leaves it alone
+        local = self.read("hub/roles/local/%s.md" % self.role)
         parts = [self.read("hub/README.md"), self.read("hub/roles/%s.md" % self.role),
+                 *(["# Rules for this game\n\n" + local] if local.strip() else []),
                  "# Your order (#%d, type %s)\n\n## %s\n\n%s" % (order["id"], order["type"], order["title"], order["body"])]
         if order["note"]:
             parts.append("# Notes from the last attempt or review\n\n" + order["note"])

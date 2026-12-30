@@ -625,7 +625,7 @@ and its progress directly, for example to 2 so that the next advance finishes it
 **Right answers.** T43 to T55 submit the answer through the game's own action. The
 signal is **M** of `analyzer.md`, "How to test": an ordinary signal, civilization,
 `MATHEMATICAL`, so `MATHEMATICAL` is right and `SIMPLE` is wrong. Unless stated
-otherwise the state is turn 6, detection 20, resources 500, threats remaining 10,
+otherwise the state is turn 6, detection 20, resources 500, threats remaining 10 (set by the test, a new game has 8),
 2 attempts left, not verified, nothing owned. "The answer's lines" are its two log
 lines, `Decipher success. ...` and `Verified technosignature ...`. Where a test
 answers on several turns, it starts each turn directly with detection 0 and then
@@ -673,8 +673,8 @@ revealed set and threats remaining.
 | T28 | R12 (D) | Improved Cloaking owned, detection 0. A Relativistic Strike that misses the Hostile target of `reconnaissance.md`; in a fresh game a Dimensional Collapse that misses a hostile, powerful civilization without traits at distance 50. Both misses fixed as in `weapons.md` | Detection rises by the full 20 each time. (A failed Quantum Spy, which was part of this test, no longer raises detection: T59.) |
 | T29 | R12 (D for the prerequisites only) | Hunter active, resources 850: build a decoy and use the teleport without the upgrades. Then finish Advanced Decoys with a research step alone and build; then the same for Emergency Teleport. | Refused, then accepted. Finishing Advanced Decoys leaves the decoys at 0; finishing Emergency Teleport leaves the Hunter active and the teleport unused. |
 | T30 | R12, R5 (D) | Advanced Decoys owned, build one, New Game, then try to build | Refused. Fails on the prototype, whose button stays. |
-| T31 | R13 | New game: read the state, try to queue; reveal; queue; start three turns | `HIDDEN`, refused; then `AVAILABLE`; accepted, resources down by 50 at once and threats still 10; owned on turn 4, threats 11 |
-| T32 | R13 | **Second game.** Reveal the ghost project and, in a second run of the test, also research it until it is owned; New Game | State `HIDDEN`; queueing refused; not owned; threats 10. The tree data still says `hidden: true`. |
+| T31 | R13 | New game: read the state, try to queue; reveal; queue; start three turns | `HIDDEN`, refused; then `AVAILABLE`; accepted, resources down by 50 at once and threats still 8, the number a new game starts with; owned on turn 4, threats 9 |
+| T32 | R13 | **Second game.** Reveal the ghost project and, in a second run of the test, also research it until it is owned; New Game | State `HIDDEN`; queueing refused; not owned; threats 8. The tree data still says `hidden: true`. |
 | T33 | R13 | Two game objects at once: create A, reveal in A, then create B | Revealed in A, `HIDDEN` in B. Fails on the prototype's class-level table. |
 | T34 | R7, R13 | Ghost project revealed, in progress at progress 1, Strike Logistics in the queue, threats remaining 10; two research steps; then try to queue it again with resources 10,000; then three more research steps | After the first step threats 10. After the second: threats 11, Strike Logistics in progress at 0, the line `Research complete: Decode Ghost Signal.` and straight after it the Nemesis line; no Hunter. The attempt is refused, `ALREADY_OWNED`. At the end threats are still 11 and there is one Nemesis line. |
 | T35 | R13 | Reveal twice; reveal while in the queue, in progress, and after it is owned | State unchanged each time: `AVAILABLE`, `QUEUED`, `IN_PROGRESS`, `OWNED` |
@@ -736,6 +736,20 @@ in the code. In `tests/`, only in the text they expect:
 The recording of the replay is made in Stage 7b and has the income line in the present
 wording (`turn_and_endings.md` R9). Tests of the interface are
 named in `main_screen.md`.
+
+### Existing tests that change for Stage 8
+
+Found by running all 1,416 tests on a trial
+copy with the threat limit 85, the 8 starting threats and the second roll of taking no
+action for threats only. No rule of this spec changes, only the number of
+threats a new game starts with. All are in `test_research.gd`.
+
+| Test or helper | Why | What it becomes |
+|---|---|---|
+| the helper `_game`, for `test_a_project_has_no_effect_before_it_is_finished` (T16), `test_a_finished_project_is_owned_at_once` (T17) and `test_the_ghost_project_adds_one_threat_once` (T34) | it leaves the threats of a new `GameState`, and the tests start from 10 | it sets `threats_remaining` to 10; the tests stay as they are |
+| the helper `_analyzer_game`, for `test_a_right_answer_without_a_project_is_not_kept` (T45) and `test_a_right_answer_moves_the_ghost_project` (T46) | the same | the same |
+| `test_the_ghost_project_adds_its_threat_on_finishing` (T31) | it plays from New Game and expects 10, 10 and 11 | 8 when queued, 8 on turn 3, 9 on turn 4 |
+| `test_new_game_hides_the_ghost_project_again` (T32) | it expects 10 after New Game | 8 |
 
 ## Differences from the prototype
 

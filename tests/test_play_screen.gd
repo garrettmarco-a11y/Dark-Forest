@@ -13,7 +13,7 @@ const TELEPORT := [&"CORE_SYSTEMS", &"EMERGENCY_TELEPORT"]
 const TURN_1_TEXTS := {
 	"TurnLabel": "Turn: 1",
 	"ResourcesLabel": "Resources: 857 (+7)",
-	"ThreatsLabel": "Latent threats: 10",
+	"ThreatsLabel": "Latent threats: 8",
 	"ArchiveLabel": "Catalogued: 0 · Confirmed strikes: 0",
 	"DetectionMeter/ValueLabel": "0%",
 	"UniverseMeter/ValueLabel": "100%",

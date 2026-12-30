@@ -295,7 +295,7 @@ func test_new_game() -> String:
 		_same(problems, label + "turn", state.turn, 1)
 		_same(problems, label + "resources", state.resources, 857.0)
 		_same(problems, label + "detection", state.detection, 0.0)
-		_same(problems, label + "threats", state.threats_remaining, 10)
+		_same(problems, label + "threats", state.threats_remaining, 8)
 		_same(problems, label + "universe stability", state.universe_stability, 100)
 		_same(problems, label + "internal stability", state.internal_stability, 80)
 		_same(problems, label + "has a signal", state.current_signal != null, true)

@@ -86,6 +86,7 @@ func _state(type: StringName) -> GameState:
 	var state := GameStateScript.new()
 	state.turn = 12
 	state.resources = 500.0
+	state.threats_remaining = 10
 	state.confirmed_strikes = 2
 	state.add_log("An earlier line.")
 	if type != &"":

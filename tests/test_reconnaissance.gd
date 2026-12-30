@@ -1106,31 +1106,37 @@ func test_refused_uses_catalogue_nothing() -> String:
 	return _report(problems)
 
 
-## Takes no action with the given draws and returns the number of threats added.
-func _threats_added(state: GameState, draws: Array) -> int:
+## Takes no action with the given draws. "" if that added this many threats and made this
+## many rolls.
+func _left_alone(what: String, state: GameState, draws: Array, added: int, rolls: int) -> String:
 	var before := state.threats_remaining
-	ArchiveScript.take_no_action(state, Helpers.rng_for(draws))
-	return state.threats_remaining - before
+	var rng := Helpers.rng_for(draws)
+	var by_hand := Helpers.rng_for(draws)
+	ArchiveScript.take_no_action(state, rng)
+	for i in rolls:
+		by_hand.randf()
+	return _equal(what, [state.threats_remaining - before, rng.state], [added, by_hand.state])
 
 
 # archive.md T23 to T25
 func test_no_action_after_reconnaissance() -> String:
-	const LOW := [{"randf": [0.0, 0.35]}]
+	const LOW_LOW := [{"randf": [0.0, 0.35]}, {"randf": [0.0, 0.35]}]
 	const MID_MID := [{"randf": [0.35, 0.45]}, {"randf": [0.35, 0.45]}]
 	var problems := []
-	for case in [["harmless", LOW], ["hostile", MID_MID]]:
+	# The kind, the draws, the threats added without the probe, the rolls without and with it.
+	for case in [["harmless", LOW_LOW, 0, 0, 0], ["hostile", MID_MID, 1, 2, 1]]:
 		var won := _state(case[0])
 		var lost := _state(case[0])
 		problems.append_array([
-			_equal(case[0] + " without the probe", _threats_added(_state(case[0]), case[1]), 1),
+			_left_alone(case[0] + " without the probe", _state(case[0]), case[1], case[2], case[3]),
 			_win(won, PROBE),
-			_equal(case[0] + " after a success", _threats_added(won, case[1]), 0),
+			_left_alone(case[0] + " after a success", won, case[1], 0, case[4]),
 			_lose(lost, PROBE),
-			_equal(case[0] + " after a failure", _threats_added(lost, case[1]), 0),
+			_left_alone(case[0] + " after a failure", lost, case[1], 0, case[4]),
 		])
-	var poor := _state("harmless", {"resources": 0.0})
+	var poor := _state("hostile", {"resources": 0.0})
 	problems.append(_refused(poor, PROBE, &"NOT_ENOUGH_RESOURCES", POOR))
-	problems.append(_equal("after a refusal", _threats_added(poor, LOW), 1))
+	problems.append(_left_alone("after a refusal", poor, MID_MID, 1, 2))
 	return _report(problems)
 
 

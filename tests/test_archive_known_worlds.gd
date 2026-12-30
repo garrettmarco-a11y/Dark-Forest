@@ -8,7 +8,6 @@ const NOT_THE_HUNTER := "You cannot ignore a Hunter! It continues its approach."
 # The windows of "How to test". MID passes a roll of 0.45 and fails one of 0.35.
 const LOW := [{"randf": [0.0, 0.35]}]
 const MID := [{"randf": [0.35, 0.45]}]
-const HIGH := [{"randf": [0.45, 1.0]}]
 const MID_MID := [{"randf": [0.35, 0.45]}, {"randf": [0.35, 0.45]}]
 const MID_HIGH := [{"randf": [0.35, 0.45]}, {"randf": [0.45, 1.0]}]
 const LOW_LOW := [{"randf": [0.0, 0.35]}, {"randf": [0.0, 0.35]}]
@@ -113,9 +112,8 @@ func test_a_civilization_left_alone_is_added_whatever_the_rolls_give() -> String
 		["threat, MID-MID", _threat(), false, MID_MID, 1, [NO_ACTION, LEFT_INTACT]],
 		["threat, MID-HIGH", _threat(), false, MID_HIGH, 0, [NO_ACTION]],
 		["catalogued threat, MID", _threat(), true, MID, 0, [NO_ACTION]],
-		["harmless, MID", _harmless(), false, MID, 1, [NO_ACTION, LEFT_INTACT]],
-		["harmless, HIGH", _harmless(), false, HIGH, 0, [NO_ACTION]],
-		["catalogued harmless", _harmless(), true, [], 0, [NO_ACTION]],
+		["harmless, LOW-LOW", _harmless(), false, LOW_LOW, 0, [NO_ACTION]],
+		["catalogued harmless, LOW-LOW", _harmless(), true, LOW_LOW, 0, [NO_ACTION]],
 	]:
 		var state := _state(case[1])
 		if case[2]:
@@ -212,7 +210,13 @@ func test_taking_no_action_after_a_probe() -> String:
 			var state := _state(target)
 			_probe(problems, label, state, succeeds)
 			_same(problems, "%s: list after the probe" % label, state.known_worlds, [])
-			_act(problems, label, state, _giving(problems, MID), 0, [NO_ACTION])
+			# The threat's second roll would succeed, but the probe has catalogued it.
+			var rng := _giving(problems, MID_MID)
+			var by_hand := _rng(rng.seed)
+			_act(problems, label, state, rng, 0, [NO_ACTION])
+			if target.is_threat:
+				by_hand.randf()
+			_same(problems, "%s: rng.state" % label, rng.state, by_hand.state)
 			_check_new_record(problems, label, state, succeeds)
 		for stage in STAGES:
 			var label := "returning, %s, probe succeeds %s" % [stage, succeeds]

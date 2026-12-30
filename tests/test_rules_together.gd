@@ -173,6 +173,7 @@ func _recon_state(fields := {}) -> GameState:
 	var state := GameState.new()
 	state.turn = 6
 	state.detection = 10.0
+	state.threats_remaining = 10
 	state.current_signal = _target("hostile")
 	return _with(state, fields)
 
@@ -182,6 +183,7 @@ func _free_state(fields := {}, upgrades := []) -> GameState:
 	var state := GameState.new()
 	state.turn = 12
 	state.detection = 60.0
+	state.threats_remaining = 10
 	state.resources = 5000.0
 	state.internal_stability = 100
 	state.secret_police_active = true
@@ -201,6 +203,7 @@ func _security_state(fields := {}) -> GameState:
 	var state := GameState.new()
 	state.turn = 6
 	state.detection = 10.0
+	state.threats_remaining = 10
 	state.secret_police_active = true
 	_set_hunter(state, _hunter(), 5)
 	return _with(state, fields, [DECOYS_UPGRADE, TELEPORT_UPGRADE])

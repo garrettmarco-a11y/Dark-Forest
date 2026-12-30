@@ -197,7 +197,9 @@ no detection from low stability, no new technosignature estimate.
 
 The player may then use the other weapon, strike, take no action, answer on the
 analyzer, queue research or use internal security, each by its own spec's rules. What taking no
-action costs after reconnaissance is in `archive.md` (R9).
+action costs after reconnaissance is in `archive.md` (R9): for a threat, a probe or a spy still
+takes away the second roll, since it catalogues the signature. For a harmless civilization or
+a natural source there is no roll to take away, with or without reconnaissance.
 
 ### R7. No ending check
 
@@ -363,7 +365,7 @@ bold; threat profile red when hostile and `#8c8` when not.
 | Example | Phase | Origin | Modulation | Distance | Powerful | Traits | Is |
 |---|---|---|---|---|---|---|---|
 | Hostile | blue shift | habitable planet | complex | 50 | no | Naturally Stealthy, Aggressive | a civilization and a threat |
-| Harmless | red shift | habitable planet | mathematical | 75 | no | none | a civilization, not a threat (score 40 + 12.5 = 52.5) |
+| Harmless | red shift | habitable planet | mathematical | 75 | no | none | a civilization, not a threat (score 40 + 12.5 = 52.5, not above the limit of 85, `signals.md` R7) |
 | Natural | neutral | gas giant | simple | 50 | no | Aggressive | neither |
 | Hive | blue shift | habitable planet | complex | 50 | no | Hive Mind | a civilization and a threat (`is_threat` set directly) |
 
@@ -792,7 +794,7 @@ target and a hit range of its own.
 well, no longer exist: neither weapon makes one.)
 
 "Hostile", "Harmless", "Natural" and "Hive" are the examples in R10. Unless stated, a
-test starts from: turn 6, resources 850, detection 10, threats remaining 10,
+test starts from: turn 6, resources 850, detection 10, threats remaining 10 (a new game has 8, so the test sets it),
 internal stability 80, no upgrades owned, an empty archive, both weapons `UNUSED`. "Suppressed" is the answer of R13.
 
 | Test | Rule | How the outcome is fixed | Expect |
@@ -842,6 +844,20 @@ internal stability 80, no upgrades owned, an empty archive, both weapons `UNUSED
 | T43 | R11, R13 | Hostile; the spy with HIT; then take no action, any seed. The same with New Game instead. Then an active Hunter with Emergency Teleport owned and the spy's state set directly to `SUCCEEDED`: use the teleport, any seed | Suppressed after the spy on Hostile. Afterwards, all three times: spy `UNUSED`, not suppressed, no block, whatever is on the scope |
 | T44 | R11, R13 | Hostile, resources 850; the spy with HIT. Then one after another: the probe with HIT; the spy again (refused); a retrieval team; queue a research; a wrong answer (`SIMPLE`); a Relativistic Strike that misses (fixed as in `weapons.md`); set resources to 0 and choose the emergency collapse (refused) | Suppressed, with the spy's block and its suppression line unchanged, after every step |
 | T45 | R8, R13 | The Hunter of T22; the spy, any seed. In a fresh game set the spy's state directly to `SUCCEEDED`, which play cannot do | Not suppressed, both times |
+
+### Existing tests that change for Stage 8
+
+Found by running all 1,416 tests on a trial
+copy with the threat limit 85, the 8 starting threats and the second roll of taking no
+action for threats only.
+
+| File and test | Why | What it becomes |
+|---|---|---|
+| `test_rules_together.gd`: the helper `_recon_state`, for `test_strike_after_a_probe` and `test_no_action_after_a_probe` (T6) | it leaves the threats of a new `GameState`, and the tests start from 10 | the helper sets `threats_remaining` to 10 before it applies the test's own fields; the tests stay as they are |
+
+`test_no_action_after_reconnaissance` in `test_reconnaissance.gd` tests T23 to T25 of
+`archive.md` and is in the table there. The other tests of that file set the 10 threats
+themselves and pass as they are.
 
 ## Differences from the prototype
 

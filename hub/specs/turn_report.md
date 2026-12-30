@@ -94,14 +94,18 @@ Emergency collapse hit: a threat was destroyed.
 
 **It never tells more than the log and the header do.**
 
-- `NO_ACTION`, `WAITED` and `COLLAPSE_MISSED` are the same for a threat, a harmless civilization and a natural source, and the report does not hint which it was. A rise in latent threats shows as a figure (R4), as in the header.
+- `NO_ACTION`, `WAITED` and `COLLAPSE_MISSED` are the same for a threat, a harmless civilization and a natural source, and their words do not hint which it was.
+- **A rise in latent threats can tell something about the signal.** It shows as a figure (R4), as in the header, and the log has its line. Decode Ghost Signal, if it is finished on that turn, adds 1 of its own (edge case 4), which says nothing about the signal. Any rise beyond that means:
+  - After `NO_ACTION` the signal was a threat. Since Stage 8 a harmless civilization makes no roll, and it adds a threat as little as a natural source does (`archive.md` R6). Without a rise the signal can be any of the three, since the rolls of a threat can fail.
+  - After `WAITED` it was a civilization, a threat or a harmless one: Wait It Out keeps its roll for both (`weapons.md` R11).
+  - After `COLLAPSE_MISSED` it was a threat, as before (`weapons.md` R12).
 - `HIT_HARMLESS` says what the log says with "limited strategic value" and "possible false positive".
 
 ### R3. Where the words come from
 
 The screen does not read the outcome out of log lines, and works out no rule.
 
-- **`TurnFacts`** (`RefCounted`) holds: `result`, an id of R2 from `Ids`; `weapon`, the weapon that hit, or `EMERGENCY_COLLAPSE`; `missed_weapon`; `designation`, for `NO_ACTION_RETURNED` only; resources, detection and threats, each `_before` and `_after`, not rounded; `broadcasting`, a count; and `trace_detection` and `trace_sector`, below. What does not apply is `&""`, `""` or 0. It holds nothing else, so for a spared signal it does not say what the signal was.
+- **`TurnFacts`** (`RefCounted`) holds: `result`, an id of R2 from `Ids`; `weapon`, the weapon that hit, or `EMERGENCY_COLLAPSE`; `missed_weapon`; `designation`, for `NO_ACTION_RETURNED` only; resources, detection and threats, each `_before` and `_after`, not rounded; `broadcasting`, a count; and `trace_detection` and `trace_sector`, below. What does not apply is `&""`, `""` or 0. It holds nothing else, so for a spared signal no field says what the signal was. Only a rise from `threats_before` to `threats_after` can tell (R2).
 - **The rule that carries out the action sets `result`, `weapon` and `designation`,** at the place where it knows them. `Archive.take_no_action`, `Strikes.strike`, `Strikes.choose_after_failure`, `Anomalies.choose` and `InternalSecurity.emergency_teleport` get one more parameter, the last, `facts := TurnFacts.new()`. Their return value stays as it is, and so do all calls without the parameter.
 - **`trace_detection`** (int) and **`trace_sector`** (an id from `Ids.SECTORS`) say what a hit paid for the live traces in its sector, and in which. **The strike rule sets both,** on a hit that paid, when it raises detection for the traces (`weapons.md` R17, step 4): for the Relativistic Strike, the Dimensional Collapse and the emergency collapse alike. `trace_detection` is the rule's full amount, also if detection was held at 100. For every other outcome they stay 0 and `&""`: a hit in a sector without live traces, on a suppressed target or on a Hunter, a miss, Wait It Out, no action, every anomaly choice and the teleport. `Game` does not touch them.
 - **`Game` does the rest.** `Game.turn_facts` is the finished `TurnFacts` if the last call of a method of `Game` meets R1, and `null` after every other call. `missed_weapon` is `state.failed_weapon` as it was before the action.
@@ -202,7 +206,7 @@ In `tests/test_turn_report.gd`, on `scenes/play.tscn` with the helpers of
 
 **The plain signal** is at distance 50, a civilization, not powerful, without traits;
 "threat" or "harmless" says the rest. With it: turn 1, resources 850, detection 0,
-stability 80, latent threats 10, no upgrades, no known worlds. Then call
+stability 80, latent threats 10 (a new game has 8, so the test sets it), no upgrades, no known worlds. Then call
 `mark_turn_start()` and redraw. **Fix chance** by a seed whose first draws are the ones
 named, found as in `tests/helpers.gd`; "no anomaly" is a `randf()` of 0.12 or more.
 A strike draws `randf()` for detection (0.3 or more: no rise), then 1 to 100 for the hit.
@@ -223,13 +227,13 @@ there are none unless a test names them. "Facts" are `trace_detection` and `trac
 | T3 | R1, R2 | Threat; Relativistic Strike misses (roll 91 or more). Then Wait It Out, `randf()` below 0.55, no anomaly | After the miss no report. Then `Relativistic Strike missed. / You held fire. The signal is unresolved.` and `Resources: −73 res / Detection: +32% / Latent threats: +1` |
 | T4 | R2 | Threat, powerful and Technologically Advanced; Relativistic Strike misses; Emergency Collapse, stability damage any, misses (roll 86 or more) | `Relativistic Strike missed. / Emergency collapse missed. The target endures.` and `Resources: −473 res / Detection: +45% / Latent threats: +1` |
 | T5 | R2 | Every other row of R2 once: the emergency collapse on each of the four targets, Dimensional Collapse, a natural source, a Hunter hit and left alone, a returning world `KW-01`, each anomaly choice that has a row, the disaster (`randf()` below 0.25), the teleport | The text of the row, letter for letter, with the line before it exactly after a miss |
-| T6 | R2, R3 | No action on a threat and on a harmless one, once without a rise in threats (each `randf()` high) and once with it (the first low) | Without: `No action taken.` and `Resources: +7 res` for both. With: `Latent threats: +1` as well, for both. In each pair every field of `turn_facts` is equal |
-| T7 | R4 | Harmless; Stealth Probe (60) succeeds; then no action, nothing escalates, no anomaly | After the probe no report, and `turn_facts` is `null`. Then `No action taken.` and `Resources: −53 res` |
+| T6 | R2, R3 | No action on a threat and on a harmless one, no anomaly. (a) High rolls: for the threat its two `randf()` 0.45 or more; the harmless one makes none of its own. (b) Low rolls: the same seed for both, whose first `randf()` is 0.12 or more and below 0.35. For the threat that is the first roll of `archive.md` R6, for the harmless one already the anomaly roll of the next turn | (a) `No action taken.` and `Resources: +7 res` for both, and every field of `turn_facts` is equal. (b) The threat: `No action taken.` and `Resources: +7 res / Latent threats: +1`. The harmless one: exactly the report and the `turn_facts` of (a), with no rise |
+| T7 | R4 | Harmless; Stealth Probe (60) succeeds; then no action, no anomaly | After the probe no report, and `turn_facts` is `null`. Then `No action taken.` and `Resources: −53 res` |
 | T8 | R4 | As T7 with the Stealth Probe's Logistics owned (cost 49.2) | `Resources: −42.2 res` |
-| T9 | R4 | Harmless, and two living threats on the list that are `ADVANCED`; no action, nothing escalates, an anomaly comes | `Resources: +7 res / Detection: +2% / Known worlds broadcasting: 2`. The log line has the same count |
+| T9 | R4 | Harmless, and two living threats on the list that are `ADVANCED`; no action, an anomaly comes | `Resources: +7 res / Detection: +2% / Known worlds broadcasting: 2`. The log line has the same count |
 | T10 | R4 | No action from detection 49.9 with stability 70; from 0 with stability 77. Then give `TurnReportFormat` facts with resources from 850.75 to 807.04; from 100.04 to 107.75; from 100.01 to 100.04 | `Detection: +1%`; no line for detection, though the log has one. Every figure is the difference of the header's or the meter's texts before and after. By facts: `Resources: −43.8 res`; `Resources: +7.8 res`; no line for resources |
 | T11 | R4 | Give `TurnReportFormat` facts with all figures equal and no broadcast | The changes are empty, and `ReportChanges` is hidden |
-| T12 | R1 | After opening the screen; after New Game by its button; a press on a strike that is only ineffective; a purchase; an analyzer answer; no action at detection 100; the Spy Probe's crisis | No report each time, and `turn_facts` is `null` |
+| T12 | R1 | After opening the screen; after New Game by its button; a press on a strike that is only ineffective; a purchase; an analyzer answer; no action at detection 100; the Spy Probe's crisis | No report each time, and `turn_facts` is `null`. The first turn that ends after New Game is compared with the start of that game, 8 latent threats included |
 | T13 | R6 | Show a report and step 3.9, 0.35, 0.25 seconds | Visible with opacity 1; visible with 0.5; hidden. A second turn at 4.25 shows its report with opacity 1, and it is still there 4 seconds later |
 | T14 | R7 | With real input at 1280×720 and a report shown, move the panel over `DoNothing` and send there: a movement, a turn of the wheel, a press, the release | The first two leave it open. The press closes it and the turn is the same. The release ends the turn, and the new report is shown. Then the same with the report at 4.25 seconds |
 | T15 | R7 | `DoNothing` has the focus and a report is shown: Enter; then the key A; then a repeat (`echo`) with a report shown | Enter ends the turn and shows the new report. A closes it and does nothing else. The repeat leaves it open |
@@ -268,6 +272,22 @@ the new line, `test_turn_facts.gd` was the only one of the four files about the 
 
 The two fields come with the trace rule, which fills them. The line of R4 comes with the order
 for the play screen, and T20 to T27 with it.
+
+**Existing tests that change for Stage 8.** Found by running all 1,416 tests on a trial
+copy with the threat limit 85, the 8 starting threats and the second roll of taking no
+action for threats only. "The draw against escalation" is the entry for a
+`randf()` of 0.45 or more, `NOTHING_ESCALATES` in most files. For an uncatalogued harmless
+civilization it stood for a roll that is no longer made, so it would now fix the first draw
+of the next turn. No test is weakened or removed.
+
+| File and test | Why | What it becomes |
+|---|---|---|
+| `test_turn_facts.gd`: the helper `_game` | it leaves the threats of a new `GameState`, and the facts expect 10 | it sets `threats_remaining` to 10 before it applies the test's own change. This alone mends `test_t1_a_strike_hits_a_threat`, `test_t2_a_strike_hits_a_harmless_civilization`, `test_t3_a_miss_and_then_waiting`, `test_t4_a_miss_and_an_emergency_collapse_that_misses`, `test_t5_every_result`, `test_t7_the_cost_of_a_probe`, `test_t8_the_cost_of_a_cheaper_probe`, `test_edge_1_the_teleport_while_a_choice_is_pending` and `test_edge_3_a_decoy_sends_the_hunter_away` |
+| `test_turn_facts.gd`: `test_t12_nothing_before_and_right_after_new_game` (T12) | it plays from New Game | `threats_before` and `threats_after` are 8, in the first and in the second game |
+| `test_turn_facts.gd` and `test_turn_report.gd`: `test_t6_a_spared_signal_is_not_told` in each (T6) | the harmless one adds a threat in the case "a rise" | T6 above: (a) without the draw against escalation for the harmless one; (b) with one seed for both, a rise for the threat only |
+| `test_turn_facts.gd` and `test_turn_report.gd`: `test_t9_worlds_that_broadcast` in each; `test_turn_report_in_play.gd`: `test_t9_a_broadcast` (T9) | the draw against escalation takes the place of the next turn's first draw, so the wanted anomaly or growth does not come | that draw is left out; what they expect stays |
+| **They pass in the trial, and change all the same** | | |
+| `test_turn_facts.gd` and `test_turn_report.gd`: `_check_probe` in each (T7, T8); `test_turn_report.gd`: `test_t10_detection_by_play` (T10); `test_turn_report_in_play.gd`: `_quiet_turn`, `test_t6_a_spared_signal` (the harmless one), `test_t7_the_cost_of_a_probe`, `test_t13_a_second_turn_while_the_first_report_fades`, `test_edge_5_a_purchase_while_a_report_is_shown`; `test_turn_report_panel.gd`: `_prepare_quiet_turn` | the same draw, for a harmless civilization, now stands for nothing. In T7 and T8 the probe had catalogued the signal, so it stood for nothing before | it is left out; what they expect stays |
 
 **Stage 6b acceptance**
 

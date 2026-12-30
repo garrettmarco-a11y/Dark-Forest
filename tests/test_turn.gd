@@ -63,6 +63,7 @@ var _texts := {}
 func _state() -> GameState:
 	var state := GameStateScript.new()
 	state.turn = 12
+	state.threats_remaining = 10
 	state.internal_stability = 100
 	state.secret_police_active = true
 	state.current_signal = _signal(&"GAS_GIANT", &"NATURAL")
@@ -241,7 +242,7 @@ func test_first_turn() -> String:
 		_new_game(state, _rng(seed_value))
 		_fields(problems, "seed %d" % seed_value, state, {
 			"turn": 1, "resources": 857.0,
-			"detection": 0.0, "threats_remaining": 10, "universe_stability": 100,
+			"detection": 0.0, "threats_remaining": 8, "universe_stability": 100,
 			"archive": {}, "known_worlds": [], "struck_worlds": [], "sector_traces": [],
 			"confirmed_strikes": 0,
 			"failure_choice_pending": false, "failed_weapon": &"",
@@ -271,6 +272,29 @@ func test_first_turn() -> String:
 		_same(problems, "number of lines", state.log_entries.size(), lines.size())
 	_same(problems, "both kinds of signal seen", anomalies > 0 and anomalies < 50, true)
 	return "; ".join(problems)
+
+
+# T104
+func test_a_run_starts_with_8_threats() -> String:
+	var problems := []
+	_same(problems, "INITIAL_THREATS", Balance.INITIAL_THREATS, 8)
+	for seed_value in range(1, 51):
+		var state := GameStateScript.new()
+		_new_game(state, _rng(seed_value))
+		_same(problems, "seed %d: threats" % seed_value, state.threats_remaining, 8)
+	for threats in [3, 12]:
+		var state := GameStateScript.new()
+		state.threats_remaining = threats
+		_new_game(state, _rng(7))
+		_same(problems, "threats after %d" % threats, state.threats_remaining, 8)
+		_same(problems, "turn", state.turn, 1)
+	return "; ".join(problems)
+
+
+# T105. What the limit does is in test_signals.gd.
+func test_the_limit_of_a_threat() -> String:
+	return "" if Balance.THREAT_SCORE_LIMIT == 85 \
+			else "THREAT_SCORE_LIMIT is %s" % Balance.THREAT_SCORE_LIMIT
 
 
 ## A state in which every field differs from its start value.
@@ -920,7 +944,7 @@ func test_rolls_of_taking_no_action() -> String:
 	for case in [
 		["natural", false, false, false, [mid], 0],
 		["catalogued harmless", true, false, true, [mid], 0],
-		["uncatalogued harmless", true, false, false, [mid], 1],
+		["uncatalogued harmless", true, false, false, [mid], 0],
 		["threat, low", true, true, false, [low], 1],
 		["uncatalogued threat, mid", true, true, false, [mid, mid], 2],
 		["catalogued threat, mid", true, true, true, [mid], 1],
@@ -952,6 +976,104 @@ func test_rolls_of_taking_no_action() -> String:
 		_start(states[1], second)
 		_same(problems, "%s: rng.state" % case[0], rng.state, second.state)
 	return "; ".join(problems)
+
+
+## The signals of T107. "Civilization" is red shift, a habitable planet, complex, distance 40,
+## no traits.
+func _state_to_leave_alone(civilization: bool, threat: bool, catalogued: bool, hunter: bool,
+		returning: bool) -> GameState:
+	var state := _state()
+	if civilization:
+		state.current_signal = _signal(&"HABITABLE_PLANET", &"COMPLEX")
+	var target := state.current_signal
+	target.is_civilization = civilization
+	target.is_threat = threat
+	target.is_hunter = hunter
+	if hunter:
+		state.hunter_active = true
+		state.hunter_signal = target
+		state.hunter_turns_remaining = 5
+	if returning:
+		var world := KnownWorld.new()
+		world.number = 1
+		world.signal_data = target.copy()
+		world.first_turn = 5
+		world.last_seen_turn = 12
+		world.stage = &"DEVELOPING"
+		world.seen_stage = &"DEVELOPING"
+		state.known_worlds.append(world)
+		target.known_world = 1
+	if catalogued:
+		Archive.catalogue(state, target)
+	return state
+
+
+# T107
+func test_rolls_from_taking_no_action_into_the_next_turn() -> String:
+	const STAGES := [&"EMERGING", &"DEVELOPING", &"ADVANCED"]
+	var problems := []
+	# Name, civilization, threat, catalogued, Hunter, returning, the chances of the rolls of
+	# the action, whether a growth roll follows, the outcomes as [rolls made, threats added].
+	for case in [
+		["natural", false, false, false, false, false, [], false, [[0, 0]]],
+		["uncatalogued harmless", true, false, false, false, false, [], false, [[0, 0]]],
+		["catalogued harmless", true, false, true, false, false, [], false, [[0, 0]]],
+		["uncatalogued threat", true, true, false, false, false, [0.35, 0.45], true,
+				[[1, 1], [2, 0], [2, 1]]],
+		["catalogued threat", true, true, true, false, false, [0.35], true, [[1, 0], [1, 1]]],
+		["returning", true, true, true, false, true, [], true, [[0, 0]]],
+		["uncatalogued Hunter, a civilization", true, true, false, true, false, [0.35, 0.45], false,
+				[[1, 1], [2, 0], [2, 1]]],
+		["catalogued Hunter, a civilization", true, true, true, true, false, [0.35], false,
+				[[1, 0], [1, 1]]],
+		["Hunter, no civilization", false, true, false, true, false, [0.35], false,
+				[[1, 0], [1, 1]]],
+	]:
+		var outcomes := {}
+		# Whether the world grew, and what came of the last draw.
+		var growths := {}
+		var last_draws := {}
+		for seed_value in range(1, 201):
+			var label := "%s, seed %d" % [case[0], seed_value]
+			var state := _state_to_leave_alone(case[1], case[2], case[3], case[4], case[5])
+			var rng := _rng(seed_value)
+			var by_hand := _rng(seed_value)
+			var made := 0
+			var added := 0
+			for chance: float in case[6]:
+				made += 1
+				if by_hand.randf() < chance:
+					added = 1
+					break
+			outcomes[[made, added]] = true
+			_same(problems, label + ": outcome", Archive.take_no_action(state, rng), &"NEXT_TURN")
+			_same(problems, label + ": rng.state after the action", rng.state, by_hand.state)
+			_same(problems, label + ": threats", state.threats_remaining, 10 + added)
+
+			var worlds := state.known_worlds.size()
+			_same(problems, label + ": worlds", worlds, 1 if case[1] and not case[4] else 0)
+			var stage: int = STAGES.find(state.known_worlds[0].stage) if worlds == 1 else 0
+			_start(state, rng)
+			var grows: bool = case[7] and by_hand.randf() < 0.10
+			growths[grows] = true
+			if worlds == 1:
+				_same(problems, label + ": stage", state.known_worlds[0].stage,
+						STAGES[stage + (1 if grows else 0)])
+			if case[4]:
+				var decay := by_hand.randi_range(0, 1)
+				last_draws[decay] = true
+				_same(problems, label + ": internal stability", state.internal_stability, 100 - decay)
+				_same(problems, label + ": rng.state after the turn", rng.state, by_hand.state)
+			else:
+				var anomaly := by_hand.randf() < 0.12
+				last_draws[anomaly] = true
+				_same(problems, label + ": anomaly", state.active_event != null, anomaly)
+		var seen := outcomes.keys()
+		seen.sort()
+		_same(problems, "%s: outcomes" % case[0], seen, case[8])
+		_same(problems, "%s: growths" % case[0], growths.size(), 2 if case[7] else 1)
+		_same(problems, "%s: last draws" % case[0], last_draws.size(), 2)
+	return "; ".join(problems.slice(0, 5))
 
 
 # --- Endings (R6, R7) ---

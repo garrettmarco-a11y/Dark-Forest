@@ -216,10 +216,33 @@ Decided by the owner on 2026-12-29 for Stage 7b, after simulation on the Stage 7
 - **Sector names stay as compass points** for now.
 - **The version becomes `v0.7.1`.**
 
+## Who is a threat
+
+Decided by the owner on 2026-12-30 for Stage 8, after simulation on the Stage 7b build (400 seeded games for each figure, each setting patched into a copy of the built game).
+
+- **Two things made mercy wrong, not one.** 81% of civilizations were threats: the score gives every civilization 40 for its habitable source and up to 49.5 for being near, so one within about 60 light-years passed the limit of 60 on distance alone. And leaving a harmless civilization alone still added a latent threat 45% of the time, against about 64% for a real threat.
+- **About half of civilizations are threats.** `THREAT_SCORE_LIMIT` goes from 60 to 85 (a 48% share in these games). A civilization now needs a closing source, a broadcast or a very short range to be one, or the aggressive trait.
+- **Sparing a harmless civilization costs nothing.** The second roll of taking no action is made only for a threat.
+- **A game starts with 8 latent threats,** not 10. Fewer threats on the scope make a longer game; 8 keeps it near 53 turns (37 before).
+- **Striking a harmless civilization still costs 5 stability.** At 10 the player who strikes everything fell from 12% to 7.5% and nothing else moved.
+
+  | Setting | Strikes everything | Strikes by the visible clues | Knows the truth | Turns |
+  |---|---|---|---|---|
+  | Stage 7b | 27.5% | 38.8% | 43.2% | 37 |
+  | Limit 85 only, by the neighbouring runs | under 4% | about 25% | about 35% | about 65 |
+  | Limit 85, harmless spared free | 3.8% | 33.5% | 44.2% | 60 |
+  | **The same, 8 starting threats** | **11.8%** | **44.8%** | **55.5%** | **53** |
+  | Limit 90, harmless spared free, 7 starting threats | 10.0% | 45.0% | 59.5% | 56 |
+
+- **What it buys.** Reading the signal wins nearly four times as often as striking everything, where it was 39% against 27.5%. Knowing the truth is worth 11 points more than the visible clues, up from 4: that is what a probe or a spy can now be worth.
+- **The game's own balance check uses other players** than these, so its counts will move and are recorded, not tuned.
+- **The field manual says what marks a threat in words.** No new clue and no new readout line in this stage.
+- **The version becomes `v0.8.0`.**
+
 ## Not yet decided
 
 The planner plans nothing listed here.
 
-- Whether a run should have difficulty levels or a different number of starting threats.
+- Whether a run should have difficulty levels.
 - Saving and loading.
 - Everything under "Later" in `hub/gdd.md`.

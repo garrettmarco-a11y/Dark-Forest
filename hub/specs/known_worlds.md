@@ -7,7 +7,8 @@ each known world was last read, and the civilizations struck on first contact.
 
 Source: `hub/decisions.md`, "Worlds that remember" and "After the Stage 6 playtest",
 and Stages 6 and 6b in `hub/roadmap.md`; for R15 and R16 "The galactic map" and Stage 7. The Python prototype has nothing like it, so no rule here is
-read from `reference/`.
+read from `reference/`. Stage 8 ("Who is a threat") changes no rule of this spec, only
+its tests and measured games.
 
 Owned by other specs, and only referred to here:
 
@@ -29,7 +30,8 @@ designation: `KW-01`, `KW-02` and so on. The list says when the world was first
 logged and that it has been quiet since. It does not say whether the world is
 dangerous.
 
-A world that was harmless stays quiet for the rest of the run. A world that was a
+A world that was harmless stays quiet for the rest of the run, and leaving it alone has cost
+nothing (`archive.md` R7). A world that was a
 threat develops, from emerging to developing to advanced, without a word in the
 log. Once it has reached a new stage it may come back to the scope in place of a new
 signal, usually within a few turns. The readout then gives its designation, the turn
@@ -410,7 +412,7 @@ there would be wrong for some worlds and would tell the threats from the others.
 - A world that has returned as developing and returns again is advanced. Until then the list does not say whether it has developed further.
 - An advanced world is powerful.
 - The broadcast line gives how many living worlds are advanced. If only one world on the list is left, or if the count is that of all that are left, it also tells which (Open question 5).
-- What other rules told while the signal was on the scope: the probe's intel, 20 detection for a miss, or the line `Inaction has allowed a latent threat to escalate!`. The list does not repeat it.
+- What other rules told while the signal was on the scope: the probe's intel, 20 detection for a miss, or a rise in latent threats after taking no action, with either of its lines, which only a threat can cause (`archive.md` R7). The list does not repeat it.
 - A world quiet for long is more likely harmless. It is never certain.
 
 ### R14. The draws of a turn
@@ -597,7 +599,9 @@ turn; resolve an action without the next turn (`turn_and_endings.md` R5); and re
 
 **The start** of each test unless it says otherwise: turn 12, detection 0, threats
 remaining 10, resources 850, universe stability 100, internal stability 100 with the
-secret police active, no upgrades, no Hunter, an empty list and an empty archive. So
+secret police active, no upgrades, no Hunter, an empty list and an empty archive. The 10
+threats are set by the test itself and are not the number a game starts with
+(`INITIAL_THREATS`, 8). So
 each turn started makes one decay draw, `randi_range(0, 1)`, and low stability adds
 nothing to detection.
 
@@ -683,7 +687,7 @@ seed makes them give the same result on every run. On a draft of the rules K25 g
 | K2 | R2, edge case 19 | Worlds T advanced, H, and T destroyed on the list and a returning world on the scope; New Game, any seed. Then add T. | List empty after New Game, no broadcast or return line in the log. The added world is number 1, `KW-01`. |
 | K3 | R2, R3 | T on the scope with trait `FRAGILE`; take no action without the next turn, any seed. Then change the signal on the scope: distance 1, `AGGRESSIVE` added to its traits. | One record: number 1, `first_turn` and `last_seen_turn` 12, `stage` and `seen_stage` `EMERGING`, `destroyed_turn` 0, `read_distance` 53. `signal_data` equals the signal as it was before the change, in every field, and is another object. No log line but those of `archive.md`. |
 | K4 | R2, edge case 12 | None needed: records with numbers 1, 9, 10, 99, 100 and 101 | `KW-01`, `KW-09`, `KW-10`, `KW-99`, `KW-100`, `KW-101` |
-| K5 | R3 | For each of T, H, N and a Hunter made from T, all powerful and with `TECHNOLOGICALLY_ADVANCED`, in fresh games: (a) take no action; (b) a choice pending, Wait It Out; (c) a choice pending, the emergency collapse, seed: damage any, hit roll 86 to 100, a miss at 85%. Without the next turn. | For all three ways the length of the list is 1, 1, 0, 0. `rng.state` is that of the same calls without this spec, so adding draws nothing. |
+| K5 | R3 | For each of T, H, N and a Hunter made from T, all powerful and with `TECHNOLOGICALLY_ADVANCED`, in fresh games: (a) take no action; (b) a choice pending, Wait It Out; (c) a choice pending, the emergency collapse, seed: damage any, hit roll 86 to 100, a miss at 85%. Without the next turn. | For all three ways the length of the list is 1, 1, 0, 0. `rng.state` is that of the rolls of `archive.md` R6 and `weapons.md` R11 and R12 alone, so adding draws nothing. For (a) these are: T, one, and a second if the first failed; H and N, none. |
 | K6 | R3 | An anomaly waiting, any seed: (a) take no action; (b) a choice pending as well, Wait It Out | (a) refused, list empty. (b) list empty |
 | K7 | R3 | T on the scope, in fresh games, without the next turn: a strike that hits; a strike that misses, choice pending; then the emergency collapse with resources 10, refused; the probe and the spy, hit and miss; a right and a wrong analyzer answer; taking no action with the game over | List empty after each |
 | K8 | R3 | Detection 60, list empty; start turn 13 for seeds 1 to 200; then for each seed a Hunter active and on the scope, and the emergency teleport with its turn | List empty every time. A Hunter arrived on some seeds. |
@@ -745,25 +749,29 @@ seed makes them give the same result on every run. On a draft of the rules K25 g
 | K35 | R10, R11, R13, R14 | `rng.state` before and after: `readout_values`, `panel_entries` and the cost of each weapon, with a returning world on the scope; and taking no action on it, without the next turn | Unchanged |
 
 Each row for K34 is one game (Godot 4.8). Resources and detection are compared with a
-tolerance of 0.001, all others exactly. The rows for fixed seeds 1 and 11 were measured before
-any rule of this spec existed. The trace rule of Stage 7b (`weapons.md`) does not reach those
-games, as no strike in them hits a warm sector, so they must stay as they are. The other four
-games strike into a warm sector and pay for it, so their rows were measured with that rule in.
+tolerance of 0.001, all others exactly.
+
+All six games changed with Stage 8, since the threats, the starting threats and the draws of
+taking no action changed. The figures of Stage 7b no longer hold and are not kept here. The
+rows are the values that order 233, which built the rule (commit `5dbd87c`), measured on its
+build and put into the test. Order 238 copied them here on 2026-12-30, after playing the six
+games again at commit `e0248d1` with the same result.
 
 | Policy | Seed | Turn | Ending | Resources | Detection | Threats | Universe | Internal | Catalogued | Confirmed | Log entries | `rng.state` |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| fixed | 1 | 12 | `DETECTED` | 280.8 | 100 | 8 | 93 | 53 | 9 | 3 | 34 | -1210433449768061765 |
-| fixed | 11 | 27 | `DETECTED` | 575.6 | 100 | 3 | 93 | 25 | 17 | 7 | 74 | 8432204524433088288 |
-| fixed | 27 | 28 | `DETECTED` | 707.8 | 100 | 1 | 100 | 25 | 18 | 10 | 74 | -3664290529151520870 |
-| sensible | 1 | 16 | `DETECTED` | 84.648 | 100 | 5 | 100 | 89 | 11 | 6 | 37 | -7186962123479944615 |
-| sensible | 5 | 64 | `MISSION_COMPLETE` | 194.728 | 44.3 | 0 | 100 | 53 | 36 | 13 | 152 | 2560034869020232619 |
-| sensible | 27 | 26 | `MISSION_COMPLETE` | 283.48 | 51 | 0 | 100 | 88 | 19 | 10 | 50 | -3702151252477562691 |
+| fixed | 1 | 12 | `DETECTED` | 280.8 | 100 | 7 | 93 | 48 | 9 | 3 | 35 | -1210433449768061765 |
+| fixed | 11 | 24 | `DETECTED` | 397.0 | 100 | 3 | 93 | 20 | 14 | 7 | 71 | -6611976916512183231 |
+| fixed | 27 | 21 | `DETECTED` | 426.6 | 100 | 3 | 89 | 41 | 16 | 7 | 61 | -6953017898437780131 |
+| sensible | 1 | 16 | `DETECTED` | 84.648 | 100 | 5 | 100 | 79 | 11 | 6 | 42 | -7186962123479944615 |
+| sensible | 5 | 77 | `DETECTED` | 202.248 | 100 | 2 | 100 | 25 | 38 | 14 | 197 | 5175949903883303383 |
+| sensible | 27 | 28 | `MISSION_COMPLETE` | 179.12 | 68.25 | 0 | 100 | 66 | 19 | 12 | 62 | -3664290529151520870 |
 
-The rows of these four games were filled in on 2026-12-29 by order 221, a spec order. They are the
-values that order 214, which built the trace rule (commit `62233cc`), put into the test, and
-playing the four games at commit `6fa559a` gave the same. The log has two lines
-`Strike traced: ...` for fixed seed 27, one each for sensible seeds 1 and 5, and two for sensible
-seed 27. The list of known worlds is empty at the end of each.
+**The seeds stay.** The point of the test is a game that spares nothing. With the rule of
+Stage 8 all six games end within the turn limits of their policies with an empty list, so no
+seed had to be replaced. The test checks the empty list apart from the measured values. If a
+later change makes one of the six leave a world on the list, the lowest seed of that
+policy that is not in the table and gives an empty list takes its place, and the report of the
+order says so.
 
 If the owner later changes a number of another rule, this table is measured again.
 
@@ -846,8 +854,31 @@ On a draft of these rules, which was not kept, K70 to K76 gave the values above 
 
 | Test | Rule | How the outcome is fixed | Expect |
 |---|---|---|---|
-| K56 | all | **A player who spares everything.** Seeds 1 to 50: take no action on every signal and Ignore every anomaly until the game is over; check after every action | Every game ends by turn 100. Numbers run 1, 2, 3 without a gap; no stage ever falls, and none rises by more than one on a turn; a harmless world is always `EMERGING` and `QUIET`; the living advanced threats counted after step 2a match the line of the turn, or there is no line for 0. A world that returns on a turn was due after the growth of that turn, or none was due and it is `ADVANCED`; the test compares with the `seen_stage` of before the turn. The entries go by `status_turn` from high to low, and no two are equal; look up a world's entry by its designation. Some games have a return and some a broadcast. (On a draft: 46 of 50 each, the longest game 42 turns, 145 returns as developing and 174 as advanced.) |
+| K56 | all | **A player who spares everything.** Seeds 1 to 50: take no action on every signal and Ignore every anomaly until the game is over; check after every action | Every game ends by turn 100. Numbers run 1, 2, 3 without a gap; no stage ever falls, and none rises by more than one on a turn; a harmless world is always `EMERGING` and `QUIET`; the living advanced threats counted after step 2a match the line of the turn, or there is no line for 0. A world that returns on a turn was due after the growth of that turn, or none was due and it is `ADVANCED`; the test compares with the `seen_stage` of before the turn. The entries go by `status_turn` from high to low, and no two are equal; look up a world's entry by its designation. Some games have a return and some a broadcast. (On a draft of the Stage 8 rule all 50 games ended, the longest on turn 48; 44 had a return and 42 a broadcast, with 94 returns as developing and 141 as advanced. These are for orientation and the test does not compare them.) |
 | K57 | Numbers | None needed: read the five constants, one test each | The table in "Numbers" |
+| K78 | R3, R5, R7, R14 | **A spared harmless world for 50 turns.** Seeds 1 to 20, each with H uncatalogued, and in a fresh game with its signature in the archive. Set the seed, take no action, start turn 13. Then 49 times: set detection to 0 and threats remaining to 10, clear an anomaly that waits, put N on the scope, take no action, start the next turn. Beside it, with the same seed and the same steps, a game that has N in place of H on turn 12. Then the same with T in place of H, uncatalogued only. | **H:** after the first action `rng.state` as before it, threats remaining 10, one record. The game is not over and the turn is 62, 50 turns on. After every turn: one record, equal in every field to what it was when added, so `EMERGING`, `last_seen_turn` 12 and never due; its entry `QUIET`, 12, `""`; no line that begins with `Known world`; no Hunter. `rng.state` equal to that of the game beside it. **T:** some worlds return and some become `ADVANCED`, so the test can fail (on a draft T returned in all 20 games). |
+
+**What keeps the run of K78 from ending:** threats remaining are never 0; detection is set to
+0 before each action, and low stability alone adds less than 2 in a turn, so it reaches
+neither 55, where a Hunter can come, nor 100; nothing touches universe stability; and an
+anomaly is cleared without a choice. N in place of each later signal keeps any other world
+off the list, so a return line could only be that of the world under test.
+
+### Existing tests that change for Stage 8
+
+Found by running all tests against a draft of the whole Stage 8 rule: the limit of 85, the 8
+starting threats and the second roll for threats only. No test is weakened or removed. These
+are the tests of this spec; others that fail for the same reasons belong to the specs that own them.
+
+| File and test | Rests on | Change |
+|---|---|---|
+| `test_known_worlds_support.gd` (no tests): `_state` | the starting threats: it takes them from a new `GameState` | it sets `threats_remaining` to 10. This alone mends `test_a_hit_destroys_a_developing_world` (K38), `test_an_emergency_collapse_on_an_advanced_world` (K40), `test_a_miss_and_then_waiting` (K42) and `test_sparing_a_returning_world_never_adds_a_threat` (K43) in `test_known_worlds_acting.gd`. |
+| `test_known_worlds.gd`: `_leave_alone`, used by `test_the_three_ways_add_civilizations_only` (K5) | the old second roll: for taking no action it makes the draw also for H | the second draw only for a threat whose first failed. For Wait It Out it stays as it is. |
+| `test_known_worlds_runs.gd`: `test_a_game_that_spares_nothing_plays_as_measured` (K34) | all three | the values of the new build, for the same six seeds. The comment on where the rows come from is brought into line. |
+| `test_known_worlds_runs.gd`: `test_a_player_who_spares_everything` (K56) | all three, for the course of its games | none: it passes as it stands |
+
+K78 is new in `test_known_worlds_runs.gd`. All other tests of this spec set the truth of their
+signals themselves or do not depend on it, and pass as they are.
 
 ### Existing tests that change
 
@@ -898,6 +929,14 @@ K58 to K66 are new in `test_known_worlds_turn.gd`, K67 to K69 in
 `test_known_worlds_interface.gd`.
 
 ## How the roadmap maps to this spec
+
+The acceptance lines of Stage 8 in `hub/roadmap.md` that concern this spec:
+
+| Acceptance line | Rules | Tests, or the spec that owns it |
+|---|---|---|
+| Known worlds follow without a change to their rules: a spared harmless civilization is still recorded and never develops | R3, R5, R7 | K78; K5, K12, K26, K33 |
+| Sparing a harmless civilization costs nothing | none here | `archive.md` R6, R7; K78 for the first action |
+| Every other test of earlier stages still passes | | "Existing tests that change for Stage 8" |
 
 The acceptance lines of Stage 7 in `hub/roadmap.md` that concern this spec:
 
