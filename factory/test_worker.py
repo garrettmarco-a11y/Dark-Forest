@@ -119,7 +119,7 @@ class WorkerTest(unittest.TestCase):
         self.assertIn("**pass**", self.gh.reviews[0][1])
         self.assertFalse(os.path.exists(os.path.join(verifier.clone, "scratch.txt")))
         self.assertEqual(self.worker("integrator-1", "integrator").step(), "done")
-        out = subprocess.run(["git", "ls-tree", "-r", "--name-only", "factory/main"], cwd=self.bare,
+        out = subprocess.run(["git", "--git-dir", self.bare, "ls-tree", "-r", "--name-only", "factory/main"],
                              stdout=subprocess.PIPE, text=True).stdout
         self.assertIn("scripts/feature.gd", out)
         self.assertIn("hub/ledger/order-1.md", out)
@@ -312,6 +312,18 @@ class WorkerTest(unittest.TestCase):
         self.assertEqual(self.order()["stage"], 1)  # the usual stand-in says nothing of the kind
         self.assertEqual(cannot_reason("The player cannot move. CANNOT is a word.\nVERDICT: pass"), "")
         self.assertEqual(cannot_reason("x\nCANNOT: needs hub/specs\nmore"), "needs hub/specs\nmore")
+
+    def test_prompt_adds_the_rules_of_this_game_when_there_are_any(self):
+        self.c.submit("code", "t", "b")
+        w = self.worker("builder-1", "builder")
+        order = self.c.claim("builder-1", "builder")
+        self.assertNotIn("# Rules for this game", w.prompt(order))
+        os.makedirs(os.path.join(w.clone, "hub", "roles", "local"))
+        with open(os.path.join(w.clone, "hub", "roles", "local", "builder.md"), "w", encoding="utf-8") as f:
+            f.write("- Never edit the prototype.\n")
+        text = w.prompt(order)
+        self.assertIn("# Rules for this game\n\n- Never edit the prototype.", text)
+        self.assertLess(text.index("# Rules for this game"), text.index("# Your order"))
 
     def test_the_planner_and_the_makers_are_told_what_each_order_may_change(self):
         self.c.submit("plan", "plan")
