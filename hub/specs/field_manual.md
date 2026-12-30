@@ -1,14 +1,14 @@
 # The field manual
 
 A page of text and small live scopes that teaches the player to read the scope,
-to use the frequency analyzer and the galactic map, what becomes of a
-civilization left alone, and what a strike leaves behind. It opens from the title
+to use the frequency analyzer and the galactic map, what marks a threat, what becomes
+of a civilization left alone, and what a strike leaves behind. It opens from the title
 screen and during a run, and never affects a run.
 
 Written from `hub/decisions.md` ("The title screen, the field manual and
 music", "The scope and the frequency analyzer", "Reconnaissance and the intel
 readout", "The console look", "Worlds that remember", "After the Stage 6 playtest",
-"The galactic map", "Rules for sectors") and Stages 4, 5, 6, 6b, 7 and 7b of `hub/roadmap.md`. What it says of the Quantum Spy
+"The galactic map", "Rules for sectors", "Who is a threat") and Stages 4, 5, 6, 6b, 7, 7b and 8 of `hub/roadmap.md`. What it says of the Quantum Spy
 follows the owner's change of 2026-12-26 for Stage 4b. The prototype has no
 manual.
 
@@ -18,6 +18,7 @@ Owned by other specs, and only referred to here:
 - `analyzer.md`, `reconnaissance.md`, `weapons.md`, `signals.md`, `hunters.md`, `anomalies.md`: the rules the manual describes. "What each statement rests on" names the rule for every sentence. If one of those rules changes, the sentence here changes with it.
 - `known_worlds.md`: the rules of known worlds, which the manual describes in R7a. That spec is named here without rule numbers.
 - `galactic_map.md`: the map itself, its marks, its legend and the line about a mark, which the manual describes in R7b. The bearing and the sector are in `signals.md`.
+- `signals.md` R7 and `archive.md` R6: who is a threat, and what taking no action may bring, which the manual describes in R7d. `weapons.md` R11 has the same for waiting after a missed strike.
 - `weapons.md` R17: the rule of the traces that strikes leave, which the manual describes in R7c, and the class `SectorTraces`. How the map shows them is in `galactic_map.md` R14, and the sector line of the readout in `main_screen.md`.
 - `title_screen.md`, `main_screen.md`: the two Field Manual buttons, and hiding and showing the screen behind the manual. `main_screen.md` also has the click on the scope that opens the analyzer, the button `Map` and the key M.
 - `music.md`: the music, which the manual does not touch.
@@ -32,9 +33,10 @@ a **Close** button at the top. Below, on one page that scrolls:
 2. the four colors of the Doppler shift and their meanings;
 3. how the frequency analyzer works;
 4. what the analyzer, the Stealth Probe and the Quantum Spy each reveal, and what a Quantum Spy does to its target;
-5. known worlds: what becomes of a civilization that is left alone;
-6. the galactic map: how to open it, what the chart is, what the marks mean, and what it does not tell;
-7. traces of strikes: what leaves one, what it costs, how long it lasts, how to avoid it and where to see it.
+5. what marks a threat: the signs, how sure they are, and when taking no action is safe;
+6. known worlds: what becomes of a civilization that is left alone;
+7. the galactic map: how to open it, what the chart is, what the marks mean, and what it does not tell;
+8. traces of strikes: what leaves one, what it costs, how long it lasts, how to avoid it and where to see it.
 
 At 1280×720 all six shapes are in view together when the manual opens. The rest
 is reached with the mouse wheel, the scroll bar or the keyboard. Close brings
@@ -43,8 +45,8 @@ back the screen the manual was opened from, as it was.
 The section on known worlds explains the rule. It is the same in every run and on
 the title screen: it does not show which worlds the player has left alone. The
 `Known Worlds` panel of the play screen and the map do that. In the same way the
-section on the map holds no map and no mark, and the one on traces does not say which
-sectors have any.
+section on the map holds no map and no mark, the one on traces does not say which
+sectors have any, and the one on threats says nothing of the signal on the scope.
 
 **Two things are called a trace:** the curve on the scope, and what a strike leaves in a
 sector. In the player's texts the first is always "the trace" of the sections on shapes and
@@ -66,12 +68,12 @@ named.
 | `open()` | R2 |
 | `close()` | R2 |
 | signal `closed`, without arguments | sent once for each closing |
-| `static func templates() -> Dictionary` | every text of R4 to R7c that is typed in the manual, with its placeholders unfilled, under the keys of those tables |
+| `static func templates() -> Dictionary` | every text of R4 to R7d that is typed in the manual, with its placeholders unfilled, under the keys of those tables |
 | `static func numbers() -> Dictionary` | the eleven numbers of R3 as they are shown, by the name of their constant |
 | `static func percent(share: float) -> int` | a share as a whole percentage, rounded (R3) |
 | `static func fill(template: String, values: Dictionary) -> String` | the text with each `{NAME}` replaced by `values["NAME"]` |
 
-- **It knows nothing of the run.** It is given no game, no state and no generator, and asks for none. It does not read the list of known worlds and does not use the class `KnownWorlds`, nor any class or scene of the map, nor `SectorTraces` or the list of traces. Of `scripts/sim/` it reads only constants: `Balance`, `Ids` and `Analyzer.ANSWER_LABELS`.
+- **It knows nothing of the run.** It is given no game, no state and no generator, and asks for none. It does not read the list of known worlds and does not use the class `KnownWorlds`, nor any class or scene of the map, nor `SectorTraces` or the list of traces, nor `Signals` or `Archive`. Of `scripts/sim/` it reads only constants: `Balance`, `Ids` and `Analyzer.ANSWER_LABELS`.
 - It calls no action, starts no turn, writes no log line, makes no random draw of any kind, and does not touch the music.
 - `field_manual.gd` does not contain the word `signal_type`. The existing check in `tests/test_sources.gd` (`main_screen.md` T57) allows it in the two scope files only. Passing an id to `example_signal` does not need it.
 
@@ -82,7 +84,7 @@ the scene file. The manual is open exactly while its own `visible` is true.
 
 **`open()`,** when closed, in this order:
 
-1. The first time only: fill `Page` with everything in R4 to R7c, and give each scope its signal.
+1. The first time only: fill `Page` with everything in R4 to R7d, and give each scope its signal.
 2. Show the manual.
 3. Scroll to the top.
 4. Give `Close` the focus.
@@ -127,6 +129,8 @@ instance each, and neither instance knows of the other.
 - Between the order for the return rule and the one for the manual, `KNOWN_WORLD_RETURN_CHANCE` is already 0.50, and the old `WorldsChances` shows it by itself. The order for the return rule changes only `20%` to `50%` in that text in `TEXTS` of `tests/test_field_manual.gd`. All else here is for the manual's own order.
 - **For Stage 7** the texts of R7b are built last, after the map, its button and its key (`galactic_map.md`, "Splitting the work"), or the manual would tell of what is not there.
 - **For Stage 7b** the texts of R7c and the change to `SourceSpy` (R7) are built last: after the trace rule with its two constants and `SectorTraces` (`weapons.md` R17), after the map's shading and its line (`galactic_map.md` R14), and after the readout's sector line (`main_screen.md`). Without the constants the script does not load; without the others the manual would tell of what is not there.
+- **The section on threats has no number and no placeholder either** (R7d). It does not read `THREAT_SCORE_LIMIT` or any chance, and `numbers()` keeps its eleven entries.
+- **For Stage 8** the texts of R7d are built last, after the rule: `THREAT_SCORE_LIMIT` 85 (`signals.md` R7) and the second roll of taking no action for a threat only (`archive.md` R6). The script would load without them, but the manual would say what is not yet true: at the earlier limit of 60 most civilizations with a short range are threats without any other sign, and taking no action on a harmless one can add a latent threat. T39 and T40 fail until the rule is there.
 
 ### R4. The shapes
 
@@ -240,6 +244,7 @@ Under them:
 - The section does not explain the line in the log about broadcasting worlds, but `WorldsStages` gives its cause. It does not use the word "broadcast" either, which in this manual is the name of a shape.
 - `WorldsListed` and `WorldsThreats` are as in Stage 6. "Only a threat develops and returns" says which worlds can return; `WorldsChances` says when.
 - **The five texts stay as they are with the map** (Stage 7). A world on the list is on the map too, and a quiet one tells no more there; R7b says so.
+- **They stay as they are in Stage 8 too.** R7d, which stands before them, tells whom to spare; its last part has the table of what was looked at.
 
 ### R7b. The galactic map
 
@@ -316,15 +321,72 @@ increase), `MapOpening` (looking at the map still changes nothing), `MapSpace` (
 still names the sector), `MapWorlds`, `MapSignal`, and `MapLimits`: its legend and its line are
 about marks, and a natural source that was struck still has none, although its sector is shaded.
 
-**All texts.** With the title `Field Manual` and the button `Close`, R4 to R7c are
+### R7d. What marks a threat
+
+(It has the last letter so that R7a to R7c keep theirs.) **It stands between the three sources
+and known worlds:** after `SourcesNote`, before `WorldsHeading`. It needs the shapes, the
+colors, the analyzer and the two reconnaissance weapons, which come before it, and leads to
+what becomes of a world that was spared. A heading and four texts, in this order:
+
+| Key and node | Text |
+|---|---|
+| `ThreatsHeading` | `What marks a threat` |
+| `ThreatsSigns` | `Each of these makes a civilization more likely to be a threat: a closing source, a broadcast, and a short range. A closing source has a blue trace, labeled BLUE SHIFT, and the Radial readout line speaks of closing geometry. A broadcast has the shape that the answer button of the analyzer calls Broadcast. The range is on the Range estimate line of the readout.` |
+| `ThreatsHarmless` | `A civilization that is far away and receding, with an orange-red trace labeled RED SHIFT, and that is not a broadcast, is likely harmless.` |
+| `ThreatsCertain` | `No reading is certain by itself. Some civilizations are threats whatever their signal looks like, and some that show these signs are harmless. A Stealth Probe or a Quantum Spy that succeeds can settle it: the Threat profile line then tells whether the civilization is a threat.` |
+| `ThreatsNoAction` | `Taking no action on a harmless civilization is safe: it adds no latent threat. Taking no action on a threat is not safe: it can add a latent threat, and the world can develop and come back. Waiting it out after a failed strike is another matter: it can add a latent threat even when the civilization is harmless.` |
+
+**How the player recognises each sign.** All are on the play screen, without an action or a cost:
+
+| Sign | In the rule | On the scope | In the readout |
+|---|---|---|---|
+| a closing source | `phase` is `BLUE_SHIFT` | the blue trace and the label `◀◀ BLUE SHIFT · APPROACHING` | `Radial readout: spectral energy biased toward the observer (closing geometry suspected)` |
+| a receding source | `phase` is `RED_SHIFT` | the orange-red trace and the label `RED SHIFT · RECEEDING ▶▶` | `Radial readout: … (receding geometry suspected)` |
+| a broadcast | `signal_type` is `BROADCAST` | the shape that R4 shows under `Broadcast` | `Modulation family: unresolved`. Only after a right answer, which is the button `Broadcast`, does it say `Directed broadcast` |
+| the range | `distance` | – | `Range estimate: … (nominal … ly)` |
+
+What the words mean:
+
+- **The words come from what is shown,** and are typed here: `BLUE SHIFT` and `RED SHIFT` are parts of the scope's labels, `Radial readout`, `Range estimate` and `Threat profile` are the readout's, `Broadcast` is the analyzer's (T38). The arrows and the word after the dot are left out, so that the text has no part of a label that may be changed for its looks. If one of the words changes on the screen, it changes here by hand.
+- **The colors are named with the label beside them,** for players who cannot tell the colors apart, as in R5. The trace of a Hunter is red whatever its shift; the section speaks of civilizations, and `PhasesIntro` says that a Hunter is always hostile.
+- **"More likely"** holds for each sign with everything else equal: a blue shift, a broadcast or a shorter range never turns a threat into a harmless civilization, and in some cases it does the reverse (`signals.md` R7). A neutral shift counts like a receding one. The text names only the receding source as a sign of a harmless one, as the owner does, and makes no claim about a neutral one.
+- **"A civilization"** is the subject of every sentence. A natural source is never a threat, whatever its shift and range, and `ShapesIntro` says what makes a civilization.
+- **"Likely harmless":** one that is receding, is no broadcast and is farther than 9 light-years is a threat only with the aggressive trait, which one civilization in ten has.
+- **"No reading is certain by itself"** speaks of each reading: blue, a broadcast or a short range alone never proves a threat, and receding, another shape or a long range never proves a harmless one. "By itself" is there because the words must be true. A civilization that is closing and a broadcast and at most 57 light-years away is a threat even if it is stealthy, so all signs together can be certain; the text does not say so (Open question 27).
+- **"Whatever their signal looks like"** is the aggressive trait. **"Some that show these signs are harmless"** are those whose signs do not reach the limit, by distance or because they are stealthy. The text names neither trait (Open question 26).
+- **"Can settle it":** the threat profile is always true. The probe and the spy can fail, and then add nothing (`SourcesNote`).
+- **"Safe" is said of taking no action only,** and means what follows the colon. The turn still passes. A latent threat is what the play screen counts under `Latent threats`.
+- **"It can add a latent threat"** is a threat met for the first time, by either of its two rolls. On a world that has returned, taking no action adds none; `WorldsReturn` says so. "The world can develop and come back" is the other half of the price; how and when stands under `Known worlds`.
+- **The last sentence** is there because `WorldsListed` counts waiting as leaving alone. Without it a player could take "safe" to cover waiting after a miss, which keeps its roll for a harmless civilization.
+- **"Quiet" and "leave alone" are not used here.** In this manual a quiet world is one on the list that is not on the scope, so a civilization that sends no broadcast is called "not a broadcast"; and leaving alone includes waiting.
+- **No formula, no score and no limit.** The texts do not say how much a sign counts, nor how near is near.
+
+**Texts that were there before.** None changes: under the new rule each is still true. These
+were looked at:
+
+| Key | Why it stays |
+|---|---|
+| `Shape_BROADCAST`, `Phase_BLUE_SHIFT`, `Phase_RED_SHIFT` | they say what is seen, not what it means for the danger. R7d says that, once |
+| `PhasesIntro` | a color still says nothing about the modulation. It makes no claim about threats other than Hunters |
+| `SourceAnalyzer` | it does not say what a modulation means. R7d does |
+| `SourceProbe`, `SourceSpy` | they say what is revealed. `ThreatsCertain` says what it is good for: settling the question |
+| `SourcesNote` | the probe and the spy can still fail, and a failure still adds nothing |
+| `WorldsListed` | a harmless civilization is still put on the list, by all three ways. It says nothing of safety, and stands right after the sentence on waiting |
+| `WorldsThreats` | still true. "Only a threat develops and returns" is the rule of the list; `ThreatsNoAction` names the return as a price of sparing a threat, in half a sentence |
+| `WorldsChances`, `WorldsStages` | the rules of known worlds do not change |
+| `WorldsReturn` | taking no action on a world that has returned still adds no threat. It speaks of returned worlds only, and `ThreatsNoAction` of threats in general |
+| `MapLimits` | a quiet world still looks the same whether or not it is a threat |
+
+**All texts.** With the title `Field Manual` and the button `Close`, R4 to R7d are
 every word of the manual. There are no tooltips. No text uses the word "loyalty":
 the meter is called Internal Stability everywhere (`hub/roadmap.md`, Stage 6b), and
 the manual does not speak of it. It does not explain the turn report, the income or
-the log either. `templates()` has 45 entries:
+the log either. `templates()` has 50 entries,
+in the order of the page (R8), so those of R7d stand between `SourcesNote` and `WorldsHeading`:
 
 | Entries | Number | Go to |
 |---|---|---|
-| the "key and node" texts of R4 (2), R5 (2), R6 (7), R7 (3), R7a (6), R7b (6) and R7c (5) | 31 | the node with the name of the key |
+| the "key and node" texts of R4 (2), R5 (2), R6 (7), R7 (3), R7a (6), R7b (6), R7c (5) and R7d (5) | 36 | the node with the name of the key |
 | the lines of the shapes | 6 | `ShapeLine` inside the node of the key (R8) |
 | the meanings of the phases | 4 | `PhaseMeaning` inside it |
 | what each source reveals | 3 | `SourceReveals` inside it |
@@ -352,6 +414,7 @@ FieldManual                   fills the window; hidden until opened; has the sha
                ├─ SourcesHeading, SourcesIntro
                ├─ SourceAnalyzer, SourceProbe, SourceSpy     each a row: SourceName, SourceReveals; 16 between
                ├─ SourcesNote
+               ├─ ThreatsHeading, ThreatsSigns, ThreatsHarmless, ThreatsCertain, ThreatsNoAction
                ├─ WorldsHeading, WorldsListed, WorldsThreats, WorldsChances, WorldsStages, WorldsReturn
                ├─ MapHeading, MapOpening, MapSpace, MapWorlds, MapSignal, MapLimits
                └─ TracesHeading, TracesLeft, TracesCost, TracesNone, TracesSeen
@@ -368,7 +431,7 @@ spacing may be added.
 | Part | Size |
 |---|---|
 | `ManualTitle` | font size 20 |
-| The seven headings | font size 18 |
+| The eight headings | font size 18 |
 | `ShapeName`, `SourceName` | font size 16 |
 | All other text | font size 14 |
 | `Close` | at least 96×32 |
@@ -391,8 +454,8 @@ shared theme's default. Each node takes this from it:
 | Node | Type | Variation |
 |---|---|---|
 | `Background` | `Panel` | `ScreenBackground` |
-| `ManualTitle`, the seven headings, `ShapeName`, `SourceName` | `Label` | none: the default font, in Text |
-| `ShapesIntro`, `ShapeLine`, `PhasesIntro`, `PhaseMeaning`, `SourcesIntro`, `SourceReveals`, `SourcesNote`, the six `Analyzer…` texts, the five `Worlds…`, the five `Map…` and the four `Traces…` texts under their headings | `Label` | none: the same |
+| `ManualTitle`, the eight headings, `ShapeName`, `SourceName` | `Label` | none: the default font, in Text |
+| `ShapesIntro`, `ShapeLine`, `PhasesIntro`, `PhaseMeaning`, `SourcesIntro`, `SourceReveals`, `SourcesNote`, the six `Analyzer…` texts, the four `Threats…`, the five `Worlds…`, the five `Map…` and the four `Traces…` texts under their headings | `Label` | none: the same |
 | `PhaseLabel` | `Label` | none: the default font. Its color is the scope's (R5), set on the node |
 | `Close` | `Button` | none: an ordinary button |
 | The bar of `Scroll` | `VScrollBar` | none |
@@ -402,33 +465,41 @@ shared theme's default. Each node takes this from it:
 - The font sizes above are set on the nodes. The scene holds no color. The only colors the script sets are the two it reads from `ScopeTrace.theme`.
 
 **Measured** in Godot 4.8 with the shared theme, the looks above and the texts of R4
-to R7c, in a trial that is not part of the repository. `ManualLayout` needs 980×72.
+to R7d, in a trial that is not part of the repository. `ManualLayout` needs 980×72.
 
 | Window | `Scroll` | `ShapeScope` | Both rows of shapes end at y | Height of `Page` | It scrolls by |
 |---|---|---|---|---|---|
-| 1280×720 | 1248×648, from y 56 | 400×150 | 365 and 624 | 2068 | 1420 |
-| 1920×1080 | 1888×1008 | 614×150 | 319 and 555 | 1738 | 730 |
-| 2560×1440 | 2528×1368 | 827×150 | 319 and 555 | 1623 | 255 |
+| 1280×720 | 1248×648, from y 56 | 400×150 | 365 and 624 | 2283 | 1635 |
+| 1920×1080 | 1888×1008 | 614×150 | 319 and 555 | 1930 | 922 |
+| 2560×1440 | 2528×1368 | 827×150 | 319 and 555 | 1769 | 401 |
 
 At 1280×720 `Scroll` ends at y 704, so all six shapes are in view when the manual
-opens. The sections on known worlds, on the map and on traces are below them and move
-nothing above them.
+opens. The sections on threats, on known worlds, on the map and on traces are below them and
+move nothing above them.
+
+**The section on threats,** from the top of its heading to the end of `ThreatsNoAction`, is
+207, 184 and 138 high at the three sizes; with the 8 above it, it adds 215, 192 and 146 to the
+page. Its heading is 26 high. The lines of its four texts, in order: 2, 1, 2 and 2 at 1280×720;
+2, 1, 1 and 2 at 1920×1080; one each at 2560×1440. No other text has more or fewer lines than
+before. At 1280×720 the whole section is in view after Page Down pressed twice, and not after
+End; at the two larger sizes it is in view after End.
 
 **The section on traces,** from the top of its heading to the end of `TracesSeen`, is 207,
 161 and 138 high at the three sizes; with the 8 above it, it adds 215, 169 and 146 to the
 page. Its heading is 26 high. The lines of its four texts, in order: 2, 2, 1 and 2 at
 1280×720; 1, 1, 1 and 2 at 1920×1080; one each at 2560×1440. The longer `SourceSpy` needs no
 line more at any of them. This section and the one on the map are both whole in view after End
-at all three sizes. On the way down with Page Down at 1280×720 the map's is at the second press
-and both at the third, which reaches the end; at the two larger sizes the first press reaches
+at all three sizes. On the way down with Page Down at 1280×720 both
+are in view at the third press, which reaches the end; at the two larger sizes the first press reaches
 the end, with both in view.
 
 **The section on the map,** from the top of its heading to the end of `MapLimits`, is
 281, 212 and 166 high at the three sizes; with the 8 above it, it adds 289, 220 and
 174 to the page. Its heading is 26 high. The lines of its five texts, in order: 2, 1, 2,
 3 and 2 at 1280×720; 1, 1, 2, 2 and 1 at 1920×1080; one each at 2560×1440. At 1280×720
-the whole section is in view after End, and also after Page Down pressed twice.
+the whole section is in view after End.
 
+Before Stage 8 the page was 2068, 1738 and 1623 high and scrolled by 1420, 730 and 255.
 Before Stage 7b the page was 1853, 1569 and 1477 high and scrolled by 1205, 561 and 109.
 Before Stage 7 it was 1564, 1349 and 1303 high and scrolled by 916, 341 and
 nothing. So at 2560×1440 the page scrolls since Stage 7, which it did not before. Without the
@@ -473,7 +544,10 @@ pixels.
 ## Numbers
 
 This spec adds no number to the rules. The eleven that are shown are in R3; the five
-of known worlds belong to `known_worlds.md`, and the two of traces to `weapons.md`. The sizes of
+of known worlds belong to `known_worlds.md`, and the two of traces to `weapons.md`. The constants behind R7d are
+not shown and not read: `THREAT_SCORE_LIMIT` 85 (`signals.md`), `INACTION_THREAT_CHANCE` 0.35 and
+`SPARE_CIV_THREAT_CHANCE` 0.45 (`archive.md`), `FAILURE_WAIT_THREAT_CHANCE` 0.55 and
+`FAILURE_WAIT_CIV_CHANCE` 0.35 (`weapons.md`). The sizes of
 R8 and the 40 pixels of R10 belong to the layout and stand beside the code that
 uses them, not in `balance.gd`.
 
@@ -507,6 +581,25 @@ uses them, not in `balance.gd`.
 | Neither ever raises detection | `reconnaissance.md` R2, R5; `weapons.md` R6 |
 | The base cost of the spy, and that the cost rises with distance | `weapons.md` R4 (cost) and its "Numbers" |
 | What is learned stays until the next signal | `reconnaissance.md` R11; `analyzer.md` R8 |
+| **`ThreatsSigns`** | |
+| A closing source, a broadcast and a short range each make a civilization more likely to be a threat | `signals.md` R7: +30 for `BLUE_SHIFT`, +30 for `BROADCAST`, and (100 − distance) / 2; `hub/decisions.md`, "Who is a threat" |
+| A closing source has a blue trace, labeled BLUE SHIFT | `scope.md` R7 |
+| The Radial readout line speaks of closing geometry | `signals.md` R12, the radial readout of `BLUE_SHIFT` |
+| A broadcast has the shape that the answer button calls Broadcast | `scope.md` R4; `analyzer.md` R3 |
+| The range is on the Range estimate line | `signals.md` R12 |
+| **`ThreatsHarmless`** | |
+| A far, receding civilization that is not a broadcast is likely harmless | `signals.md` R7, the short table: with neither sign a threat at distance 9 or less only, or if aggressive |
+| A receding source has an orange-red trace, labeled RED SHIFT | `scope.md` R7 |
+| **`ThreatsCertain`** | |
+| No reading is certain by itself | `signals.md` R7: no value of the phase, the signal type or the distance alone decides |
+| Some civilizations are threats whatever their signal looks like | `signals.md` R7, step 2: `AGGRESSIVE` |
+| Some that show these signs are harmless | `signals.md` R7, examples 1, 5, 8, 13, 15 and 16: the limit, and `NATURALLY_STEALTHY` |
+| A probe or a spy that succeeds can settle it, on the Threat profile line | `reconnaissance.md` R10: the line is `is_threat` in words |
+| **`ThreatsNoAction`** | |
+| Taking no action on a harmless civilization adds no latent threat | `archive.md` R6, steps 3 and 4: no roll for a signal that is not a threat; `hub/decisions.md`, "Who is a threat" |
+| Taking no action on a threat can add a latent threat | `archive.md` R6, steps 3 and 4: `INACTION_THREAT_CHANCE`, then `SPARE_CIV_THREAT_CHANCE` |
+| The world can develop and come back | `known_worlds.md` R5, R7 |
+| Waiting it out after a failed strike can add a latent threat even for a harmless civilization | `weapons.md` R11, Wait It Out, step 4: `FAILURE_WAIT_CIV_CHANCE` |
 | **`WorldsListed`** | |
 | A civilization goes on the list after no action, after waiting out a failed strike, and after an emergency collapse that misses | `known_worlds.md`, when a world is added |
 | Natural sources, Hunters and anomalies never go on it | `known_worlds.md`, when a world is added |
@@ -597,6 +690,9 @@ uses them, not in `balance.gd`.
 18. **The rings or the sectors change,** in their number or their distances. The manual stays true as long as the steps are equal and the names are those of a compass.
 19. **During a run with live traces.** The manual names no sector that has one and no count. Reading it takes no turn, so no trace fades meanwhile. With a Hunter on the scope from a sector with live traces the readout gives no count and the map shades the sector, as `TracesSeen` says.
 20. **The owner changes the 5 or the 10 of the traces.** Both show the new value by themselves, and the sentences stay right for any whole number from 1 up.
+21. **The owner changes the limit or a weight of the threat score.** The section stays true as long as the three signs count toward a threat, the aggressive trait alone is enough, and a far, receding civilization without a broadcast stays under the limit. T39 tells when it does not.
+22. **A returned world, a Hunter or an anomaly is on the scope.** The section speaks of civilizations met for the first time. The readout says that a world has returned, and it is always a threat, however far and receding (`WorldsReturn`). A Hunter is always hostile (`PhasesIntro`).
+23. **The manual is read while a failed strike waits for its choice.** The player finds "safe" for taking no action and, in the same text, that waiting is another matter. Do Nothing cannot be pressed then.
 
 ## How to test
 
@@ -621,9 +717,9 @@ Tests are headless. No test plays sound or waits for a length of real time;
 | T1 | R4 | Open a manual. List the children of `Shapes`, and count each answer label of `Analyzer.ANSWER_LABELS` among every text | Six children: `Shape_` with `NATURAL`, `SIMPLE`, `COMPLEX`, `MATHEMATICAL`, `BROADCAST`, `REPEATING_ECHO`, in that order. Each `ShapeName` equals the answer label of its id. Each of the six labels is the whole text of exactly one node |
 | T2 | R4 | A still manual, after two frames. For each shape compare `ShapeScope` with the reference scopes of all six ids | It is a `ScopeView` with `trace_only` true, and `texts()` is empty. Its points equal those of its own id's reference and of none of the other five |
 | T3 | R5 | Open a manual. List the nodes whose name begins with `Phase_`; read each `PhaseLabel`, its font color and the color of `PhaseSample` | Four: `BLUE_SHIFT`, `RED_SHIFT`, `NEUTRAL`, `ANOMALOUS`, in that order. Label, font color and box equal `label`, `trace_color` and `wash` of `ScopeTrace.theme(phase, false)`. Each of the four labels is the whole text of exactly one node |
-| T4 | R3 to R7c | Open a manual; compare every text with the tables, written out in the test with today's numbers. The one exception is the spy's cost in `SourcesNote`, which the test takes from `Balance.QUANTUM_SPY_BASE_COST` | All equal, character for character, and in the order of R8: the 31 texts, the six lines, the four meanings, the three names and what each reveals, `Field Manual` and `Close`. There is no other text, no tooltip, and exactly one `Button` |
+| T4 | R3 to R7d | Open a manual; compare every text with the tables, written out in the test with today's numbers. The one exception is the spy's cost in `SourcesNote`, which the test takes from `Balance.QUANTUM_SPY_BASE_COST` | All equal, character for character, and in the order of R8: the 36 texts, the six lines, the four meanings, the three names and what each reveals, `Field Manual` and `Close`. There is no other text, no tooltip, and exactly one `Button` |
 | **Numbers** | | | |
-| T5 | R3 | `numbers()`; then `fill` each of `templates()` with `numbers()` and compare with the open manual | Exactly the eleven keys of R3, each value an `int`. Seven equal their constant in `Balance`. `KNOWN_WORLD_GROWTH_CHANCE`, `KNOWN_WORLD_RETURN_CHANCE` and `KNOWN_WORLD_ADVANCED_RETURN_CHANCE` equal `roundi(100 * …)` of theirs, and `KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER` equals `roundi(100 * (… - 1))` of its own; the test works these out itself, without `percent`. `templates()` has 45 entries, and each filled one is the text of its node |
+| T5 | R3 | `numbers()`; then `fill` each of `templates()` with `numbers()` and compare with the open manual | Exactly the eleven keys of R3, each value an `int`. Seven equal their constant in `Balance`. `KNOWN_WORLD_GROWTH_CHANCE`, `KNOWN_WORLD_RETURN_CHANCE` and `KNOWN_WORLD_ADVANCED_RETURN_CHANCE` equal `roundi(100 * …)` of theirs, and `KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER` equals `roundi(100 * (… - 1))` of its own; the test works these out itself, without `percent`. `templates()` has 50 entries, and each filled one is the text of its node |
 | T6 | R3 | `fill` the templates `AnalyzerAttempts`, `AnalyzerWrong`, `SourcesNote`, `WorldsChances`, `WorldsStages`, `TracesLeft` and `TracesCost` with 7, 33, 444, 68, 3, 44, 12, 66, 5, 9 and 21 for the eleven names in the order of R3 | `Attempts on each signal: 7. Each attempt …`, the rest as in R6; `A wrong answer uses up an attempt and raises detection by 33. If that takes detection to 444, the run is over.`; `The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is 68 resources, and it rises with distance.`; `A threat goes from emerging to developing to advanced. Each turn it moves up a stage with a chance of 3%, until it is advanced. It comes back to show each new stage, and then stays away until the next. Only an advanced world keeps coming back. On a turn that would bring an ordinary signal, the chance that a threat with a new stage to show returns instead is 44%. If there is none, the chance that an advanced world returns is 12%.`; `A world that comes back is developing or advanced, and every strike on it costs 66% more than usual. An advanced world is also powerful: as a rule a strike on it misses more often, and a hit raises detection more. Until it is destroyed, an advanced world adds 5 to detection every turn, whether it is on the scope or not.`; `A strike that hits leaves a trace in the sector of its target, whatever the target was, except a Hunter. A miss leaves none. How many turns a trace is live, counting the turn of the strike itself: 9.`; `Each live trace adds 21 detection to the next strike that hits in that sector, and to any later strike that hits there while the trace is live. This comes on top of what the strike adds by itself. Every strike weapon counts alike, the emergency collapse included.` |
 | T7 | R3 | **The numbers are not typed again.** Look through every value of `templates()`, every string in `field_manual.gd`, and every `text = ` in `field_manual.tscn`. Then look in the code of `field_manual.gd`, without comments and strings, for the eleven constants | No string or text contains a digit, or one of these as a whole word in any case: zero, one, two, three, four, five, six, seven, eight, nine, ten, hundred, once, twice, first, second, both, double, half, third, quarter, twenty. The code contains `Balance.` followed by each of the eleven names |
 | T23 | R3 | `percent` of 0.0, 0.07, 0.10, 0.125, 0.20, 0.29, 0.50, 1.0, 1.15 − 1.0 and 1.25 − 1.0 | 0, 7, 10, 13, 20, 29, 50, 100, 15, 25 |
@@ -640,6 +736,15 @@ Tests are headless. No test plays sound or waits for a length of real time;
 | T32 | R7c, R8, R10 | **Real input,** as T28 | After End all five nodes lie whole inside `Scroll`. On the way down with Page Down each of the five lies whole inside `Scroll` at one stop at least |
 | T33 | R7c | **The numbers mean what the rule does.** By hand: an ordinary signal on the scope that is neither a Hunter nor suppressed, and in `sector_traces` one entry with its sector and turn 3. Let n be `numbers()["SECTOR_TRACE_TURNS"]`. For each turn from 3 to 3 + n, set the turn and read `SectorTraces.live_count` for the sector and `SectorTraces.detection_on_hit` | On the n turns from 3 to 2 + n the count is 1 and the detection equals `numbers()["SECTOR_TRACE_DETECTION"]`. On turn 3 + n both are 0 |
 | T34 | R7, R7c | Look for the label of the spy in `Ids.WEAPON_LABELS` in `TracesNone`, and for `leaves no trace in the sector` in `SourceSpy` | Both are there |
+| **The section on threats** | | | |
+| T35 | R7d | Read the keys of `templates()`. Open a manual; read the names of the children of `Page`, and look for each of the five keys of R7d among the names of all nodes and for each of its five texts, written out in the test, among every text | In both lists `SourcesNote` is followed by `ThreatsHeading`, `ThreatsSigns`, `ThreatsHarmless`, `ThreatsCertain`, `ThreatsNoAction` and then `WorldsHeading`. Each name is there once. Each text is, letter for letter, the whole text of exactly one node, the one with the name of its key |
+| T36 | R3, R7d | Look through the five templates of R7d for a digit, for the words of T7, for `{` and `%`, and for the whole words `quiet` and `alone` in any case | None has any of them |
+| T37 | R7d | Open a manual; look through every text for these as whole words in any case: score, scores, scored, scoring, limit, limits, threshold, thresholds, formula, formulas, point, points | None has any of them |
+| T38 | R7d | **The words are those of the screen.** Work out `Signals.readout` for a `BLUE_SHIFT` signal and its text by `ReadoutFormat.signal_bbcode`, once with the block of a successful probe. Read `Analyzer.ANSWER_LABELS`, `Ids.WEAPON_LABELS`, and `ScopeTrace.theme(phase, false)` for blue and red | The readout has the labels `Radial readout`, `Range estimate` and `Threat profile`, each followed by a colon; `ThreatsSigns` contains `the Radial readout line` and `the Range estimate line`, and `ThreatsCertain` `the Threat profile line`. `closing geometry` is in the radial readout and in `ThreatsSigns`. `ThreatsSigns` contains `calls ` and the answer label of `BROADCAST`. The scope's label for blue contains `BLUE SHIFT` and that for red `RED SHIFT`; `ThreatsSigns` contains `labeled BLUE SHIFT`, `ThreatsHarmless` `labeled RED SHIFT`. `ThreatsCertain` contains the labels of the probe and the spy |
+| T39 | R7d | **The signs mean what the rule does,** by `Signals.is_threat_for`, for civilizations put together by hand: the three phases, the three signal types of a civilization, distances 1 to 100, with no trait, with `NATURALLY_STEALTHY` and with `AGGRESSIVE`. For each, compare it with the same one with blue shift, with `BROADCAST`, and one light-year nearer | No threat becomes harmless by any of the three changes, and each of the three makes a threat of at least one that was harmless. Without a trait, red shift, no `BROADCAST` and distances 50 to 100: none is a threat; with `AGGRESSIVE` all are. Without a trait these are harmless although they show a sign: blue, `COMPLEX`, 100; red, `BROADCAST`, 100; red, `COMPLEX`, 20 |
+| T40 | R7d | **Safe means safe.** A civilization on the scope by hand, turn 5, uncatalogued, `known_world` 0. For each of the seeds 1 to 100, with a fresh state: `Archive.take_no_action` with `is_threat` false; the same with `is_threat` true; and `Strikes.choose_after_failure` with `WAIT_IT_OUT` and `is_threat` false, with the choice pending. Add up by how much `threats_remaining` rises in each of the three | 0 for the harmless one spared. Above 0 for the threat spared, and above 0 for the harmless one after waiting |
+| T41 | R7d | Split every template into sentences and list those with a word that begins with `safe`, in any case. Look in `ThreatsNoAction` for the sentence that begins `Waiting it out after a failed strike` | Exactly two, both in `ThreatsNoAction`: they begin `Taking no action on a harmless civilization is safe` and `Taking no action on a threat is not safe`. The third sentence is there and contains `can add a latent threat even when the civilization is harmless` |
+| T42 | R7d, R8, R10 | **Real input,** at 1280×720. Open a manual, two frames; send Page Down until the position no longer changes, two frames after each | Each of the five nodes of R7d lies whole inside `Scroll` at one stop at least |
 | **Opening and closing** | | | |
 | T8 | R2 | Add an instance and do not open it; wait two frames | `visible` is false. `Page` has no children. Every text is `Field Manual` or `Close` |
 | T9 | R2, edge cases 1, 2 | Count `closed`. `close()`; `open()`; two frames; scroll to 200; `open()`; press `Close`; `close()`; send `pressed` from `Close` by code | After the first `close()` the count is 0. The second `open()` leaves the scroll position at 200. After the press the manual is hidden and the count is 1, and it stays 1. When `closed` arrives, `visible` is already false |
@@ -654,12 +759,12 @@ Tests are headless. No test plays sound or waits for a length of real time;
 | T16 | R8 | At 1280×720, straight after opening; then scrolled to the end | At first each of the six shapes' nodes lies whole inside `Scroll`. At the end `TracesSeen` does. `Close` is whole inside the window and at the same place both times |
 | **It never affects a run** | | | |
 | T17 | R1, edge cases 4 to 8, 14 | **In each situation of the table below,** with the play screen and a manual in one window: note `state.snapshot()`, the number of log entries and the generator's `state`; `open()`; 100 frames; scroll to the end; `close()`; note them again. Then redraw the play screen | The snapshots, the number of log entries and `rng.state` are equal before and after. Every text of the play screen is as before, and so is whether its analyzer panel is open |
-| T18 | R1 | Read the code of `field_manual.gd`, without comments and strings | No random function, no `randomize`, `RandomNumberGenerator`, `Game`, `GameState`, `KnownWorlds`, `KnownWorld`, `known_worlds`, `GalacticMap`, `MapMarks`, `struck_worlds`, `SectorTraces`, `sector_traces`, `warm_sectors`, `PlayScreen`, `TitleScreen`, `MusicPlayer`, `App`, `add_log` or `signal_type`, each as a whole word. The checks of `tests/test_sources.gd` pass |
+| T18 | R1 | Read the code of `field_manual.gd`, without comments and strings | No random function, no `randomize`, `RandomNumberGenerator`, `Game`, `GameState`, `KnownWorlds`, `KnownWorld`, `known_worlds`, `GalacticMap`, `MapMarks`, `struck_worlds`, `SectorTraces`, `sector_traces`, `warm_sectors`, `Signals`, `Archive`, `THREAT_SCORE_LIMIT`, `is_threat`, `PlayScreen`, `TitleScreen`, `MusicPlayer`, `App`, `add_log` or `signal_type`, each as a whole word. The checks of `tests/test_sources.gd` pass |
 | T19 | R6 | Compare the beginning of `AnalyzerUse` with the text of `OpenAnalyzer` in `scenes/main_screen.tscn` | It begins with that text, and has `a click on the scope` after it |
 | **The look** | | | |
 | T20 | R8 | Read the `theme` of the manual's root: loaded by itself, before it enters the tree and after `open()`; in the title screen, after Field Manual is pressed there; in `scenes/play.tscn` during a run, after Field Manual is pressed there | Each time the object `ConsoleTheme.shared()` |
 | T21 | R8 | In the same three places, with the manual open, read the child of `FieldManual` named `Background`, by its path | A `Panel` with the variation `ScreenBackground` that stops the mouse. Its `panel` box has the color `ConsolePalette.BACKGROUND`, with alpha 1 |
-| T22 | R8 | In the same three places, with the manual open, read variation, font and color of every `Label` and of `Close`, and the `normal` box of `Close` | There are 58 labels. No label and no button has a variation, so there is no primary button. Every font is the default one: that of `ShapesHeading`, `AnalyzerAttempts` (a sentence with a number) and `Close` among them. Every color is `ConsolePalette.TEXT`, except that of the four `PhaseLabel`s, which T3 checks. The box has the color `ConsolePalette.PANEL` |
+| T22 | R8 | In the same three places, with the manual open, read variation, font and color of every `Label` and of `Close`, and the `normal` box of `Close` | There are 63 labels. No label and no button has a variation, so there is no primary button. Every font is the default one: that of `ShapesHeading`, `AnalyzerAttempts` (a sentence with a number) and `Close` among them. Every color is `ConsolePalette.TEXT`, except that of the four `PhaseLabel`s, which T3 checks. The box has the color `ConsolePalette.PANEL` |
 
 That no color of the palette is typed in the scene or the script is checked for all
 screens by T9 of `console_theme.md`, and that the scene holds no color and no theme
@@ -685,7 +790,35 @@ the same for the title screen in `title_screen.md`.
 
 ### Tests that exist already
 
-**With Stage 7b** these tests have to change. They were found in a trial with the texts of R7c,
+**With Stage 8** these tests have to change. They were found in a trial with the texts of R7d
+and nothing else of the stage, run with the whole suite. Several copies of the suite ran at
+the same time, and some tests of the music, which share a settings file, failed for that; run
+alone they passed. All others passed as they stand.
+
+| Test | Why | What it checks then |
+|---|---|---|
+| `test_t4_every_text` in `tests/test_field_manual.gd`, its table `TEXTS` | five texts are new, before `WorldsHeading` | the 64 texts, not 59 |
+| `test_t5_numbers_and_templates`, in the same file | 50 templates, not 45 | T5. The eleven numbers stay |
+| `test_t22_labels_and_close_in_each_place`, in the same file | 63 labels, not 58 | T22 |
+| `test_t18_variations_and_sizes_of_the_manual` in `tests/test_console_title_and_manual.gd` | 63 labels, not 58 | the same number; its rule for the sizes covers `ThreatsHeading` by its ending |
+
+These would pass unchanged, but would leave the new part unchecked or half checked, so
+they are extended:
+
+| Test | What is added |
+|---|---|
+| `test_t7_numbers_are_not_typed_again` in `tests/test_field_manual.gd` | more than 50 texts in the script, not 45 |
+| `test_t18_knows_nothing_of_a_run`, in the same file | `Signals`, `Archive`, `THREAT_SCORE_LIMIT` and `is_threat` in `FORBIDDEN` |
+| `test_t15_layout_at_three_sizes` in `tests/test_field_manual_window.gd`, its list `NAMES` | the five new names |
+
+T35 to T42 are new. With the changes above and T35 to T42, all tests of the manual passed on a
+copy that had the limit of 85 and the new second roll. On the earlier rule the same tests passed
+except T39 and T40, as they should. T26, T28, T30 and T32 stay as they are, because the
+new section stands before `WorldsHeading` and the sections on the map and on traces are still
+the last. The tests that change with the rule itself, those of the balance and the replay among
+them, belong to `signals.md`, `archive.md` and `turn_and_endings.md`.
+
+**With Stage 7b** these tests had to change. They were found in a trial with the texts of R7c,
 the new `SourceSpy` and the two constants, and nothing else of the trace rule, run with the
 whole suite. With the changes below, with T30 and T32 worked into the tests of the map's
 section, all passed except `test_no_constant_is_unchecked` in `tests/test_balance.gd`: that
@@ -714,7 +847,8 @@ they are extended:
 T30 to T34 are new. T31, T33 and T34 were not run in the trial; T33 needs `SectorTraces`,
 which it did not have. T27, T28 and T29 stay as they are.
 
-The two parts below are the records of earlier stages. Their counts are those of their time.
+The part on Stage 7b above and the two below are the records of earlier stages. Their counts are
+those of their time.
 
 **With Stage 7** these tests had to change. They were found in a trial with the texts of
 R7b in the manual and nothing else of the map, run with the whole suite. All others passed
@@ -852,6 +986,24 @@ All other lines of Stage 7b belong to `weapons.md`, `turn_and_endings.md`,
 `reconnaissance.md`, `galactic_map.md`, `console_theme.md`, `main_screen.md` and
 `turn_report.md`.
 
+### Stage 8 acceptance
+
+The line in `hub/roadmap.md`, Stage 8, "The field manual says what marks a threat", clause by clause:
+
+| Clause | Text | Tests |
+|---|---|---|
+| In words and without the formula | all of R7d | T36, T37 |
+| A source that is closing, a broadcast, and a short range each make a civilization more likely to be one | `ThreatsSigns` | T4, T35; that it is true: T39; the words of the screen: T38 |
+| A far, receding, quiet one is likely harmless | `ThreatsHarmless`, with "not a broadcast" for "quiet" | T4, T35, T38, T39 |
+| No reading is certain | `ThreatsCertain` | T4, T35, T39 |
+| A probe or a spy can settle it | `ThreatsCertain` | T4, T35, T38 |
+| Leaving a harmless civilization alone is safe | `ThreatsNoAction`, worded for taking no action | T4, T35, T40, T41 |
+| Leaving a threat alone is not | `ThreatsNoAction` | T4, T35, T40, T41 |
+| Any number it gives is read from `scripts/sim/balance.gd` | it gives none | T7, T36 |
+| Every other test of earlier stages still passes | – | T1 to T34, with the changes in "Tests that exist already" |
+
+All other lines of Stage 8 belong to `signals.md`, `archive.md` and `turn_and_endings.md`.
+
 ### For a person to look at
 
 1. After reading the manual, can a new player name the shape on the scope and give a right answer on a near signal?
@@ -874,18 +1026,23 @@ All other lines of Stage 7b belong to `weapons.md`, `turn_and_endings.md`,
 18. Does the section say enough about the marks without naming a shape or a color, now that the map has its legend?
 19. After reading "Traces of your strikes", can a new player say why the same strike cost more detection than the last one, and name two ways to avoid it: waiting, or a Quantum Spy before the strike?
 20. Is it plain that these traces are not the trace on the scope?
+21. After reading "What marks a threat", can a new player look at a signal, name the signs it shows, and say which way they point?
+22. Can the player find each sign on the play screen from the words alone: the blue trace, the `Radial readout` line, the `Range estimate` line?
+23. Does the player now hesitate before striking, and know when a probe is worth its price?
+24. Is the difference between taking no action and waiting after a miss plain at one reading?
+25. Is the section found, below the shapes and between the sources and known worlds, and does it read on well into "Known worlds"?
 
 ## Open questions
 
 Each has a default, which is what this spec says and what gets built.
 
 1. **Which name should a shape have?** The answer button says `Complex beat`, while the readout and the log then say `Complex modulation` (`Ids.SIGNAL_TYPE_NAMES`). Default: the answer button's, because that is the word the player must pick. The manual does not give the second name.
-2. **Should the manual say what makes a civilization dangerous?** A blue shift, a broadcast and a near source each make a threat more likely (`signals.md` R7), and nothing in the game says so. Default: no. The Stealth Probe is there to answer that, and the player can find the pattern.
+2. **Should the manual say what makes a civilization dangerous?** **Settled** by the owner on 2026-12-30 for Stage 8 (`hub/decisions.md`, "Who is a threat"): yes, in words. R7d does. The default until then was no.
 3. **Should Escape close the manual?** The map is closed by Escape (Stage 7), and a player who knows that may expect it here. Default: no, as nobody has asked for it and `Close` has the focus, so Enter does it. If the owner wants it, it is a change to R10 and T12.
 4. **Should `Echo decay` be shown at all,** since it is never a right answer? Default: yes, as the roadmap asks, with a line that says so. If the owner takes the sixth answer away (`analyzer.md`, Open question 1), its line changes too.
 5. **Should each shape also be shown under a blue and a red shift?** Default: no. One sentence says what changes, and the six stay comparable.
 6. **Should the manual open where the player left it?** Default: no, at the top, where the shapes are.
-7. **Should the manual describe strikes, detection, research and the endings as well?** Default: no. The roadmap asks for the shapes, the colors, the analyzer, the three sources, known worlds, the map and traces. Strikes and detection are mentioned only where a Quantum Spy, a known world or a trace changes them. So "powerful" is explained in R7a, by what it does, and nowhere else.
+7. **Should the manual describe strikes, detection, research and the endings as well?** Default: no. The roadmap asks for the shapes, the colors, the analyzer, the three sources, what marks a threat, known worlds, the map and traces. Strikes and detection are mentioned only where a Quantum Spy, a known world or a trace changes them. So "powerful" is explained in R7a, by what it does, and nowhere else.
 8. **Are the new words about the Quantum Spy right?** The owner has decided the rules but not the wording. Default: `SourceSpy` and `SourcesNote` as they stand in R7. They do not say that a Hunter cannot be suppressed either, only that the spy learns nothing from one; nor that a strike that misses costs what it always did.
 9. **Should the manual say outright that only threats return?** A player could find it out by playing. Default: yes, in `WorldsThreats` and `WorldsReturn`, as `hub/decisions.md` calls a return honest information, and a player who does not know the rule cannot use it.
 10. **Should the manual give the chances and the price as numbers,** or only say that they exist? Default: as numbers, as the roadmap asks. A balance change then shows in the manual by itself.
@@ -902,3 +1059,8 @@ Each has a default, which is what this spec says and what gets built.
 21. **Where does the section on traces stand?** Default: last, after the map, as its order suggests. It speaks of sectors and of the map.
 22. **Should the manual advise how to avoid traces,** such as waiting or striking elsewhere? Default: no. It gives the rule, how long a trace lasts and what a spy does, and the player draws the conclusion.
 23. **Should it say that a hit in a sector without live traces costs nothing extra?** Default: no. It follows from "each live trace adds", and the section is meant to be short.
+24. **Where does the section on threats stand?** Default: between the three sources and known worlds. It uses the words of the sections above it, and known worlds continue it. The alternative is right after the colors, nearer the top, but then it would speak of the analyzer, the probe and the spy before they are explained.
+25. **Should the section speak of waiting after a failed strike?** The roadmap does not ask for it. Default: yes, in one sentence, because the manual elsewhere counts waiting as leaving a civilization alone, and "safe" would be taken for both.
+26. **Should it name the aggressive and the stealthy trait** as the reasons why no reading is certain? Default: no. Only a Quantum Spy shows the traits, and it shows the threat profile in the same block.
+27. **Should it say how near is near, or that several signs together weigh more?** Default: no. Both lead toward the formula, and a distance would be a number. "Each of these makes … more likely" lets the player add them up.
+28. **Should it name the buttons Do Nothing and Wait It Out?** Default: no. The manual says "take no action" and "wait it out" everywhere else, and so does the log for the former.
