@@ -1,11 +1,11 @@
 class_name FieldManual
 extends Control
 ## The field manual: a page that teaches the shapes and colors of the scope, the analyzer,
-## what each source of intelligence reveals, what becomes of a civilization left alone and
-## how to read the galactic map (hub/specs/field_manual.md). It starts hidden, with an
-## empty page that the first open() fills. It knows nothing of a run, so it cannot affect
-## one. The screen that holds it hides its own content before open() and shows it again on
-## `closed`.
+## what each source of intelligence reveals, what becomes of a civilization left alone, how
+## to read the galactic map and what traces strikes leave (hub/specs/field_manual.md). It
+## starts hidden, with an empty page that the first open() fills. It knows nothing of a run,
+## so it cannot affect one. The screen that holds it hides its own content before open() and
+## shows it again on `closed`.
 
 ## Sent once for each closing, when the manual is already hidden.
 signal closed
@@ -32,7 +32,7 @@ const PHASES: Array[StringName] = [
 	Ids.BLUE_SHIFT, Ids.RED_SHIFT, Ids.NEUTRAL, Ids.ANOMALOUS,
 ]
 
-# --- Texts (R4 to R7b) ---
+# --- Texts (R4 to R7c) ---
 
 ## Numbers stand as {NAME}, see numbers(). No text may contain a digit or a number word.
 const TEMPLATES: Dictionary[String, String] = {
@@ -62,7 +62,7 @@ const TEMPLATES: Dictionary[String, String] = {
 	"SourceAnalyzerName": "Frequency Analyzer",
 	"SourceAnalyzer": "The modulation, and whether a technosignature is present.",
 	"SourceProbe": "The threat profile: whether there are hostile indicators.",
-	"SourceSpy": "The threat profile and the traits. It also suppresses the target until the next signal: a strike that succeeds adds no detection. It cannot suppress a hive mind.",
+	"SourceSpy": "The threat profile and the traits. It also suppresses the target until the next signal: a strike that succeeds adds no detection and leaves no trace in the sector. It cannot suppress a hive mind.",
 	"SourcesNote": "The Stealth Probe and the Quantum Spy cost resources and can fail, but they never raise detection. A failure adds nothing to the readout. Neither learns anything from a Hunter. The base cost of the Quantum Spy is {QUANTUM_SPY_BASE_COST} resources, and it rises with distance.",
 	"WorldsHeading": "Known worlds",
 	"WorldsListed": "A civilization you leave alone goes on the list of known worlds. That happens when you take no action, when you wait it out after a failed strike, and when an emergency collapse misses. Natural sources, Hunters and anomalies never go on the list.",
@@ -76,6 +76,11 @@ const TEMPLATES: Dictionary[String, String] = {
 	"MapWorlds": "The map shows whether a known world is quiet, has returned or is destroyed. A world that has returned is marked by the stage it last showed. A civilization you destroy before it is ever on the list of known worlds has a mark too. A world stands at the distance at which it was last read, which may be a little off.",
 	"MapSignal": "The signal on the scope has a mark of its own, also when it is a known world that has returned. The mark is stretched over the estimated range until a Stealth Probe that succeeds, or a right answer on the analyzer, verifies the range. Then it is sharp. A Quantum Spy does not verify the range. A Hunter comes closer to the center each turn, and its mark shows the turns left.",
 	"MapLimits": "The legend shows what each mark means, and pointing at a mark shows a line about it. A quiet world looks the same whether or not it is a threat. A natural source is on the map only while it is on the scope, and an anomaly never is.",
+	"TracesHeading": "Traces of your strikes",
+	"TracesLeft": "A strike that hits leaves a trace in the sector of its target, whatever the target was, except a Hunter. A miss leaves none. How many turns a trace is live, counting the turn of the strike itself: {SECTOR_TRACE_TURNS}.",
+	"TracesCost": "Each live trace adds {SECTOR_TRACE_DETECTION} detection to the next strike that hits in that sector, and to any later strike that hits there while the trace is live. This comes on top of what the strike adds by itself. Every strike weapon counts alike, the emergency collapse included.",
+	"TracesNone": "A strike on a Hunter, or on a target that a Quantum Spy has suppressed, pays nothing for live traces and leaves none of its own.",
+	"TracesSeen": "When the sector of the signal has live traces, the sector line of the readout tells how many, and what a hit would add for them. For a Hunter it tells neither. The map shades each sector with a live trace. Pointing at a free place in a shaded sector tells how many traces it has and when the next fades.",
 }
 
 @onready var _close_button: Button = %Close
@@ -131,6 +136,8 @@ static func numbers() -> Dictionary:
 		"KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER":
 				percent(Balance.KNOWN_WORLD_DEVELOPING_COST_MULTIPLIER - 1.0),
 		"KNOWN_WORLD_SHOUT_DETECTION": Balance.KNOWN_WORLD_SHOUT_DETECTION,
+		"SECTOR_TRACE_TURNS": Balance.SECTOR_TRACE_TURNS,
+		"SECTOR_TRACE_DETECTION": Balance.SECTOR_TRACE_DETECTION,
 	}
 
 
@@ -209,6 +216,10 @@ func _fill_page() -> void:
 
 	_add_heading("MapHeading", texts)
 	for key in ["MapOpening", "MapSpace", "MapWorlds", "MapSignal", "MapLimits"]:
+		_add_paragraph(key, texts)
+
+	_add_heading("TracesHeading", texts)
+	for key in ["TracesLeft", "TracesCost", "TracesNone", "TracesSeen"]:
 		_add_paragraph(key, texts)
 
 
