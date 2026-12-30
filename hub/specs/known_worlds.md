@@ -745,28 +745,25 @@ seed makes them give the same result on every run. On a draft of the rules K25 g
 | K35 | R10, R11, R13, R14 | `rng.state` before and after: `readout_values`, `panel_entries` and the cost of each weapon, with a returning world on the scope; and taking no action on it, without the next turn | Unchanged |
 
 Each row for K34 is one game (Godot 4.8). Resources and detection are compared with a
-tolerance of 0.001, all others exactly. The rows with figures were measured before any rule of
-this spec existed. The trace rule of Stage 7b (`weapons.md`) does not reach those games, as no
-strike in them hits a warm sector, so they must stay as they are. The other four games strike
-into a warm sector and pay for it, so their rows are measured again on the build with that rule.
+tolerance of 0.001, all others exactly. The rows for fixed seeds 1 and 11 were measured before
+any rule of this spec existed. The trace rule of Stage 7b (`weapons.md`) does not reach those
+games, as no strike in them hits a warm sector, so they must stay as they are. The other four
+games strike into a warm sector and pay for it, so their rows were measured with that rule in.
 
 | Policy | Seed | Turn | Ending | Resources | Detection | Threats | Universe | Internal | Catalogued | Confirmed | Log entries | `rng.state` |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | fixed | 1 | 12 | `DETECTED` | 280.8 | 100 | 8 | 93 | 53 | 9 | 3 | 34 | -1210433449768061765 |
 | fixed | 11 | 27 | `DETECTED` | 575.6 | 100 | 3 | 93 | 25 | 17 | 7 | 74 | 8432204524433088288 |
-| fixed | 27 | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule |
-| sensible | 1 | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule |
-| sensible | 5 | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule |
-| sensible | 27 | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule | PENDING: after order for the trace rule |
+| fixed | 27 | 28 | `DETECTED` | 707.8 | 100 | 1 | 100 | 25 | 18 | 10 | 74 | -3664290529151520870 |
+| sensible | 1 | 16 | `DETECTED` | 84.648 | 100 | 5 | 100 | 89 | 11 | 6 | 37 | -7186962123479944615 |
+| sensible | 5 | 64 | `MISSION_COMPLETE` | 194.728 | 44.3 | 0 | 100 | 53 | 36 | 13 | 152 | 2560034869020232619 |
+| sensible | 27 | 26 | `MISSION_COMPLETE` | 283.48 | 51 | 0 | 100 | 88 | 19 | 10 | 50 | -3702151252477562691 |
 
-The code order for the trace rule puts the values of its own build into the test for these four
-games and gives them in its report, with one line `Strike traced: ...` or more in each game; a
-later spec order fills in the rows. The list of known worlds must still be empty at the end of
-each. The test and its constant lose "Stage 5" from their names.
-
-*From a draft build of the trace rule, for orientation only,* and not the figures of the rows:
-fixed, seed 27 was Detected on turn 28, and sensible, seed 1 on turn 16. Sensible, seeds 5 and 27
-were still won on turns 64 and 26, with detection 44.3 and 51. The list was empty in all four.
+The rows of these four games were filled in on 2026-12-29 by order 221, a spec order. They are the
+values that order 214, which built the trace rule (commit `62233cc`), put into the test, and
+playing the four games at commit `6fa559a` gave the same. The log has two lines
+`Strike traced: ...` for fixed seed 27, one each for sensible seeds 1 and 5, and two for sensible
+seed 27. The list of known worlds is empty at the end of each.
 
 If the owner later changes a number of another rule, this table is measured again.
 
