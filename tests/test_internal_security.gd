@@ -45,6 +45,7 @@ func _state() -> GameState:
 	state.turn = 6
 	state.resources = 850.0
 	state.detection = 10.0
+	state.threats_remaining = 10
 	state.current_signal = _signal()
 	return state
 

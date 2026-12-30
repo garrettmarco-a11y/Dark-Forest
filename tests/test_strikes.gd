@@ -153,6 +153,7 @@ func _state(target: SignalData, fields := {}, upgrades := []) -> GameState:
 	state.turn = 12
 	state.resources = 5000.0
 	state.detection = 10.0
+	state.threats_remaining = 10
 	state.current_signal = target
 	if target != null and target.is_hunter:
 		state.detection = 60.0

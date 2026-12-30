@@ -23,17 +23,22 @@ const TRAITS: Array[StringName] = [
 ## R7: phase, signal type, distance, traits, score, threat. The source is a
 ## habitable planet, except in the last. A score of -1 is not used by the rule.
 const WORKED_EXAMPLES := [
-	[&"NEUTRAL", &"MATHEMATICAL", 60, [], 60.0, false],
-	[&"NEUTRAL", &"MATHEMATICAL", 59, [], 60.5, true],
-	[&"NEUTRAL", &"MATHEMATICAL", 61, [], 59.5, false],
-	[&"RED_SHIFT", &"COMPLEX", 60, [], 60.0, false],
-	[&"BLUE_SHIFT", &"COMPLEX", 100, [], 70.0, true],
-	[&"NEUTRAL", &"BROADCAST", 100, [], 70.0, true],
-	[&"NEUTRAL", &"COMPLEX", 8, [&"NATURALLY_STEALTHY"], 60.2, true],
-	[&"NEUTRAL", &"COMPLEX", 9, [&"NATURALLY_STEALTHY"], 59.85, false],
-	[&"BLUE_SHIFT", &"MATHEMATICAL", 68, [&"NATURALLY_STEALTHY"], 60.2, true],
-	[&"BLUE_SHIFT", &"MATHEMATICAL", 69, [&"NATURALLY_STEALTHY"], 59.85, false],
-	[&"BLUE_SHIFT", &"BROADCAST", 100, [&"NATURALLY_STEALTHY"], 70.0, true],
+	[&"NEUTRAL", &"MATHEMATICAL", 10, [], 85.0, false],
+	[&"NEUTRAL", &"MATHEMATICAL", 9, [], 85.5, true],
+	[&"NEUTRAL", &"MATHEMATICAL", 11, [], 84.5, false],
+	[&"RED_SHIFT", &"COMPLEX", 10, [], 85.0, false],
+	[&"BLUE_SHIFT", &"COMPLEX", 70, [], 85.0, false],
+	[&"BLUE_SHIFT", &"COMPLEX", 69, [], 85.5, true],
+	[&"BLUE_SHIFT", &"COMPLEX", 71, [], 84.5, false],
+	[&"NEUTRAL", &"BROADCAST", 70, [], 85.0, false],
+	[&"RED_SHIFT", &"BROADCAST", 69, [], 85.5, true],
+	[&"NEUTRAL", &"BROADCAST", 71, [], 84.5, false],
+	[&"BLUE_SHIFT", &"BROADCAST", 100, [], 100.0, true],
+	[&"BLUE_SHIFT", &"BROADCAST", 57, [&"NATURALLY_STEALTHY"], 85.05, true],
+	[&"BLUE_SHIFT", &"BROADCAST", 58, [&"NATURALLY_STEALTHY"], 84.7, false],
+	[&"NEUTRAL", &"COMPLEX", 1, [&"NATURALLY_STEALTHY"], 62.65, false],
+	[&"BLUE_SHIFT", &"MATHEMATICAL", 1, [&"NATURALLY_STEALTHY"], 83.65, false],
+	[&"NEUTRAL", &"BROADCAST", 1, [&"NATURALLY_STEALTHY"], 83.65, false],
 	[&"RED_SHIFT", &"COMPLEX", 100, [&"AGGRESSIVE"], -1.0, true],
 	[&"RED_SHIFT", &"COMPLEX", 100, [&"AGGRESSIVE", &"NATURALLY_STEALTHY"], -1.0, true],
 	[&"BLUE_SHIFT", &"BROADCAST", 1, [&"AGGRESSIVE"], -1.0, false, &"GAS_GIANT"],
@@ -241,7 +246,7 @@ func test_t13_shares_of_civilizations_and_threats() -> String:
 	var threats := _count(samples, func(s): return s.is_threat)
 	return _first_problem([
 		_check_count("civilizations", civilizations, SAMPLES, 0.3),
-		_check_count("threats among civilizations", threats, civilizations, 0.8028, 0.025),
+		_check_count("threats among civilizations", threats, civilizations, 0.4765, 0.025),
 	])
 
 
@@ -350,7 +355,7 @@ func test_hunter_makes_the_rolls_of_the_spec() -> String:
 # --- The threat rule ---
 
 func test_t10_worked_examples() -> String:
-	if WORKED_EXAMPLES.size() != 14:
+	if WORKED_EXAMPLES.size() != 19:
 		return "there are %d examples" % WORKED_EXAMPLES.size()
 	for i in WORKED_EXAMPLES.size():
 		var row: Array = WORKED_EXAMPLES[i]
@@ -363,23 +368,25 @@ func test_t10_worked_examples() -> String:
 		var score := Signals._threat_score(s)
 		if row[4] >= 0.0 and not is_equal_approx(score, row[4]):
 			return "example %d: the score is %f" % [i + 1, score]
-	if Signals._threat_score(_example_signal(WORKED_EXAMPLES[0])) != 60.0:
-		return "example 1 does not score exactly 60"
+	for number in [1, 4, 5, 8]:
+		if Signals._threat_score(_example_signal(WORKED_EXAMPLES[number - 1])) != 85.0:
+			return "example %d does not score exactly 85" % number
 	return ""
 
 
 func test_t11_threat_limits() -> String:
-	# Phase, signal type, last distance that is a threat: not stealthy, stealthy.
+	# Phase, signal type, last distance that is a threat: not stealthy, stealthy. 0 stands
+	# for never and 100 for always.
 	var cells := [
-		[&"NEUTRAL", &"COMPLEX", 59, 8],
-		[&"NEUTRAL", &"MATHEMATICAL", 59, 8],
-		[&"RED_SHIFT", &"COMPLEX", 59, 8],
-		[&"RED_SHIFT", &"MATHEMATICAL", 59, 8],
-		[&"BLUE_SHIFT", &"COMPLEX", 100, 68],
-		[&"BLUE_SHIFT", &"MATHEMATICAL", 100, 68],
-		[&"NEUTRAL", &"BROADCAST", 100, 68],
-		[&"RED_SHIFT", &"BROADCAST", 100, 68],
-		[&"BLUE_SHIFT", &"BROADCAST", 100, 100],
+		[&"NEUTRAL", &"COMPLEX", 9, 0],
+		[&"NEUTRAL", &"MATHEMATICAL", 9, 0],
+		[&"RED_SHIFT", &"COMPLEX", 9, 0],
+		[&"RED_SHIFT", &"MATHEMATICAL", 9, 0],
+		[&"BLUE_SHIFT", &"COMPLEX", 69, 0],
+		[&"BLUE_SHIFT", &"MATHEMATICAL", 69, 0],
+		[&"NEUTRAL", &"BROADCAST", 69, 0],
+		[&"RED_SHIFT", &"BROADCAST", 69, 0],
+		[&"BLUE_SHIFT", &"BROADCAST", 100, 57],
 	]
 	for cell in cells:
 		for distance in range(1, 101):
@@ -407,6 +414,21 @@ func test_t12_what_does_not_matter_for_a_threat() -> String:
 						return "changed by threat_level %d, powerful %s, trait '%s'" % [
 								threat_level, powerful, id]
 	return ""
+
+
+func test_t49_the_share_of_threats() -> String:
+	const TOTAL := 100000
+	var rng := _rng(85)
+	var civilizations := 0
+	var threats := 0
+	for i in TOTAL:
+		var s := Signals.generate(rng)
+		if s.is_civilization:
+			civilizations += 1
+			threats += 1 if s.is_threat else 0
+	var share := float(threats) / maxi(civilizations, 1)
+	print("threats among civilizations: %d of %d, %.4f" % [threats, civilizations, share])
+	return "" if share >= 0.43 and share <= 0.53 else "the share is %f" % share
 
 
 # --- The estimate ---

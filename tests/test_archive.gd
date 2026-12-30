@@ -14,8 +14,8 @@ const HUNTER_IGNORED := "You cannot ignore a Hunter! It continues its approach."
 
 const LOW := [{"randf": [0.0, 0.35]}]
 const MID := [{"randf": [0.35, 0.45]}]
-const HIGH := [{"randf": [0.45, 1.0]}]
 const MID_MID := [{"randf": [0.35, 0.45]}, {"randf": [0.35, 0.45]}]
+const LOW_LOW := [{"randf": [0.0, 0.35]}, {"randf": [0.0, 0.35]}]
 const MID_HIGH := [{"randf": [0.35, 0.45]}, {"randf": [0.45, 1.0]}]
 
 const START_THREATS := 7
@@ -68,8 +68,9 @@ func _state(target: SignalData, catalogued := false) -> GameState:
 
 ## Takes no action with the given draws. Returns "" or what differs from the
 ## expected number of threats added and log lines, all stamped with turn 6.
-func _act(state: GameState, draws: Array, added: int, lines: Array) -> String:
-	var rng := Helpers.rng_for(draws)
+## A test that looks at the generator afterwards makes it itself.
+func _act(state: GameState, draws: Array, added: int, lines: Array,
+		rng := Helpers.rng_for(draws)) -> String:
 	if rng == null:
 		return "no seed gives the draws %s" % [draws]
 	var threats := state.threats_remaining
@@ -228,11 +229,16 @@ func test_natural() -> String:
 
 # T11, T12
 func test_harmless() -> String:
-	return _first_problem([
-		["uncatalogued MID", _act(_state(_harmless()), MID, 1, [LOGGED, LEFT_INTACT])],
-		["uncatalogued HIGH", _act(_state(_harmless()), HIGH, 0, [LOGGED])],
-		["catalogued LOW", _act(_state(_harmless(), true), LOW, 0, [LOGGED])],
-	])
+	for catalogued in [false, true]:
+		var state := _state(_harmless(), catalogued)
+		var rng := Helpers.rng_for(LOW_LOW)
+		var before := rng.state
+		var problem := _act(state, LOW_LOW, 0, [LOGGED], rng)
+		if problem == "" and rng.state != before:
+			problem = "a roll was made"
+		if problem != "":
+			return "catalogued %s: %s" % [catalogued, problem]
+	return ""
 
 
 # T13 to T16, and T19 up to the next turn
@@ -252,7 +258,7 @@ func test_share_of_threats_added() -> String:
 	for case in [
 		["uncatalogued threat", _threat(), false, 0.6425],
 		["catalogued threat", _threat(), true, 0.35],
-		["uncatalogued harmless", _harmless(), false, 0.45],
+		["uncatalogued harmless", _harmless(), false, 0.0],
 	]:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 19
@@ -261,7 +267,8 @@ func test_share_of_threats_added() -> String:
 			var state := _state(case[1], case[2])
 			ArchiveScript.take_no_action(state, rng)
 			added += state.threats_remaining - START_THREATS
-		if not Helpers.share_ok(added, TOTAL, case[3]):
+		# A share of 0 is exact.
+		if not Helpers.share_ok(added, TOTAL, case[3], 0.015 if case[3] > 0.0 else 0.0):
 			return "%s: %d of %d, expected a share of %s" % [case[0], added, TOTAL, case[3]]
 	return ""
 
@@ -271,7 +278,7 @@ func test_number_of_draws() -> String:
 	for case in [
 		["natural", _state(_natural()), LOW, 0],
 		["catalogued harmless", _state(_harmless(), true), LOW, 0],
-		["uncatalogued harmless", _state(_harmless()), LOW, 1],
+		["uncatalogued harmless", _state(_harmless()), LOW, 0],
 		["uncatalogued threat LOW", _state(_threat()), LOW, 1],
 		["catalogued threat LOW", _state(_threat(), true), LOW, 1],
 		["uncatalogued threat MID-MID", _state(_threat()), MID_MID, 2],
@@ -291,6 +298,38 @@ func _check_draws(state: GameState, draws: Array, count: int) -> String:
 	for i in count:
 		other.randf()
 	return "" if rng.state == other.state else "did not make %d draws" % count
+
+
+# T38
+func test_sparing_a_harmless_civilization_costs_nothing() -> String:
+	var rng := RandomNumberGenerator.new()
+	for seed_value in range(1, 1001):
+		for phase in [&"BLUE_SHIFT", &"RED_SHIFT", &"NEUTRAL"]:
+			for type in [&"COMPLEX", &"MATHEMATICAL", &"BROADCAST"]:
+				for target in [_harmless(), _threat()]:
+					target.phase = phase
+					target.signal_type = type
+					var label := "seed %d, %s, %s, threat %s" % [
+							seed_value, phase, type, target.is_threat]
+					var state := _state(target)
+					rng.seed = seed_value
+					var before := rng.state
+					var outcome := ArchiveScript.take_no_action(state, rng)
+					if target.is_threat:
+						if rng.state == before:
+							return "%s: no roll was made" % label
+						continue
+					if rng.state != before:
+						return "%s: a roll was made" % label
+					if state.threats_remaining != START_THREATS:
+						return "%s: a threat was added" % label
+					if state.log_entries != [{"turn": 6, "message": LOGGED}]:
+						return "%s: logged %s" % [label, state.log_entries]
+					if outcome != &"NEXT_TURN" or state.known_worlds.size() != 1 \
+							or not ArchiveScript.is_catalogued(state, target):
+						return "%s: returned %s, %d known worlds, catalogued %s" % [label, outcome,
+								state.known_worlds.size(), ArchiveScript.is_catalogued(state, target)]
+	return ""
 
 
 # R9: catalogued by something else first, as reconnaissance will do.

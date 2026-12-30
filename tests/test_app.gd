@@ -254,7 +254,8 @@ func _main_menu(stage: Support.AppStage) -> String:
 	var play := stage.play()
 	if play.turn_label.text != "Turn: 1" or play.game_over.visible:
 		return "the second run says '%s'" % play.turn_label.text
-	if play.log_text.text != "Turn 1\nIncome: +7 res.":
+	# The generator goes on from the first run, and brings this anomaly.
+	if play.log_text.text != "Turn 1\nAnomalous signal detected: Spy Probe\nIncome: +7 res.":
 		return "the log is '%s'" % play.log_text.text
 	problem = _check_track(stage, FIRST_GAMEPLAY_TRACK)
 	return problem if problem != "" else _check_calls(

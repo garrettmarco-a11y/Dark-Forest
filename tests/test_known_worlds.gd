@@ -87,7 +87,7 @@ func _leave_alone(problems: Array, way: String, state: GameState) -> GameState:
 	var by_hand := _rng(rng.seed)
 	var outcome: StringName
 	if way == "no action":
-		if not is_return and not (target.is_threat and by_hand.randf() < 0.35) and target.is_civilization:
+		if not is_return and target.is_threat and by_hand.randf() >= 0.35 and target.is_civilization:
 			by_hand.randf()
 		outcome = Archive.take_no_action(state, rng)
 	else:

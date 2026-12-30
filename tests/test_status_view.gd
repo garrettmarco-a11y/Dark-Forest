@@ -172,7 +172,7 @@ func test_t4_header_and_meters_on_turn_1() -> String:
 			_check_texts(screen, {
 				"TurnLabel": "Turn: 1",
 				"ResourcesLabel": "Resources: 857 (+7)",
-				"ThreatsLabel": "Latent threats: 10",
+				"ThreatsLabel": "Latent threats: 8",
 				"ArchiveLabel": "Catalogued: 0 · Confirmed strikes: 0",
 				"DetectionMeter/ValueLabel": "0%",
 				"UniverseMeter/ValueLabel": "100%",

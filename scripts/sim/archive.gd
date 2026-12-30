@@ -59,13 +59,16 @@ static func take_no_action(state: GameState, rng: RandomNumberGenerator,
 	return Ids.NEXT_TURN
 
 
-## Steps 3 and 4 of R6. Called before the action adds the signature to the archive.
+## Steps 3 and 4 of R6. Called before the action adds the signature to the archive. Only a
+## threat makes a roll: leaving any other signal alone costs nothing.
 static func _roll_for_a_threat(state: GameState, target: SignalData,
 		rng: RandomNumberGenerator) -> void:
-	if target.is_threat and rng.randf() < Balance.INACTION_THREAT_CHANCE:
+	if not target.is_threat:
+		return
+	if rng.randf() < Balance.INACTION_THREAT_CHANCE:
 		state.threats_remaining += Balance.INACTION_THREATS_ADDED
 		state.add_log("Inaction has allowed a latent threat to escalate!")
-	# Also reached by a threat whose roll failed.
+	# The second roll, for a threat whose first has failed.
 	elif target.is_civilization and not is_catalogued(state, target) \
 			and rng.randf() < Balance.SPARE_CIV_THREAT_CHANCE:
 		state.threats_remaining += Balance.INACTION_THREATS_ADDED

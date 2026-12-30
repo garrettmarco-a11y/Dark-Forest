@@ -63,8 +63,7 @@ func _prepare_quiet_turn(f: Fixture) -> void:
 	_play._put_plain_signal(f.state)
 	f.screen.game.mark_turn_start()
 	f.screen.redraw()
-	f.screen.generator.seed = PlayTests.Helpers.seed_for(
-			[TextTests.NOTHING_ESCALATES, FactsTests.NO_ANOMALY])
+	f.screen.generator.seed = PlayTests.Helpers.seed_for([FactsTests.NO_ANOMALY])
 
 
 ## "" if the report of that turn is shown, at full opacity. Its changes are not those of

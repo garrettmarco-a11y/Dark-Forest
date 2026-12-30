@@ -181,30 +181,36 @@ func test_t5_every_row_by_play() -> String:
 
 
 func test_t6_a_spared_signal_is_not_told() -> String:
-	# A threat makes a second roll for a rise if the first brings none, and may then grow.
+	const QUIET := "Resources: +7 res"
+	# A threat makes a second roll for a rise if the first brings none, and may then grow. A
+	# harmless civilization makes no roll of its own.
+	# One seed for both: the threat's first roll brings the rise.
+	var low := [_facts.LOW_WITHOUT_ANOMALY, _facts.NO_GROWTH, _facts.NO_ANOMALY]
+	var without_a_rise := []
 	for case: Array in [
-		["no rise", [NOTHING_ESCALATES, NOTHING_ESCALATES, _facts.NO_GROWTH, _facts.NO_ANOMALY],
-				[NOTHING_ESCALATES, _facts.NO_ANOMALY], "Resources: +7 res"],
-		["a rise", [{"randf": [0.0, 0.35]}, _facts.NO_GROWTH, _facts.NO_ANOMALY],
-				[{"randf": [0.0, 0.45]}, _facts.NO_ANOMALY], "Resources: +7 res\nLatent threats: +1"],
+		["no rise, a threat", true, [NOTHING_ESCALATES, NOTHING_ESCALATES, _facts.NO_GROWTH,
+				_facts.NO_ANOMALY], QUIET],
+		["no rise, harmless", false, [_facts.NO_ANOMALY], QUIET],
+		["low rolls, a threat", true, low, QUIET + "\nLatent threats: +1"],
+		["low rolls, harmless", false, low, QUIET],
 	]:
-		var fields := []
-		for threat: bool in [true, false]:
-			var game := _facts._game(_facts._signal(threat), case[1] if threat else case[2])
-			game.take_no_action()
-			var problem := _check(game.turn_facts, "No action taken.", case[3])
-			if problem != "":
-				return "%s, threat %s: %s" % [case[0], threat, problem]
-			fields.append(_facts._fields(game.turn_facts))
-		if fields[0] != fields[1]:
-			return "%s: a threat gives %s, a harmless one %s" % [case[0], fields[0], fields[1]]
-	return ""
+		var game := _facts._game(_facts._signal(case[1]), case[2])
+		game.take_no_action()
+		var problem := _check(game.turn_facts, "No action taken.", case[3])
+		if problem != "":
+			return "%s: %s" % [case[0], problem]
+		if case[3] == QUIET:
+			without_a_rise.append(_facts._fields(game.turn_facts))
+	for fields: Dictionary in without_a_rise:
+		if fields != without_a_rise[0]:
+			return "a threat gives %s, a harmless one %s" % [without_a_rise[0], fields]
+	return "" if without_a_rise.size() == 3 else "%d turns had no rise" % without_a_rise.size()
 
 
 ## Uses the probe and then takes no action.
 func _check_probe(change: Callable, changes: String) -> String:
 	var game := _facts._game(_facts._signal(false),
-			[_facts._hit_roll(1, 60), NOTHING_ESCALATES, _facts.NO_ANOMALY], change)
+			[_facts._hit_roll(1, 60), _facts.NO_ANOMALY], change)
 	game.use_weapon(&"STEALTH_PROBE")
 	if game.state.recon_states[&"STEALTH_PROBE"] != &"SUCCEEDED":
 		return "the probe did not succeed"
@@ -224,7 +230,7 @@ func test_t8_the_cost_of_a_cheaper_probe() -> String:
 
 
 func test_t9_worlds_that_broadcast() -> String:
-	var game := _facts._game(_facts._signal(false), [NOTHING_ESCALATES, _facts.AN_ANOMALY],
+	var game := _facts._game(_facts._signal(false), [_facts.AN_ANOMALY],
 			func(state: GameState) -> void:
 				_facts._add_world(state, true, &"ADVANCED")
 				_facts._add_world(state, true, &"ADVANCED"))
@@ -243,7 +249,7 @@ func test_t9_worlds_that_broadcast() -> String:
 func test_t10_detection_by_play() -> String:
 	# Detection and stability before, detection after, the line.
 	for case: Array in [[49.9, 70, 50.4, "\nDetection: +1%"], [0.0, 77, 0.15, ""]]:
-		var game := _facts._game(_facts._signal(false), [NOTHING_ESCALATES, _facts.NO_ANOMALY],
+		var game := _facts._game(_facts._signal(false), [_facts.NO_ANOMALY],
 				func(state: GameState) -> void:
 					state.detection = case[0]
 					state.internal_stability = case[1])

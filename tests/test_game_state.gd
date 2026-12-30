@@ -8,7 +8,7 @@ const START := {
 	"turn": 0,
 	"resources": 850.0,
 	"detection": 0.0,
-	"threats_remaining": 10,
+	"threats_remaining": 8,
 	"universe_stability": 100,
 	"current_signal": null,
 	"current_estimate": &"",
