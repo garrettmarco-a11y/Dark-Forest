@@ -751,26 +751,27 @@ seed makes them give the same result on every run. On a draft of the rules K25 g
 Each row for K34 is one game (Godot 4.8). Resources and detection are compared with a
 tolerance of 0.001, all others exactly.
 
-All six games change with Stage 8, since the threats, the starting threats and the draws of
-taking no action change. The figures of Stage 7b no longer hold and are not kept here. The
-code order that builds the rule puts the values of its own build into the test; a later spec
-order copies them into this table. Every cell of a row marked `PENDING` waits for that.
+All six games changed with Stage 8, since the threats, the starting threats and the draws of
+taking no action changed. The figures of Stage 7b no longer hold and are not kept here. The
+rows are the values that order 233, which built the rule (commit `5dbd87c`), measured on its
+build and put into the test. Order 238 copied them here on 2026-12-30, after playing the six
+games again at commit `e0248d1` with the same result.
 
 | Policy | Seed | Turn | Ending | Resources | Detection | Threats | Universe | Internal | Catalogued | Confirmed | Log entries | `rng.state` |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| fixed | 1 | PENDING: after the code order for the Stage 8 rule | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
-| fixed | 11 | PENDING: after the code order for the Stage 8 rule | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
-| fixed | 27 | PENDING: after the code order for the Stage 8 rule | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
-| sensible | 1 | PENDING: after the code order for the Stage 8 rule | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
-| sensible | 5 | PENDING: after the code order for the Stage 8 rule | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
-| sensible | 27 | PENDING: after the code order for the Stage 8 rule | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
+| fixed | 1 | 12 | `DETECTED` | 280.8 | 100 | 7 | 93 | 48 | 9 | 3 | 35 | -1210433449768061765 |
+| fixed | 11 | 24 | `DETECTED` | 397.0 | 100 | 3 | 93 | 20 | 14 | 7 | 71 | -6611976916512183231 |
+| fixed | 27 | 21 | `DETECTED` | 426.6 | 100 | 3 | 89 | 41 | 16 | 7 | 61 | -6953017898437780131 |
+| sensible | 1 | 16 | `DETECTED` | 84.648 | 100 | 5 | 100 | 79 | 11 | 6 | 42 | -7186962123479944615 |
+| sensible | 5 | 77 | `DETECTED` | 202.248 | 100 | 2 | 100 | 25 | 38 | 14 | 197 | 5175949903883303383 |
+| sensible | 27 | 28 | `MISSION_COMPLETE` | 179.12 | 68.25 | 0 | 100 | 66 | 19 | 12 | 62 | -3664290529151520870 |
 
-**The seeds stay.** The point of the test is a game that spares nothing. On a draft of the
-Stage 8 rule, which was not kept, all six games ended within the turn limits of their
-policies with an empty list, so no seed had to be replaced. The test checks the empty list
-apart from the measured values. If one of the six leaves a world on the list in the final
-build, the lowest seed of that policy that is not in the table and gives an empty list takes
-its place, and the report of the order says so.
+**The seeds stay.** The point of the test is a game that spares nothing. With the rule of
+Stage 8 all six games end within the turn limits of their policies with an empty list, so no
+seed had to be replaced. The test checks the empty list apart from the measured values. If a
+later change makes one of the six leave a world on the list, the lowest seed of that
+policy that is not in the table and gives an empty list takes its place, and the report of the
+order says so.
 
 If the owner later changes a number of another rule, this table is measured again.
 
