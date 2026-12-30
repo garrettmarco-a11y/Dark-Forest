@@ -883,7 +883,7 @@ from the other rules of the stage are in `archive.md` and `turn_and_endings.md`.
 | `test_t12_what_does_not_matter_for_a_threat` in the same file | it reads the first two worked examples | no change of its own: examples 1 and 2 are again one at the limit and one just above |
 | `test_t13_shares_of_civilizations_and_threats` in the same file | it expects the earlier share 0.8028 | 0.4765, with the same seed, samples and tolerance (the trial gave 2,935 of 6,140, which is 0.4780) |
 | `test_every_number_has_the_value_in_the_specs` in `tests/test_balance.gd` | it expects 60 | 85 |
-| `test_t73_play_has_not_changed_since_the_recording` in `tests/test_play_replay.gd` | the recorded signals hold `is_threat`, and games go differently after it | the test stays; it gets a new recording, once all rules of Stage 8 are built (`turn_and_endings.md`) |
+| `test_t73_play_has_not_changed_since_the_recording` in `tests/test_play_replay.gd` | the recorded signals hold `is_threat`, and games go differently after it | the code order for the rule deletes `tests/test_play_replay.gd` together with the recording; a later tool order brings the test back with a new recording (`turn_and_endings.md` R9, "The order of building") |
 | `test_a_game_that_spares_nothing_plays_as_measured` in `tests/test_known_worlds_runs.gd` | its six whole games meet signals whose threat comes from the rule | the test stays; its rows are measured again, once all rules of Stage 8 are built. The same figures in the table of K34 in `known_worlds.md` are added by a later spec order. |
 
 New in `tests/test_signals.gd`: T49. T50 is already there as
