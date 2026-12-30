@@ -18,3 +18,5 @@ Before you plan, read `hub/gdd.md`, `hub/roadmap.md`, `hub/decisions.md`,
 - When every acceptance line of the current stage is covered by merged orders, say so and give an empty list of orders. Do not start the next stage; the owner opens each stage.
 
 - **Never give a code or tool order a step that changes a file under `hub/`.** It is not allowed to and will fail for it. When a spec has figures marked `PENDING`, plan a short spec order to fill them in, after the code order that produces them.
+
+- **An order that could not be done.** A reported fault that begins "Order #N could not be done as it was written" is not a fault of the game: a worker found that order impossible, and it was cancelled. Read the reason, then plan the same work as orders that can be done, usually by splitting it by type. This comes before anything else in the plan and does not count against the two reported faults.
