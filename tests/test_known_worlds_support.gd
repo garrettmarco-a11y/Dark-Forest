@@ -106,6 +106,7 @@ func _anomaly() -> SignalData:
 func _state(target: SignalData = null) -> GameState:
 	var state := GameState.new()
 	state.turn = 12
+	state.threats_remaining = 10
 	state.internal_stability = 100
 	state.secret_police_active = true
 	state.current_signal = target

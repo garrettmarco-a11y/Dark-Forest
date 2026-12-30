@@ -43,6 +43,7 @@ func _state() -> GameState:
 	var state := GameStateScript.new()
 	state.turn = 12
 	state.detection = 60.0
+	state.threats_remaining = 10
 	state.resources = 5000.0
 	state.internal_stability = 100
 	state.secret_police_active = true

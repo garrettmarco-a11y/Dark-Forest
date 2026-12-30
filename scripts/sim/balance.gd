@@ -9,7 +9,7 @@ extends RefCounted
 
 const INITIAL_RESOURCES := 850.0
 const RESOURCES_PER_TURN := 7.0
-const INITIAL_THREATS := 10
+const INITIAL_THREATS := 8
 const MAX_DETECTION_LEVEL := 100
 const RESEARCH_COMPLETION_TURNS := 3
 const RELATIVISTIC_CIV_RESOURCE_BONUS := [28, 50]
@@ -69,7 +69,7 @@ const THREAT_SCORE_BROADCAST := 30
 const THREAT_DISTANCE_BASE := 100
 const THREAT_DISTANCE_DIVISOR := 2.0
 const THREAT_STEALTHY_MULTIPLIER := 0.7
-const THREAT_SCORE_LIMIT := 60
+const THREAT_SCORE_LIMIT := 85
 # In the order low, moderate, elevated; the prototype's repeats are merged.
 const ASSESSMENT_CIV_WEIGHTS := [0.0, 0.35, 0.65]
 const ASSESSMENT_NON_CIV_WEIGHTS := [0.85, 0.15, 0.0]

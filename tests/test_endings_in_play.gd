@@ -214,6 +214,23 @@ func test_mission_complete() -> String:
 	return _result(problems)
 
 
+# T106. The target of T16, but harmless.
+func test_a_strike_on_a_harmless_civilization() -> String:
+	var problems := []
+	_same(problems, "STRIKE_HARMLESS_STABILITY_LOSS", Balance.STRIKE_HARMLESS_STABILITY_LOSS, 5)
+	for seed_value in ANY_SEEDS:
+		var label := "seed %d" % seed_value
+		var target := _hostile(false, [&"FRAGILE"])
+		target.is_threat = false
+		var state := _state(target)
+		_same(problems, label + ": outcome",
+				StrikesScript.strike(state, RELATIVISTIC, _rng(seed_value)), &"NEXT_TURN")
+		_not_over(problems, label, state)
+		_same(problems, label + ": internal stability", state.internal_stability, 95)
+		_same(problems, label + ": threats", state.threats_remaining, 10)
+	return _result(problems)
+
+
 # T17
 func test_detected_by_a_strike() -> String:
 	var problems := []

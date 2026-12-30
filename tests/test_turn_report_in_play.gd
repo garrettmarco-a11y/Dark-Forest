@@ -112,7 +112,7 @@ func _stay_in_turn(f: Fixture, button: String) -> String:
 
 ## A turn with a harmless signal in which nothing happens.
 func _quiet_turn(f: Fixture) -> String:
-	var problem := _begin(f, _facts._signal(false), [NOTHING_ESCALATES, _facts.NO_ANOMALY])
+	var problem := _begin(f, _facts._signal(false), [_facts.NO_ANOMALY])
 	return problem if problem != "" \
 			else _end_turn(f, "DoNothing", "No action taken.", "Resources: +7 res")
 
@@ -156,7 +156,7 @@ func test_t3_a_miss_and_then_waiting() -> String:
 
 func test_t6_a_spared_signal() -> String:
 	for threat: bool in [true, false]:
-		var draws := [NOTHING_ESCALATES, _facts.NO_ANOMALY]
+		var draws := [_facts.NO_ANOMALY]
 		if threat:
 			draws = [NOTHING_ESCALATES, NOTHING_ESCALATES, _facts.NO_GROWTH, _facts.NO_ANOMALY]
 		var problem := await _on_screen(func(f: Fixture) -> String:
@@ -173,7 +173,7 @@ func test_t6_a_spared_signal() -> String:
 func test_t7_the_cost_of_a_probe() -> String:
 	return await _on_screen(func(f: Fixture) -> String:
 		var problem := _begin(f, _facts._signal(false), [{"randi": [1, 100], "in": [1, 60]},
-				NOTHING_ESCALATES, _facts.NO_ANOMALY])
+				_facts.NO_ANOMALY])
 		if problem == "":
 			problem = _stay_in_turn(f, "StealthProbe")
 		if problem == "" and f.state.recon_states[&"STEALTH_PROBE"] != &"SUCCEEDED":
@@ -187,7 +187,7 @@ func test_t7_the_cost_of_a_probe() -> String:
 
 func test_t9_a_broadcast() -> String:
 	return await _on_screen(func(f: Fixture) -> String:
-		var problem := _begin(f, _facts._signal(false), [NOTHING_ESCALATES, _facts.AN_ANOMALY],
+		var problem := _begin(f, _facts._signal(false), [_facts.AN_ANOMALY],
 				func(state: GameState) -> void:
 					_facts._add_world(state, true, &"ADVANCED")
 					_facts._add_world(state, true, &"ADVANCED"))
@@ -330,7 +330,7 @@ func test_t13_a_second_turn_while_the_first_report_fades() -> String:
 		# Not by _begin(), which would mark and redraw the turn again.
 		f.state.current_signal = _facts._signal(false)
 		f.screen.redraw()
-		problem = _draws(f, [NOTHING_ESCALATES, _facts.NO_ANOMALY])
+		problem = _draws(f, [_facts.NO_ANOMALY])
 		if problem != "":
 			return problem
 		f.screen.turn_report.advance(4.25)
@@ -497,7 +497,7 @@ func test_edge_5_a_purchase_while_a_report_is_shown() -> String:
 			return "the purchase: " + problem
 		f.state.current_signal = _facts._signal(false)
 		f.screen.redraw()
-		problem = _draws(f, [NOTHING_ESCALATES, _facts.NO_ANOMALY])
+		problem = _draws(f, [_facts.NO_ANOMALY])
 		# The secret police cost 150.
 		return problem if problem != "" \
 				else _end_turn(f, "DoNothing", "No action taken.", "Resources: −143 res"))

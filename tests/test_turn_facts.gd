@@ -34,6 +34,8 @@ const SALVAGE_40 := {"randi": [28, 50], "in": [40, 40]}
 const NO_GROWTH := {"randf": [0.1, 1.0]}
 const NO_ANOMALY := {"randf": [0.12, 1.0]}
 const AN_ANOMALY := {"randf": [0.0, 0.12]}
+## A rise if a threat was left alone, and no anomaly if this is the first draw of a turn.
+const LOW_WITHOUT_ANOMALY := {"randf": [0.12, 0.35]}
 
 ## A run by _policy with this seed is long and has misses, anomalies and a Hunter.
 const RUN_SEED := 8
@@ -93,6 +95,7 @@ func _game(target: SignalData, draws: Array, change := Callable()) -> Game:
 	rng.seed = seed_value
 	var game := Game.new(rng)
 	game.state.turn = 1
+	game.state.threats_remaining = 10
 	game.state.current_signal = target
 	if target.is_event:
 		game.state.active_event = target
@@ -365,31 +368,33 @@ func test_the_rules_fill_the_facts_without_game() -> String:
 
 func test_t6_a_spared_signal_is_not_told() -> String:
 	var problems := []
-	# Without a rise a threat makes both rolls and a harmless world only its own. Either
-	# way the threat may then grow.
+	# Without a rise a threat makes both rolls and may then grow. A harmless civilization
+	# makes no roll of its own, so its first draw is the next turn's for an anomaly.
 	var high := {"randf": [0.45, 1.0]}
+	# One seed for both: the threat's first roll brings the rise.
+	var low := [LOW_WITHOUT_ANOMALY, NO_GROWTH, NO_ANOMALY]
+	var spared: Array[Dictionary] = []
 	for case in [
-		["no rise", [high, high, NO_GROWTH, NO_ANOMALY], [high, NO_ANOMALY], 10],
-		["a rise", [{"randf": [0.0, 0.35]}, NO_GROWTH, NO_ANOMALY],
-				[{"randf": [0.0, 0.45]}, NO_ANOMALY], 11],
+		["no rise, a threat", true, [high, high, NO_GROWTH, NO_ANOMALY], 10],
+		["no rise, harmless", false, [NO_ANOMALY], 10],
+		["low rolls, a threat", true, low, 11],
+		["low rolls, harmless", false, low, 10],
 	]:
-		var spared: Array[Dictionary] = []
-		for threat in [true, false]:
-			var game := _game(_signal(threat), case[1] if threat else case[2])
-			var label := "%s, threat %s" % [case[0], threat]
-			_same(problems, label + ": outcome", game.take_no_action(), &"NEXT_TURN")
-			_check(problems, label, game.turn_facts,
-					{"result": &"NO_ACTION", "threats_after": case[3]})
-			if game.turn_facts != null:
-				spared.append(_fields(game.turn_facts))
-		if spared.size() == 2:
-			_same(problems, "%s: every field" % case[0], spared[0], spared[1])
+		var game := _game(_signal(case[1]), case[2])
+		_same(problems, case[0] + ": outcome", game.take_no_action(), &"NEXT_TURN")
+		_check(problems, case[0], game.turn_facts,
+				{"result": &"NO_ACTION", "threats_after": case[3]})
+		if case[3] == 10 and game.turn_facts != null:
+			spared.append(_fields(game.turn_facts))
+	_same(problems, "turns without a rise", spared.size(), 3)
+	for fields in spared:
+		_same(problems, "every field", fields, spared[0])
 	return _join(problems)
 
 
 func _check_probe(problems: Array, change: Callable, resources_after: float) -> void:
 	var game := _game(_signal(false),
-			[_hit_roll(1, 60), {"randf": [0.45, 1.0]}, NO_ANOMALY], change)
+			[_hit_roll(1, 60), NO_ANOMALY], change)
 	# Facts of an earlier turn must not stay.
 	game.turn_facts = TurnFacts.new()
 	_same(problems, "probe", game.use_weapon(&"STEALTH_PROBE"), &"PLAYER_ACTS")
@@ -424,10 +429,9 @@ func test_t9_worlds_that_broadcast() -> String:
 		_add_world(state, true, &"DEVELOPING")
 		_add_world(state, false, &"EMERGING")
 		_add_world(state, true, &"ADVANCED").destroyed_turn = 1
-	var nothing_escalates := {"randf": [0.45, 1.0]}
 	for case in [
-		["two advanced", two_advanced, [nothing_escalates, AN_ANOMALY]],
-		["one grows", one_grows, [nothing_escalates, {"randf": [0.0, 0.1]}, AN_ANOMALY]],
+		["two advanced", two_advanced, [AN_ANOMALY]],
+		["one grows", one_grows, [{"randf": [0.0, 0.1]}, AN_ANOMALY]],
 	]:
 		var game := _game(_signal(false), case[2], case[1])
 		_same(problems, case[0] + ": outcome", game.take_no_action(), &"NEXT_TURN")
@@ -545,6 +549,7 @@ func test_t12_nothing_before_and_right_after_new_game() -> String:
 	_same(problems, "no action", game.take_no_action(), &"NEXT_TURN")
 	_check(problems, "first turn", game.turn_facts, {
 		"result": &"NO_ACTION", "resources_before": 857.0, "resources_after": 864.0,
+		"threats_before": 8, "threats_after": 8,
 	})
 	# A game that goes on after a second New Game is compared with that one's start.
 	game.state.resources = 5.0
@@ -554,6 +559,7 @@ func test_t12_nothing_before_and_right_after_new_game() -> String:
 	game.take_no_action()
 	_check(problems, "second game", game.turn_facts, {
 		"result": &"NO_ACTION", "resources_before": 857.0, "resources_after": 864.0,
+		"threats_before": 8, "threats_after": 8,
 	})
 	return _join(problems)
 
