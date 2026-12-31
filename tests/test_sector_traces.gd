@@ -30,11 +30,13 @@ const SIGNALS := {
 const MIXED := ["S7", "S8", "NE11", "S10"]
 const TRACED := "Strike traced: sector %s was still warm. Detection +%d."
 const NATURAL_SOURCE := "Action completed. No technosignature confirmed — likely natural source."
-const FALSE_POSITIVE := "Internal stability fell — possible false positive."
+const LIMITED_VALUE := "Strike confirmed technosignature, but post-action review suggests limited strategic value."
 const DETECTED_LINE := "DISASTER! A powerful civilization has detected you!"
 
 const QUIET := {"randf": [0.3, 1.0]}
 const RAISES := {"randf": [0.0, 0.3]}
+## The last roll of a hit on a harmless civilization.
+const NOT_SEEN := {"randf": [0.5, 1.0]}
 const ANY_RANDF := {"randf": [0.0, 1.1]}
 ## How many seeds stand for "any seed".
 const ANY_SEEDS := 20
@@ -118,11 +120,17 @@ func _attack(state: GameState, attack: StringName, rng: RandomNumberGenerator,
 	return Strikes.strike(state, attack, rng, facts)
 
 
-## An attack that hits. Returns the facts.
+## The one salvage roll of an attack.
+func _salvage_roll(attack: StringName, low: int, high: int) -> Dictionary:
+	return {"randi": [28, 50] if attack == RELATIVISTIC else [45, 75], "in": [low, high]}
+
+
+## An attack that hits. The further draws are those after the hit roll. Returns the facts.
 func _hit(problems: Array, label: String, state: GameState, attack := RELATIVISTIC,
-		detection_roll := QUIET) -> TurnFacts:
+		detection_roll := QUIET, further_draws := []) -> TurnFacts:
 	var facts := TurnFacts.new()
-	var rng := _giving(problems, _draws(state, attack, detection_roll, _hit_roll(1, 40)))
+	var rng := _giving(problems,
+			_draws(state, attack, detection_roll, _hit_roll(1, 40)) + further_draws)
 	_same(problems, "%s: outcome" % label, _attack(state, attack, rng, facts), &"NEXT_TURN")
 	return facts
 
@@ -244,11 +252,12 @@ func test_t99_what_a_hit_would_add() -> String:
 
 # --- Strikes that hit ---
 
-## S-a, S-a as harmless and S-g, by what they are, and the last line that R9 logs.
+## S-a, S-a as harmless and S-g, by what they are, and the last line that R9 logs if the
+## strike is not seen.
 func _kinds() -> Array:
 	return [
 		["hostile", {}, "S-a", "neutralized a hostile civilization."],
-		["harmless", {"is_threat": false}, "S-a", FALSE_POSITIVE],
+		["harmless", {"is_threat": false}, "S-a", LIMITED_VALUE],
 		["natural", {}, "S-g", NATURAL_SOURCE],
 	]
 
@@ -276,7 +285,8 @@ func test_t101_a_hit_pays_for_each_live_trace() -> String:
 					["powerful", QUIET, true, 60]]:
 				var label := "%s, %s, %s" % [attack, kind[0], case[0]]
 				var state := _start(_named(kind[2], kind[1].merged({"is_powerful": case[2]})), MIXED)
-				var facts := _hit(problems, label, state, attack, case[1])
+				var not_seen := [_salvage_roll(attack, 0, 100), NOT_SEEN] if kind[0] == "harmless" else []
+				var facts := _hit(problems, label, state, attack, case[1], not_seen)
 				_check(problems, label, state, facts, case[3], MIXED + ["S12"], 20, &"S")
 				var lines := _lines(state)
 				_same(problems, "%s: last line" % label, lines.back(), TRACED % [&"S", 20])
