@@ -723,19 +723,19 @@ and beside the check of the field. All five must hold. The first three are those
 
 The numbers 85, 8 and 0.5 are written in the recorder, since the constants are what it checks.
 
-*The order of building.* Two orders, one after the other:
+*The order of building.* It was done in two orders, one after the other:
 
-1. **The code order for the rule of Stage 8b** builds the rule, the careful policy of R10 and their tests.
-   - *It deletes* `tests/fixtures/play_replay.jsonl`, `tests/test_play_replay.gd` and `tests/test_play_replay.gd.uid`. With the rule in, their comparison can no longer hold.
-   - *It leaves as they are* `tests/play_replay.gd` and `tests/record_play_replay.gd`, with their `.uid` files. The test runner loads only files named `test_*.gd`, and no other test uses these two or the recording, so no test fails for want of it.
-   - *It makes no recording* and adds no file in place of the test.
-2. **A tool order for the recording**, once the rule is merged.
-   - *It brings back* `tests/test_play_replay.gd` and its `.uid` file from the git history, at the parent of the commit of step 1: `git show <commit>^:tests/test_play_replay.gd`, and the same for the other. In it, T74 (b) gets rows 13 and 14 of the list below.
-   - *It changes* the seeds in `tests/play_replay.gd` to those below, adds checks 4 and 5 to `tests/record_play_replay.gd`, and brings comments that no longer hold into line. The policy, the format and the list of fields left out stay.
-   - *It makes* `tests/fixtures/play_replay.jsonl` with the recorder. It changes nothing under `scripts/`.
-   - *It reports the first difference from the old recording:* in a copy, the old recording from the same parent commit, the old six seeds (8, 43, 108, 131, 1045, 9603), and the comparison of T73. (On a draft this was seed 8, record 3, in the log: the key `log.4.message`.)
+1. **Order 248, the code order for the rule of Stage 8b** (commit `5a0cd16`), built the rule, the careful policy of R10 and their tests.
+   - *It deleted* `tests/fixtures/play_replay.jsonl`, `tests/test_play_replay.gd` and `tests/test_play_replay.gd.uid`. With the rule in, their comparison could no longer hold.
+   - *It left as they were* `tests/play_replay.gd` and `tests/record_play_replay.gd`, with their `.uid` files. The test runner loads only files named `test_*.gd`, and no other test uses these two or the recording, so no test failed for want of it.
+   - *It made no recording* and added no file in place of the test.
+2. **Order 250, the tool order for the recording** (commit `d8e91e8`), came once the rule was merged.
+   - *It brought back* `tests/test_play_replay.gd` and its `.uid` file from the git history, at the parent of the commit of step 1: `git show 5a0cd16^:tests/test_play_replay.gd`, and the same for the other. In it, T74 (b) got rows 13 and 14 of the list below.
+   - *It changed* the seeds in `tests/play_replay.gd` to those below, added checks 4 and 5 to `tests/record_play_replay.gd`, and brought comments that no longer held into line. The policy, the format and the list of fields left out stayed.
+   - *It made* `tests/fixtures/play_replay.jsonl` with the recorder. It changed nothing under `scripts/`.
+   - *It was to report the first difference from the old recording:* in a copy, the old recording from the same parent commit, the old six seeds (8, 43, 108, 131, 1045, 9603), and the comparison of T73. (On a draft this was seed 8, record 3, in the log: the key `log.4.message`.)
 
-**Between the two there is no replay.** What stands in for it:
+**Between the two there was no replay.** What stood in for it:
 
 - T36 with its printed blocks, compared as R10 says, the check with the old rule put back included;
 - T108 and T109, the rolls from a strike into the next turn, and the tests of the rule in `weapons.md`;
@@ -851,27 +851,30 @@ which the file cannot show. Rows 13 and 14 are new in Stage 8b:
 *Where the recording shows them.* Every turn in this table is that of the record after the action, which is
 the `turn` in its `state`, with the number of the record in its game behind it, counted from 1 as T73 counts.
 An action that starts a new turn was taken on the turn before, and a trace that it made has that turn.
+The places were read by order 254 from the merged file with a script, those of row 10 as said below the table.
+Rows 2, 4, 6, 8, 10, 11 and 12 are complete. In the others the places are examples, at least one for each seed
+that shows the row or the part of it named.
 
 | # | Seeds and turns |
 |---|---|
-| 1 | PENDING: after the tool order for the Stage 8b recording |
-| 2 | PENDING: after the tool order for the Stage 8b recording |
-| 3 | PENDING: after the tool order for the Stage 8b recording |
-| 4 | PENDING: after the tool order for the Stage 8b recording |
-| 5 | PENDING: after the tool order for the Stage 8b recording |
-| 6 | PENDING: after the tool order for the Stage 8b recording |
-| 7 | PENDING: after the tool order for the Stage 8b recording |
-| 8 | PENDING: after the tool order for the Stage 8b recording |
-| 9 | PENDING: after the tool order for the Stage 8b recording |
-| 10 | PENDING: after the tool order for the Stage 8b recording |
-| 11 | PENDING: after the tool order for the Stage 8b recording |
-| 12 | PENDING: after the tool order for the Stage 8b recording |
-| 13 | PENDING: after the tool order for the Stage 8b recording |
-| 14 | PENDING: after the tool order for the Stage 8b recording |
+| 1 | Ghost Signal: seed 43, turn 4 (record 4); seed 108, turn 4 (5); seed 2261, turn 1 (1); seed 4494, turn 2 (2). Spy Probe: seed 30, turn 23 (25); seed 43, turn 10 (10); seed 4494, turn 5 (6). Tomb World: seed 1457, turn 12 (14), the only one |
+| 2 | all six: seed 30, turn 32 (record 34); seed 43, turn 30 (30) and turn 31 (32); seed 108, turn 9 (10); seed 1457, turn 13 (15); seed 2261, turn 21 (23); seed 4494, turn 39 (41) |
+| 3 | seed 30, turn 13 (record 14); seed 108, turn 3 (4); seed 1457, turn 11 (12); seed 2261, turn 3 (4); seed 4494, turn 5 (6) |
+| 4 | `DETECTED`: seed 30, turn 32 (record 36); seed 43, turn 31 (32); seed 108, turn 10 (12); seed 1457, turn 15 (17); seed 4494, turn 45 (47). `MISSION_COMPLETE`: seed 2261, turn 24 (26), the only one |
+| 5 | seed 43, turn 9 (record 9); seed 108, turn 7 (8) and turn 9 (10); seed 1457, turn 9 (9); seed 4494, turn 9 (11) |
+| 6 | seed 1457, turn 10 (record 10), +20, the only one |
+| 7 | seed 30, turn 20 (record 21); seed 2261, turn 12 (13); seed 4494, turn 14 (16) |
+| 8 | Pays for a trace of 4 turns before: seed 4494, turn 9 (record 11), the only one; the new trace is of turn 8 and the old one of turn 4, both in NE. Pays nothing with a trace of 5 turns before: seed 4494, turn 14 (16), the only one; the new trace is of turn 13 and the last old one of turn 8, both in NE |
+| 9 | A broadcast: seed 30, turn 27 (record 29), and each turn from there to 32. A return: seed 30, turn 27 (29), KW-01; seed 4494, turn 36 (38), KW-02. Struck when it has returned: seed 4494, turn 37 (39), KW-02, whose `destroyed_turn` is 36; the only one |
+| 10 | seed 43, turn 30 (record 30), a harmless civilization, and turn 31 (32), a threat; seed 4494, turn 39 (41), a harmless civilization |
+| 11 | seed 4494, turn 12 (record 14), the only one |
+| 12 | seed 4494, turn 32 (record 34), the only one |
+| 13 | By a strike: seed 30, turn 9 (record 9), threats 7 to 8; seed 43, turn 30 (30), 4 to 5. By an emergency collapse: seed 108, turn 3 (4), 8 to 9; seed 4494, turn 5 (6), 8 to 9 |
+| 14 | By a strike: seed 43, turn 7 (record 7), threats stay at 8; seed 108, turn 7 (8), at 8; seed 1457, turn 4 (4), at 7; seed 2261, turn 12 (13), at 3. By an emergency collapse: seed 30, turn 13 (14), at 8 |
 
-For row 10 the tool order finds the places with a temporary line in `Hunters.maybe_arrive`, in a copy outside
-the repository that still plays all lines of the recording. The line looks at the signal on the scope before
-the Hunter takes its place.
+The places of row 10 were found with a temporary line in `Hunters.maybe_arrive`, in a copy outside the
+repository that still played all 170 lines of the recording. The line looked at the signal on the scope before
+the Hunter took its place.
 
 *How the seeds were chosen.* This rests on a draft of the rule, not kept, and so do all counts in this
 paragraph and in the table under it. On it the policy played seeds 1 to 20,000. No game stopped with a fault,
@@ -891,26 +894,29 @@ have the smallest sum. Seeds 43 and 108 stay.
 | 2261 | 1 (Ghost Signal), 2, 3, 4 (`MISSION_COMPLETE`, the only one), 7, 14 |
 | 4494 | 1 (Ghost Signal, Spy Probe), 2, 3, 4 (`DETECTED`), 5, 7, 8 (both ends, the only one), 9 (a return, and the world struck), 10, 11 and 12 (the only ones), 13 |
 
-If the merged rule does not give all fourteen rows with these seeds, the tool order first looks for a
-difference between the rule and `weapons.md` or the order of draws in R4. If there is one, it reports it and
-changes no rule. If there is none, it replaces as few seeds as possible, by the lowest seeds that close the
-gap, and reports which and why.
+The merged recording shows each row for the same seeds as this table; the places are in the table above.
+
+If the merged rule had not given all fourteen rows with these seeds, the tool order would first have looked for a
+difference between the rule and `weapons.md` or the order of draws in R4, and reported it without changing a
+rule. Without such a difference it would have replaced as few seeds as possible, by the lowest seeds that close
+the gap. Neither was needed: the rule gives all fourteen, and the six seeds are those named here.
 
 *The recording, in figures.* Last turn, ending, threats and resources are those of the last record of each
-seed; the last column counts the log lines that begin `Strike traced:`. The tool order gives them in its
-report, and a later spec order copies them here.
+seed; the last column counts the log lines that begin `Strike traced:`. They were read from the merged file
+with a script on 2026-12-30 by order 254, a spec order, because a tool order may not change a spec.
 
 | Seed | Lines | Last turn | Ending | Threats remaining | Resources | Strikes that paid for traces |
 |---|---|---|---|---|---|---|
-| 30 | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording |
-| 43 | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording |
-| 108 | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording |
-| 1457 | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording |
-| 2261 | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording |
-| 4494 | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording | PENDING: after the tool order for the Stage 8b recording |
+| 30 | 36 | 32 | `DETECTED` | 8 | 60.6 | 0 |
+| 43 | 32 | 31 | `DETECTED` | 5 | 1048.8 | 1 |
+| 108 | 12 | 10 | `DETECTED` | 7 | 247.4 | 2 |
+| 1457 | 17 | 15 | `DETECTED` | 5 | 166.0 | 2 |
+| 2261 | 26 | 24 | `MISSION_COMPLETE` | 0 | 470.0 | 0 |
+| 4494 | 47 | 45 | `DETECTED` | 11 | 101.6 | 1 |
 
-Lines in all: PENDING: after the tool order for the Stage 8b recording. Commit the recording was made from:
-PENDING: after the tool order for the Stage 8b recording.
+Lines in all: 170. Commit the recording was made from: `2fe52b818289bda540754dacbeb965a0e4cb2ec0`, where order
+250 branched off. Its rules are those of order 248, commit `5a0cd16c56be65252bda369b3590220f7d01f783`: nothing
+under `scripts/` differs between the two.
 
 *The replay.* T73 calls the same function with the present rules and compares the lines
 it returns with those of the file, as text, one by one. No number is read back from the file,
@@ -1350,7 +1356,7 @@ About the Stage 6 and Stage 6b rows:
 4. **The same holds for the order's own build with the old rule.** In a copy, take the new roll and its threat out of a hit on a harmless civilization, and let such a hit take 5 from internal stability again, held at 0 at least. The fixed and the sensible block then equal the Stage 8 rows, digit for digit. So the difference comes from this rule and from nothing else, and the third policy has not touched the other two. The careful block has nothing to be compared with there. The copy is not committed. (This was tried on the draft.)
 5. The fixed and the sensible policy, their constants, the seeds and their limits in `tests/test_full_run.gd` are unchanged. In `balance.gd` `STRIKE_HARMLESS_THREAT_CHANCE` is added with 0.5, `STRIKE_HARMLESS_STABILITY_LOSS` is gone, and no other value differs.
 6. The careful policy is the pseudocode above, line for line. It reads none of the hidden fields named there, and no number of the score is written in the test.
-7. The three files of step 1 of "The order of building" (R9) are gone, the two that stay are unchanged, and no test fails.
+7. In the build of that order the three files of step 1 of "The order of building" (R9) are gone, the two that stay are unchanged, and no test fails. (Order 250 has since brought the test back, with a new recording.)
 
 **How a reviewer checks the Stage 8b rows:**
 
@@ -1703,8 +1709,8 @@ The Stage 4b acceptance lines of `hub/roadmap.md` that concern the turn:
 | T68 | R4, step 11 | **The decay with the police from the start.** New Game with seeds 1 to 50, establish the secret police, then start turn 2 directly | Internal stability 100 on turn 1 each time; 99 or 100 on turn 2, and both occur; detection 0 on both |
 
 **The replay.** It is described in R9. T73 and T74 keep their numbers from the replay of Stage 5,
-which they tested until Stage 7b. Between the two orders of Stage 8b (R9, "The order of building") the three tests below
-do not exist, as was so in Stage 8; the second order brings them back. T89 tested the changed wordings of the recording of Stage 5 and is
+which they tested until Stage 7b. Between orders 248 and 250, the two of Stage 8b (R9, "The order of building"), the three tests below
+did not exist, as was so in Stage 8; order 250 brought them back. T89 tested the changed wordings of the recording of Stage 5 and is
 gone with them; its number is not used again.
 
 | Test | Rule | How the outcome is fixed | Expect |
@@ -1814,20 +1820,20 @@ The Stage 8b acceptance lines of `hub/roadmap.md` that this spec owns, or has a 
 | `STRIKE_HARMLESS_THREAT_CHANCE` is a constant with a test of its value | Numbers | T37, T106 |
 | The balance check has a third player, the careful policy | R10 | T110 to T114, T33, T35, T36, T60 |
 | The fixed and the sensible policy are unchanged | R10 | T43 to T50, T36, with point 4 of the reviewer's list in R10 |
-| The replay test gets a new recording, by a tool order | R9 | T73, T74, T103 |
+| The replay test gets a new recording, by a tool order | R9 | T73, T74, T103, with the recording made by order 250 |
 | The balance check prints three blocks; the new counts are in the spec; no number is tuned | R10 | T36, compared with the Stage 8b rows of R10 |
 | Every other test of earlier stages still passes | R9 | "Existing tests that change for Stage 8b" below |
 
 **Existing tests that change for Stage 8b.** Found by running all 1,432 tests on a draft of the rule, which was
 not kept: 10 fail. Four are this spec's and are below. The other six belong to `weapons.md`, `turn_report.md`
-and `known_worlds.md`, and the spec that owns a test says how it changes. None is weakened, and none is removed but the replay test, which comes
-back with the tool order (R9).
+and `known_worlds.md`, and the spec that owns a test says how it changes. None is weakened, and none is removed but the replay test, which order
+250 brought back (R9).
 
 | File and test | Why | Change |
 |---|---|---|
 | `test_balance.gd`: `test_every_number_has_the_value_in_the_specs`, `test_no_constant_is_unchecked` (T37) | one constant is gone and one is new | `STRIKE_HARMLESS_STABILITY_LOSS` leaves the list; `STRIKE_HARMLESS_THREAT_CHANCE` joins it with 0.5 |
 | `test_endings_in_play.gd`: `test_a_strike_on_a_harmless_civilization` (T106) | it reads the constant that is gone, so the whole file no longer loads, and it expects stability 95 | T106 as it is now |
-| `test_play_replay.gd`: `test_t73_play_has_not_changed_since_the_recording` (T73) | play has changed | the file goes with the code order and comes back with the tool order (R9) |
+| `test_play_replay.gd`: `test_t73_play_has_not_changed_since_the_recording` (T73) | play has changed | the file went with order 248 and came back with order 250 (R9) |
 | `test_full_run.gd`: `POLICIES`; T33, T35, T36 and T60, which go through it; `_play` | they pass, but know two policies | the careful policy is the third entry, with the limit 300 and the heading `balance, careful policy`. The functions of the fixed and the sensible policy, and all their tests, stay as they are. T58 stays with the fixed policy. |
 
 New are T108 and T109, for which `test_turn.gd` is the place, and T110 to T114 in `test_full_run.gd`. T107 and all other tests of
@@ -2169,7 +2175,7 @@ Each has a default, which is what this spec says and what gets built.
 15. **Should the emergency teleport shake off the traces?** Default: no. They stay in the sectors they were made in, and the post's flight does not cool the sky. The alternative, clearing the list, would give the teleport a second use.
 16. **Should faded traces be dropped from the state?** Default: no; the list keeps them, which is simplest and lets a test or a later stage see where the run has struck. A run has a few dozen at most.
 17. **Should the replay also hold games of a second policy**, one that uses reconnaissance, research and internal security? Default: no; the policy stays as it was, also in Stage 8b. So the replay does not notice a change in those rules, nor whether a strike on a suppressed target stays unseen; their own tests and T109 do, and the sensible and the careful policy of T36 use two of them.
-18. **Should the policy of the replay spare harmless civilizations on purpose?** It reads the hidden truth, so it could. Default: no. It leaves one alone often enough when it is poor for one of the six games to show it, and it goes on striking harmless ones, which the recording should guard too, since Stage 8b more than before. The price is that a single game holds both rows 11 and 12: seed 4494 on the draft of Stage 8b. T107 tests the rolls themselves for every kind of signal.
+18. **Should the policy of the replay spare harmless civilizations on purpose?** It reads the hidden truth, so it could. Default: no. It leaves one alone often enough when it is poor for one of the six games to show it, and it goes on striking harmless ones, which the recording should guard too, since Stage 8b more than before. The price is that a single game holds both rows 11 and 12: seed 4494, on turns 12 and 32 (R9). T107 tests the rolls themselves for every kind of signal.
 19. **Should a policy of the balance check spare what looks harmless?** Answered by `hub/decisions.md`, "A strike that is seen": yes. The careful policy is played beside the other two, which stay for comparison (R10).
 20. **What should the turn limit of the careful policy be?** The roadmap names none. Default: 300, that of the sensible policy, as the same argument holds for both (R10).
 21. **Should the careful policy hold the measured range at 100, the largest true distance?** Default: no; it takes the measured range with only the lower end held, at 1. No choice depends on it with the present numbers: beyond 100 a civilization with both blue shift and broadcast stays above the limit, and every other stays below.
