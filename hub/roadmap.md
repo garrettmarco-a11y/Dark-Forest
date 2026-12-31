@@ -445,7 +445,7 @@ Acceptance:
 
 Out of scope for Stage 8: new clues or new readout lines; any change to the technosignature estimate; a larger penalty for striking the harmless; hostile regions; difficulty levels.
 
-## Stage 8b: a strike that is seen (current)
+## Stage 8b: a strike that is seen (finished 2026-12-30)
 
 **Goal:** striking a harmless civilization is dangerous for one plain reason: the
 strike can be seen, and someone else may learn where you are. It may add a latent
@@ -478,6 +478,23 @@ Acceptance:
 **For the owner to judge by playing:** whether a wrong strike now feels like a mistake with a reason; whether half a chance is the right weight, or it should be certain; whether the log makes clear what happened.
 
 Out of scope for Stage 8b: any change to who is a threat; new clues; a change to waiting it out; hostile regions; difficulty levels.
+
+## Paused for playtesting (since 2026-12-30)
+
+**No stage is current.** Version 0.8.1 is the playtest build: it is on `main`, and
+`main` is exported for the browser (see "Web build and itch.io" in `README.md`).
+The factory is not run for this game until the owner opens the next stage here.
+If it is started all the same, the planner plans nothing: there is no stage to
+plan for, and the faults a verifier reported wait for the next stage.
+
+What the owner is judging by playing, from Stages 6b to 8b:
+
+- **Triangulation:** whether a second strike in a warm sector feels like a real cost (+10 detection, 5 turns); whether the amber shading on the map is right at 10, 16, 22 and 28%.
+- **The spy:** whether spying first is worth its price, now that it avoids the trace and hides a strike on a harmless civilization.
+- **Who is a threat:** whether you hesitate before striking; whether the clues on the scope and the readout are enough to choose by; whether a probe or a spy is worth its price when you are unsure.
+- **A strike that is seen:** whether a wrong strike feels like a mistake with a reason; whether half a chance is the right weight, or it should be certain; whether the log line makes clear what happened.
+- **Length:** whether a game of about 50 turns is right.
+- **The map:** whether a world read beyond 100 light-years should be pinned to the rim.
 
 ## Later stages
 
