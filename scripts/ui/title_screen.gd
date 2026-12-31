@@ -50,6 +50,8 @@ func _ready() -> void:
 	begin_monitoring.pressed.connect(_press.bind(begin_monitoring, begin_requested.emit))
 	field_manual_button.pressed.connect(_press.bind(field_manual_button, _open_manual))
 	quit_button.pressed.connect(_press.bind(quit_button, quit_requested.emit))
+	# A page in a browser cannot be quit: the tab is the player's to close.
+	quit_button.visible = not OS.has_feature("web")
 	field_manual.closed.connect(_on_manual_closed)
 	begin_monitoring.grab_focus()
 
