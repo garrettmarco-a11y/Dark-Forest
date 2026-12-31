@@ -501,6 +501,16 @@ The recording of the replay is made in Stage 7b and has the present text
 (`turn_and_endings.md` R9). Tests of the interface are
 named in `main_screen.md`.
 
+### Existing tests that change for Stage 8b
+
+No rule of this spec changes, and no words of a test above. Since Stage 8b a hit on a harmless
+civilization makes one more roll and costs no stability (`weapons.md` R9), so one test needs
+another draw. `weapons.md` has the same row, since the test is in `test_strikes.gd`.
+
+| File and test | Why | What it becomes |
+|---|---|---|
+| `test_strikes.gd`: `test_confirmed_strikes_after_a_miss_and_an_emergency_collapse` (T27) | its emergency collapse hits a harmless civilization, and it expects internal stability 75 and the log line that is gone | the new roll, 0.5 or more, stands after the salvage among the draws; internal stability does not change; the line on limited strategic value is the last. Confirmed strikes as before |
+
 ### Existing tests that change for Stage 8
 
 Found by running all tests against a draft in which only step 4 of R6 was changed. No test is
