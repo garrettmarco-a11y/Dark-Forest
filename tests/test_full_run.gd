@@ -1,6 +1,6 @@
 extends RefCounted
-## Plays complete runs with no scene, with the fixed and the sensible policy of
-## hub/specs/turn_and_endings.md R10. T-numbers are those of that spec. Expected titles
+## Plays complete runs with no scene, with the fixed, the sensible and the careful
+## policy of hub/specs/turn_and_endings.md R10. T-numbers are those of that spec. Expected titles
 ## and log lines are literals copied from it.
 
 const Helpers := preload("res://tests/helpers.gd")
@@ -9,6 +9,7 @@ const BALANCE_GAMES := 200
 const BALANCE_FIRST_SEED := 1
 const BALANCE_TURN_LIMIT := 100
 const SENSIBLE_TURN_LIMIT := 300
+const CAREFUL_TURN_LIMIT := 300
 ## Left in hand after each payment of the sensible policy's steps.
 const SENSIBLE_RESERVE := 200
 ## The scramblers are raised below this, not at it.
@@ -26,10 +27,12 @@ const SENSIBLE_UPGRADES := [
 
 const FIXED := &"fixed"
 const SENSIBLE := &"sensible"
+const CAREFUL := &"careful"
 ## The turn limit and the heading of each policy, in the order the blocks are printed.
 const POLICIES := {
 	FIXED: {"limit": BALANCE_TURN_LIMIT, "heading": "balance"},
 	SENSIBLE: {"limit": SENSIBLE_TURN_LIMIT, "heading": "balance, sensible policy"},
+	CAREFUL: {"limit": CAREFUL_TURN_LIMIT, "heading": "balance, careful policy"},
 }
 
 ## Title and log line of each ending, in the order the balance block prints them.
@@ -59,12 +62,12 @@ const QUEUED := "Queued research: "
 ## Makes one action of the policy. Returns whether the game accepted everything it chose.
 func _play(policy: StringName, state: GameState, rng: RandomNumberGenerator) -> bool:
 	# A pending choice means that this is the turn's second action: the steps are done.
-	if policy == SENSIBLE and not state.failure_choice_pending and not _take_sensible_steps(state):
+	if policy != FIXED and not state.failure_choice_pending and not _take_sensible_steps(state):
 		return false
-	return _play_policy(state, rng)
+	return _play_careful(state, rng) if policy == CAREFUL else _play_policy(state, rng)
 
 
-## The three steps the sensible policy takes once a turn, without the action after them.
+## The three steps the sensible and the careful policy take once a turn, without the action after them.
 ## Each reads the state afresh. Returns whether the game accepted every step attempted.
 func _take_sensible_steps(state: GameState) -> bool:
 	return _step_secret_police(state) and _step_scramblers(state) and _step_research(state)
@@ -135,6 +138,45 @@ func _looks_civilized(target: SignalData) -> bool:
 			and target.signal_type in [Ids.COMPLEX, Ids.MATHEMATICAL, Ids.BROADCAST]
 
 
+## The careful policy, without its steps. As _play_policy, but it strikes only what the
+## clues on the readout show to be a threat.
+func _play_careful(state: GameState, rng: RandomNumberGenerator) -> bool:
+	# A pending choice and a waiting anomaly are answered as by the other two.
+	if state.failure_choice_pending or state.active_event != null:
+		return _play_policy(state, rng)
+	var outcome: StringName
+	if _careful_strikes(state):
+		outcome = Strikes.strike(state, Ids.RELATIVISTIC_STRIKE, rng)
+	else:
+		outcome = Archive.take_no_action(state, rng)
+	Turn.after_action(state, outcome, rng)
+	return outcome != Ids.PLAYER_ACTS
+
+
+func _careful_strikes(state: GameState) -> bool:
+	var target: SignalData = state.current_signal
+	if state.resources < WeaponMath.cost(state, Ids.RELATIVISTIC_STRIKE, target):
+		return false
+	if target.is_hunter:
+		return true
+	# A known world that has returned: only a threat does.
+	if target.known_world > 0:
+		return true
+	return _looks_civilized(target) and _visible_score_is_a_threat(target)
+
+
+## Asks the game's own rule about a signal that has only what the readout shows of this
+## one, with the measured range as its distance.
+func _visible_score_is_a_threat(target: SignalData) -> bool:
+	var visible := SignalData.new()
+	visible.phase = target.phase
+	visible.source = target.source
+	visible.signal_type = target.signal_type
+	visible.is_civilization = true
+	visible.distance = maxi(target.distance + target.range_error, 1)
+	return Signals.is_threat_for(visible)
+
+
 # --- Runs ---
 
 func _rng(seed_value: int) -> RandomNumberGenerator:
@@ -149,7 +191,7 @@ func _new_game(rng: RandomNumberGenerator) -> GameState:
 	return state
 
 
-## Plays on until the game is over. Returns "", or why it counts as not ended. Neither
+## Plays on until the game is over. Returns "", or why it counts as not ended. No
 ## policy uses the analyzer, so its fields must be untouched after every action (T60).
 func _play_to_end(policy: StringName, state: GameState, rng: RandomNumberGenerator) -> String:
 	var limit: int = POLICIES[policy]["limit"]
@@ -523,10 +565,11 @@ func test_t50_steps_come_before_an_anomaly_or_a_hunter() -> String:
 	return ""
 
 
-## Lets the sensible policy act once. The first line of turn 12 must be that of the
+## Lets the policy act once. The first line of turn 12 must be that of the
 ## secret police and the second one of those given.
-func _check_police_first(state: GameState, seed_value: int, second: Array) -> String:
-	if not _play(SENSIBLE, state, _rng(seed_value)):
+func _check_police_first(state: GameState, seed_value: int, second: Array,
+		policy := SENSIBLE) -> String:
+	if not _play(policy, state, _rng(seed_value)):
 		return "the action was refused"
 	var lines := _lines_of_turn(state, 12)
 	if not state.secret_police_active or lines.size() < 2 or lines[0] != POLICE \
@@ -538,6 +581,286 @@ func _check_police_first(state: GameState, seed_value: int, second: Array) -> St
 func _lines_of_turn(state: GameState, turn: int) -> Array:
 	return state.log_entries.filter(func(entry: Dictionary) -> bool: return entry["turn"] == turn) \
 			.map(func(entry: Dictionary) -> String: return entry["message"])
+
+
+# --- The careful policy ---
+
+## What the policy strikes and spares: shift, source, type, distance, range error, struck.
+const CAREFUL_CHOICES := [
+	[&"BLUE_SHIFT", &"HABITABLE_PLANET", &"COMPLEX", 69, 0, true],
+	[&"BLUE_SHIFT", &"HABITABLE_PLANET", &"COMPLEX", 70, 0, false],
+	[&"BLUE_SHIFT", &"HABITABLE_PLANET", &"COMPLEX", 61, 8, true],
+	[&"BLUE_SHIFT", &"HABITABLE_PLANET", &"COMPLEX", 62, 8, false],
+	[&"BLUE_SHIFT", &"HABITABLE_PLANET", &"MATHEMATICAL", 77, -8, true],
+	[&"BLUE_SHIFT", &"HABITABLE_PLANET", &"MATHEMATICAL", 78, -8, false],
+	[&"NEUTRAL", &"HABITABLE_PLANET", &"BROADCAST", 69, 0, true],
+	[&"RED_SHIFT", &"HABITABLE_PLANET", &"BROADCAST", 70, 0, false],
+	[&"RED_SHIFT", &"HABITABLE_PLANET", &"COMPLEX", 9, 0, true],
+	[&"RED_SHIFT", &"HABITABLE_PLANET", &"COMPLEX", 10, 0, false],
+	[&"NEUTRAL", &"HABITABLE_PLANET", &"MATHEMATICAL", 4, -8, true],
+	[&"BLUE_SHIFT", &"HABITABLE_PLANET", &"BROADCAST", 100, 8, true],
+	[&"BLUE_SHIFT", &"GAS_GIANT", &"BROADCAST", 5, 0, false],
+	[&"BLUE_SHIFT", &"HABITABLE_PLANET", &"SIMPLE", 5, 0, false],
+	[&"BLUE_SHIFT", &"HABITABLE_PLANET", &"NATURAL", 5, 0, false],
+]
+const STRUCK := "strikes"
+const SPARED := "spares"
+
+
+## The signal of a row of CAREFUL_CHOICES.
+func _signal_of(row: Array) -> SignalData:
+	var result := _signal(row[1], row[2])
+	result.phase = row[0]
+	result.distance = row[3]
+	result.range_error = row[4]
+	return result
+
+
+## A blue, complex civilization at distance 40, which the policy strikes, or the same with
+## red shift, which it spares.
+func _civilization(struck: bool) -> SignalData:
+	var result := _signal(&"HABITABLE_PLANET", &"COMPLEX")
+	if struck:
+		result.phase = &"BLUE_SHIFT"
+	return result
+
+
+## The start of these tests: the steps do nothing.
+func _careful_state(target: SignalData, resources := 850.0) -> GameState:
+	var state := _steps_state(resources)
+	state.threats_remaining = 10
+	state.current_signal = target
+	if target.is_event:
+		state.active_event = target
+	if target.is_hunter:
+		state.hunter_active = true
+		state.hunter_signal = target
+		state.hunter_turns_remaining = 5
+	return state
+
+
+## One action of the policy: STRUCK, SPARED, or what else happened.
+func _careful_choice(state: GameState, seed_value := 1) -> String:
+	if not _play(CAREFUL, state, _rng(seed_value)):
+		return "was refused"
+	var line: String = state.log_entries[0]["message"]
+	if line == NO_ACTION:
+		return SPARED
+	if line.begins_with(SALVAGE) or line in [STRIKE_MISSED, HUNTER_DESTROYED]:
+		return STRUCK
+	return "logged '%s'" % line
+
+
+func test_t110_what_the_careful_policy_strikes_and_spares() -> String:
+	var problems: Array[String] = []
+	for row in CAREFUL_CHOICES:
+		var choice := _careful_choice(_careful_state(_signal_of(row)))
+		if choice != (STRUCK if row[5] else SPARED):
+			problems.append("%s: %s" % [row, choice])
+	return "; ".join(problems)
+
+
+func test_t111_what_is_hidden_does_not_change_the_choice() -> String:
+	for row in CAREFUL_CHOICES:
+		for traits in [[], [&"AGGRESSIVE"], [&"NATURALLY_STEALTHY"]]:
+			for is_threat in [false, true]:
+				var target := _signal_of(row)
+				target.traits.assign(traits)
+				target.is_threat = is_threat
+				var choice := _careful_choice(_careful_state(target))
+				if choice != (STRUCK if row[5] else SPARED):
+					return "%s, %s, threat %s: %s" % [row, traits, is_threat, choice]
+	return ""
+
+
+## Copies of the signal, each with one hidden thing changed.
+func _hidden_changes(target: SignalData) -> Dictionary:
+	var result := {}
+	for id: StringName in [&"AGGRESSIVE", &"NATURALLY_STEALTHY"]:
+		var other := target.copy()
+		# A list of its own, whatever copy() does.
+		other.traits = target.traits.duplicate()
+		if other.traits.has(id):
+			other.traits.erase(id)
+		else:
+			other.traits.append(id)
+		result[id] = other
+	for field: String in ["is_threat", "is_powerful"]:
+		var other := target.copy()
+		other.set(field, not target.get(field))
+		result[field] = other
+	# The same measured range from another true distance.
+	var step := 5 if target.range_error > 0 else -5
+	var moved := target.copy()
+	moved.distance += step
+	moved.range_error -= step
+	if moved.distance < 1:
+		moved.distance = target.distance + 1
+		moved.range_error = target.range_error - 1
+	result["distance"] = moved
+	return result
+
+
+func test_t111_the_same_for_generated_signals() -> String:
+	var choices := {STRUCK: 0, SPARED: 0}
+	for seed_value in range(1, 2001):
+		var target := Signals.generate(_rng(seed_value))
+		var choice := _careful_choice(_careful_state(target.copy()))
+		if not choices.has(choice):
+			return "seed %d: %s" % [seed_value, choice]
+		if target.is_civilization:
+			choices[choice] += 1
+		var copies := _hidden_changes(target)
+		for change in copies:
+			var other := _careful_choice(_careful_state(copies[change]))
+			if other != choice:
+				return "seed %d, %s changed: %s, not %s" % [seed_value, change, other, choice]
+	print("careful policy, civilizations of seeds 1-2000: %d struck, %d spared" % [
+			choices[STRUCK], choices[SPARED]])
+	return "" if choices[STRUCK] > 0 and choices[SPARED] > 0 else "only one choice: %s" % choices
+
+
+## A developing threat that has come back, whose score is far below the limit.
+func _returned_state() -> GameState:
+	var target := _civilization(false)
+	target.is_threat = true
+	target.known_world = 1
+	var state := _careful_state(target)
+	var world := KnownWorld.new()
+	world.number = 1
+	world.signal_data = target.copy()
+	world.signal_data.known_world = 0
+	world.first_turn = 5
+	world.last_seen_turn = 12
+	world.stage = &"DEVELOPING"
+	world.seen_stage = &"DEVELOPING"
+	state.known_worlds.append(world)
+	return state
+
+
+func test_t112_hunters_returning_worlds_and_the_price() -> String:
+	var hunter := func() -> GameState:
+		var target := _signal(&"GAS_GIANT", &"SIMPLE")
+		target.is_hunter = true
+		target.is_threat = true
+		return _careful_state(target)
+	var starts := {
+		"Hunter": hunter,
+		"returning world": _returned_state,
+		"civilization": func() -> GameState: return _careful_state(_civilization(true)),
+	}
+	# At distance 40. A developing world costs 1.25 times as much. Logistics is owned.
+	var costs := {"Hunter": 59.04, "returning world": 73.8, "civilization": 59.04}
+	for label in starts:
+		for case in [[0.0, STRUCK], [-0.01, SPARED]]:
+			for seed_value in range(1, 21):
+				var state: GameState = starts[label].call()
+				var cost := WeaponMath.cost(state, &"RELATIVISTIC_STRIKE", state.current_signal)
+				if not is_equal_approx(cost, costs[label]):
+					return "%s: the strike costs %s" % [label, cost]
+				state.resources = cost + case[0]
+				var choice := _careful_choice(state, seed_value)
+				if choice != case[1]:
+					return "%s, %+.2f, seed %d: %s" % [label, case[0], seed_value, choice]
+	return ""
+
+
+## Lets the careful and the sensible policy act once from the same start. Returns "" if the
+## first line is the one given and both leave the same behind.
+func _check_as_sensible(label: String, start: Callable, expected: String) -> String:
+	for seed_value in range(1, 21):
+		var careful: GameState = start.call()
+		var sensible: GameState = start.call()
+		var careful_rng := _rng(seed_value)
+		var sensible_rng := _rng(seed_value)
+		if not _play(CAREFUL, careful, careful_rng) or not _play(SENSIBLE, sensible, sensible_rng):
+			return "%s, seed %d: refused" % [label, seed_value]
+		if careful.log_entries[0]["message"] != expected:
+			return "%s, seed %d: '%s'" % [label, seed_value, careful.log_entries[0]["message"]]
+		if careful.snapshot() != sensible.snapshot() or careful_rng.state != sensible_rng.state:
+			return "%s, seed %d: not as the sensible policy" % [label, seed_value]
+	return ""
+
+
+func test_t113_a_miss_and_an_anomaly() -> String:
+	var problems: Array[String] = []
+	for struck in [true, false]:
+		for case in [[0.0, EMERGENCY], [-0.01, HELD_FIRE]]:
+			var pending := func() -> GameState:
+				var state := _careful_state(_civilization(struck))
+				state.failure_choice_pending = true
+				state.failed_weapon = &"RELATIVISTIC_STRIKE"
+				state.resources = case[0] + WeaponMath.cost(
+						state, &"DIMENSIONAL_COLLAPSE", state.current_signal)
+				return state
+			problems.append(_check_as_sensible(
+					"pending, struck %s, %+.2f" % [struck, case[0]], pending, case[1]))
+	var ignored := {
+		&"GHOST_SIGNAL": "The anomalous signal is dismissed as a natural phenomenon.",
+		&"SPY_PROBE": PROBE_IGNORED,
+		&"TOMB_WORLD": "You leave the tomb world undisturbed.",
+	}
+	for type in ignored:
+		problems.append(_check_as_sensible(type, func() -> GameState:
+				return _careful_state(Anomalies.create(type, _rng(1))), ignored[type]))
+	return _join(problems)
+
+
+## T49 with the careful policy.
+func test_t114_the_steps_are_taken_once_a_turn() -> String:
+	# The strike's detection roll, then its hit roll against 90%.
+	var rng := Helpers.rng_for([{"randf": [0.0, 1.0]}, {"randi": [1, 100], "in": [91, 100]}])
+	var state := _steps_state(850.0, 0)
+	state.internal_stability = 10
+	state.current_signal = _civilization(true)
+	for action in 2:
+		if state.turn != 12:
+			return "turn 12 ended after %d actions" % action
+		if not _play(CAREFUL, state, rng):
+			return "action %d was refused" % (action + 1)
+	if state.turn != 13:
+		return "turn %d after 2 actions" % state.turn
+	var lines := _lines_of_turn(state, 12)
+	if lines.slice(0, 3) != [SCRAMBLERS, QUEUED + "Precision", STRIKE_MISSED]:
+		return "turn 12 begins with %s" % [lines.slice(0, 3)]
+	for line: String in lines.slice(3):
+		if line == SCRAMBLERS or line.begins_with(QUEUED):
+			return "a step was repeated: '%s'" % line
+	return ""
+
+
+## T50 with the careful policy, and with a civilization that it spares.
+func test_t114_the_steps_come_first() -> String:
+	var hunter := _signal(&"GAS_GIANT", &"SIMPLE")
+	hunter.is_hunter = true
+	hunter.is_threat = true
+	for case in [
+		["spy probe", Anomalies.create(&"SPY_PROBE", _rng(1)), [PROBE_IGNORED]],
+		["Hunter", hunter, [HUNTER_DESTROYED, STRIKE_MISSED]],
+		["spared", _civilization(false), [NO_ACTION]],
+	]:
+		for seed_value in range(1, 21):
+			var state := _careful_state(case[1].copy())
+			state.secret_police_active = false
+			var problem := _check_police_first(state, seed_value, case[2], CAREFUL)
+			if problem != "":
+				return "%s, seed %d: %s" % [case[0], seed_value, problem]
+	return ""
+
+
+## As test_refused_step_fails_the_game. The signal is a natural source, which is spared.
+func test_t114_a_refused_step_fails_the_game() -> String:
+	for refused in [false, true]:
+		var state := UndoingState.new()
+		_steps_state(850.0, SENSIBLE_UPGRADES.size(), state)
+		state.secret_police_active = false
+		if refused:
+			state.undo = {"secret_police_active": false}
+		var accepted := _play(CAREFUL, state, _rng(1))
+		var acted := _lines_of_turn(state, 12).has(NO_ACTION)
+		if accepted == refused or acted == refused:
+			return "refused %s: accepted %s, acted %s" % [refused, accepted, acted]
+	return ""
 
 
 # --- Complete runs ---

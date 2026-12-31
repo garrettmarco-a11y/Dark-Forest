@@ -42,7 +42,7 @@ const FAILURE := {
 }
 const DECISION := "Command demands a decision: authorize emergency dimensional collapse or hold position and wait it out."
 const LIMITED_VALUE := "Strike confirmed technosignature, but post-action review suggests limited strategic value."
-const STABILITY_FELL := "Internal stability fell — possible false positive."
+const SEEN_LINE := "The strike was seen by unknown observers — strategic risk has increased."
 const NATURAL_SOURCE := "Action completed. No technosignature confirmed — likely natural source."
 const INSUFFICIENT := "Insufficient resources for emergency dimensional collapse."
 const AUTHORIZED := "EMERGENCY AUTHORIZATION — dimensional collapse initiated."
@@ -64,6 +64,8 @@ const THREAT_ADDED := {"randf": [0.0, 0.55]}  # The rolls of Wait It Out.
 const NO_THREAT_ADDED := {"randf": [0.55, 1.0]}
 const CIV_ADDED := {"randf": [0.0, 0.35]}
 const NO_CIV_ADDED := {"randf": [0.35, 1.0]}
+const WAS_SEEN := {"randf": [0.0, 0.5]}  # The last roll of a hit on a harmless civilization.
+const NOT_SEEN := {"randf": [0.5, 1.0]}
 
 const NO_HUNTER := {"hunter_active": false, "hunter_signal": null, "hunter_turns_remaining": 0}
 
@@ -600,15 +602,17 @@ func test_rolls_of_a_hit_and_a_miss_of_each_strike() -> String:
 
 # --- Hits (R9) ---
 
-# W T26
-func test_hitting_a_harmless_civilization_costs_stability() -> String:
+# W T26, edge case 14. _strike finds any change of internal stability.
+func test_hitting_a_harmless_civilization_costs_no_stability() -> String:
 	var results := []
-	for case in [[80, 75], [3, 0]]:
+	for case in [[80, true], [80, false], [3, true], [0, false]]:
+		var was_seen: bool = case[1]
 		results.append(_strike(_state(_harmless(), {"internal_stability": case[0]}), RELATIVISTIC,
-				[QUIET, _hit_roll(1, 90), _salvage_roll(RELATIVISTIC, 30)], &"NEXT_TURN",
-				{"resources": 4950, "internal_stability": case[1], "confirmed_strikes": 1}
+				[QUIET, _hit_roll(1, 90), _salvage_roll(RELATIVISTIC, 30), WAS_SEEN if was_seen else NOT_SEEN],
+				&"NEXT_TURN",
+				{"resources": 4950, "threats_remaining": 11 if was_seen else 10, "confirmed_strikes": 1}
 						.merged(_struck_and_traced(_harmless())),
-				[_salvage(30), LIMITED_VALUE, STABILITY_FELL]))
+				[_salvage(30), LIMITED_VALUE] + ([SEEN_LINE] if was_seen else [])))
 	return _first(results)
 
 
@@ -691,10 +695,10 @@ func test_confirmed_strikes_after_a_miss_and_an_emergency_collapse() -> String:
 		_miss(state, RELATIVISTIC, [QUIET, _hit_roll(91, 100)], {"resources": 4920}),
 		_expect(state.confirmed_strikes == 0, "a miss was counted"),
 		_choose(state, EMERGENCY,
-				[_damage_roll(5), QUIET, ANY_HIT_ROLL, _salvage_roll(DIMENSIONAL, 45)], &"NEXT_TURN",
-				{"resources": 4565, "universe_stability": 95, "internal_stability": 75, "confirmed_strikes": 1}
+				[_damage_roll(5), QUIET, ANY_HIT_ROLL, _salvage_roll(DIMENSIONAL, 45), NOT_SEEN], &"NEXT_TURN",
+				{"resources": 4565, "universe_stability": 95, "confirmed_strikes": 1}
 						.merged(_struck_and_traced(state.current_signal)),
-				[AUTHORIZED, _damaged(5), _salvage(45), LIMITED_VALUE, STABILITY_FELL]),
+				[AUTHORIZED, _damaged(5), _salvage(45), LIMITED_VALUE]),
 	])
 
 
@@ -1380,7 +1384,7 @@ func test_every_message_is_plain_and_word_for_word() -> String:
 		test_strike_refused_when_over_pending_or_too_poor(),
 		test_an_unaffordable_emergency_collapse_can_be_tried_again(),
 		test_rolls_of_a_hit_and_a_miss_of_each_strike(),
-		test_hitting_a_harmless_civilization_costs_stability(),
+		test_hitting_a_harmless_civilization_costs_no_stability(),
 		test_hitting_a_natural_source_brings_nothing(),
 		test_wait_it_out_for_each_kind_of_signal(),
 		test_a_missed_emergency_collapse_can_end_the_game(),
@@ -1398,7 +1402,7 @@ func test_every_message_is_plain_and_word_for_word() -> String:
 	var expected := [
 		NOT_ENOUGH[RELATIVISTIC], NOT_ENOUGH[DIMENSIONAL], "Universe stability decreased by N",
 		"Salvage from confirmed civilization: +N resources.",
-		NEUTRALIZED[RELATIVISTIC], NEUTRALIZED[DIMENSIONAL], LIMITED_VALUE, STABILITY_FELL,
+		NEUTRALIZED[RELATIVISTIC], NEUTRALIZED[DIMENSIONAL], LIMITED_VALUE, SEEN_LINE,
 		NATURAL_SOURCE, FAILURE[RELATIVISTIC], FAILURE[DIMENSIONAL], DECISION, INSUFFICIENT,
 		AUTHORIZED, COLLAPSE_FAILED, HOLD_FIRE, MATRIX, MOMENTUM, DESTROYED, DISASTER,
 		"Strike traced: sector %s was still warm. Detection +N." % _natural().sector(),

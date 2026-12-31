@@ -1076,6 +1076,157 @@ func test_rolls_from_taking_no_action_into_the_next_turn() -> String:
 	return "; ".join(problems.slice(0, 5))
 
 
+const ATTACKS := [&"RELATIVISTIC_STRIKE", &"DIMENSIONAL_COLLAPSE", &"EMERGENCY_COLLAPSE"]
+
+
+## The harmless target of T108 and T109: a civilization that every strike hits at 100%.
+func _harmless_target() -> SignalData:
+	var target := _signal(&"HABITABLE_PLANET", &"COMPLEX")
+	target.is_civilization = true
+	target.traits.assign([&"FRAGILE"])
+	return target
+
+
+## Strikes, or makes the emergency collapse with a choice pending, without the next turn.
+func _attack(state: GameState, attack: StringName, rng: RandomNumberGenerator) -> StringName:
+	if attack != &"EMERGENCY_COLLAPSE":
+		return Strikes.strike(state, attack, rng)
+	state.failure_choice_pending = true
+	state.failed_weapon = &"RELATIVISTIC_STRIKE"
+	return Strikes.choose_after_failure(state, attack, rng)
+
+
+## Makes the rolls of a strike up to the hit roll, and returns that one.
+func _replay_hit_roll(rng: RandomNumberGenerator, attack: StringName, detection_roll: bool) -> int:
+	if attack != &"RELATIVISTIC_STRIKE":
+		rng.randi_range(5, 15)
+	if detection_roll:
+		rng.randf()
+	return rng.randi_range(1, 100)
+
+
+func _replay_salvage(rng: RandomNumberGenerator, attack: StringName) -> void:
+	if attack == &"RELATIVISTIC_STRIKE":
+		rng.randi_range(28, 50)
+	else:
+		rng.randi_range(45, 75)
+
+
+# T108
+func test_rolls_from_a_harmless_hit_into_the_next_turn() -> String:
+	var problems := []
+	for attack: StringName in ATTACKS:
+		for with_threat in [false, true]:
+			var pairs := {}
+			var growths := {}
+			for seed_value in range(1, 201):
+				var label := "%s, a threat on the list %s, seed %d" % [attack, with_threat, seed_value]
+				var state := _state()
+				state.current_signal = _harmless_target()
+				if with_threat:
+					var world := KnownWorld.new()
+					world.number = 1
+					world.signal_data = _harmless_target()
+					world.signal_data.is_threat = true
+					world.first_turn = 5
+					world.last_seen_turn = 5
+					state.known_worlds.append(world)
+				var rng := _rng(seed_value)
+				var by_hand := _rng(seed_value)
+				_replay_hit_roll(by_hand, attack, true)
+				_replay_salvage(by_hand, attack)
+				var was_seen := by_hand.randf() < 0.5
+				_same(problems, label + ": outcome", _attack(state, attack, rng), &"NEXT_TURN")
+				_same(problems, label + ": rng.state", rng.state, by_hand.state)
+				_same(problems, label + ": threats", state.threats_remaining, 11 if was_seen else 10)
+				_same(problems, label + ": internal stability", state.internal_stability, 100)
+
+				_start(state, rng)
+				if with_threat:
+					var grows := by_hand.randf() < 0.10
+					growths[grows] = true
+					_same(problems, label + ": stage", state.known_worlds[0].stage,
+							&"DEVELOPING" if grows else &"EMERGING")
+				var anomaly := by_hand.randf() < 0.12
+				_same(problems, label + ": anomaly", state.active_event != null, anomaly)
+				pairs[[was_seen, anomaly]] = true
+			_same(problems, "%s, %s: pairs" % [attack, with_threat], pairs.size(), 4)
+			_same(problems, "%s, %s: growths" % [attack, with_threat], growths.size(),
+					2 if with_threat else 0)
+	return "; ".join(problems.slice(0, 5))
+
+
+## The targets of T109 by name.
+func _state_without_the_roll(target_name: String) -> GameState:
+	var state := _state()
+	var target := _harmless_target()
+	state.current_signal = target
+	match target_name:
+		"threat":
+			target.is_threat = true
+		"suppressed":
+			state.recon_states[&"QUANTUM_SPY"] = &"SUCCEEDED"
+		"natural":
+			target.source = &"GAS_GIANT"
+			target.signal_type = &"NATURAL"
+			target.is_civilization = false
+		"Hunter", "Hunter, a civilization":
+			if target_name == "Hunter":
+				_add_hunter(state, 5)
+			else:
+				target.is_hunter = true
+				target.is_threat = true
+				target.is_powerful = true
+				state.hunter_active = true
+				state.hunter_signal = target
+				state.hunter_turns_remaining = 5
+			state.current_signal.traits.assign([&"FRAGILE"])
+		"missed":
+			target.is_powerful = true
+			target.traits.assign([&"TECHNOLOGICALLY_ADVANCED"])
+	return state
+
+
+# T109
+func test_no_other_strike_makes_the_roll_of_a_harmless_hit() -> String:
+	# The effectiveness against the one that is missed.
+	const MISSED_ABOVE := {
+		&"RELATIVISTIC_STRIKE": 40, &"DIMENSIONAL_COLLAPSE": 50, &"EMERGENCY_COLLAPSE": 85,
+	}
+	var problems := []
+	for attack: StringName in ATTACKS:
+		# Name, whether there is a detection roll and a salvage roll, threats afterwards.
+		for case in [
+			["threat", true, true, 9], ["suppressed", false, true, 10], ["natural", true, false, 10],
+			["Hunter", false, false, 10], ["Hunter, a civilization", false, false, 10],
+			["missed", false, false, 10],
+		]:
+			var tried := 0
+			for seed_value in range(1, 201):
+				var label := "%s, %s, seed %d" % [attack, case[0], seed_value]
+				var by_hand := _rng(seed_value)
+				var hit_roll := _replay_hit_roll(by_hand, attack, case[1])
+				if case[0] == "missed" and hit_roll <= MISSED_ABOVE[attack]:
+					continue
+				tried += 1
+				if case[2]:
+					_replay_salvage(by_hand, attack)
+				var state := _state_without_the_roll(case[0])
+				var rng := _rng(seed_value)
+				_same(problems, label + ": refused",
+						_attack(state, attack, rng) == &"PLAYER_ACTS", false)
+				_same(problems, label + ": rng.state", rng.state, by_hand.state)
+				_same(problems, label + ": confirmed strikes", state.confirmed_strikes,
+						1 if case[2] else 0)
+				_same(problems, label + ": internal stability", state.internal_stability, 100)
+				# A Hunter that the emergency collapse misses adds one by the rule of the miss.
+				var added := 1 if case[0].begins_with("Hunter") \
+						and attack == &"EMERGENCY_COLLAPSE" and state.hunter_active else 0
+				_same(problems, label + ": threats", state.threats_remaining, case[3] + added)
+			_same(problems, "%s, %s: enough seeds" % [attack, case[0]], tried >= 5, true)
+	return "; ".join(problems.slice(0, 5))
+
+
 # --- Endings (R6, R7) ---
 
 # T19 (d). The resources are set directly, as play cannot reach them: every purchase is
