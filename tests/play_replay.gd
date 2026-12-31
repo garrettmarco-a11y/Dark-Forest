@@ -5,7 +5,7 @@ extends RefCounted
 ## record_play_replay.gd and test_play_replay.gd both use it.
 
 ## Together these games hold everything that R9 lists under "What the recording must hold".
-const SEEDS: Array[int] = [8, 43, 108, 131, 1045, 9603]
+const SEEDS: Array[int] = [30, 43, 108, 1457, 2261, 4494]
 
 ## Not recorded, wherever they stand in the state: the log is recorded on its own. Nothing
 ## else may be left out, unless R9 says so first.

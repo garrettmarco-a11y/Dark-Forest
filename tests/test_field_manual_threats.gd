@@ -1,7 +1,7 @@
 extends RefCounted
-## Tests of the field manual's section on what marks a threat: T35 to T41 of
-## hub/specs/field_manual.md, whose numbers these are. T39 and T40 check that the section
-## says what the rule does. T42 is in test_field_manual_window.gd.
+## Tests of the field manual's section on what marks a threat: T35 to T41
+## and T43 to T45 of hub/specs/field_manual.md, whose numbers these are. T39, T40 and T44
+## check that the section says what the rule does. T42 is in test_field_manual_window.gd.
 
 const ManualTests := preload("res://tests/test_field_manual.gd")
 const Fixture := ManualTests.Fixture
@@ -46,13 +46,13 @@ func test_t35_the_section_on_threats() -> String:
 	var expected := ["SourcesNote"] + KEYS + ["WorldsHeading"]
 	var keys := FieldManual.templates().keys()
 	var start := keys.find("SourcesNote")
-	if keys.slice(start, start + 7) != expected:
-		return "the templates go on with %s" % [keys.slice(start, start + 7)]
+	if keys.slice(start, start + 8) != expected:
+		return "the templates go on with %s" % [keys.slice(start, start + 8)]
 	return await _manual._on_open(func(f: Fixture) -> String:
 		var page := _manual._names(f.find("Page").get_children())
 		var first := page.find("SourcesNote")
-		if page.slice(first, first + 7) != expected:
-			return "the page goes on with %s" % [page.slice(first, first + 7)]
+		if page.slice(first, first + 8) != expected:
+			return "the page goes on with %s" % [page.slice(first, first + 8)]
 		return _manual._section_problem(f, KEYS))
 
 
@@ -132,6 +132,44 @@ func test_t41_safe_is_said_of_taking_no_action_only() -> String:
 	return ""
 
 
+func test_t43_the_text_on_destroying_a_harmless_civilization() -> String:
+	var expected := ["ThreatsNoAction", "ThreatsStrike", "WorldsHeading"]
+	var keys := FieldManual.templates().keys()
+	var start := keys.find("ThreatsNoAction")
+	if keys.slice(start, start + 3) != expected:
+		return "the templates go on with %s" % [keys.slice(start, start + 3)]
+	return await _manual._on_open(func(f: Fixture) -> String:
+		var page := _manual._names(f.find("Page").get_children())
+		var first := page.find("ThreatsNoAction")
+		if page.slice(first, first + 3) != expected:
+			return "the page goes on with %s" % [page.slice(first, first + 3)]
+		return _manual._section_problem(f, ["ThreatsStrike"]))
+
+
+func test_t45_the_three_things_in_the_words_of_the_screen() -> String:
+	var spy: String = Ids.WEAPON_LABELS[&"QUANTUM_SPY"]
+	var screen: Node = load("res://scenes/main_screen.tscn").instantiate()
+	var meter: String = screen.find_child("InternalMeter", true, false).get_node("Heading").text
+	screen.free()
+	if spy == "" or meter == "":
+		return "the spy is called '%s' and the meter '%s'" % [spy, meter]
+	var sentences := _sentences(_text("ThreatsStrike"))
+	if sentences.size() != 3:
+		return "the sentences are %s" % [sentences]
+	if not sentences[0].begins_with("Destroying a harmless civilization can add a latent threat") \
+			or not sentences[0].contains("the strike may be seen"):
+		return "the first sentence is '%s'" % sentences[0]
+	for part: String in [spy, "suppressed", "is not seen", "adds none"]:
+		if not sentences[1].contains(part):
+			return "'%s' is not in '%s'" % [part, sentences[1]]
+	if sentences[2] != "Destroying a harmless civilization costs no %s." % meter:
+		return "the third sentence is '%s'" % sentences[2]
+	return await _manual._on_open(func(f: Fixture) -> String:
+		var holders := f.text_nodes().filter(func(node): return node.text.containsn("stability"))
+		return "" if _manual._names(holders) == ["ThreatsStrike"] \
+				else "'stability' is in %s" % [_manual._names(holders)])
+
+
 func _sentences(text: String) -> PackedStringArray:
 	return RegEx.create_from_string("(?<=[.?!])\\s+").sub(text, "\n", true).split("\n")
 
@@ -196,6 +234,45 @@ func test_t40_safe_means_safe() -> String:
 	return "" if spared_harmless == 0 and spared_threat > 0 and waited_harmless > 0 \
 			else "threats added: %d by sparing a harmless one, %d by sparing a threat, %d by waiting" % [
 					spared_harmless, spared_threat, waited_harmless]
+
+
+func test_t44_what_destroying_a_harmless_civilization_brings() -> String:
+	for suppressed: bool in [false, true]:
+		for weapon: StringName in [
+				&"RELATIVISTIC_STRIKE", &"DIMENSIONAL_COLLAPSE", &"EMERGENCY_COLLAPSE"]:
+			var case := "%s, suppressed %s" % [weapon, suppressed]
+			var added := 0
+			for seed_value in range(1, 101):
+				var state := _state_with_fragile(suppressed)
+				var before := state.threats_remaining
+				if weapon == &"EMERGENCY_COLLAPSE":
+					state.failure_choice_pending = true
+					Strikes.choose_after_failure(state, weapon, _rng(seed_value))
+				else:
+					Strikes.strike(state, weapon, _rng(seed_value))
+				var rise := state.threats_remaining - before
+				if state.confirmed_strikes != 1:
+					return "%s, seed %d: it does not hit" % [case, seed_value]
+				if rise != 0 and rise != 1:
+					return "%s, seed %d: it adds %d threats" % [case, seed_value, rise]
+				if state.internal_stability != 80:
+					return "%s, seed %d: internal stability is %d" % [
+							case, seed_value, state.internal_stability]
+				added += rise
+			if (added != 0) if suppressed else (added <= 0 or added >= 100):
+				return "%s: %d of 100 strikes add a threat" % [case, added]
+	return ""
+
+
+## As _state_with, with a harmless target that no strike can miss.
+func _state_with_fragile(suppressed: bool) -> GameState:
+	var state := _state_with(false)
+	state.current_signal = _civilization(&"RED_SHIFT", &"COMPLEX", 50, &"FRAGILE")
+	state.resources = 5000
+	state.internal_stability = 80
+	if suppressed:
+		state.recon_states[&"QUANTUM_SPY"] = &"SUCCEEDED"
+	return state
 
 
 ## A fresh state on turn 5 with an uncatalogued civilization on the scope.

@@ -3,7 +3,8 @@ extends RefCounted
 ## its numbers, opening and closing, its code and its look. T1 to T11, T18 to T27,
 ## T29 to T31, T33 and T34 of hub/specs/field_manual.md, whose numbers these are. T12 to
 ## T16, T28, T32 and T42 are in test_field_manual_window.gd, T17 is in
-## test_field_manual_in_play.gd and T35 to T41 are in test_field_manual_threats.gd.
+## test_field_manual_in_play.gd and T35 to T41 and T43 to T45 are in
+## test_field_manual_threats.gd.
 ## Names and texts are written out here on purpose.
 
 const Helpers := preload("res://tests/helpers.gd")
@@ -69,6 +70,7 @@ const TEXTS := [
 	["ThreatsHarmless", "A civilization that is far away and receding, with an orange-red trace labeled RED SHIFT, and that is not a broadcast, is likely harmless."],
 	["ThreatsCertain", "No reading is certain by itself. Some civilizations are threats whatever their signal looks like, and some that show these signs are harmless. A Stealth Probe or a Quantum Spy that succeeds can settle it: the Threat profile line then tells whether the civilization is a threat."],
 	["ThreatsNoAction", "Taking no action on a harmless civilization is safe: it adds no latent threat. Taking no action on a threat is not safe: it can add a latent threat, and the world can develop and come back. Waiting it out after a failed strike is another matter: it can add a latent threat even when the civilization is harmless."],
+	["ThreatsStrike", "Destroying a harmless civilization can add a latent threat as well, because the strike may be seen. If a Quantum Spy has suppressed the target, the strike is not seen and adds none. Destroying a harmless civilization costs no Internal Stability."],
 	["WorldsHeading", "Known worlds"],
 	["WorldsListed", "A civilization you leave alone goes on the list of known worlds. That happens when you take no action, when you wait it out after a failed strike, and when an emergency collapse misses. Natural sources, Hunters and anomalies never go on the list."],
 	["WorldsThreats", "Only a threat develops and returns to the scope. A harmless world stays quiet for the rest of the run. While a world is quiet, the list does not say which kind it is."],
@@ -90,7 +92,7 @@ const TEXTS := [
 
 ## The section on what marks a threat, from top to bottom.
 const THREATS_KEYS := ["ThreatsHeading", "ThreatsSigns", "ThreatsHarmless", "ThreatsCertain",
-	"ThreatsNoAction"]
+	"ThreatsNoAction", "ThreatsStrike"]
 
 ## The section on the galactic map, from top to bottom.
 const MAP_KEYS := ["MapHeading", "MapOpening", "MapSpace", "MapWorlds", "MapSignal", "MapLimits"]
@@ -105,7 +107,7 @@ const FORBIDDEN := "\\b(?:randf|randi|randf_range|randi_range|randfn|rand_weight
 		+ "|seed|pick_random|shuffle|randomize|RandomNumberGenerator|Game|GameState|KnownWorlds" \
 		+ "|KnownWorld|known_worlds|GalacticMap|MapMarks|struck_worlds|SectorTraces|sector_traces" \
 		+ "|warm_sectors|PlayScreen|TitleScreen|MusicPlayer|App|add_log|signal_type" \
-		+ "|Signals|Archive|THREAT_SCORE_LIMIT|is_threat)\\b"
+		+ "|Signals|Archive|THREAT_SCORE_LIMIT|STRIKE_HARMLESS_THREAT_CHANCE|is_threat)\\b"
 
 
 ## The manual in a plain Control in the root. Not opened yet.
@@ -303,7 +305,7 @@ func test_t5_numbers_and_templates() -> String:
 		if not numbers[constant] is int:
 			return "%s is not an int" % constant
 	var templates := FieldManual.templates()
-	if templates.size() != 50:
+	if templates.size() != 51:
 		return "there are %d templates" % templates.size()
 	return await _on_open(func(f: Fixture) -> String:
 		for key: String in templates:
@@ -352,7 +354,7 @@ func test_t7_numbers_are_not_typed_again() -> String:
 			texts.append(found.get_string())
 	var in_scene := RegEx.create_from_string("(?m)^text = (\"[^\"]*\")").search_all(
 			FileAccess.get_file_as_string(SCENE))
-	if texts.size() <= 50 or in_scene.size() != 2:
+	if texts.size() <= 51 or in_scene.size() != 2:
 		return "found %d texts in the script and %d in the scene" % [texts.size(), in_scene.size()]
 	for found in in_scene:
 		texts.append(found.get_string(1))
@@ -703,7 +705,7 @@ func test_t22_labels_and_close_in_each_place() -> String:
 	return await _in_each_place(func(manual: FieldManual) -> String:
 		var labels := manual.find_children("*", "Label", true, false)
 		var buttons := manual.find_children("*", "BaseButton", true, false)
-		if labels.size() != 63 or _names(buttons) != ["Close"]:
+		if labels.size() != 64 or _names(buttons) != ["Close"]:
 			return "there are %d labels, and the buttons %s" % [labels.size(), _names(buttons)]
 		for node: Control in labels + buttons:
 			var path := manual.get_path_to(node)

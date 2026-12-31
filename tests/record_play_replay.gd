@@ -13,6 +13,9 @@ const RECORDING := "res://tests/fixtures/play_replay.jsonl"
 # Balance are what is checked.
 const THREAT_SCORE_LIMIT := 85
 const INITIAL_THREATS := 8
+const STRIKE_HARMLESS_THREAT_CHANCE := 0.5
+## The generators that a harmless hit is tried with are seeded from 1 to this.
+const HARMLESS_HIT_SEEDS := 20
 
 
 func _initialize() -> void:
@@ -26,7 +29,7 @@ func _initialize() -> void:
 func _record() -> String:
 	if not "sector_traces" in GameState.new():
 		return "GameState has no field sector_traces, so these are not the rules to record"
-	var difference := _difference_from_stage_8()
+	var difference := _difference_from_the_rules()
 	if difference != "":
 		return "%s, so these are not the rules to record" % difference
 	if FileAccess.file_exists(RECORDING):
@@ -44,9 +47,9 @@ func _record() -> String:
 	return ""
 
 
-## Returns "" if this build has the rules of Stage 8, or the first that it does not have
-## (R9, "How the recorder knows the rules of Stage 8").
-func _difference_from_stage_8() -> String:
+## Returns "" if this build has the rules to record, or the first that it does not have
+## (R9, "How the recorder knows the rules of Stage 8 and Stage 8b").
+func _difference_from_the_rules() -> String:
 	if Balance.THREAT_SCORE_LIMIT != THREAT_SCORE_LIMIT:
 		return "THREAT_SCORE_LIMIT is %d, not %d" % [Balance.THREAT_SCORE_LIMIT, THREAT_SCORE_LIMIT]
 	if Balance.INITIAL_THREATS != INITIAL_THREATS:
@@ -62,6 +65,55 @@ func _difference_from_stage_8() -> String:
 		return "taking no action on a harmless civilization is refused"
 	if rng.state != rng_state:
 		return "taking no action on a harmless civilization makes a roll"
+	var difference := _difference_in_constants()
+	return difference if difference != "" else _difference_in_a_harmless_hit()
+
+
+## The constants are looked up by name, so that this script loads on a build without them.
+func _difference_in_constants() -> String:
+	var constants: Dictionary = load("res://scripts/sim/balance.gd").get_script_constant_map()
+	if not constants.has("STRIKE_HARMLESS_THREAT_CHANCE"):
+		return "Balance has no STRIKE_HARMLESS_THREAT_CHANCE"
+	if constants["STRIKE_HARMLESS_THREAT_CHANCE"] != STRIKE_HARMLESS_THREAT_CHANCE:
+		return "STRIKE_HARMLESS_THREAT_CHANCE is %s, not %s" % [
+			constants["STRIKE_HARMLESS_THREAT_CHANCE"], STRIKE_HARMLESS_THREAT_CHANCE]
+	if constants.has("STRIKE_HARMLESS_STABILITY_LOSS"):
+		return "Balance has a STRIKE_HARMLESS_STABILITY_LOSS"
+	return ""
+
+
+## Strikes a harmless civilization that cannot be missed, beside a second generator that
+## makes the rolls of such a hit.
+func _difference_in_a_harmless_hit() -> String:
+	var results := {}
+	for seed_value in range(1, HARMLESS_HIT_SEEDS + 1):
+		var state := GameState.new()
+		state.turn = 1
+		state.current_signal = _harmless_civilization()
+		state.current_signal.traits.append(Ids.FRAGILE)
+		var threats := state.threats_remaining
+		var stability := state.internal_stability
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_value
+		if Strikes.strike(state, Ids.RELATIVISTIC_STRIKE, rng) != Ids.NEXT_TURN:
+			return "a strike on a fragile harmless civilization does not hit (seed %d)" % seed_value
+
+		var expected := RandomNumberGenerator.new()
+		expected.seed = seed_value
+		expected.randf()  # The detection.
+		expected.randi_range(1, 100)  # The hit.
+		expected.randi_range(28, 50)  # The salvage.
+		var seen := expected.randf() < STRIKE_HARMLESS_THREAT_CHANCE
+		if rng.state != expected.state:
+			return "a hit on a harmless civilization makes other rolls (seed %d)" % seed_value
+		if state.threats_remaining != threats + int(seen):
+			return "a hit on a harmless civilization changes the threats by %d, not %d (seed %d)" % [
+				state.threats_remaining - threats, int(seen), seed_value]
+		if state.internal_stability != stability:
+			return "a hit on a harmless civilization changes internal stability (seed %d)" % seed_value
+		results[seen] = true
+	if results.size() < 2:
+		return "a hit on a harmless civilization has only one result in %d seeds" % HARMLESS_HIT_SEEDS
 	return ""
 
 
