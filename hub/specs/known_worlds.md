@@ -756,23 +756,24 @@ makes one more roll, may add a latent threat and no longer costs stability (`wea
 from the first such hit on every later draw moves. The figures of Stage 8 no longer hold and are
 not kept here.
 
-**Where the values come from.** The code order that builds the rule plays the same six games on its
-build, puts the values into `GAMES_THAT_SPARE_NOTHING` in `tests/test_known_worlds_runs.gd`, in
-the order of the columns below, and gives them in its report. A later spec order fills in this
-table from there. Until then the test's own rows are what counts.
+**Where the values come from.** Order 248, which built the rule (commit `5a0cd16`), played the same six
+games on its build and put the values into `GAMES_THAT_SPARE_NOTHING` in
+`tests/test_known_worlds_runs.gd`, in the order of the columns below. Order 252, a spec order, copied
+them here on 2026-12-30, after playing the six games again at commit `2fe52b8`: every value was
+the same.
 
 | Policy | Seed | Turn | Ending | Resources | Detection | Threats | Universe | Internal | Catalogued | Confirmed | Log entries | `rng.state` |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| fixed | 1 | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule |
-| fixed | 11 | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule |
-| fixed | 27 | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule |
-| sensible | 1 | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule |
-| sensible | 5 | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule |
-| sensible | 27 | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule |
+| fixed | 1 | 20 | `DETECTED` | 492.8 | 100.0 | 10 | 85 | 38 | 16 | 4 | 54 | -7282568227041374368 |
+| fixed | 11 | 34 | `DETECTED` | 562.4 | 100.0 | 6 | 93 | 12 | 23 | 7 | 96 | 5126478430357219023 |
+| fixed | 27 | 32 | `DETECTED` | 490.2 | 100.0 | 7 | 89 | 28 | 21 | 7 | 89 | -8562880739570313117 |
+| sensible | 1 | 20 | `DETECTED` | 26.112 | 100.0 | 8 | 86 | 92 | 13 | 6 | 48 | -6254481320465505148 |
+| sensible | 5 | 91 | `MISSION_COMPLETE` | 168.872 | 44.55 | 0 | 100 | 56 | 49 | 18 | 182 | 997916259063482018 |
+| sensible | 27 | 71 | `DETECTED` | 128.952 | 100.0 | 4 | 100 | 60 | 36 | 17 | 169 | 2279486834033150016 |
 
-**The seeds stay.** The point of the test is a game that spares nothing. On a trial copy with the
-rule of Stage 8b, which was not kept, all six games end within the turn limits of their policies
-with an empty list, so no seed has to be replaced. The test checks the empty list apart from the
+**The seeds stay.** The point of the test is a game that spares nothing. Played at
+commit `2fe52b8`, with the rule of Stage 8b in, all six games end within the turn limits of their
+policies with an empty list, so no seed was replaced. The test checks the empty list apart from the
 measured values. If the build, or a later change, makes one of the six leave a world on the list,
 the lowest seed of that policy that is not in the table and gives an empty list takes its place,
 and the report of the order says so.

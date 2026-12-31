@@ -1233,16 +1233,26 @@ balance, careful policy: 200 games, seeds 1-200
 | **Stage 7b** | sensible | 57 | 143 | 0 each | 0 | 32.6 | 1 | 70 |
 | **Stage 8** | fixed | 0 | 200 | 0 each | 0 | 21.5 | 1 | 38 |
 | **Stage 8** | sensible | 26 | 174 | 0 each | 0 | 34.8 | 1 | 77 |
-| **Stage 8b** | fixed | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule |
-| **Stage 8b** | sensible | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule |
-| **Stage 8b** | careful | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule | PENDING: after the code order for the Stage 8b rule |
+| **Stage 8b** | fixed | 0 | 200 | 0 each | 0 | 23.2 | 1 | 45 |
+| **Stage 8b** | sensible | 11 | 189 | 0 each | 0 | 44.6 | 1 | 117 |
+| **Stage 8b** | careful | 84 | 116 | 0 each | 0 | 53.6 | 1 | 138 |
 
-**The Stage 8b rows are the three blocks that T36 prints** with the rule of Stage 8b in. A later spec order
-fills them in from the merged rule, because a code order may not change a spec. The careful policy has no row
-for an earlier stage, as it was not there. **No number is tuned to the counts**, neither in `balance.gd` nor
-in a policy. A new row may differ from Stage 8 for two reasons, and both come from the one rule: a harmless
-hit adds a threat half the time, which makes victories rarer, and it no longer costs stability, which makes
-games longer.
+**The Stage 8b rows are the three blocks that T36 prints** with the rule of Stage 8b in, which order 248
+built (commit `5a0cd16`). They were filled in on 2026-12-30 by order 252, a spec order, from two runs of the
+tests at commit `2fe52b8` that printed equal blocks, because a code order may not change a spec. Against the
+Stage 8 rows, the fixed policy again wins no game, and its games last 23.2 turns on average instead of 21.5,
+the longest 45 instead of 38. The sensible policy wins 11 games instead of 26, and its games last 44.6 turns
+instead of 34.8, the longest 117 instead of 77. Every game not won ends in Detected.
+
+The careful policy has no row for an earlier stage, as it was not there. Beside the other two policies of this
+stage it does best: it wins 84 of its 200 games, where the sensible one wins 11 and the fixed one none. Its
+games are also the longest, 53.6 turns on average and 138 at most. It takes the same steps as the sensible
+policy and differs from it only in what it strikes.
+
+**No number is tuned to the counts**, neither in `balance.gd` nor in a policy. The rows of the fixed and the
+sensible policy can differ from Stage 8 for two reasons, and both come from the one rule: a harmless hit adds
+a threat half the time, which makes victories rarer, and it no longer costs stability, which makes games
+longer.
 
 **The Stage 8 rows are the two blocks that T36 prints** with the three changes of Stage 8 in, which
 order 233 built (commit `5dbd87c`). They were filled in on 2026-12-30 by order 238, a spec order, from
@@ -1334,7 +1344,7 @@ About the Stage 6 and Stage 6b rows:
 
 **How a reviewer checks the code order that builds the rule of Stage 8b:**
 
-1. Two runs of the tests print the same three blocks, the fixed policy's first and the careful one's third, and they equal those in the order's report. There is no row to compare them with yet.
+1. Two runs of the tests print the same three blocks, the fixed policy's first and the careful one's third, and they equal the Stage 8b rows.
 2. In each block the five endings and "not ended" add up to 200, "not ended" is 0, and First Contact and A New Path are 0.
 3. At the commit before the rule was built, the two blocks equal the Stage 8 rows.
 4. **The same holds for the order's own build with the old rule.** In a copy, take the new roll and its threat out of a hit on a harmless civilization, and let such a hit take 5 from internal stability again, held at 0 at least. The fixed and the sensible block then equal the Stage 8 rows, digit for digit. So the difference comes from this rule and from nothing else, and the third policy has not touched the other two. The careful block has nothing to be compared with there. The copy is not committed. (This was tried on the draft.)
@@ -1342,10 +1352,11 @@ About the Stage 6 and Stage 6b rows:
 6. The careful policy is the pseudocode above, line for line. It reads none of the hidden fields named there, and no number of the score is written in the test.
 7. The three files of step 1 of "The order of building" (R9) are gone, the two that stay are unchanged, and no test fails.
 
-**How a reviewer checks the spec order that fills in the Stage 8b rows:**
+**How a reviewer checks the Stage 8b rows:**
 
-1. They equal the blocks printed at the merged commit, digit for digit, in two runs. The text names the commit and the date.
+1. They equal the blocks printed at commit `2fe52b8`, digit for digit, in two runs.
 2. In each row the five endings and "not ended" add up to 200, and the rows of the stages before are unchanged.
+3. The text names the commit and the date. It compares the rows of the fixed and the sensible policy with those of Stage 8, and the careful policy with the other two.
 
 About the Stage 5 rows:
 
@@ -1363,8 +1374,7 @@ Whoever builds or reviews a code order compares the printed blocks with this tab
 | with the return rule in, also with anything of Stage 7 in, but without the trace rule of Stage 7b | the Stage 6b rows. A difference is a fault. |
 | with the trace rule in, also with anything else of Stage 7b in, but without the rule of Stage 8 | the Stage 7b rows. A difference is a fault. |
 | with the rule of Stage 8 in, also with anything else of Stage 8b in, but without the rule of Stage 8b | the Stage 8 rows; the careful block, if it is there, with nothing. A difference is a fault. In a copy with the old values of Stage 8, as in point 4 of that list above, the Stage 7b rows. |
-| with the rule of Stage 8b in, while its rows are `PENDING` | the blocks of the code order's report. In a copy with the old rule put back, as in point 4 of the Stage 8b list above, the Stage 8 rows for the fixed and the sensible policy. |
-| the same, once the rows are filled in | the Stage 8b rows, all three. A difference is a fault. |
+| with the rule of Stage 8b in | the Stage 8b rows, all three. A difference is a fault. In a copy with the old rule put back, as in point 4 of the Stage 8b list above, the Stage 8 rows for the fixed and the sensible policy. |
 
 For orientation only, from before Stage 6: the fixed policy on the prototype itself, 20,000 games, gave
 98.5% Detected and 1.5% Mission Complete, 23.3 turns on average and 50 at most.
@@ -1805,7 +1815,7 @@ The Stage 8b acceptance lines of `hub/roadmap.md` that this spec owns, or has a 
 | The balance check has a third player, the careful policy | R10 | T110 to T114, T33, T35, T36, T60 |
 | The fixed and the sensible policy are unchanged | R10 | T43 to T50, T36, with point 4 of the reviewer's list in R10 |
 | The replay test gets a new recording, by a tool order | R9 | T73, T74, T103 |
-| The balance check prints three blocks; the rows are filled in later; no number is tuned | R10 | T36, compared with the Stage 8b rows of R10 once they are filled in |
+| The balance check prints three blocks; the new counts are in the spec; no number is tuned | R10 | T36, compared with the Stage 8b rows of R10 |
 | Every other test of earlier stages still passes | R9 | "Existing tests that change for Stage 8b" below |
 
 **Existing tests that change for Stage 8b.** Found by running all 1,432 tests on a draft of the rule, which was
