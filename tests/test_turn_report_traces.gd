@@ -107,7 +107,8 @@ func test_t22_two_live_traces_and_the_strikes_own() -> String:
 			+ "Latent threats: −1", 20)
 	if problem != "":
 		return "a threat: " + problem
-	problem = await _strike(_warm(false), TWO, QUIET_HIT,
+	problem = await _strike(_warm(false), TWO,
+			QUIET_HIT.slice(0, -1) + [FactsTests.NOT_SEEN, FactsTests.NO_ANOMALY],
 			"Resources: −33 res\nDetection: +20%\nof which sector traces (NE): +20%", 20)
 	return "" if problem == "" else "a harmless one: " + problem
 

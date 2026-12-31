@@ -212,9 +212,11 @@ static func _hit_civilization(state: GameState, weapon: StringName, target: Sign
 				% Ids.WEAPON_MESSAGE_NAMES[weapon])
 	else:
 		state.add_log("Strike confirmed technosignature, but post-action review suggests limited strategic value.")
-		state.internal_stability = maxi(
-				state.internal_stability - Balance.STRIKE_HARMLESS_STABILITY_LOSS, 0)
-		state.add_log("Internal stability fell — possible false positive.")
+		# The last roll of a strike. A suppressed one is not seen, and makes no roll.
+		if not Reconnaissance.is_suppressed(state, target) \
+				and rng.randf() < Balance.STRIKE_HARMLESS_THREAT_CHANCE:
+			state.threats_remaining += 1
+			state.add_log("The strike was seen by unknown observers — strategic risk has increased.")
 	KnownWorlds.mark_destroyed(state, target)
 
 

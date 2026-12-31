@@ -15,7 +15,7 @@ const NAMES := ["Background", "ManualLayout", "ManualTitleRow", "ManualTitle", "
 	"AnalyzerHeading", "AnalyzerUse", "AnalyzerAttempts", "AnalyzerWrong", "AnalyzerRight",
 	"AnalyzerNoise", "AnalyzerClosed", "SourcesHeading", "SourcesIntro", "SourceAnalyzer",
 	"SourceProbe", "SourceSpy", "SourcesNote", "ThreatsHeading", "ThreatsSigns",
-	"ThreatsHarmless", "ThreatsCertain", "ThreatsNoAction",
+	"ThreatsHarmless", "ThreatsCertain", "ThreatsNoAction", "ThreatsStrike",
 	"WorldsHeading", "WorldsListed", "WorldsThreats",
 	"WorldsChances", "WorldsStages", "WorldsReturn", "MapHeading", "MapOpening", "MapSpace",
 	"MapWorlds", "MapSignal", "MapLimits", "TracesHeading", "TracesLeft", "TracesCost",

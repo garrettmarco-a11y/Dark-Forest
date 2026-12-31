@@ -239,6 +239,26 @@ Decided by the owner on 2026-12-30 for Stage 8, after simulation on the Stage 7b
 - **The field manual says what marks a threat in words.** No new clue and no new readout line in this stage.
 - **The version becomes `v0.8.0`.**
 
+## A strike that is seen
+
+Decided by the owner on 2026-12-30 for Stage 8b, after playing no further than the numbers: "striking a harmless world should add threat as it reveals your location to other hostiles." Simulated on the Stage 8 build, 400 seeded games for each figure.
+
+- **A confirmed strike on a harmless civilization adds a latent threat with a chance of 0.5,** and no longer costs stability. One consequence with one reason: the strike was seen.
+
+  | Striking a harmless civilization | Strikes everything | Strikes most | Strikes by the visible clues | Knows the truth |
+  |---|---|---|---|---|
+  | Stage 8: 5 stability | 11.8% | 22.0% | 44.8% | 55.5% |
+  | 0.5 chance of a threat, and 5 stability | 3.8% | 11.8% | 43.5% | 55.5% |
+  | Always a threat, and 5 stability | 1.5% | 5.8% | 38.2% | 55.5% |
+  | **0.5 chance of a threat, no stability loss** | **6.0%** | **20.0%** | **45.5%** | **55.5%** |
+  | Always a threat, no stability loss | 1.8% | 8.5% | 40.8% | 55.5% |
+
+- **Why not certain.** The player who reads the clues still strikes a harmless civilization about 0.7 times a game by honest misreading. A certain threat costs that player 4 to 7 points for mistakes only a probe or a spy could have prevented. The owner may still choose it after playing.
+- **A suppressed strike is not seen** and adds nothing. This was not simulated: the simulated players do not spy.
+- **Waiting it out after a failed strike keeps its risk,** also for a harmless civilization. It fits the same reasoning.
+- **The balance check gets a careful policy.** Its sensible policy strikes everything that looks civilized, which under Stage 8 wins 26 of 200 and no longer stands for a sensible player. The two older policies stay for comparison.
+- **The version becomes `v0.8.1`.**
+
 ## Not yet decided
 
 The planner plans nothing listed here.

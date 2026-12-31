@@ -745,33 +745,41 @@ seed makes them give the same result on every run. On a draft of the rules K25 g
 |---|---|---|---|
 | K32 | R14 | Seeds 1 to 200, start turn 13, beside each a second generator that replays R14 from the lists: (a) one T emerging; (b) one T advanced, seen; (c) T emerging, H, T developing, T advanced; (d) as (c) with a Hunter active, 5 turns left; (e) as (c) with detection 60; (f) T emerging, T developing, T advanced, T advanced, all seen | `rng.state` equal on every seed, and the return line names the world of the replay. In (a), (b), (c), (e) and (f) an anomaly, a return and a new signal all occur among the seeds; the returns are 6, 40, 80, 80 and 48. |
 | K33 | R14, edge case 18 | Seeds 1 to 200, start turns 13 to 15 without an action between: a list of H, H and T destroyed; beside it an empty list | `rng.state` equal, and the two snapshots equal but for `known_worlds` |
-| K34 | R14 | **A game that spares nothing is not touched by the known worlds.** The two policies of `turn_and_endings.md` R10, played to the end with the seeds of the table below. | The list is empty at the end of each. Every value as in the table. |
+| K34 | R14 | **A game that spares nothing is not touched by the known worlds.** The fixed and the sensible policy of `turn_and_endings.md` R10, played to the end with the seeds of the table below. | The list is empty at the end of each. Every value as in the table. |
 | K35 | R10, R11, R13, R14 | `rng.state` before and after: `readout_values`, `panel_entries` and the cost of each weapon, with a returning world on the scope; and taking no action on it, without the next turn | Unchanged |
 
 Each row for K34 is one game (Godot 4.8). Resources and detection are compared with a
 tolerance of 0.001, all others exactly.
 
-All six games changed with Stage 8, since the threats, the starting threats and the draws of
-taking no action changed. The figures of Stage 7b no longer hold and are not kept here. The
-rows are the values that order 233, which built the rule (commit `5dbd87c`), measured on its
-build and put into the test. Order 238 copied them here on 2026-12-30, after playing the six
-games again at commit `e0248d1` with the same result.
+All six games change with Stage 8b. Each of them strikes harmless civilizations, and such a hit now
+makes one more roll, may add a latent threat and no longer costs stability (`weapons.md` R9). So
+from the first such hit on every later draw moves. The figures of Stage 8 no longer hold and are
+not kept here.
+
+**Where the values come from.** Order 248, which built the rule (commit `5a0cd16`), played the same six
+games on its build and put the values into `GAMES_THAT_SPARE_NOTHING` in
+`tests/test_known_worlds_runs.gd`, in the order of the columns below. Order 252, a spec order, copied
+them here on 2026-12-30, after playing the six games again at commit `2fe52b8`: every value was
+the same.
 
 | Policy | Seed | Turn | Ending | Resources | Detection | Threats | Universe | Internal | Catalogued | Confirmed | Log entries | `rng.state` |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| fixed | 1 | 12 | `DETECTED` | 280.8 | 100 | 7 | 93 | 48 | 9 | 3 | 35 | -1210433449768061765 |
-| fixed | 11 | 24 | `DETECTED` | 397.0 | 100 | 3 | 93 | 20 | 14 | 7 | 71 | -6611976916512183231 |
-| fixed | 27 | 21 | `DETECTED` | 426.6 | 100 | 3 | 89 | 41 | 16 | 7 | 61 | -6953017898437780131 |
-| sensible | 1 | 16 | `DETECTED` | 84.648 | 100 | 5 | 100 | 79 | 11 | 6 | 42 | -7186962123479944615 |
-| sensible | 5 | 77 | `DETECTED` | 202.248 | 100 | 2 | 100 | 25 | 38 | 14 | 197 | 5175949903883303383 |
-| sensible | 27 | 28 | `MISSION_COMPLETE` | 179.12 | 68.25 | 0 | 100 | 66 | 19 | 12 | 62 | -3664290529151520870 |
+| fixed | 1 | 20 | `DETECTED` | 492.8 | 100.0 | 10 | 85 | 38 | 16 | 4 | 54 | -7282568227041374368 |
+| fixed | 11 | 34 | `DETECTED` | 562.4 | 100.0 | 6 | 93 | 12 | 23 | 7 | 96 | 5126478430357219023 |
+| fixed | 27 | 32 | `DETECTED` | 490.2 | 100.0 | 7 | 89 | 28 | 21 | 7 | 89 | -8562880739570313117 |
+| sensible | 1 | 20 | `DETECTED` | 26.112 | 100.0 | 8 | 86 | 92 | 13 | 6 | 48 | -6254481320465505148 |
+| sensible | 5 | 91 | `MISSION_COMPLETE` | 168.872 | 44.55 | 0 | 100 | 56 | 49 | 18 | 182 | 997916259063482018 |
+| sensible | 27 | 71 | `DETECTED` | 128.952 | 100.0 | 4 | 100 | 60 | 36 | 17 | 169 | 2279486834033150016 |
 
-**The seeds stay.** The point of the test is a game that spares nothing. With the rule of
-Stage 8 all six games end within the turn limits of their policies with an empty list, so no
-seed had to be replaced. The test checks the empty list apart from the measured values. If a
-later change makes one of the six leave a world on the list, the lowest seed of that
-policy that is not in the table and gives an empty list takes its place, and the report of the
-order says so.
+**The seeds stay.** The point of the test is a game that spares nothing. Played at
+commit `2fe52b8`, with the rule of Stage 8b in, all six games end within the turn limits of their
+policies with an empty list, so no seed was replaced. The test checks the empty list apart from the
+measured values. If the build, or a later change, makes one of the six leave a world on the list,
+the lowest seed of that policy that is not in the table and gives an empty list takes its place,
+and the report of the order says so.
+
+**The policies stay too:** the fixed and the sensible one. The careful policy, which
+`turn_and_endings.md` R10 has since Stage 8b, spares civilizations on purpose and has no game here.
 
 If the owner later changes a number of another rule, this table is measured again.
 
@@ -864,6 +872,19 @@ neither 55, where a Hunter can come, nor 100; nothing touches universe stability
 anomaly is cleared without a choice. N in place of each later signal keeps any other world
 off the list, so a return line could only be that of the world under test.
 
+### Existing tests that change for Stage 8b
+
+Found by running all tests on a trial copy with the rule built, and once more with the outcome of
+the new roll turned round, so that a test that passes only by its seed shows too. Of the tests of
+this spec one fails. It is not weakened.
+
+| File and test | Why | What it becomes |
+|---|---|---|
+| `test_known_worlds_runs.gd`: `test_a_game_that_spares_nothing_plays_as_measured` (K34) | its six games hit harmless civilizations | the rows of `GAMES_THAT_SPARE_NOTHING` get the values of the new build, for the same policies and seeds. The comment above them, which names Stage 8, is brought into line. The test itself stays as it is |
+
+All other tests of this spec pass as they are. Those that strike with a fixed outcome strike a threat
+or a Hunter, for which no new roll is made.
+
 ### Existing tests that change for Stage 8
 
 Found by running all tests against a draft of the whole Stage 8 rule: the limit of 85, the 8
@@ -929,6 +950,9 @@ K58 to K66 are new in `test_known_worlds_turn.gd`, K67 to K69 in
 `test_known_worlds_interface.gd`.
 
 ## How the roadmap maps to this spec
+
+Stage 8b in `hub/roadmap.md` changes no rule of this spec. Its rule for a hit on a harmless
+civilization is in `weapons.md` R9; here only the measured games of K34 follow it.
 
 The acceptance lines of Stage 8 in `hub/roadmap.md` that concern this spec:
 

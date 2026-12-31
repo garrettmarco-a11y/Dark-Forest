@@ -11,7 +11,7 @@ Owned by other specs, and only referred to here:
 - `hunters.md`: when a Hunter appears, how long it stays, how it ends, and how a decoy or a teleport affects it in full.
 - `research_and_upgrades.md`: the upgrades Advanced Decoys and Emergency Teleport, their prices, and how they come to be owned.
 - `turn_and_endings.md`: the order of events within a turn, and the endings.
-- `weapons.md`: strikes, the failed-strike choice, and the stability lost by striking a harmless civilization.
+- `weapons.md`: strikes, what a hit brings, and the failed-strike choice. None of it changes stability.
 - `anomalies.md`: the anomalies and their choices, and the stability lost through the tomb world.
 - `main_screen.md`: what the screen shows of all this, word for word.
 
@@ -81,10 +81,14 @@ Stability is always a whole number. Every loss stops at 0 and the gain stops at
 | Decay, each turn from turn 2, with the secret police active | 0 or −1 (R6) | `hub/decisions.md`, "The oddities, settled" |
 | Establishing the secret police | +20 (R9) | `establish_secret_police` |
 | Emergency teleport | −20 (R12) | `emergency_teleport` |
-| Striking a harmless civilization | in `weapons.md` | `use_weapon` |
 | The tomb world | in `anomalies.md` | `handle_event_choice` |
 
 The secret police are the only thing that ever raises it.
+
+**No strike changes stability,** whatever it hits and whether it hits or misses. This
+differs from `reference/` (`use_weapon`), and from this game before Stage 8b, where a hit on a
+harmless civilization took 5. Such a hit may now add a latent threat instead
+(`weapons.md` R9; `hub/decisions.md`, "A strike that is seen").
 
 ### R4. The stability step of a turn
 
@@ -699,6 +703,11 @@ The recording of the replay is made in Stage 7b and has the present texts
 (`turn_and_endings.md` R9). Tests of the interface are
 named in `main_screen.md`.
 
+### Existing tests that change for Stage 8b
+
+None. No test of this spec strikes a harmless civilization, and all pass on a trial copy with the
+rule built. That such a hit leaves stability as it was is tested in `weapons.md` (T26, T118, T119).
+
 ### Existing tests that change for Stage 8
 
 Found by running all 1,416 tests on a trial
@@ -724,6 +733,7 @@ action for threats only. No rule of this spec changes.
 9. **The secret police slow the decay and do not stop it** (R6; `hub/decisions.md`, "The oddities, settled"). In the prototype `_process_turn_events` makes no decay roll once they are active, so stability never falls by itself again. Here it falls by 0 or 1 a turn, with one roll.
 10. **A decoy is spent when a Hunter's time runs out, not by a strike that hits** (R11; `hunters.md`; same decision). What a decoy costs and needs is unchanged.
 11. **The words are tidied** (`hub/roadmap.md`, Stage 6b). The penalty line has no `.0` (R5), the meter and the Secret Police tooltip use the one name, stability, prices are in `res`, and the list of status lines is gone: what the player has stands beside the buttons (R14).
+12. **A hit on a harmless civilization costs no stability** (R3; `hub/decisions.md`, "A strike that is seen"). In the prototype `use_weapon` takes 5.
 
 ## Open questions
 

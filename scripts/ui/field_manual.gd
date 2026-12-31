@@ -69,6 +69,7 @@ const TEMPLATES: Dictionary[String, String] = {
 	"ThreatsHarmless": "A civilization that is far away and receding, with an orange-red trace labeled RED SHIFT, and that is not a broadcast, is likely harmless.",
 	"ThreatsCertain": "No reading is certain by itself. Some civilizations are threats whatever their signal looks like, and some that show these signs are harmless. A Stealth Probe or a Quantum Spy that succeeds can settle it: the Threat profile line then tells whether the civilization is a threat.",
 	"ThreatsNoAction": "Taking no action on a harmless civilization is safe: it adds no latent threat. Taking no action on a threat is not safe: it can add a latent threat, and the world can develop and come back. Waiting it out after a failed strike is another matter: it can add a latent threat even when the civilization is harmless.",
+	"ThreatsStrike": "Destroying a harmless civilization can add a latent threat as well, because the strike may be seen. If a Quantum Spy has suppressed the target, the strike is not seen and adds none. Destroying a harmless civilization costs no Internal Stability.",
 	"WorldsHeading": "Known worlds",
 	"WorldsListed": "A civilization you leave alone goes on the list of known worlds. That happens when you take no action, when you wait it out after a failed strike, and when an emergency collapse misses. Natural sources, Hunters and anomalies never go on the list.",
 	"WorldsThreats": "Only a threat develops and returns to the scope. A harmless world stays quiet for the rest of the run. While a world is quiet, the list does not say which kind it is.",
@@ -216,7 +217,8 @@ func _fill_page() -> void:
 	_add_paragraph("SourcesNote", texts)
 
 	_add_heading("ThreatsHeading", texts)
-	for key in ["ThreatsSigns", "ThreatsHarmless", "ThreatsCertain", "ThreatsNoAction"]:
+	for key in ["ThreatsSigns", "ThreatsHarmless", "ThreatsCertain", "ThreatsNoAction",
+			"ThreatsStrike"]:
 		_add_paragraph(key, texts)
 
 	_add_heading("WorldsHeading", texts)

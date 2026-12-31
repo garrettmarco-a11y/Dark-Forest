@@ -1,6 +1,6 @@
 extends RefCounted
-## Tests of the two texts of the turn report: T1 to T11 and T19 of hub/specs/turn_report.md,
-## whose numbers these are. No scene is opened here; the panel is in
+## Tests of the two texts of the turn report: T1 to T11, T19 and T28 of
+## hub/specs/turn_report.md, whose numbers these are. No scene is opened here; the panel is in
 ## test_turn_report_panel.gd, and T20 to T27 in test_turn_report_traces.gd. The texts are literals copied from the spec, "−" is U+2212.
 
 const FactsTests := preload("res://tests/test_turn_facts.gd")
@@ -109,10 +109,25 @@ func test_t1_a_strike_hits_a_threat() -> String:
 
 func test_t2_a_strike_hits_a_harmless_civilization() -> String:
 	var game := _facts._game(_facts._signal(false), [_facts.NO_RISE, _facts._hit_roll(1, 90),
-			_facts.SALVAGE_40, _facts.NO_ANOMALY])
+			_facts.SALVAGE_40, _facts.NOT_SEEN, _facts.NO_ANOMALY])
 	game.use_weapon(REL)
 	return _check(game.turn_facts, "Relativistic Strike hit: a harmless civilization.",
 			"Resources: −33 res")
+
+
+func test_t28_a_harmless_hit_seen_and_not_seen() -> String:
+	for case: Array in [
+		["seen", _facts.WAS_SEEN, "Resources: −33 res\nLatent threats: +1"],
+		["not seen", _facts.NOT_SEEN, "Resources: −33 res"],
+	]:
+		var game := _facts._game(_facts._signal(false), [_facts.NO_RISE, _facts._hit_roll(1, 90),
+				_facts.SALVAGE_40, case[1], _facts.NO_ANOMALY])
+		game.use_weapon(REL)
+		var problem := _check(game.turn_facts, "Relativistic Strike hit: a harmless civilization.",
+				case[2])
+		if problem != "":
+			return "%s: %s" % [case[0], problem]
+	return ""
 
 
 func test_t3_a_miss_and_then_waiting() -> String:

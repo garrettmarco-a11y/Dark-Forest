@@ -1,0 +1,71 @@
+name: web build
+
+# Exports the game for the browser from main, as a zip that itch.io takes as it is.
+# With the secret BUTLER_API_KEY and the variable ITCH_TARGET (user/game) set in the
+# repository's settings, it also uploads the build to itch.io.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [export_presets.cfg, .github/workflows/web.yml]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.8-stable
+  TEMPLATES: 4.8.stable
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot and its export templates
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          curl -sSL -o godot.zip "${base}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+          curl -sSL -o templates.tpz "${base}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          mkdir -p "$HOME/.local/share/godot/export_templates/${TEMPLATES}"
+          unzip -q -j templates.tpz "templates/web_nothreads_*" "templates/version.txt" -d "$HOME/.local/share/godot/export_templates/${TEMPLATES}"
+          rm godot.zip templates.tpz
+
+      - name: Import
+        run: '"$GODOT" --headless --import'
+
+      - name: Export for the browser
+        run: |
+          mkdir -p export/web
+          "$GODOT" --headless --export-release "Web" export/web/index.html
+          test -s export/web/index.html && test -s export/web/index.pck && test -s export/web/index.wasm
+          ls -la export/web
+
+      - name: Version
+        run: echo "VERSION=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)" >> "$GITHUB_ENV"
+
+      - name: Zip
+        run: cd export/web && zip -q -r "../../dark-forest-web-${VERSION}.zip" .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dark-forest-web-${{ env.VERSION }}
+          path: export/web
+          retention-days: 90
+
+      - name: Upload to itch.io
+        if: github.event_name != 'pull_request'
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ] || [ -z "$ITCH_TARGET" ]; then
+            echo "BUTLER_API_KEY or ITCH_TARGET is not set: nothing uploaded. The zip is this run's artifact."
+            exit 0
+          fi
+          curl -sSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+          "$RUNNER_TEMP/butler/butler" push export/web "${ITCH_TARGET}:html5" --userversion "$VERSION"

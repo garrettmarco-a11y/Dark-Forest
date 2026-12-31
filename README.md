@@ -39,6 +39,23 @@ pass or a message to fail.
 - `reference/`: the Python prototype. Read-only.
 - `factory/`: the order queue, the worker wrapper and the launcher. Its state in `factory/state/` is local and not committed.
 
+## Web build and itch.io
+
+Every push to `main` exports the game for the browser (the workflow "web build").
+The result is the run's artifact `dark-forest-web-<version>`: a folder with
+`index.html` that itch.io takes as a zip.
+
+- **By hand:** download the artifact from the run on GitHub's Actions page, and upload
+  the zip to the itch.io project as "This file will be played in the browser". Set the
+  viewport to 1280 by 720 and tick the fullscreen button. "SharedArrayBuffer support"
+  stays off: the build uses no threads.
+- **By itself:** in the repository's settings, add the secret `BUTLER_API_KEY` (an API
+  key from itch.io) and the variable `ITCH_TARGET` (`user/game`). Each push to `main`
+  then uploads to the channel `html5`.
+
+The Quit button is hidden in the browser. The music volume is kept in the browser's
+own storage.
+
 ## Running the factory
 
 See `factory/README.md`: what the factory PC needs, how to start a run, and how

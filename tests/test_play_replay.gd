@@ -186,6 +186,8 @@ func test_t74b_the_recording_covers_enough() -> String:
 		"9: a broadcast", "9: a return", "9: a returned world that is struck",
 		"11: a harmless civilization left alone",
 		"12: a threat left alone whose first roll fails",
+		"13: a harmless civilization hit whose roll adds a threat",
+		"14: a harmless civilization hit whose roll adds none",
 	]
 	for seed_value in Replay.SEEDS:
 		needed.append("2: a Hunter with seed %d" % seed_value)
@@ -203,6 +205,7 @@ func test_t74b_the_recording_covers_enough() -> String:
 		_note_messages(record, found)
 		_note_strike(before, record, found)
 		_note_left_alone(before, record, found)
+		_note_harmless_hit(before, record, found)
 		for world in record["state"]["known_worlds"]:
 			if world["destroyed_turn"] > 0 and world["last_seen_turn"] > world["first_turn"]:
 				found["9: a returned world that is struck"] = true
@@ -270,6 +273,23 @@ static func _note_left_alone(before: Dictionary, record: Dictionary, found: Dict
 	elif not record["log"].any(func(entry: Dictionary) -> bool:
 			return entry["message"] == "Inaction has allowed a latent threat to escalate!"):
 		found["12: a threat left alone whose first roll fails"] = true
+
+
+## Rows 13 and 14, for a record whose action hit a harmless civilization. Nothing else in
+## these games can add a threat in such a record.
+static func _note_harmless_hit(before: Dictionary, record: Dictionary, found: Dictionary) -> void:
+	var messages: Array = record["log"].map(
+			func(entry: Dictionary) -> String: return entry["message"])
+	if before.is_empty() or not messages.has("Strike confirmed technosignature, but post-action " \
+			+ "review suggests limited strategic value."):
+		return
+	var added := int(record["state"]["threats_remaining"] - before["state"]["threats_remaining"])
+	var seen := messages.has(
+			"The strike was seen by unknown observers — strategic risk has increased.")
+	if added == 1 and seen:
+		found["13: a harmless civilization hit whose roll adds a threat"] = true
+	elif added == 0 and not seen:
+		found["14: a harmless civilization hit whose roll adds none"] = true
 
 
 # --- T103 ---

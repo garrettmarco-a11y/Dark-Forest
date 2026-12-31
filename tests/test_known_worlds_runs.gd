@@ -1,20 +1,20 @@
 extends "res://tests/test_known_worlds_support.gd"
 ## Whole games: K34, K56 and K78 of hub/specs/known_worlds.md.
 
-## The two policies of hub/specs/turn_and_endings.md R10.
+## The policies of hub/specs/turn_and_endings.md R10.
 const FullRun := preload("res://tests/test_full_run.gd")
 
-## K34. Measured on the build that brought in the rule of Stage 8, which changes all six
+## K34. Measured on the build that brought in the rule of Stage 8b, which changes all six
 ## games. Not to be changed unless the owner changes a rule: if a game differs, a rule is
 ## wrong. Policy, seed, turn, ending, resources, detection, threats, universe stability,
 ## internal stability, catalogued, confirmed, log entries, rng.state.
 const GAMES_THAT_SPARE_NOTHING := [
-	[&"fixed", 1, 12, &"DETECTED", 280.8, 100.0, 7, 93, 48, 9, 3, 35, -1210433449768061765],
-	[&"fixed", 11, 24, &"DETECTED", 397.0, 100.0, 3, 93, 20, 14, 7, 71, -6611976916512183231],
-	[&"fixed", 27, 21, &"DETECTED", 426.6, 100.0, 3, 89, 41, 16, 7, 61, -6953017898437780131],
-	[&"sensible", 1, 16, &"DETECTED", 84.648, 100.0, 5, 100, 79, 11, 6, 42, -7186962123479944615],
-	[&"sensible", 5, 77, &"DETECTED", 202.248, 100.0, 2, 100, 25, 38, 14, 197, 5175949903883303383],
-	[&"sensible", 27, 28, &"MISSION_COMPLETE", 179.12, 68.25, 0, 100, 66, 19, 12, 62, -3664290529151520870],
+	[&"fixed", 1, 20, &"DETECTED", 492.8, 100.0, 10, 85, 38, 16, 4, 54, -7282568227041374368],
+	[&"fixed", 11, 34, &"DETECTED", 562.4, 100.0, 6, 93, 12, 23, 7, 96, 5126478430357219023],
+	[&"fixed", 27, 32, &"DETECTED", 490.2, 100.0, 7, 89, 28, 21, 7, 89, -8562880739570313117],
+	[&"sensible", 1, 20, &"DETECTED", 26.112, 100.0, 8, 86, 92, 13, 6, 48, -6254481320465505148],
+	[&"sensible", 5, 91, &"MISSION_COMPLETE", 168.872, 44.55, 0, 100, 56, 49, 18, 182, 997916259063482018],
+	[&"sensible", 27, 71, &"DETECTED", 128.952, 100.0, 4, 100, 60, 36, 17, 169, 2279486834033150016],
 ]
 
 

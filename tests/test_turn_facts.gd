@@ -31,6 +31,9 @@ const RESULTS := [
 const NO_RISE := {"randf": [0.3, 1.0]}
 const DAMAGE := {"randi": [5, 15], "in": [5, 15]}
 const SALVAGE_40 := {"randi": [28, 50], "in": [40, 40]}
+## The last roll of a hit on a harmless civilization.
+const WAS_SEEN := {"randf": [0.0, 0.5]}
+const NOT_SEEN := {"randf": [0.5, 1.0]}
 const NO_GROWTH := {"randf": [0.1, 1.0]}
 const NO_ANOMALY := {"randf": [0.12, 1.0]}
 const AN_ANOMALY := {"randf": [0.0, 0.12]}
@@ -217,13 +220,26 @@ func test_t1_a_strike_hits_a_threat() -> String:
 
 func test_t2_a_strike_hits_a_harmless_civilization() -> String:
 	var problems := []
-	var game := _game(_signal(false), [NO_RISE, _hit_roll(1, 90), SALVAGE_40, NO_ANOMALY])
+	var game := _game(_signal(false), [NO_RISE, _hit_roll(1, 90), SALVAGE_40, NOT_SEEN,
+			NO_ANOMALY])
 	_same(problems, "outcome", game.use_weapon(REL), &"NEXT_TURN")
-	# The hit takes 5 stability, so the new turn has a penalty of (80 - 75) / 20.
 	_check(problems, "facts", game.turn_facts, {
 		"result": &"HIT_HARMLESS", "weapon": REL, "resources_after": 817.0,
-		"detection_after": 0.25,
+		"detection_after": 0.0, "threats_after": 10,
 	})
+	return _join(problems)
+
+
+func test_t28_a_harmless_hit_seen_and_not_seen() -> String:
+	var problems := []
+	for case in [["seen", WAS_SEEN, 11], ["not seen", NOT_SEEN, 10]]:
+		var game := _game(_signal(false), [NO_RISE, _hit_roll(1, 90), SALVAGE_40, case[1],
+				NO_ANOMALY])
+		_same(problems, "%s: outcome" % case[0], game.use_weapon(REL), &"NEXT_TURN")
+		_check(problems, case[0], game.turn_facts, {
+			"result": &"HIT_HARMLESS", "weapon": REL, "resources_after": 817.0,
+			"threats_before": 10, "threats_after": case[2], "detection_after": 0.0,
+		})
 	return _join(problems)
 
 

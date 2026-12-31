@@ -217,8 +217,9 @@ func test_mission_complete() -> String:
 # T106. The target of T16, but harmless.
 func test_a_strike_on_a_harmless_civilization() -> String:
 	var problems := []
-	_same(problems, "STRIKE_HARMLESS_STABILITY_LOSS", Balance.STRIKE_HARMLESS_STABILITY_LOSS, 5)
-	for seed_value in ANY_SEEDS:
+	_same(problems, "STRIKE_HARMLESS_THREAT_CHANCE", Balance.STRIKE_HARMLESS_THREAT_CHANCE, 0.5)
+	var threats := {}
+	for seed_value in range(1, 201):
 		var label := "seed %d" % seed_value
 		var target := _hostile(false, [&"FRAGILE"])
 		target.is_threat = false
@@ -226,8 +227,11 @@ func test_a_strike_on_a_harmless_civilization() -> String:
 		_same(problems, label + ": outcome",
 				StrikesScript.strike(state, RELATIVISTIC, _rng(seed_value)), &"NEXT_TURN")
 		_not_over(problems, label, state)
-		_same(problems, label + ": internal stability", state.internal_stability, 95)
-		_same(problems, label + ": threats", state.threats_remaining, 10)
+		_same(problems, label + ": internal stability", state.internal_stability, 100)
+		threats[state.threats_remaining] = true
+	var counts := threats.keys()
+	counts.sort()
+	_same(problems, "the threats remaining that occur", counts, [10, 11])
 	return _result(problems)
 
 
