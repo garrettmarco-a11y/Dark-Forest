@@ -314,7 +314,8 @@ because later rules look at `is_threat` before they roll.
 - `archive.md` owns taking no action. Its second roll (`SPARE_CIV_THREAT_CHANCE`, still 0.45) is made only for a threat that is a civilization, was uncatalogued, is not a returning world, and whose first roll (`INACTION_THREAT_CHANCE`, still 0.35) failed. A harmless civilization gets no roll at all.
 - Wait It Out after a missed strike keeps its rolls (`FAILURE_WAIT_THREAT_CHANCE` 0.55, `FAILURE_WAIT_CIV_CHANCE` 0.35), also for a harmless civilization.
 - `turn_and_endings.md` owns the starting threats: `INITIAL_THREATS` is 8 (was 10).
-- `STRIKE_HARMLESS_STABILITY_LOSS` stays 5. No other number of the rules changes.
+- `weapons.md` owns what a hit on a harmless civilization brings. Stage 8 did not change it. Stage 8b does: `STRIKE_HARMLESS_THREAT_CHANCE` (0.5) is new, and `STRIKE_HARMLESS_STABILITY_LOSS` is removed. Who is a threat stays as it is here.
+- No other number of the rules changes in either stage.
 
 ### R8. What is powerful
 

@@ -17,7 +17,8 @@ The Quantum Spy's cost, silence and suppression follow the owner's change of
 raises detection; and a target it has succeeded against is suppressed, so that a
 strike on it adds no detection (the decision, bullets 3 to 5). Since Stage 7b such a
 strike also pays nothing for the traces of earlier strikes and leaves none
-(`hub/decisions.md`, "Rules for sectors").
+(`hub/decisions.md`, "Rules for sectors"). Since Stage 8b it is also not seen when it hits a
+harmless civilization, and so adds no latent threat (`hub/decisions.md`, "A strike that is seen").
 
 What each weapon reveals follows the owner's change of 2026-12-26: the probe
 tells the threat profile, the spy the threat profile and the traits. The
@@ -26,7 +27,7 @@ modulation and the technosignature are for the frequency analyzer to tell
 
 Owned by other specs, and only referred to here:
 
-- `weapons.md`: the formulas for cost and effectiveness, with the effect of upgrades; strikes, what a strike adds to detection, the traces it leaves in its sector (its R17) and how suppression stops both, and the failed-strike choice.
+- `weapons.md`: the formulas for cost and effectiveness, with the effect of upgrades; strikes, what a strike adds to detection, the traces it leaves in its sector (its R17), when a hit on a harmless civilization is seen and adds a latent threat (its R9), how suppression stops all three, and the failed-strike choice.
 - `signals.md`: a signal's fields, display names, and the base readout.
 - `analyzer.md`: the frequency analyzer, its state, its answers, and its verified block in the readout.
 - `archive.md`: signatures, the archive, and taking no action after reconnaissance.
@@ -42,7 +43,8 @@ the same signal stays on the scope, and the player can use the other one,
 strike, or do nothing. Both are silent: neither ever raises detection, whether it
 succeeds or fails. The Stealth Probe is the cheaper one. The Quantum Spy costs
 more, tells more, and suppresses the target: until the next signal arrives, a
-strike that hits it adds no detection and leaves no trace in its sector.
+strike that hits it adds no detection and leaves no trace in its sector, and if the
+target is a harmless civilization, the strike is not seen and adds no latent threat.
 
 A success adds a block below the base readout. After a Stealth Probe:
 
@@ -545,7 +547,8 @@ Advanced the spy has 10, with Singularity as well 30, and it is accepted.
 
 A spy accepted in this way follows R5. If it succeeds its intel is logged and
 shown as for any target, but **the hive mind is not suppressed**: a strike on it
-adds detection, pays for traces and leaves one as if there had been no spy, and its block has no suppression line
+adds detection, pays for traces and leaves one, and can be seen if the hive mind is harmless,
+all as if there had been no spy, and its block has no suppression line
 (R10, R13; Open question 12).
 
 The Stealth Probe is not affected by `HIVE_MIND`. Its effectiveness is never 0:
@@ -588,6 +591,12 @@ its sector. Live traces from earlier strikes stay as they are: they fade when th
 have, and the next hit there on a signal that is not suppressed pays for them. The rule
 is in `weapons.md` R17. (`hub/decisions.md`, "Rules for sectors"; not in the prototype.)
 
+**A strike that hits a suppressed harmless civilization is not seen.** Without suppression such a
+hit makes one roll that may add a latent threat. On a suppressed target the roll is not made,
+so nothing is added and nothing is drawn in its place. That holds for all three strikes. For a threat,
+a natural source or a Hunter there is no such roll in any case. The rule is in `weapons.md` R9.
+(`hub/decisions.md`, "A strike that is seen"; new in Stage 8b, not in the prototype.)
+
 **What it does not do.** It changes none of these:
 
 - a strike's cost or its chance to hit
@@ -604,7 +613,7 @@ is in `weapons.md` R17. (`hub/decisions.md`, "Rules for sectors"; not in the pro
 | 1. Gather intelligence and nothing else | R2 | T1, T2, T3, T30 |
 | 2. Does not end the turn; each once on a signal | R3, R4, R6 | T1, T4, T5, T6, T32 |
 | 3. The Quantum Spy: base cost 51, silent, suppresses; its roll unchanged; a hive mind immune | R5, R12, R13 | T2, T5, T8, T10, T17, T22, T26, T38 to T42 |
-| 4. Suppression: a strike that hits adds no detection, until the next signal, and nothing else changes. Since Stage 7b it also pays for no trace and leaves none ("Rules for sectors") | R10, R11, R13 | T42 to T45; `weapons.md` T70 to T78, and T99, T103 and T107 for the traces |
+| 4. Suppression: a strike that hits adds no detection, until the next signal, and nothing else changes. Since Stage 7b it also pays for no trace and leaves none ("Rules for sectors"), and since Stage 8b it is not seen ("A strike that is seen") | R10, R11, R13 | T42 to T45; `weapons.md` T70 to T78, T99, T103 and T107 for the traces, and T121 for not being seen |
 | 5. Neither weapon ever raises detection | R2, R5, R7 | T3, T9, T15, T24, T26, T34 to T36, T38 to T40 |
 | 6. Why the spy (the reasons for bullets 3 and 4) | none | none |
 | 7. Each source answers one question | R9, R10 | T12, T29. See Open question 13. |
@@ -646,7 +655,7 @@ The acceptance lines of Stage 4b that concern the rules or the spy's block:
 | A spy makes one random draw, for its hit | T41; `weapons.md` T68 |
 | After a successful spy the signal is suppressed until the next signal arrives | T42, T43, T44; `weapons.md` T76 |
 | A strike that succeeds against a suppressed target adds no detection and makes no detection draw, whichever strike it is, powerful target or not | `weapons.md` T70, T71 |
-| Suppression changes nothing else: cost, chance to hit, a failed strike, the choice, damage to the universe | `weapons.md` T74, T75. Stage 7b adds the traces, below. |
+| Suppression changes nothing else: cost, chance to hit, a failed strike, the choice, damage to the universe | `weapons.md` T74, T75. Stage 7b adds the traces and Stage 8b being seen, both below. |
 | A failed spy suppresses nothing | T42; `weapons.md` T73 |
 | A hive mind is immune to the spy and cannot be suppressed | T17, T42; `weapons.md` T9, T15, T77 |
 | The spy's block has the suppression line; nothing of the kind before a successful spy | T11, T12, T42 |
@@ -659,6 +668,12 @@ The acceptance line of Stage 7b that concerns suppression:
 | Line | Tests |
 |---|---|
 | A strike that succeeds against a suppressed target pays no trace detection and leaves no trace | `weapons.md` T99, T103, T107 and T114; that a use of either weapon touches no trace: T3 and `weapons.md` T106 |
+
+The acceptance line of Stage 8b that concerns suppression:
+
+| Line | Tests |
+|---|---|
+| A strike on a suppressed target is not seen: no roll and no threat | `weapons.md` T121; T122 for a failed spy and for a hive mind |
 
 ## Numbers
 
@@ -733,8 +748,8 @@ New wording, all of it:
 15. **A signature already in the archive** can still be probed and spied on; catalogued or not makes no difference to these rules.
 16. **"HOSTILE indicators" implies a civilization**, since only a civilization can be a threat (`signals.md` R7). The player may conclude it; no value, block or log line says it. "No hostile indicators" alone, which is all the probe gives, leaves it open (Open question 10).
 17. **A wrong answer on the analyzer after a Quantum Spy.** The spy leaves detection where it was, so the answer ends the game only if its own rise takes detection to 100 (`turn_and_endings.md` R6). The intel gained stays on the screen (R11). Before Stage 4b the spy itself could take detection to 100 first.
-18. **A strike that misses a suppressed target.** The choice follows and detection rises by 20 if the target is a threat, as without a spy. The target stays suppressed while the choice is pending, so an emergency collapse that hits adds nothing, also not for traces, and leaves none.
-19. **A suppressed natural source or harmless civilization.** Suppression works on them as on a threat, and the line is shown. A powerful gas giant that is struck after a successful spy adds nothing instead of 30, pays for no trace and leaves none.
+18. **A strike that misses a suppressed target.** The choice follows and detection rises by 20 if the target is a threat, as without a spy. The target stays suppressed while the choice is pending, so an emergency collapse that hits adds no detection, also not for traces, leaves none, and is not seen.
+19. **A suppressed natural source or harmless civilization.** Suppression works on them as on a threat, and the line is shown. A powerful gas giant that is struck after a successful spy adds nothing instead of 30, pays for no trace and leaves none. A harmless civilization that is struck after one cannot add a latent threat either (R13). The block says nothing of this, since its words are the same for every target.
 20. **A Hunter on the scope when a spy had succeeded on the signal before.** A Hunter arrives at the start of a turn, after R11, so the state is `UNUSED` again. Even if a test sets it to `SUCCEEDED`, a Hunter is not suppressed (R13).
 21. **An upgrade that lets the spy succeed against a hive mind** gives its intel and no suppression (R12). The player sees this from the missing line.
 
@@ -845,6 +860,11 @@ internal stability 80, no upgrades owned, an empty archive, both weapons `UNUSED
 | T44 | R11, R13 | Hostile, resources 850; the spy with HIT. Then one after another: the probe with HIT; the spy again (refused); a retrieval team; queue a research; a wrong answer (`SIMPLE`); a Relativistic Strike that misses (fixed as in `weapons.md`); set resources to 0 and choose the emergency collapse (refused) | Suppressed, with the spy's block and its suppression line unchanged, after every step |
 | T45 | R8, R13 | The Hunter of T22; the spy, any seed. In a fresh game set the spy's state directly to `SUCCEEDED`, which play cannot do | Not suppressed, both times |
 
+### Existing tests that change for Stage 8b
+
+None. No test of this spec hits a harmless civilization with a strike, and all pass on a trial copy with
+the rule built. The new tests are in `weapons.md`.
+
 ### Existing tests that change for Stage 8
 
 Found by running all 1,416 tests on a trial
@@ -883,7 +903,7 @@ prototype's function for each.
 17. **The Stealth Probe's description says that it does not raise detection.** The prototype's says the opposite. This follows from item 16.
 18. **The Quantum Spy costs half as much** (`hub/decisions.md`, "Reconnaissance and the intel readout", bullet 3, changed on 2026-12-26 for Stage 4b). Its base cost is 51 where the prototype's is 102; the distance formula and Logistics are the prototype's.
 19. **The Quantum Spy never raises detection and makes one draw** (bullets 3 and 5). In the prototype it adds 30 on a success against a powerful target, 10 with chance 0.3 on any other success, and 20 on a failure against a threat. Its upgrades Advanced and Singularity keep their effectiveness and lose their detection reductions, which no longer do anything.
-20. **A successful Quantum Spy suppresses the target** (bullet 4; R13). The prototype's description promises it and no rule of the prototype does it. The spy's block has a new last line that says so. Since Stage 7b a strike on such a target also pays for no trace and leaves none (R13; `hub/decisions.md`, "Rules for sectors").
+20. **A successful Quantum Spy suppresses the target** (bullet 4; R13). The prototype's description promises it and no rule of the prototype does it. The spy's block has a new last line that says so. Since Stage 7b a strike on such a target also pays for no trace and leaves none (R13; `hub/decisions.md`, "Rules for sectors"), and since Stage 8b it is not seen (R13; "A strike that is seen" there).
 21. **The Quantum Spy's description has a third line,** which says that it does not raise detection. This follows from item 19.
 
 ## Open questions
@@ -903,3 +923,4 @@ Each has a default, which is what this spec says and what gets built.
 11. **Are the words of the suppression line right?** The decision gives none. Default: `Tech suppression: target suppressed — strikes on this signal add no detection`, with the label taken from the spy's description.
 12. **Should a hive mind be suppressed when an upgraded spy succeeds against it?** The roadmap says that a hive mind cannot be suppressed, and also that Advanced and Singularity keep their bonuses, with which the spy can succeed. Default: its intel is shown and it is not suppressed, and the suppression line is left out. The block does not say why.
 13. **Should the spy's block say that the target is powerful?** The decision calls the spy "the only way to see 'powerful' before striking". Until Stage 4b a success showed it by a rise of 30 in detection. Now nothing about the spy does: "powerful" is not a trait and no line names it. It can only be inferred from the effectiveness on the weapons' buttons, which is there without a spy as well. Default: the block stays as the roadmap describes it, with the suppression line as its only addition.
+14. **Should the suppression line also say that a strike is not seen?** It names detection only, and since Stage 7b it has not named the traces either. Default: no. What it says is true, and the field manual tells the rest (`field_manual.md` R7d).
