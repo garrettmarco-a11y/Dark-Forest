@@ -8,7 +8,8 @@ Written from `reference/darkforest.py`; "Source" lines name the function each
 rule was read from. `hub/decisions.md` overrides the prototype. Known worlds are not
 in the prototype: what concerns them comes from `hub/decisions.md`, "Worlds that
 remember". The traces that strikes leave in the sky are not in it either: they come from
-`hub/decisions.md`, "Rules for sectors".
+`hub/decisions.md`, "Rules for sectors". What a strike on a harmless civilization risks
+comes from `hub/decisions.md`, "A strike that is seen".
 
 Owned by other specs, and only referred to here:
 
@@ -42,9 +43,18 @@ effectiveness before it is used.
 The last two are **strikes**. A strike that hits destroys the target and the next
 signal arrives. It can also raise detection, and it leaves a trace in the target's part
 of the sky, its sector. For the next four turns another hit in that sector is easier to
-trace back to the post: it raises detection by 10 more for each such trace. A Quantum Spy
-that has suppressed the target first prevents all of this. A strike that misses leaves the
-player with one decision and no other weapon action until it is made:
+trace back to the post: it raises detection by 10 more for each such trace.
+
+**Destroying a harmless civilization is a mistake that can be seen.** The salvage is paid,
+but no latent threat is gone, and in half of all cases someone else saw the strike: there
+is then one latent threat more. The log first says that the strike was of limited strategic
+value, and if it was seen a second line says so. Internal stability does not change.
+
+A Quantum Spy that has suppressed the target first prevents all of this: the detection, the
+trace and being seen.
+
+A strike that misses leaves the player with one decision and no other weapon action until
+it is made:
 
 - **Emergency Dimensional Collapse**: pay for a collapse at +35% effectiveness. If that misses too, exposure rises sharply and the moment has passed.
 - **Wait It Out**: pay nothing, accept 12 detection and the risk of a new threat.
@@ -73,7 +83,7 @@ they are used, as for any target. A strike that hits ends that world for good.
 - "**A returning world**" is a known world that is on the scope again: a signal whose `known_world` is above 0 (`signals.md` R2, R13). Its **stage** is the one in its record: `EMERGING`, `DEVELOPING` or `ADVANCED`. For every other signal `known_world` is 0, and nothing in R4 to R12 differs for it from what it was before known worlds, except that a civilization can be added to the list (R11, R12).
 - **The stage `ADVANCED` is not the trait `TECHNOLOGICALLY_ADVANCED`.** In the tables of R5, and in the tests up to T78, "advanced" means the trait. The stage is called "an advanced world" or "stage `ADVANCED`".
 - "Suppressed" is the answer of `reconnaissance.md` R13: a Quantum Spy has succeeded on this signal, and it is neither a Hunter nor a hive mind. It is asked for each time it is needed, never kept.
-- `internal_security.md` owns internal stability and `turn_and_endings.md` owns universe stability, which starts at 100. This spec only lowers them.
+- `internal_security.md` owns internal stability and `turn_and_endings.md` owns universe stability, which starts at 100. This spec only lowers universe stability. It never changes internal stability.
 
 ### R2. Ids and names
 
@@ -318,8 +328,10 @@ As step 1 comes before the hit roll, a strike on a suppressed target skips the
 detection roll on a miss as well as on a hit. Nothing is lost by that: on a miss
 the roll would have been thrown away.
 
-**Apart from this and from the traces of R17,** which a hit on a suppressed target neither
-pays for nor leaves, **suppression changes nothing about a strike:** not its cost (R4), its
+**Suppression prevents three things, all of them on a hit:** the increase of this rule with
+its roll, the traces of R17, which a hit on a suppressed target neither pays for nor leaves,
+and being seen, with its roll, when the target is a harmless civilization (R9).
+**It changes nothing else about a strike:** not its cost (R4), its
 effectiveness (R5) or its salvage (R9), not the damage to the universe (R8), not
 the 20 of a first miss against a threat (R10), not the choice, not the 12 of Wait
 It Out (R11), and not the 25 of an emergency collapse that misses (R12).
@@ -421,12 +433,16 @@ The rolls of one strike, complete:
 | 2 | `randf()` against 0.3 | the signal is neither powerful nor suppressed |
 | 3 | `randi_range(1, 100)` | always |
 | 4 | salvage, `randi_range` (R9) | a hit on a civilization that is not a Hunter |
+| 5 | `randf()` against 0.5, `STRIKE_HARMLESS_THREAT_CHANCE` (R9) | a hit on a civilization that is not a Hunter, not a threat and not suppressed |
 
 A returning world adds no roll and takes none away: an advanced one has the rolls of
-a powerful signal, because it is one.
+a powerful signal, because it is one. It is always a threat, so roll 5 is never made for it.
 
-A suppressed signal therefore takes the same rolls as a powerful one. Traces add no roll
-(R17).
+A suppressed signal therefore takes the same rolls as a powerful one, except that a hit on
+a suppressed harmless civilization does not make roll 5, and a hit on a powerful one that is
+not suppressed does. Traces add no roll (R17).
+
+Roll 5 is the last roll of a strike. The next roll after it is the first of the next turn.
 
 A hit on a civilization makes exactly one salvage roll. This differs from
 `reference/`, which makes two (`hub/decisions.md`, "One resource").
@@ -435,7 +451,8 @@ A hit on a civilization makes exactly one salvage roll. This differs from
 
 (Source: `DarkForestGame.use_weapon`, `_grant_strike_civ_bonuses`. The salvage is
 changed by `hub/decisions.md`, "One resource". Item 5 of case 2: `hub/decisions.md`,
-"Worlds that remember".)
+"Worlds that remember". Item 4 of case 2: `hub/decisions.md`, "A strike that is seen"; in
+`reference/` such a hit costs 5 internal stability instead.)
 
 Take the first case that applies:
 
@@ -451,7 +468,7 @@ Take the first case that applies:
 
       Message: `Salvage from confirmed civilization: +{resources} resources.`
    3. If it is a threat (**hostile**): threats remaining falls by 1. Message: `Strike confirmed technosignature. {weapon} neutralized a hostile civilization.`
-   4. If it is not (**harmless**): threats remaining does not change. Message: `Strike confirmed technosignature, but post-action review suggests limited strategic value.` Then internal stability falls by 5, held at 0 at least, with the message `Internal stability fell — possible false positive.`
+   4. If it is not (**harmless**): threats remaining does not fall. Message: `Strike confirmed technosignature, but post-action review suggests limited strategic value.` Then, only if the target is not suppressed (`reconnaissance.md` R13), one roll: chance 0.5 (`STRIKE_HARMLESS_THREAT_CHANCE`). If true, the strike was **seen**: threats remaining rises by 1, with a second message, `The strike was seen by unknown observers — strategic risk has increased.` This is the **seen line**; the rest of this spec calls it that. If the roll fails or is not made, nothing more is logged and threats remaining stays as it was. Internal stability does not change in any case.
    5. If it is a returning world: its record is marked destroyed, with the number of the current turn (`destroyed_turn`, `known_worlds.md` R10), and its `read_distance` is set to the distance as read (`known_worlds.md` R15). This makes no roll and logs nothing. It is done before the next turn starts, so the world no longer grows, broadcasts or returns. Everything else in this case is as for any hostile civilization, which a returning world always is.
    6. If it is not a known world (`known_world` 0), hostile or harmless: one entry is added at the end of `struck_worlds`, with the bearing of the signal, the distance as read and the number of the current turn (R16; `known_worlds.md` R16). This makes no roll and logs nothing.
 3. **Anything else (a natural source):** nothing is gained or lost beyond what was paid and the detection below. Message: `Action completed. No technosignature confirmed — likely natural source.`
@@ -467,6 +484,23 @@ This holds for a Relativistic Strike, a Dimensional Collapse and an emergency
 collapse alike. A hit on a civilization with `known_world` 0 touches no record of a known
 world: there is none, and none is made. Items 5 and 6 exclude each other, and cases 1 and
 3 have neither.
+
+**When a strike can be seen.** Only by item 4 of case 2, so only a hit on a harmless
+civilization, and for all three kinds of strike alike. Being powerful, traits and upgrades
+do not change the 0.5.
+
+| What happens | The roll | Threats remaining |
+|---|---|---|
+| A hit on a harmless civilization | one, chance 0.5 | +1 if true, else unchanged |
+| The same while it is suppressed | none | unchanged |
+| A hit on a threat, a returning world included | none | −1 |
+| A hit on a natural source | none | unchanged |
+| A hit on a Hunter, even one that is a civilization | none | unchanged |
+| Any miss, an emergency collapse that misses included | none by this rule | R10 to R12 |
+
+**A suppressed strike is not seen.** "Suppressed" is the same question as for the detection
+of R6 and the traces of R17, asked of the target before the next turn starts. After a spy that
+failed the target is not suppressed, and a hive mind never is, so both make the roll.
 
 The interface shows the count as `Confirmed strikes: {count}`. It starts at 0
 each game. (Source: `GameState.__init__`, `_update_ui`.)
@@ -510,8 +544,8 @@ does the choice, unless it is an emergency collapse that hits.
 1. Work out the cost of a Dimensional Collapse (R4), Logistics included. There is no emergency surcharge. On a returning world that is developing or advanced the cost is × 1.25, as for a Dimensional Collapse chosen normally: 500 instead of 400 at distance 50.
 2. If resources < cost: message `Insufficient resources for emergency dimensional collapse.` Nothing else happens and **the choice is still pending**. The player may choose again.
 3. Otherwise the choice is no longer pending. Message: `EMERGENCY AUTHORIZATION — dimensional collapse initiated.`
-4. Carry out a Dimensional Collapse as in R8, stability damage included, with effectiveness = min(100, R5 result + 35). The 35 (`DESPERATION_COLLAPSE_BONUS`) is added after the upgrade bonus. On a suppressed signal it makes no detection roll, and a hit adds no detection and leaves no trace, as in R8.
-5. A hit gives everything in R9 and R17, as for any Dimensional Collapse: it pays for the traces live in the sector of the signal now on the scope, and leaves one. A miss: R12.
+4. Carry out a Dimensional Collapse as in R8, stability damage included, with effectiveness = min(100, R5 result + 35). The 35 (`DESPERATION_COLLAPSE_BONUS`) is added after the upgrade bonus. On a suppressed signal it makes no detection roll, and a hit adds no detection, leaves no trace and is not seen, as in R6, R9 and R17.
+5. A hit gives everything in R9 and R17, as for any Dimensional Collapse. On a harmless civilization it can be seen (R9). It pays for the traces live in the sector of the signal now on the scope, and leaves one. A miss: R12.
 
 Its effectiveness with no upgrades: powerful and advanced without fragile 85
 (97 with Void, 100 with Void and Oblivion); every other signal 100. So only a
@@ -532,7 +566,10 @@ every threat except some Hunters is. At most one threat is added.
 
 **Wait It Out keeps its roll for a harmless civilization on purpose, and so differs from
 taking no action,** where since Stage 8 a harmless civilization makes no roll and adds no
-threat (`archive.md` R6): here the player has already fired at it and missed.
+threat (`archive.md` R6): here the player has already fired at it and missed. A strike can
+give the post away whether it hits or not. This is the same reasoning as for a hit that is
+seen (R9), but a rule of its own: its chance stays 0.35, its message stays, and suppression
+does not prevent it. The roll of R9 is not made when the player waits.
 
 **A returning world makes the rolls of steps 3 and 4 like any hostile civilization.**
 Only taking no action spares it its rolls (`archive.md` R6). It is on the list
@@ -582,6 +619,10 @@ words of the message, no trace is left (R17; Open question 19).
 
 After a hit, the next turn's income and other events happen before anything is
 checked (`turn_and_endings.md`).
+
+**A threat added because the strike was seen (R9) counts at once,** before the next turn
+starts and so before the endings are checked. The check of the next turn sees the higher
+number.
 
 **No timers.** The prototype waits one second before the next signal after a hit.
 That is not a rule: the next turn follows at once (`hub/decisions.md`).
@@ -651,6 +692,10 @@ Punctuation in all messages is exact: "—" is an em dash (U+2014), "·" a middl
 
 ### R15. The prototype's look (interface only)
 
+The row "The strike was seen" is not from the prototype. It has the colour of the other
+lines that report a new risk. The prototype's row for the loss of internal stability is gone
+with its line.
+
 | Message begins | Colour | Bold part |
 |---|---|---|
 | Not enough resources / ... is ineffective | red | |
@@ -658,7 +703,7 @@ Punctuation in all messages is exact: "—" is an em dash (U+2014), "·" a middl
 | Salvage from confirmed | gold | |
 | Strike confirmed ... neutralized | lime | |
 | Strike confirmed ... limited strategic value | yellow | |
-| Internal stability fell | orange | |
+| The strike was seen | orange | |
 | Action completed | gray | |
 | Failure! | red | `Failure!` |
 | Command demands | orange | |
@@ -787,6 +832,10 @@ That is so too for the strike that removes the last threat.
 **There is no random draw** in any of this. The table of rolls in R8 is the same with and
 without traces.
 
+**Being traced and being seen are two things.** The trace costs detection for every target
+that pays. Being seen (R9) adds a latent threat, and only for a harmless civilization. One
+strike can do both, and the traces do not change the chance of being seen.
+
 ### Worked runs
 
 **A. A hit.** Hostile civilization, powerful, no traits, distance 50.
@@ -847,6 +896,25 @@ detection.
 - After the strike of turn 18, before the next turn starts, `warm_sectors` gives `[{"sector": NE, "count": 2, "turns_left": 1}, {"sector": S, "count": 2, "turns_left": 3}]`.
 - Six threats were destroyed, so four remain, and the check of the next turn ends the run as "Detected".
 
+**G. A harmless civilization in a warm sector.** S-a of "Signals for the traces" below, but
+harmless. Turn 12, resources 850, detection 10, threats 10, internal stability 80, no
+upgrades, traces S10 and S11. Relativistic Strike, detection roll below 0.3, hit roll 40,
+salvage roll 30.
+
+- Cost 80: resources 770. The increase is 10. The effectiveness is 90, so the roll of 40 hits.
+- Confirmed strikes 1, resources 770 + 30 = 800.
+- **The last roll is below 0.5: the strike was seen.** Threats 11.
+- Detection 10 + 10 + 20 = 40. The trace S12 is added. Internal stability is still 80. The next turn starts.
+- The log, in this order: the salvage line with 30; the line on limited strategic value; the seen line; `Strike traced: sector S was still warm. Detection +20.`
+
+**With a last roll of 0.5 or more** everything is the same except that threats stay at 10 and
+the seen line is missing.
+
+**Suppressed by a spy first,** with the same hit and salvage rolls: the spy costs 102, so
+resources are 748, then 668 after the strike and 698 with the salvage. No detection roll and no
+last roll are made. Detection stays 10, threats 10, internal stability 80, traces S10 and S11.
+The strike logs the salvage line and the line on limited strategic value only.
+
 ## Numbers
 
 All belong in `scripts/sim/balance.gd`. These keep the prototype's names:
@@ -887,7 +955,7 @@ These are inline numbers in the prototype; the names are proposed:
 | `WEAPON_DETECTION_NORMAL` | 10 | `use_weapon` |
 | `IMPROVED_CLOAKING_DETECTION_MULTIPLIER` | 0.9 | `use_weapon` |
 | `HIT_ROLL_MIN`, `HIT_ROLL_MAX` | 1, 100 | `use_weapon` |
-| `STRIKE_HARMLESS_STABILITY_LOSS` | 5 | `use_weapon` |
+| `STRIKE_HARMLESS_THREAT_CHANCE` | 0.5 | none: `hub/decisions.md`, "A strike that is seen" (R9) |
 | `FAILURE_THREAT_DETECTION` | 20 | `use_weapon` |
 | `DESPERATION_FAILURE_DETECTION` | 25 | `use_weapon` |
 | `FAILURE_WAIT_THREAT_CHANCE` | 0.55 | `handle_failure_choice` |
@@ -899,6 +967,9 @@ These are inline numbers in the prototype; the names are proposed:
 `STEALTH_PROBE_DETECTION_CHANCE` and `STEALTH_PROBE_DETECTION` have been removed:
 they only served the probe's own detection roll, which no longer exists (R6). The
 three `WEAPON_DETECTION_...` constants serve the two strikes only.
+
+`STRIKE_HARMLESS_STABILITY_LOSS`, which was 5, has been removed with its log line (Stage 8b).
+A strike on a harmless civilization no longer changes internal stability (R9).
 
 Every change to the count of threats or of confirmed strikes in this spec is by 1.
 The upgrade values in R3 are data owned by `research_and_upgrades.md`.
@@ -918,14 +989,14 @@ The upgrade values in R3 are data owned by `research_and_upgrades.md`.
 11. **An upgrade that becomes owned while the choice is pending** counts for the emergency collapse: its cost, its effectiveness, its stability damage and its detection. In play this happens in one way only: the emergency teleport starts a turn, and the research step of that turn finishes a project. A right answer on the analyzer cannot do it, because the analyzer is closed while the choice is pending (R11), also after the teleport. The choice then applies to the new signal (edge case 16).
 12. **Missing a natural source.** The choice is still offered. The first miss adds no detection, waiting adds 12 and no threat, and a second miss, which needs a powerful and advanced source, adds 25 and no threat.
 13. **Powerful natural sources** cost 30 detection when hit, and what R17 adds for traces, unless they are suppressed.
-14. **Internal stability below 5** falls to 0 for a harmless hit.
+14. **Internal stability near 0** is untouched by a harmless hit: 3 stays 3 and 0 stays 0, whether the strike was seen or not.
 15. **A Hunter missed** follows R10 to R12 like any threat. Its Hunter turns go on counting only as turns start (`hunters.md`).
-16. **The emergency teleport used while a missed Hunter's choice is pending.** The teleport starts a new turn and nothing clears the choice, so it stays pending and applies to the new signal: its cost, its effectiveness and the Wait It Out rolls come from that signal. The new signal is not suppressed, whatever was spied on before. If the new signal is a new civilization, waiting or a second miss adds it to the known worlds, although the player never struck it. If it is a returning world, the emergency collapse costs × 1.25 from developing on and a hit marks that world destroyed; otherwise its record stays as it is. If the new signal is an anomaly, the emergency collapse is unaffordable (R7) and waiting adds 12 detection and no threat. (Source: `emergency_teleport`, `next_turn`, `_update_ui`.)
+16. **The emergency teleport used while a missed Hunter's choice is pending.** The teleport starts a new turn and nothing clears the choice, so it stays pending and applies to the new signal: its cost, its effectiveness and the Wait It Out rolls come from that signal, and so does the roll of R9 if the emergency collapse hits it and it is harmless. The new signal is not suppressed, whatever was spied on before. If the new signal is a new civilization, waiting or a second miss adds it to the known worlds, although the player never struck it. If it is a returning world, the emergency collapse costs × 1.25 from developing on and a hit marks that world destroyed; otherwise its record stays as it is. If the new signal is an anomaly, the emergency collapse is unaffordable (R7) and waiting adds 12 detection and no threat. (Source: `emergency_teleport`, `next_turn`, `_update_ui`.)
 17. **A repeat signature.** Cataloguing it again changes nothing. "An uncatalogued technosignature gains strategic momentum." is shown even though the strike has just catalogued it: the roll does not look at the archive.
 18. **Queueing research while the choice is pending can make the emergency collapse unaffordable.** The price is taken at once and is not refunded. At distance 50 the collapse costs 400: with 450 resources it can be paid for, but after queueing Precision for the Relativistic Strike (80) only 370 are left and it is refused, with the choice still pending. Nothing warns the player. Wait It Out is still available.
 19. **A miss on a suppressed target.** Detection rises by 20 if it is a threat. It stays suppressed for the emergency collapse: a hit then adds nothing to the 20. A second miss adds the 25.
 20. **A suppressed target with detection near the limit.** A hit at 95 on a powerful target leaves 95, where it would be 100 without the spy.
-21. **Hunters and hive minds are never suppressed.** A strike on a Hunter after a Quantum Spy adds detection as always. So does a strike on a hive mind that an upgraded spy succeeded against (`reconnaissance.md` R12, R13), which also pays for traces and leaves one. A hit on a Hunter does neither (R17).
+21. **Hunters and hive minds are never suppressed.** A strike on a Hunter after a Quantum Spy adds detection as always. So does a strike on a hive mind that an upgraded spy succeeded against (`reconnaissance.md` R12, R13), which also pays for traces, leaves one and, if the hive mind is harmless, can be seen. A hit on a Hunter does none of the three (R9, R17).
 22. **A new signal alike in every field to a developing world on the list** costs the usual amount. The multiplier goes by the `known_world` of the signal on the scope, never by its signature or by what is on the list.
 23. **A returning world that is emerging** costs and does what a new signal with the same fields would. Only the hit marks its record.
 24. **A suppressed advanced world.** A hit adds no detection. The cost stays × 1.25 and the effectiveness 30 lower.
@@ -939,6 +1010,10 @@ The upgrade values in R3 are data owned by `research_and_upgrades.md`.
 32. **The emergency teleport between a miss and the emergency collapse** (edge case 16). The miss left no trace. The collapse is counted on the new turn and in the sector of the new signal, so a trace that was live at the miss may have faded, and the new trace has the new turn. The sector of the Hunter that was missed plays no part.
 33. **Detection is at 100 before the traces are added,** for example at 85 on a powerful target. The traces add nothing more, but the message is logged with the full amount and the trace is left (R17).
 34. **The traces of a finished run** stay in the state until New Game, like the rest of it.
+35. **One latent threat left, and a hit on a harmless civilization.** If the strike was seen there are two, otherwise still one. The run is not won either way: the threat that is left must be destroyed.
+36. **A harmless hit into a warm sector.** The log lines come in this order, each only if it applies: `EMERGENCY AUTHORIZATION — dimensional collapse initiated.`; `Universe stability decreased by {damage}`; the salvage line; the line on limited strategic value; the seen line; the line of R17 on the warm sector (worked run G).
+37. **A harmless hive mind** cannot be suppressed (`reconnaissance.md` R13). A hit on it always makes the roll of R9, also after an upgraded spy that succeeded.
+38. **A harmless hit with detection at 100, or universe stability at 0 or below.** The roll is made as always. The added threat changes nothing about the ending that the next check brings.
 
 ## How to test
 
@@ -1013,9 +1088,9 @@ target the spy has at most 85% against. Then set the seed for the strike.
 | T21 | R8 | Relativistic Strike on a powerful signal: seeds for hit rolls 60 and 61 | Hit; miss |
 | T22 | R8 | As T21, uncatalogued signature | Catalogued in both |
 | T23 | R8 | Relativistic Strike | Universe stability unchanged; no stability message |
-| T24 | R8 | For each strike: a hit on a hostile civilization, a hit on a natural source, and a miss. Replay the calls of the R8 table on a second generator with the same seed | Both generators end with the same `rng.state`. The hit on the civilization has exactly one salvage roll, the others none. |
+| T24 | R8 | For each strike: a hit on a hostile civilization, a hit on a natural source, and a miss. (A hit on a harmless civilization, with the last roll of the table, is in T118 and T119.) Replay the calls of the R8 table on a second generator with the same seed | Both generators end with the same `rng.state`. The hit on the civilization has exactly one salvage roll, the others none. |
 | T25 | R9 | Worked run A; seed: hit roll 72, salvage 28 | Every value in the run |
-| T26 | R9 | Harmless, internal stability 80, seed for a hit; again at 3 | 75, then 0. Threats unchanged; confirmed strikes up 1; salvage given; the two messages, after the salvage message |
+| T26 | R9, edge case 14 | **Internal stability is unchanged.** Harmless, a Relativistic Strike, seed: `randf()` 0.3 or more, hit roll 1–90, salvage 30, then the last roll. Internal stability 80 with the last roll below 0.5; 80 with 0.5 or more; 3 with below 0.5; 0 with 0.5 or more | Internal stability 80, 80, 3, 0. Threats 11, 10, 11, 10. Confirmed strikes up 1 and salvage given each time. After the salvage message the line on limited strategic value, then the seen line in the first and the third case only. No other field changes but resources, the catalogue and the records of R16 and R17 |
 | T27 | R9 | Natural, seed for a hit with `randf() < 0.3` | Only the cost, detection +10, the catalogue, one trace (R17) and one message change |
 | T28 | R9 | 20,000 strikes of each kind on a hostile, fragile civilization (100%, so every one hits), from one fixed seed, resources reset and `sector_traces` emptied each time | Salvage always within 28 to 50 for a Relativistic Strike and 45 to 75 for a Dimensional Collapse, both ends of each range seen |
 | T29 | R9 | A Hunter that is a civilization, seed for a hit | No salvage, no confirmed strike, threats unchanged; detection up 30. The rest is in `hunters.md`. |
@@ -1044,7 +1119,7 @@ target the spy has at most 85% against. Then set the seed for the strike.
 | T52 | R14 | Missed Relativistic Strike on a powerful, advanced signal at distance 100 | The emergency text with `Relativistic strike`, `Cost: 600 res` and `85%`; the waiting text; the title, and the Hunter title for a Hunter |
 | T53 | R1 | Collect the messages of every test above | Word for word as given; none contains `<` or `[` |
 | T54 | Edge case 16 | Choice pending on a Hunter; put a harmless signal on the scope as the teleport does; Wait It Out | One roll, against 0.35: the new signal is the one judged |
-| T55 | Numbers | None needed | A test reads each constant and compares it with the tables. `STRIKE_HARMLESS_STABILITY_LOSS` is among them: it is 5, and Stage 8 leaves it at that. The two salvage ranges are the only salvage constants. The two constants that "Numbers" says were removed are not defined. |
+| T55 | Numbers | None needed | A test reads each constant and compares it with the tables. `STRIKE_HARMLESS_THREAT_CHANCE` is among them (see also T126). The two salvage ranges are the only salvage constants. The three constants that "Numbers" says were removed are not defined. |
 | T56 | R14 | None needed | The four descriptions, word for word, with their line breaks. The Stealth Probe's is `Immediate reconnaissance. Does not raise detection.` The Quantum Spy's has three lines, the last `Does not raise detection.` |
 | T57 | R14 | Relativistic Strike, distance 50: resources 80, then 79.99, then 80 with the game over. Quantum Spy, hive mind, resources 850. Choice pending, distance 100: resources 600, then 599.99. | Available, not, not. Available, at 0%. Emergency button available, then not; Wait It Out available both times. |
 | T58 | R9 | A new game, after one with confirmed strikes | Confirmed strikes 0 |
@@ -1064,7 +1139,7 @@ target the spy has at most 85% against. Then set the seed for the strike.
 | T72 | R6, R8, R11 | **Without a spy a strike adds detection as before.** (a), (b) and (c) of T71 with no spy. First on a hostile, powerful signal, with the seeds of T71. Then on a hostile one that is not powerful, with seeds that include the `randf()` where the R8 table has it: once below 0.3 and once at 0.3 or above, in (a), in (b) and in the collapse of (c). In the miss of (c) it may be anything. | Powerful: (a) 40; (b) 40; (c) 30 after the miss, 60 after the hit. Not powerful, below 0.3 and then not: (a) 20, 10; (b) 20, 10; (c) 30 after the miss, then 40, 30. `rng.state` equals that of a second generator that made the calls of the R8 table, the `randf()` included when the signal is not powerful. Resources (a) 798, (b) 495, (c) 415. |
 | T73 | R6, R8 | **A failed spy suppresses nothing.** T72 again, each strike after a failed spy | The same detection and the same draws as in T72. Resources 696, 393 and 313, as in T71. |
 | T74 | R10, R11, R12 | **What a miss costs is the same on a suppressed target.** Distance 50, resources 850, detection 10, threats 10, universe stability 100, suppressed by a spy. (a) Hostile, Relativistic Strike, seed: hit roll 91–100; then Wait It Out, seed: `randf() >= 0.55`, then `>= 0.35`. (b) Hostile and powerful, Dimensional Collapse, seed: damage 10, hit roll 71–100. (c) Hostile, powerful and advanced, Relativistic Strike, seed: hit roll 41–100; then the emergency collapse, seed: damage 10, hit roll 86–100. (d) Harmless, as (a), with a seed for Wait It Out of `randf() >= 0.35` | (a) 30 after the miss, choice pending, both messages of R10; 42 after waiting; threats 10. (b) 30, resources 348, universe stability 90, choice pending. (c) 30, then 55; threats 11; resources 268; universe stability 90; choice not pending; next step `NEXT_TURN`. (d) 10, then 22; threats 10. |
-| T75 | R4, R5, R8, R14 | **Suppression changes nothing else,** the traces of R17 apart. Distance 50, no upgrades; a signal that is plain, powerful, and powerful and advanced. Read each strike's cost, effectiveness and texts and the emergency effectiveness, with the spy's state `UNUSED` and then set directly to `SUCCEEDED`. Then a Dimensional Collapse on the plain signal with each state, seeds for damage rolls 5, 10 and 15, with no upgrades and with Void and Oblivion. Then each strike on the powerful hostile signal with each state, from the same seed for a hit | Equal with both states: costs 80 and 400; effectiveness 90, 60, 40 and 100, 70, 50; emergency 100, 100, 85; every text of R14. Damage 5, 10, 15 and 2, 5, 8 with both. On the powerful signal everything the strike changes, salvage and `rng.state` included, is equal with both states, except detection, 40 without and 10 with, and `sector_traces`, one entry without and none with (R17). |
+| T75 | R4, R5, R8, R14 | **Suppression changes nothing else,** the traces of R17 and being seen (R9; T121) apart. Distance 50, no upgrades; a signal that is plain, powerful, and powerful and advanced. Read each strike's cost, effectiveness and texts and the emergency effectiveness, with the spy's state `UNUSED` and then set directly to `SUCCEEDED`. Then a Dimensional Collapse on the plain signal with each state, seeds for damage rolls 5, 10 and 15, with no upgrades and with Void and Oblivion. Then each strike on the powerful hostile signal with each state, from the same seed for a hit | Equal with both states: costs 80 and 400; effectiveness 90, 60, 40 and 100, 70, 50; emergency 100, 100, 85; every text of R14. Damage 5, 10, 15 and 2, 5, 8 with both. On the powerful signal everything the strike changes, salvage and `rng.state` included, is equal with both states, except detection, 40 without and 10 with, and `sector_traces`, one entry without and none with (R17). |
 | T76 | R6, R11, edge case 16 | **Suppression ends with the signal.** Hostile, suppressed by a spy; then the next turn starts, by taking no action; in a second game New Game instead. In a third set an active Hunter and Emergency Teleport as owned, a failed-strike choice as pending and the spy's state directly to `SUCCEEDED`, and use the teleport. Afterwards put a hostile, powerful signal at distance 50 on the scope directly, with no Hunter and no anomaly active, resources 850 and detection 10, and touch no reconnaissance state. In the first two games a Relativistic Strike with a seed for hit roll 1–60; in the third the emergency collapse with a seed for hit roll 1–70 | Detection 40 in all three games |
 | T77 | R6, `reconnaissance.md` R12, R13 | **A hive mind is not suppressed.** Hostile, hive mind, distance 50, resources 850, detection 10, the Quantum Spy's Advanced owned; the spy with a hit roll of 1–10 (its effectiveness is 10). Then a Relativistic Strike, seed: `randf() < 0.3`, hit roll 1–90, salvage 28. In a fresh game the same on a powerful one, seed: hit roll 1–60, salvage 28 | The spy succeeds both times; resources 748, detection 10. After the strike detection 20, with the detection roll made; on the powerful one 40. Resources 696 both times. |
 | T78 | R6, `reconnaissance.md` R8, R13 | **A Hunter is not suppressed.** A Hunter (powerful, advanced, aggressive) at distance 50, resources 850, detection 10; the Quantum Spy, any seed; then a Relativistic Strike, seed: hit roll 1–40. In a fresh game set the spy's state directly to `SUCCEEDED` instead of using it | Detection 10 after the spy and 40 after the strike; 40 in the second game as well |
@@ -1095,7 +1170,7 @@ without the next turn.
 | T95 | R9, R10, R16 | **Nothing else is recorded.** `struck_worlds` empty at the start, a fresh game for each. Each of the three strikes, seed for a hit: on a natural source; on a Hunter that has the fields of T; on a returning world, developing. On T: a Relativistic Strike that misses, seed: hit roll 91–100, and then Wait It Out, any seed; a strike refused for want of resources; an emergency collapse refused for want of resources; taking no action; a Stealth Probe and a Quantum Spy, any seed. On T, powerful and with `TECHNOLOGICALLY_ADVANCED`, a choice pending: the emergency collapse, seed: damage any, hit roll 86–100. The emergency teleport. Every choice of every anomaly, any seed | `struck_worlds` empty after each |
 | T96 | R16, edge case 27, `known_worlds.md` edge case 28 | **The order.** Resources 5,000. T on turn 12, H on turn 13, a second signal equal to T in every field on turn 14, each put on the scope directly and hit by a Relativistic Strike, seed: `randf()` 0.3 or more, hit roll 1–90. In a fresh game a choice carried over to turn 13 as in T93, with T on the scope: the emergency collapse, any seed | Three entries in this order: distances 53, 83 and 53, turns 12, 13 and 14, the first and the third with the same bearing. Then one entry, distance 53, turn 13. |
 
-**Signals for the traces.** For T97 to T115. Each is at distance 50 with `range_error` 0, without
+**Signals for the traces.** For T97 to T115 and T118 to T129. Each is at distance 50 with `range_error` 0, without
 traits, not powerful unless the test says so, and with `known_world` 0. The bearing and the
 sector follow from the fields (`signals.md` R14).
 
@@ -1133,7 +1208,7 @@ next turn unless a test says otherwise, and with a fresh `TurnFacts`, "the facts
 | T98 | R17 | **The warm sectors.** No rolls. Traces S12, NE14, S16 on turns 16, 17, 19 and 21. S12 alone on turn 12. One trace of turn 12 for each sector, added in the reverse order of `Ids.SECTORS`, on turn 12. No traces | Turn 16: `[{NE, 1, 3}, {S, 2, 1}]`, as sector, `count`, `turns_left`. Turn 17: `[{NE, 1, 2}, {S, 1, 4}]`. Turn 19: `[{S, 1, 2}]`. Turn 21: `[]`. S12 alone: `[{S, 1, 5}]`. Then all eight in the order of `Ids.SECTORS`. Then `[]`. Each entry has exactly the three keys. State unchanged |
 | T99 | R17 | **What a hit would add.** No rolls. The mixed traces and N11. On the scope in turn: nothing; a Hunter with the fields of S-a; an anomaly, whose `sector()` is N; S-a suppressed. Then S-a: hostile, harmless, powerful; with the spy's state `FAILED`; with the probe's `SUCCEEDED`; with `HIVE_MIND` and the spy's state `SUCCEEDED`; with Precision, Silent and Improved Cloaking owned; with a choice pending; with resources 0. Then S-g; NE-a; NW-a | 0, 0, 0, 0. 20 for every S-a after that. 20; 10; 0. State unchanged |
 | T100 | R17 | **A first hit pays nothing and leaves a trace.** No traces. Each of the three strikes on S-a, on S-a as harmless, and on S-g | Detection 10; `sector_traces` is exactly `[{"sector": &"S", "turn": 12}]`, the turn an int; no line begins with `Strike traced`; the facts have `trace_detection` 0 and `trace_sector` `&""` |
-| T101 | R17 | **A hit pays for each live trace.** The mixed traces. Each of the three strikes on S-a, on S-a as harmless and on S-g: quiet; raises; and powerful | Detection 30, 40, 60. The last line is `Strike traced: sector S was still warm. Detection +20.`, after those of R9. `sector_traces` is S7, S8, NE11, S10, S12. The facts have 20 and `&"S"` |
+| T101 | R17 | **A hit pays for each live trace.** The mixed traces. Each of the three strikes on S-a, on S-a as harmless and on S-g: quiet; raises; and powerful. On the harmless one the seed goes on: any salvage, last roll 0.5 or more, so not seen | Detection 30, 40, 60. The last line is `Strike traced: sector S was still warm. Detection +20.`, after those of R9. `sector_traces` is S7, S8, NE11, S10, S12. The facts have 20 and `&"S"` |
 | T102 | R17, R6 | **Upgrades do not change the 10.** The mixed traces, S-a powerful: a Relativistic Strike with Precision, Silent and Improved Cloaking owned; a Dimensional Collapse with Improved Cloaking owned | Detection 10 + 13 + 20 = 43; 10 + 27 + 20 = 57. The line says `+20` both times |
 | T103 | R17, `reconnaissance.md` R13 | **A suppressed strike is silent here too.** The mixed traces. Each of the three strikes on S-a, on S-a powerful and on S-g, suppressed. After each: turn 13, the spy's state `UNUSED`, S-b on the scope, a Relativistic Strike | Detection 10, `sector_traces` still S7, S8, NE11, S10, no `Strike traced` line, facts 0 and `&""`. Then detection 20, for S10 alone, and S13 is added |
 | T104 | R17 | **A hive mind pays.** The mixed traces, S-a with `HIVE_MIND` and the spy's state `SUCCEEDED`; a Relativistic Strike | Detection 30; S12 added |
@@ -1150,6 +1225,68 @@ next turn unless a test says otherwise, and with a fresh `TurnFacts`, "the facts
 | T115 | R17 | **Traces are kept, and a new game has none.** Traces S12, NE12: start turns 13 to 18 without an action, any seed under which the game goes on. Then New Game | `sector_traces` still S12, NE12 on turn 18, and `warm_sectors` `[]`. After New Game `[]` |
 | T116 | Numbers | None needed | `SECTOR_TRACE_TURNS` is 5 |
 | T117 | Numbers | None needed | `SECTOR_TRACE_DETECTION` is 10 |
+
+**Being seen.** T118 to T129 use the start, the signals and the words of the tests above.
+Internal stability is 80. "**H-a**" is S-a as harmless. The seed of a hit on H-a is that of the
+tests above, then the salvage named or any, and then the last roll of R8: "**seen**" is below
+0.5, "**not seen**" 0.5 or more. "**The draws agree**" means: a second generator with the same
+seed makes exactly the calls of the R8 table that the test names, and ends with the same
+`rng.state`.
+
+| Test | Rule | How the outcome is fixed | Expect |
+|---|---|---|---|
+| T118 | R8, R9 | **Seen: one latent threat more.** Each of the three strikes on H-a and on H-a powerful; quiet, salvage 30 for the Relativistic Strike and 45 for the others, seen | Threats 11. The last two lines are the line on limited strategic value and the seen line, word for word as in R9. Confirmed strikes 1; internal stability 80; detection 10, and 40 if powerful; resources 4,950, and 4,645 for the two collapses; one trace and one entry in `struck_worlds`; `result` of the facts `HIT_HARMLESS`; next step `NEXT_TURN`. The draws agree, all the way to the last roll |
+| T119 | R8, R9 | **Not seen: none more.** T118 with not seen | Everything as in T118, the draws included, except: threats 10, and the last two lines are the salvage line and the line on limited strategic value. The seen line is not in the log |
+| T120 | R8, R9 | **No roll for anything else that is hit.** Each of the three strikes, quiet where the table has that roll, on: S-a; "Returning", developing, with the fields of S-a; S-g; an active Hunter with the fields of S-a; the same Hunter, not a civilization | Threats 9, 9, 10, 10, 10. The draws agree, without a last roll: the salvage is the last for the first two, the hit roll for the others. No seen line |
+| T121 | R9, R6, `reconnaissance.md` R13 | **A suppressed strike is not seen.** Each of the three strikes on H-a and on H-a powerful, suppressed | Threats 10, detection 10, internal stability 80, no trace. The last line is the one on limited strategic value. The draws agree, without a detection roll and without a last roll |
+| T122 | R9, edge case 37 | **What is not suppressed can be seen.** Each of the three strikes, seen: on H-a with the spy's state `FAILED`; on H-a with `HIVE_MIND` and the spy's state `SUCCEEDED` | Threats 11 and the seen line, both times. The draws agree, the last roll included |
+| T123 | R9 to R12 | **A miss is not seen.** H-a powerful and with `TECHNOLOGICALLY_ADVANCED`: a Relativistic Strike and a Dimensional Collapse, seed: damage any, hit roll 51–100; with a choice pending the emergency collapse, hit roll 86–100. Then H-a, resources 10: each of the three, refused | Threats 10, internal stability 80, no seen line. The draws agree and end with the hit roll; `rng.state` unchanged after a refusal. (Waiting after the miss is T40, unchanged.) |
+| T124 | R9, R17, edge case 36 | **The order of the lines.** Traces S10, S11. Each of the three strikes on H-a, quiet, seen; then not seen | The new lines are exactly those of edge case 36 that apply, in that order: four for the Relativistic Strike, five for the Dimensional Collapse, six for the emergency collapse. The last says `+20`. Not seen: the same without the seen line |
+| T125 | R9 | **The share.** Statistical: 20,000 hits of each of the three strikes on H-a with `FRAGILE`, which none can miss. Before each strike set the resources, threats 10 and detection 0, and empty the log, `sector_traces` and `struck_worlds` | A threat added in 0.5 of the strikes of each kind |
+| T126 | Numbers | None needed | `STRIKE_HARMLESS_THREAT_CHANCE` is 0.5. `STRIKE_HARMLESS_STABILITY_LOSS` is not defined |
+| T127 | R13, edge case 35 | **Counted before the endings are checked.** H-a, a Relativistic Strike, then start the next turn, any seed. Threats 1: seen; not seen. Then threats 0, which play cannot bring about and which is set directly: seen; not seen | Right after the strike threats 2, 1, 1, 0 and the game not over. After the next turn starts no ending in the first three, and `MISSION_COMPLETE` in the fourth |
+| T128 | Edge case 16 | **A choice carried over by a teleport.** As T111, but without traces and with H-a on the scope on turn 13; the emergency collapse, seen; then not seen | Threats 11, then 10; the seen line only the first time; the draws agree, the last roll included |
+| T129 | Worked run G | The three cases of the run; for the third the spy with a hit roll of 1–10 | Every value and the lines of the run |
+
+**The acceptance lines of Stage 8b** in `hub/roadmap.md` that this spec covers:
+
+| Line | Rules | Tests |
+|---|---|---|
+| A confirmed strike on a harmless civilization may add a latent threat: one roll, 0.5, every weapon and the emergency collapse, after the salvage is paid | R8, R9 | T118, T119, T125, T128 |
+| It no longer costs stability; the constant and its line are removed | R9, R1, "Numbers" | T26, T118, T119; T126; T53 for the line |
+| A suppressed strike is not seen | R9, R6 | T121; T122 for what is not suppressed |
+| The log says which happened | R9, R15 | T118, T119, T124, T53 |
+| Nothing else about a strike changes: cost, chance to hit, detection, trace, salvage, a threat, a Hunter | R4 to R6, R8, R9, R17 | T118, T119, T120; T4, T6, T24, T25, T28, T72, T101, T105 as before |
+| Waiting it out is unchanged, also for a harmless civilization | R11 | T39, T40, T41 as before |
+| The constant, with a test of its value; no roll for a threat, a Hunter, a suppressed target or a miss | "Numbers"; R9 | T126, T55; T120, T121, T123 |
+
+The lines on the turn report, the balance check, the replay test and the field manual belong
+to other specs, and so does the order of draws over a whole turn (`turn_and_endings.md`).
+
+**Existing tests that change for Stage 8b.** Found by running all tests on a trial copy with
+the rule built, and once more with the outcome of the new roll turned round, so that a test
+that passes only by its seed shows too. These are the ones of this spec. A copy with the
+changes of this table passes in all three files.
+
+| File and test | Why it fails | What it becomes |
+|---|---|---|
+| `test_strikes.gd`: `test_hitting_a_harmless_civilization_costs_stability` (T26) | it expects the loss and its line | the four cases of T26, with the last roll among the draws. A name that is still true, such as `test_hitting_a_harmless_civilization_costs_no_stability` |
+| `test_strikes.gd`: `test_confirmed_strikes_after_a_miss_and_an_emergency_collapse` (T27 of `archive.md`, whose own words do not change) | the emergency collapse hits a harmless civilization, and it expects internal stability 75 and the old line | the last roll, 0.5 or more, after the salvage among the draws; no change of internal stability; the line on limited strategic value is the last |
+| `test_strikes.gd`: `test_every_message_is_plain_and_word_for_word` (T53) | it runs T26 and expects the old line to be logged | it calls T26 by its new name; the seen line takes the place of the old one in its texts, and so in the constants of the file |
+| `test_sector_traces.gd`: `test_t101_a_hit_pays_for_each_live_trace` (T101) | the line before the last, on the harmless target, was the old one | T101 above: the seed includes the salvage and a last roll of 0.5 or more, and the line before the last is the one on limited strategic value. The constant for the old line goes |
+| `test_balance.gd`: `test_every_number_has_the_value_in_the_specs` (T55) | it reads the removed constant | its row goes, and `STRIKE_HARMLESS_THREAT_CHANCE` with 0.5 comes in |
+| `test_balance.gd`: `test_no_constant_is_unchecked` (T55) | the new constant has no row | nothing of its own: the row above mends it |
+
+`test_the_probe_costs_30_and_has_no_detection_numbers` in `test_balance.gd` (T55) passes as it
+is. The third removed constant is checked by T126.
+
+These tests of this spec, or in these files, hit a harmless civilization and do **not** change,
+as they do not look at threats, internal stability or later draws: `test_t100_a_first_hit_pays_nothing_and_leaves_a_trace`
+(T100), `test_confirmed_strikes_count_civilizations_but_no_hunter`, and in `test_struck_worlds.gd`
+`test_a_hit_on_first_contact_is_recorded` (T94) and `test_the_entries_are_in_the_order_struck`
+(T96). None of them starts the next turn. No other test of this spec hits one.
+
+The tables for earlier stages below name the tests as they were called then.
 
 **The acceptance lines of Stage 7b** in `hub/roadmap.md` that this spec covers:
 
@@ -1176,8 +1313,7 @@ below fail only because their set-up leaves the threats of a new `GameState`, wh
 | `test_strikes.gd`: `_state` | it sets `threats_remaining` to 10 before it applies the test's own fields | `test_worked_run_a_a_hit` (T25, T48), `test_worked_run_b_two_misses` (T42), `test_worked_run_c_a_miss_then_waiting` (worked run C), `test_rolls_of_a_hit_and_a_miss_of_each_strike` (T24), `test_a_kill_changes_no_currency_other_than_resources` (T59), `test_an_unaffordable_emergency_collapse_can_be_tried_again` (T35), `test_an_emergency_collapse_hits_at_85` (T37), `test_wait_it_out_for_each_kind_of_signal` (T39, T40), `test_a_carried_over_choice_is_about_the_new_signal` (T54), `test_a_hit_on_a_suppressed_target_leaves_detection_95` (T70), `test_a_strike_on_a_suppressed_target_is_silent` (T71), `test_a_strike_without_a_spy_adds_detection` (T72), `test_a_failed_spy_suppresses_nothing` (T73), `test_a_miss_costs_the_same_on_a_suppressed_target` (T74), `test_a_strike_on_a_hive_mind_adds_detection_after_a_spy` (T77), `test_every_message_is_plain_and_word_for_word` (T53, which runs others). Of `hunters.md`: `test_missing_a_hunter_then_waiting_keeps_the_decoy` (T26, T27), `test_an_emergency_collapse_on_a_hunter` (T28, T29), `test_after_missing_a_hunter_every_way_leads_to_detection` (T37) |
 | `test_known_worlds_support.gd`: `_state`, the same change as in `known_worlds.md`, "Existing tests that change for Stage 8" | it sets `threats_remaining` to 10 | `test_weapons_known_worlds.gd`: `test_wait_it_out_records_a_civilization` (T86), `test_a_missed_emergency_collapse_records_a_civilization` (T87), `test_a_listed_world_is_not_added_again` (T89), `test_worked_run_e` (T91). `test_sector_traces.gd`: `test_t114_worked_run_f` (T114) |
 
-`test_every_number_has_the_value_in_the_specs` in `test_balance.gd` already expects 5 for
-`STRIKE_HARMLESS_STABILITY_LOSS` (T55). That stays.
+Stage 8 left `STRIKE_HARMLESS_STABILITY_LOSS` at 5. Stage 8b has removed it (above).
 
 **Existing tests that change for the traces** (Stage 7b). Found by searching `tests/` for
 every strike that hits, and checked by running all tests against a trial build of R17. No
@@ -1270,6 +1406,7 @@ files for each acceptance line of Stage 4b in `hub/roadmap.md`.
 16. **A cost is shown in `res` and without a trailing `.0`** (R14). The prototype writes the word resources and always one decimal. (`hub/roadmap.md`, Stage 6b.)
 17. **A civilization struck on first contact is recorded for the galactic map** (R9, R16). The prototype only counts it. (`hub/decisions.md`, "The galactic map".)
 18. **A hit leaves a trace in its sector for 5 turns, and each live trace adds 10 detection to a hit there** (R17). The prototype has no sectors. (`hub/decisions.md`, "Rules for sectors".)
+19. **A hit on a harmless civilization may be seen and add a latent threat, and costs no internal stability** (R8, R9). In the prototype it costs 5 internal stability, with a line that says so, and never adds a threat. (`hub/decisions.md`, "A strike that is seen".)
 
 ## Open questions
 
@@ -1295,3 +1432,7 @@ Each has a default, which is what this spec says and what gets built.
 18. **Should a hit on a natural source count?** The player may have struck an empty gas giant by mistake, and it then makes the sector warm and is itself paid for. Default: yes, both. The roadmap says "anything but a Hunter", and it is the shot that is traced, not the target.
 19. **Should the message of a missed emergency collapse change?** It says that "the sector will not forget this energy signature", but a miss leaves no trace. Default: keep the prototype's words; the 25 detection of R12 is what they stand for.
 20. **Should the message give the amount actually added when detection is held at 100?** Default: no, the full amount of the rule, so that the line always agrees with the readout before the strike.
+21. **Should a strike on a harmless civilization always be seen?** Default: no, a chance of 0.5, as `hub/decisions.md` decides. The owner may still choose certainty after playing. The roll would then be left out, or the constant set to 1.0.
+22. **Are the words of the seen line right?** The roadmap gives only what it must say. Default: the words in R9. They do not say who saw the strike.
+23. **Should the log say that a strike on a harmless civilization was not seen?** Default: no, nothing is logged. The turn report shows whether the latent threats changed.
+24. **Should the texts of the two strikes warn that a wrong strike may be seen?** Default: no, the texts of R14 stay. The field manual explains it (`field_manual.md`).
